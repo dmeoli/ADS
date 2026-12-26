@@ -64,6 +64,7 @@ void HashMultiset< T , H >::insert( const T & x )
 template< class T , class H >
 void HashMultiset< T , H >::remove( const T & x )
 {
+ const detail::Kept x0( x );  // x may be the item removed
  const auto c = count( x );
  if( c == 0 )
   return;
@@ -72,7 +73,7 @@ void HashMultiset< T , H >::remove( const T & x )
  else
   f_count.insert( x , c - 1 );
  --f_size;
- ADS_POST( count( x ) == c - 1 );
+ ADS_POST( count( *x0 ) == c - 1 );
  ADS_INVARIANT( counted() );
  }
 

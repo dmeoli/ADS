@@ -69,12 +69,13 @@ bool DictionarySet< D >::insert( const Item & x )
 template< class D >
 bool DictionarySet< D >::remove( const Item & x )
 {
+ const detail::Kept x0( x );  // x may be the item removed
  bool was;
  if constexpr( std::same_as< decltype( f_d.remove( x ) ) , bool > )
   was = f_d.remove( x );
  else if( ( was = contains( x ) ) )
   f_d.remove( x );
- ADS_POST( ! contains( x ) );
+ ADS_POST( ! contains( *x0 ) );
  return( was );
  }
 

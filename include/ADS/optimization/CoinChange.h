@@ -71,7 +71,7 @@ namespace ADS
 /// \f]
 /// \pre \f$ c \ge 0 \f$ and the coins positive
 /// \post the change sums to \f$ c \f$
-inline std::optional< std::vector< long > >
+ADS_LEVEL_TAG inline std::optional< std::vector< long > >
 greedyChange( std::vector< long > coins , long c );
 
 /// the fewest coins that pay \f$ c \f$, nothing if none
@@ -93,8 +93,8 @@ greedyChange( std::vector< long > coins , long c );
 /// \pre \f$ c \ge 0 \f$, the \f$ c + 1 \f$ amounts within the largest
 ///      vector, and the coins positive
 /// \post at most \f$ c \f$ coins
-inline std::optional< long > optimalChange( const std::vector< long > & coins ,
-					    long c );
+ADS_LEVEL_TAG inline std::optional< long >
+optimalChange( const std::vector< long > & coins , long c );
 
 /*--------------------------------------------------------------------------*/
 

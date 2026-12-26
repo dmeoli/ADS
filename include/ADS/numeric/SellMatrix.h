@@ -113,8 +113,10 @@ class SellMatrix
  /// 8 & \qquad \text{the places left get the value 0}
  /// \end{array}}
  /// \f]
- /// \pre \f$ \sigma \ge 1 \f$ and \f$ m < 2^{32} \f$
- explicit SellMatrix( const CsrMatrix & A , std::size_t sigma = 256 );
+ /// \pre \f$ \sigma \ge 1 \f$
+ /// \throw std::length_error if \f$ m \ge 2^{32} \f$
+ ADS_LEVEL_TAG explicit SellMatrix( const CsrMatrix & A ,
+				    std::size_t sigma = 256 );
 
  /// the number \f$ m \f$ of rows
  [[nodiscard]] std::size_t rows( void ) const { return( f_m ); }
@@ -156,8 +158,9 @@ class SellMatrix
  /// \pre \f$ x \f$ has \f$ n \f$ entries and \f$ y \f$ \f$ m \f$ entries,
  ///      apart from \f$ x \f$,
  ///      \f$ \mathit{first} \le \mathit{last} \le \mathrm{chunks}() \f$
- void multiply( const double * x , double * y , std::size_t first ,
-		std::size_t last ) const;
+ ADS_LEVEL_TAG void multiply( const double * x , double * y ,
+			      std::size_t first ,
+			      std::size_t last ) const;
 
  /// the sums \f$ s_0 , \ldots , s_{C-1} \f$ of the \f$ C \f$ lanes over
  /// the places \f$ [ \mathit{first} , \mathit{last} ) \f$ of one chunk,
@@ -165,8 +168,8 @@ class SellMatrix
  /// its columns of \f$ C \f$ places
  /// \pre \f$ x \f$ has \f$ n \f$ entries, \f$ \mathit{first} \le
  ///      \mathit{last} \f$ are multiples of \f$ C \f$ within one chunk
- void addLanes( const double * x , std::size_t first , std::size_t last ,
-		double * s ) const {
+ ADS_LEVEL_TAG void addLanes( const double * x , std::size_t first ,
+			      std::size_t last , double * s ) const {
   ADS_PRE( ( first <= last ) && ( last <= f_val.size() ) &&
 	   ( first % C == 0 ) && ( last % C == 0 ) );
   const std::uint32_t * col = f_col.data();
@@ -196,7 +199,7 @@ class SellMatrix
 
  /// the product \f$ y = A x \f$, a new vector
  /// \pre \f$ x \f$ has \f$ n \f$ entries
- [[nodiscard]] std::vector< double >
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< double >
  multiply( const std::vector< double > & x ) const;
 
  private:

@@ -78,7 +78,8 @@ inline std::uint64_t filterHash( const H & h , const T & x )
  }
 
 /// the block of the hash h among n, by its high 32 bits, a product and a
-/// shift (the reduction of Lemire, with no division)
+/// shift (the reduction of Lemire, with no division); the blocks beyond the
+/// first 2^32 are never reached
 inline std::size_t highRange( std::uint64_t h , std::size_t n )
 {
  return( std::size_t( ( ( h >> 32 ) * std::uint64_t( n ) ) >> 32 ) );

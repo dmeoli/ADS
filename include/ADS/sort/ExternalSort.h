@@ -94,7 +94,7 @@ namespace ADS
 /// \pre \f$ M \ge 1 \f$
 /// \post each run sorted, all together the items of the input (audit)
 template< class T , class C = std::less<> >
-std::vector< std::vector< T > >
+ADS_LEVEL_TAG std::vector< std::vector< T > >
 replacementSelection( const std::vector< T > & input , std::size_t M ,
 		      C less = C() );
 
@@ -124,9 +124,9 @@ replacementSelection( const std::vector< T > & input , std::size_t M ,
 /// \pre \f$ T \ge 3 \f$, each run sorted
 /// \post the items of the runs, sorted (audit)
 template< class T , class C = std::less<> >
-std::vector< T > polyphaseMerge( std::vector< std::vector< T > > runs ,
-				 std::size_t tapes , C less = C() ,
-				 std::size_t * phases = nullptr );
+ADS_LEVEL_TAG std::vector< T >
+polyphaseMerge( std::vector< std::vector< T > > runs , std::size_t tapes ,
+		C less = C() , std::size_t * phases = nullptr );
 
 /// the sort of `input` by `replacementSelection()` and then `polyphaseMerge()`
 /// \f[

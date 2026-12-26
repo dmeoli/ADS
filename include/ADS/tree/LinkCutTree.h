@@ -34,7 +34,8 @@
  * the edges are kept by a node in the middle of each edge, as the dynamic
  * minimum spanning forest of `SpanningForestObserver` does [see
  * `Reoptimization.h`]. The nodes are kept in vectors indexed by their
- * numbers, with no allocation per operation.
+ * numbers, and an operation allocates only when a vector grows beyond its
+ * largest size so far (the nodes, or a path longer than every earlier one).
  *
  * The forest tells its changes through the subject policy `Policy` [see
  * `Modification.h`], `NoObservers` by default, with which every operation
@@ -50,9 +51,15 @@
  * first, and `cut( u , v )` and `cutParent( v )` send the `Erased` of the
  * edge, that of \f$ v \f$ and of its parent before the cut for
  * `cutParent()`; every event is told after the change, the insertions
- * and the changes undone if an observer throws. An
- * observer that applies these events to a graph keeps the edges and the
- * values of the forest, and thus its trees.
+ * and the changes undone if an observer throws, and the net events of a
+ * batch go to every observer the erasures first, then the changes, then
+ * the insertions, an order in which each step leaves a forest (on the
+ * forest \f$ \{ [ 1 , 2 ] \} \f$ the batch `link( 0 , 2 )`, `cut( 0 , 2 )`,
+ * `link( 0 , 1 )`, `cut( 1 , 2 )`, `link( 0 , 2 )` has the net events
+ * \f$ +[ 0 , 2 ] \f$, \f$ +[ 0 , 1 ] \f$, \f$ -[ 1 , 2 ] \f$ in the order of
+ * their first events, whose second closes a cycle). An observer that
+ * applies these events to a graph keeps the edges and the values of the
+ * forest, and thus its trees.
  *
  * The libraries of graphs do not have the dynamic trees (neither the Boost
  * Graph Library nor abLEMON), and those of competitive programming have them
@@ -60,10 +67,12 @@
  * `JoinAlgorithms.h` answer batches of links and cuts instead.
  *
  * The contracts [see `Contract.h`]: the nodes are in \f$ [ 0 , n ) \f$;
- * `link()` joins two nodes of two distinct trees, `cut()` removes an edge
- * that is there, `aggregate()` and `lca()` need two nodes of the same tree,
- * checks left out of the count of the walks [see `joined()`]; at the level
- * of the audits each operation checks the parents, the children and the
+ * `cut()` removes an edge that is there, `aggregate()` and `lca()` need
+ * two nodes of the same tree, checks left out of the count of the walks
+ * [see `joined()`]; at the level of the audits, `link()` joins two nodes
+ * of two distinct trees (a walk to the roots, which would make \f$ n \f$
+ * links of a path \f$ \Theta( n^2 ) \f$ at the level 1, since 0.2.0), and
+ * each operation checks the parents, the children and the
  * aggregates of the splay trees it touched. The operations are defined in
  * `LinkCutTree.tpp`.
  *
@@ -142,6 +151,11 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
 				  EdgeErased , mod::Rebuilt >;
  /// the subject
  using Subject = typename Policy::template bind< modifications , LinkCutTree >;
+ /// the net events of a batch sent the erasures first, then the changes,
+ /// then the insertions, so that each step of them leaves a forest (the
+ /// subsets of a forest are forests) [see `mod::Linearization`]
+ static constexpr mod::Linearization linearization =
+   mod::Linearization::ErasuresFirst;
 
  /// the handle of the edge \f$ [ u , v ] \f$, the same for
  /// \f$ [ v , u ] \f$: the least end in the high 32 bits, the other in the
@@ -160,7 +174,8 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// the forest of \f$ n \f$ nodes with no edge, each of value
  /// \f$ \mathit{id} \f$, the identity of `op`
  /// \pre \f$ n \ge 0 \f$
- explicit LinkCutTree( int n = 0 , const T & id = T() , Op op = Op() );
+ ADS_LEVEL_TAG explicit LinkCutTree( int n = 0 , const T & id = T() ,
+				     Op op = Op() );
 
  /// the forest of \f$ n \f$ nodes with no edge, each of value
  /// \f$ \mathit{id} \f$, the identity of `op`, the static observers
@@ -168,7 +183,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \pre \f$ n \ge 0 \f$
  template< class... O >
   requires( sizeof...( O ) > 0 )
- LinkCutTree( int n , const T & id , Op op , O &... o );
+ ADS_LEVEL_TAG LinkCutTree( int n , const T & id , Op op , O &... o );
 
  /// the number of nodes
  [[nodiscard]] int n( void ) const { return( int( f_t.size() ) ); }
@@ -178,12 +193,12 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
 
  /// the value of \f$ v \f$
  /// \pre \f$ v \f$ is a node
- [[nodiscard]] const T & value( int v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & value( int v ) const;
 
  /// the value of \f$ v \f$ set to \f$ x \f$, in \f$ O( \log n ) \f$
  /// amortized time
  /// \pre \f$ v \f$ is a node
- void setValue( int v , const T & x );
+ ADS_LEVEL_TAG void setValue( int v , const T & x );
 
  /// \f$ v \f$ made the root of its tree, in \f$ O( \log n ) \f$ amortized
  /// time
@@ -199,7 +214,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ v \f$ is a node
- void evert( int v );
+ ADS_LEVEL_TAG void evert( int v );
 
  /// the root of the tree of \f$ v \f$, in \f$ O( \log n ) \f$ amortized
  /// time
@@ -216,7 +231,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ v \f$ is a node
- [[nodiscard]] int findRoot( int v );
+ ADS_LEVEL_TAG [[nodiscard]] int findRoot( int v );
 
  /// the splay trees from now on, whatever the lengths of the paths, in
  /// \f$ O( n ) \f$ time
@@ -241,7 +256,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes
- [[nodiscard]] bool connected( int u , int v );
+ ADS_LEVEL_TAG [[nodiscard]] bool connected( int u , int v );
 
  /// the edge \f$ [ u , v ] \f$, which joins two trees, \f$ u \f$ made a
  /// child of \f$ v \f$, in \f$ O( \log n ) \f$ amortized time
@@ -255,7 +270,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes of two distinct trees
- void link( int u , int v );
+ ADS_LEVEL_TAG void link( int u , int v );
 
  /// the edge \f$ [ u , v ] \f$ removed, in \f$ O( \log n ) \f$ amortized
  /// time
@@ -271,7 +286,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ [ u , v ] \f$ is an edge of the forest
- void cut( int u , int v );
+ ADS_LEVEL_TAG void cut( int u , int v );
 
  /// the edge from \f$ v \f$ to its parent removed, in the trees as rooted
  /// now, \f$ v \f$ the root of its new tree; false if \f$ v \f$ is a root
@@ -289,7 +304,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ v \f$ is a node
- bool cutParent( int v );
+ ADS_LEVEL_TAG bool cutParent( int v );
 
  /// the lowest common ancestor of \f$ u \f$ and \f$ v \f$ in the trees as
  /// rooted now, in \f$ O( \log n ) \f$ amortized time
@@ -303,7 +318,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes of the same tree
- [[nodiscard]] int lca( int u , int v );
+ ADS_LEVEL_TAG [[nodiscard]] int lca( int u , int v );
 
  /// the aggregate by `Op` of the values of the nodes on the path between
  /// \f$ u \f$ and \f$ v \f$, ends included, in \f$ O( \log n ) \f$
@@ -319,7 +334,7 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes of the same tree
- [[nodiscard]] T aggregate( int u , int v );
+ ADS_LEVEL_TAG [[nodiscard]] T aggregate( int u , int v );
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
@@ -331,10 +346,10 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
 
  /// the operations of the plain forest, for those that tell them
  int addNodePlain( const T & x );
- void setValuePlain( int v , const T & x );  ///< as addNodePlain()
- void linkPlain( int u , int v );            ///< as addNodePlain()
- void cutPlain( int u , int v );             ///< as addNodePlain()
- bool cutParentPlain( int v );              ///< as addNodePlain()
+ void setValuePlain( int v , const T & x );      ///< as addNodePlain()
+ ADS_LEVEL_TAG void linkPlain( int u , int v );  ///< as addNodePlain()
+ ADS_LEVEL_TAG void cutPlain( int u , int v );   ///< as addNodePlain()
+ ADS_LEVEL_TAG bool cutParentPlain( int v );    ///< as addNodePlain()
 
  /// the parent of \f$ v \f$ in the trees as rooted now, `NONE` at a root
  [[nodiscard]] int parentOf( int v );

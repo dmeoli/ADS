@@ -108,9 +108,10 @@ namespace ADS
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void mergeParts( Store && A , std::vector< T > & B , std::size_t start ,
-		 std::size_t mid , std::size_t end , C less = C() ,
-		 long long * inv = nullptr );
+ADS_LEVEL_TAG void mergeParts( Store && A , std::vector< T > & B ,
+			       std::size_t start , std::size_t mid ,
+			       std::size_t end , C less = C() ,
+			       long long * inv = nullptr );
 
 /// `mergeParts()` above on a vector
 template< class T , class C = std::less<> >
@@ -151,9 +152,10 @@ void mergeParts( std::vector< T > & A , std::vector< T > & B ,
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void mergeSortRec( Store && A , std::vector< T > & B , std::size_t start ,
-		   std::size_t end , std::size_t cutoff , C less = C() ,
-		   long long * inv = nullptr );
+ADS_LEVEL_TAG void mergeSortRec( Store && A , std::vector< T > & B ,
+				 std::size_t start , std::size_t end ,
+				 std::size_t cutoff , C less = C() ,
+				 long long * inv = nullptr );
 
 /// `mergeSortRec()` above on a vector
 template< class T , class C = std::less<> >
@@ -174,7 +176,8 @@ void mergeSortRec( std::vector< T > & A , std::vector< T > & B ,
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void mergeSort( Store && A , std::size_t cutoff = 1 , C less = C() );
+ADS_LEVEL_TAG void mergeSort( Store && A , std::size_t cutoff = 1 ,
+			      C less = C() );
 
 /// `mergeSort()` above on a vector
 template< class T , class C = std::less<> >
@@ -201,7 +204,7 @@ void mergeSort( std::vector< T > & A , std::size_t cutoff = 1 , C less = C() );
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void mergeSortBottomUp( Store && A , C less = C() );
+ADS_LEVEL_TAG void mergeSortBottomUp( Store && A , C less = C() );
 
 /// `mergeSortBottomUp()` above on a vector
 template< class T , class C = std::less<> >
@@ -227,7 +230,7 @@ void mergeSortBottomUp( std::vector< T > & A , C less = C() );
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-long long countInversions( Store && A , C less = C() );
+ADS_LEVEL_TAG long long countInversions( Store && A , C less = C() );
 
 /// `countInversions()` above on a vector
 template< class T , class C = std::less<> >
@@ -258,7 +261,7 @@ long long countInversions( std::vector< T > & A , C less = C() );
 /// \f]
 /// \post \f$ L \f$ is sorted (audit)
 template< class T , class C = std::less<> >
-void mergeSort( List< T > & L , C less = C() );
+ADS_LEVEL_TAG void mergeSort( List< T > & L , C less = C() );
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- THE SORTS OF A RANGE ---------------------------*/

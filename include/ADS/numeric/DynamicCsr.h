@@ -22,10 +22,11 @@
  * compressed sparse columns, `DynamicCsc`, when the major index is a column.
  *
  * The contracts [see `Contract.h`]: a row has as many indices as values,
- * the number of the entries fits the index type `I`, the rows removed are
- * strictly increasing and below the number of the rows; the invariant is
- * that \f$ \mathit{beg} \f$ starts at 0, never decreases and ends at the
- * number of the entries. The operations are defined in `DynamicCsr.tpp`.
+ * the number of the entries fits the index type `I` (`std::length_error`
+ * otherwise, in every build), the rows removed are strictly increasing and
+ * below the number of the rows; the invariant is that \f$ \mathit{beg} \f$
+ * starts at 0, never decreases and ends at the number of the entries. The
+ * operations are defined in `DynamicCsr.tpp`.
  *
  * \see F. G. Gustavson, Two fast algorithms for sparse matrices:
  *      multiplication and permuted transposition, ACM Transactions on
@@ -119,7 +120,8 @@ class DynamicCsr
  /// \end{array}}
  /// \f]
  /// \pre `ind` and `val` have the same length
- std::size_t append( std::span< const I > ind , std::span< const V > val );
+ ADS_LEVEL_TAG std::size_t append( std::span< const I > ind ,
+				   std::span< const V > val );
 
  /// appends the \f$ r \f$ rows of a compressed form: the row \f$ k \f$ has
  /// the entries \f$ \mathit{beg}[ k ] - \mathit{beg}[ 0 ] \f$ to
@@ -142,8 +144,9 @@ class DynamicCsr
  /// \end{array}}
  /// \f]
  /// \pre `beg` is not decreasing
- std::size_t append( std::size_t r , const I * beg , const I * ind ,
-		     const V * val );
+ ADS_LEVEL_TAG std::size_t append( std::size_t r , const I * beg ,
+				   const I * ind ,
+				   const V * val );
 
  /// removes the rows of \f$ E \f$ (a contiguous range of integers, e.g., a
  /// `std::vector`), closing the gaps in one pass
@@ -169,25 +172,27 @@ class DynamicCsr
  /// \f]
  /// \pre \f$ E \f$ is strictly increasing and below `rows()`
  template< std::ranges::contiguous_range R >
- void remove( const R & E );
+ ADS_LEVEL_TAG void remove( const R & E );
 
  /// removes the rows from \f$ \mathit{first} \f$ to \f$ \mathit{last} \f$,
  /// \f$ \mathit{last} \f$ excluded, by one erase of their entries and a
  /// shift of the starts after them
  /// \pre \f$ \mathit{first} \le \mathit{last} \le \mathrm{rows}() \f$
- void remove( std::size_t first , std::size_t last );
+ ADS_LEVEL_TAG void remove( std::size_t first , std::size_t last );
 
  /// the minor indices of the row \f$ i \f$
  /// \pre \f$ i < \mathrm{rows}() \f$
- [[nodiscard]] std::span< const I > indices( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::span< const I >
+ indices( std::size_t i ) const;
 
  /// the values of the row \f$ i \f$
  /// \pre \f$ i < \mathrm{rows}() \f$
- [[nodiscard]] std::span< const V > values( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::span< const V >
+ values( std::size_t i ) const;
 
  /// the values of the row \f$ i \f$, to change in place
  /// \pre \f$ i < \mathrm{rows}() \f$
- [[nodiscard]] std::span< V > values( std::size_t i );
+ ADS_LEVEL_TAG [[nodiscard]] std::span< V > values( std::size_t i );
 
  /// the \f$ \mathrm{rows}() + 1 \f$ starts of the rows, the last one the
  /// number of the entries

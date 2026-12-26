@@ -96,7 +96,7 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// \post Lyndon words, non-increasing, that give \f$ S \f$ back (audit)
-[[nodiscard]] inline std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::size_t >
 lyndonFactorization( std::string_view S );
 
 /// the start of the least rotation of \f$ S \f$, 0 if \f$ S \f$ is empty
@@ -117,7 +117,8 @@ lyndonFactorization( std::string_view S );
 /// \end{array}}
 /// \f]
 /// \post no rotation is smaller (audit)
-[[nodiscard]] inline std::size_t leastRotation( std::string_view S );
+ADS_LEVEL_TAG [[nodiscard]] inline std::size_t
+leastRotation( std::string_view S );
 
 /*--------------------------------------------------------------------------*/
 

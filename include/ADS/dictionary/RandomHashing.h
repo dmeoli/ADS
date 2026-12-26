@@ -131,8 +131,8 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// \pre \f$ 1 \le b \le 64 \f$
-[[nodiscard]] constexpr std::uint64_t fibonacciPlace( std::uint64_t h ,
-						      int b );
+ADS_LEVEL_TAG [[nodiscard]] constexpr std::uint64_t
+fibonacciPlace( std::uint64_t h , int b );
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS SplitMix64 ------------------------------*/
@@ -234,12 +234,14 @@ class ZobristTable
  public:
  /// the words of \f$ n \f$ features with \f$ m \f$ values each, from the seed
  /// \pre \f$ n \ge 1 \f$ and \f$ m \ge 1 \f$
- ZobristTable( std::size_t n , std::size_t m , std::uint64_t seed = 1 );
+ ADS_LEVEL_TAG ZobristTable( std::size_t n , std::size_t m ,
+			     std::uint64_t seed = 1 );
 
  /// the word \f$ R[ f ][ v ] \f$ of the feature \f$ f \f$ with the value
  /// \f$ v \f$
  /// \pre \f$ f < n \f$ and \f$ v < m \f$
- [[nodiscard]] std::uint64_t operator()( std::size_t f , std::size_t v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t operator()( std::size_t f ,
+						       std::size_t v ) const;
 
  /// the hash of a state, the value of each feature by its place in
  /// \f$ S \f$, any range with a size and access by index (a vector, an
@@ -258,7 +260,7 @@ class ZobristTable
  /// \pre \f$ S \f$ has \f$ n \f$ values, each below \f$ m \f$
  template< std::ranges::random_access_range S >
   requires std::ranges::sized_range< S >
- [[nodiscard]] std::uint64_t hash( const S & s ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t hash( const S & s ) const;
 
  /// the hash \f$ h \f$ of a state after the feature \f$ f \f$ changes from
  /// \f$ a \f$ to \f$ b \f$, \f$ h \oplus R[ f ][ a ] \oplus R[ f ][ b ] \f$,
@@ -306,7 +308,8 @@ class TabulationHash
  /// `TableSize.h`]
  /// \pre \f$ m \f$ is a power of two
  /// \post the result is below \f$ m \f$
- [[nodiscard]] std::size_t place( std::uint64_t x , std::size_t m ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t place( std::uint64_t x ,
+						std::size_t m ) const;
 
  private:
  std::array< std::array< std::uint64_t , 256 > , 8 > f_T;  ///< the tables

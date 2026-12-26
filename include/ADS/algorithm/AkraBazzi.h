@@ -97,7 +97,7 @@ namespace ADS
 /// \f]
 /// \pre at least one term, \f$ a_i > 0 \f$ and \f$ 0 < b_i < 1 \f$
 /// \post \f$ | \sum_i a_i b_i^p - 1 | < 10^{-9} \f$
-inline double
+ADS_LEVEL_TAG inline double
 akraBazziExponent( const std::vector< std::pair< double , double > > & ab );
 
 /// the order of \f$ T( n ) = \sum_i a_i T( b_i n ) + g( n ) \f$ with

@@ -106,7 +106,7 @@ namespace ADS
 /// \post each node has a component, and an edge from the component
 ///       \f$ C \f$ to \f$ C' \ne C \f$ gives \f$ C < C' \f$ (audit)
 template< Graph G >
-std::vector< int > sccTarjan( const G & g );
+ADS_LEVEL_TAG std::vector< int > sccTarjan( const G & g );
 
 /// the strongly connected components of `sccTarjan()` with one integer and
 /// one bit per node in place of three integers, numbered as `scc()` does
@@ -150,7 +150,7 @@ std::vector< int > sccTarjan( const G & g );
 /// \post each node has a component, and an edge from the component
 ///       \f$ C \f$ to \f$ C' \ne C \f$ gives \f$ C < C' \f$ (audit)
 template< Graph G >
-std::vector< int > sccPearce( const G & g );
+ADS_LEVEL_TAG std::vector< int > sccPearce( const G & g );
 
 /*--------------------------------------------------------------------------*/
 

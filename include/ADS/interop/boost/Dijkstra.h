@@ -44,6 +44,12 @@
  #define __ADS_interop_boost_Dijkstra
 /* self-identification: #endif constant */
 
+// through ADS::core, which has no backend, a clear stop in place of a
+// header that declares nothing
+#if defined( ADS_CORE_ONLY ) && ! defined( ADS_WITH_BOOST )
+ #error "interop/boost/Dijkstra.h needs Boost: link ADS::ADS, not ADS::core"
+#endif
+
 #if defined( ADS_WITH_BOOST )
 
 /*--------------------------------------------------------------------------*/
@@ -200,8 +206,9 @@ struct RelaxVisitor : boost::default_bfs_visitor
 ///      empty
 template< class G , FrontierQueue Q , class WeightMap , class PredecessorMap ,
 	  class DistanceMap >
-void dijkstraShortestPaths( const G & g , int s , Q & q , WeightMap w ,
-			    PredecessorMap p , DistanceMap d )
+ADS_LEVEL_TAG void dijkstraShortestPaths( const G & g , int s , Q & q ,
+					  WeightMap w , PredecessorMap p ,
+					  DistanceMap d )
 {
  using D = typename boost::property_traits< DistanceMap >::value_type;
  const int n = int( num_vertices( g ) );

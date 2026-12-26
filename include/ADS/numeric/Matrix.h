@@ -93,8 +93,9 @@ using Matrix = std::vector< std::vector< T > >;  ///< by rows
 /// \f]
 /// \pre \f$ A \f$ and \f$ B \f$ are \f$ n \times n \f$
 template< class T >
-Matrix< T > multiplyNaive( const Matrix< T > & A , const Matrix< T > & B ,
-			   long * mults = nullptr );
+ADS_LEVEL_TAG Matrix< T > multiplyNaive( const Matrix< T > & A ,
+					 const Matrix< T > & B ,
+					 long * mults = nullptr );
 
 /// the product of \f$ A \f$, \f$ p \times q \f$, and \f$ B \f$,
 /// \f$ q \times r \f$, \f$ \Theta( p q r ) \f$; with \f$ q = 0 \f$ the vector
@@ -113,12 +114,13 @@ Matrix< T > multiplyNaive( const Matrix< T > & A , const Matrix< T > & B ,
 /// \f]
 /// \pre \f$ A \f$ is \f$ p \times q \f$ and \f$ B \f$ is \f$ q \times r \f$
 template< class T >
-Matrix< T > multiply( const Matrix< T > & A , const Matrix< T > & B );
+ADS_LEVEL_TAG Matrix< T > multiply( const Matrix< T > & A ,
+				    const Matrix< T > & B );
 
 /// the transpose \f$ A^T \f$, \f$ b_{ji} = a_{ij} \f$
 /// \pre \f$ A \f$ is rectangular
 template< class T >
-Matrix< T > transpose( const Matrix< T > & A );
+ADS_LEVEL_TAG Matrix< T > transpose( const Matrix< T > & A );
 
 /// the product \f$ s A \f$ of the matrix by a scalar
 template< class T >
@@ -175,8 +177,10 @@ Matrix< T > strassenRec( const Matrix< T > & A , const Matrix< T > & B ,
 /// \pre \f$ A \f$ and \f$ B \f$ are \f$ n \times n \f$
 /// \post the result is \f$ A B \f$ (audit)
 template< class T >
-Matrix< T > strassen( const Matrix< T > & A , const Matrix< T > & B ,
-		      std::size_t cutoff = 1 , long * mults = nullptr );
+ADS_LEVEL_TAG Matrix< T >
+strassen( const Matrix< T > & A , const Matrix< T > & B ,
+	  std::size_t cutoff = 1 ,
+	  long * mults = nullptr );
 
 /*--------------------------------------------------------------------------*/
 

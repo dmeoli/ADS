@@ -23,18 +23,25 @@ namespace ADS
 template< RadixKey T , class S >
 MementoFilter< T , S >::MementoFilter( std::size_t n , int r , int f ,
 				      std::uint64_t seed )
-    : f_seed( seed ) , f_r( r ) ,
-      f_f( f == 0 ? int( 8 * sizeof( S ) ) - r : f )
+    : f_seed( seed ) , f_r( r ) , f_f( f )
 {
  constexpr int w =
    int( 8 * sizeof( decltype( radixKey( std::declval< T >() ) ) ) );
- ADS_PRE( ( r >= 2 ) && ( r < w ) && ( f_f >= 2 ) &&
-	  ( f_f + r <= int( 8 * sizeof( S ) ) ) );
  const std::size_t m = std::max< std::size_t >(
    64 , std::bit_ceil( std::size_t( std::ceil( double( n ) / 0.95 ) ) ) );
- ADS_PRE( std::uint64_t( m ) < ( std::uint64_t( 1 ) << 40 ) );
+ checkLimit( m , ( std::uint64_t( 1 ) << 40 ) - 1 ,
+	     "MementoFilter: 2^40 slots or more" );
+ const int l = std::countr_zero( m );
+ // the place of a key takes l + f bits of a hash of 64
+ if( f_f == 0 )
+  f_f = std::min( int( 8 * sizeof( S ) ) - r , 64 - l );
+ ADS_PRE( ( r >= 2 ) && ( r < w ) && ( f_f >= 2 ) &&
+	  ( f_f + r <= int( 8 * sizeof( S ) ) ) );
+ ADS_REQUIRE_LIMIT( l + f_f <= 64 ,
+		    "MementoFilter: a quotient and a fingerprint of more "
+		    "than 64 bits" );
  f_w = f_f + r;
- f_Q = detail::QuotientTable< S >( std::countr_zero( m ) );
+ f_Q = detail::QuotientTable< S >( l );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -312,7 +319,8 @@ bool MementoFilter< T , S >::resize( std::size_t m )
  ADS_PRE( ( m >= capacity() ) && std::has_single_bit( m ) );
  const int l = std::countr_zero( m ) , k = l - f_Q.quotientBits() ,
    f = f_f - k;
- ADS_PRE( f >= 2 );
+ ADS_REQUIRE_LIMIT( f >= 2 ,
+		    "MementoFilter::resize: fingerprints below 2 bits" );
  MementoFilter t( 1 , f_r , f , f_seed );
  t.f_w = f_w;
  t.f_Q = detail::QuotientTable< S >( l );
@@ -407,9 +415,71 @@ template< class A >
 inline void MementoFilter< T , S >::persist( A & a )
 {
  a( f_Q , f_n , f_boxes , f_seed , f_r , f_f , f_w );
- a.require( ( f_r >= 2 ) && ( f_f >= 2 ) && ( f_w >= f_f + f_r ) &&
-	      ( f_w <= int( 8 * sizeof( S ) ) ) ,
+ constexpr int w =
+   int( 8 * sizeof( decltype( radixKey( std::declval< T >() ) ) ) );
+ // the place of a key, a quotient and a fingerprint, in the 64 bits of a
+ // hash, and the memento in the bits of a key
+ a.require( ( f_r >= 2 ) && ( f_r < w ) && ( f_f >= 2 ) &&
+	      ( f_w >= f_f + f_r ) && ( f_w <= int( 8 * sizeof( S ) ) ) &&
+	      ( f_Q.quotientBits() + f_f <= 64 ) ,
 	    "the slots of a MementoFilter" );
+ }
+
+template< RadixKey T , class S >
+bool MementoFilter< T , S >::persistAudit( void ) const
+{
+ if( ! ADS::persistAudit( f_Q ) )
+  return( false );
+ // every box in its run, read as box() does with no slot past the run:
+ // the chunk at the bit t of the list from L lies in its slots up to
+ // L + ( t + r - 1 ) / w
+ const std::uint64_t mr = ( std::uint64_t( 1 ) << f_r ) - 1;
+ const std::size_t r = std::size_t( f_r ) , w = std::size_t( f_w );
+ bool ok = true;
+ f_Q.forEachRun( [ & ]( std::size_t , std::size_t s , std::size_t e ) {
+  for( std::size_t i = s ; ok && ( i <= e ) ; ) {
+   const std::uint64_t f0 = std::uint64_t( f_Q.get( i ) ) >> f_r;
+   if( ( i == e ) || ( ( std::uint64_t( f_Q.get( i + 1 ) ) >> f_r ) > f0 ) ) {
+    ++i;  // one memento
+    continue;
+    }
+   if( ( std::uint64_t( f_Q.get( i + 1 ) ) >> f_r ) == f0 ) {
+    i += 2;  // two
+    continue;
+    }
+   const std::size_t L = i + 2;
+   if( L > e ) {
+    ok = false;
+    break;
+    }
+   const std::size_t room = ( e - L + 1 ) * w;  // the bits of the list
+   auto in = [ & ]( std::size_t t ) { return( t + r <= room ); };
+   std::size_t t = r;
+   if( ! in( 0 ) ) {
+    ok = false;
+    break;
+    }
+   std::uint64_t v = chunk( L , 0 );
+   if( v == mr ) {
+    std::size_t c = 1;
+    for( ; ok && in( t ) && ( ( v = chunk( L , t ) ) == mr ) ; t += r )
+     ++c;
+    ok = ok && in( t );
+    t += r;
+    // c more digits, the length no more than the chunks that fit
+    for( ; ok && ( c > 0 ) ; --c , t += r ) {
+     ok = in( t ) && ( v <= ( room / r ) / mr );
+     if( ok )
+      v = v * mr + chunk( L , t );
+     }
+    }
+   // the v mementos of the list after the length, then the next box
+   ok = ok && ( v <= ( room - t ) / r );
+   if( ok )
+    i = L + ( t + r * std::size_t( v ) + w - 1 ) / w;
+   }
+  } );
+ return( ok );
  }
 
 /*--------------------------------------------------------------------------*/

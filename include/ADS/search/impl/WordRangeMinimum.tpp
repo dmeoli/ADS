@@ -56,7 +56,8 @@ WordRangeMinimum< T , Compare >::WordRangeMinimum( std::vector< T > A ,
     : f_A( std::move( A ) ) , f_less( std::move( less ) )
 {
  const std::size_t n = f_A.size();
- ADS_PRE( std::uint64_t( n ) < ( std::uint64_t( 1 ) << 32 ) );
+ checkLimit( n , ( std::uint64_t( 1 ) << 32 ) - 1 ,
+	     "WordRangeMinimum: 2^32 items or more" );
  f_M.resize( n );
  f_P.resize( n );
  f_blocks = ( n + 63 ) / 64;

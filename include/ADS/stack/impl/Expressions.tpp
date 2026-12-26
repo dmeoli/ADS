@@ -22,7 +22,7 @@ namespace detail
 
 /// the tokens of e: numbers, operators and parentheses, the spaces dropped
 /// \pre e has no other character
-inline std::vector< std::string > tokens( std::string_view e )
+ADS_LEVEL_TAG inline std::vector< std::string > tokens( std::string_view e )
 {
  std::vector< std::string > T;
  for( std::size_t i = 0 ; i < e.size() ; ) {

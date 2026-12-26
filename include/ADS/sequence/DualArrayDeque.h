@@ -24,7 +24,8 @@
  * by \f$ t \le \lceil n / 2 \rceil \f$ places (fewer than \f$ n / 2 \f$
  * unless it was empty), before the larger one shrinks, i.e., the
  * places of \f$ n + t \f$ items at the peak instead of those of
- * \f$ 2 n \f$, and \f$ n \f$ moves (see \ref theory_sequence_ods for why it
+ * \f$ 2 n \f$, and \f$ n \f$ moves (plus \f$ O( n ) \f$ when a vector
+ * reallocates as it grows; see \ref theory_sequence_ods for why it
  * is not spread over the operations). A stack `S` has `size()`, `operator[]`,
  * `push_back()`, `pop_back()` and either the `insert()` and `erase()` of a
  * rank or those of an iterator, as `std::vector`.
@@ -121,11 +122,11 @@ class DualArrayDeque
 
  /// the item of rank \f$ i \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] T & operator[]( std::size_t i );
+ ADS_LEVEL_TAG [[nodiscard]] T & operator[]( std::size_t i );
 
  /// the item of rank \f$ i \f$, constant
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const;
 
  /// the first item
  /// \pre the deque is not empty
@@ -152,7 +153,7 @@ class DualArrayDeque
  /// \f]
  /// \pre \f$ i \le n \f$
  /// \post one item more, \f$ x \f$ at the rank \f$ i \f$
- void insert( std::size_t i , const T & x );
+ ADS_LEVEL_TAG void insert( std::size_t i , const T & x );
 
  /// removes the item of rank \f$ i \f$, in
  /// \f$ O( 1 + \min\{ i , n - i \} ) \f$ amortized time
@@ -169,7 +170,7 @@ class DualArrayDeque
  /// \f]
  /// \pre \f$ i < n \f$
  /// \post one item less
- void erase( std::size_t i );
+ ADS_LEVEL_TAG void erase( std::size_t i );
 
  /// \f$ x \f$ before the item of \f$ p \f$, i.e., `insert( i , x )` with
  /// \f$ i \f$ the rank of \f$ p \f$: the members by iterator of a

@@ -168,7 +168,7 @@
  *      doi:10.1109/SPIRE.1999.796581
  * \see J. Fischer, F. Kurpicz, Dismantling DivSufSort, Proceedings of the
  *      Prague Stringology Conference (PSC), 62-76, 2017,
- *      https://arxiv.org/abs/1710.01896
+ *      http://www.stringology.org/event/2017/p07.html, arXiv:1710.01896
  * \see D. E. Knuth, The Art of Computer Programming, vol. 3, 2nd ed.,
  *      Addison-Wesley, 1998, section 5.2.5 (radix sorting)
  * \see U. Manber, G. Myers, Suffix arrays: a new method for on-line string
@@ -259,12 +259,13 @@ namespace ADS
 /// 13 & \quad \textbf{return}\ \mathit{SA}
 /// \end{array}}
 /// \f]
-/// \pre \f$ |T| < 2^{31} - 1 \f$ if `I` has 32 bits
+/// \throw std::length_error if \f$ |T| \ge 2^{31} - 1 \f$ and `I` has 32
+///        bits
 /// \post a suffix array of \f$ T \f$ (an audit)
 template< class I = std::uint32_t >
  requires( std::same_as< I , std::uint32_t > ||
 	   std::same_as< I , std::uint64_t > )
-[[nodiscard]] std::vector< I > suffixArray( std::string_view T );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< I > suffixArray( std::string_view T );
 
 /// the suffix array of an integer text, by SA-IS
 ///
@@ -279,14 +280,15 @@ template< class I = std::uint32_t >
 ///     \mathrm{suffixArray}( T ) \text{, on symbols in } [ 0 , K )
 /// \end{array}}
 /// \f]
-/// \pre every symbol of \f$ T \f$ is less than \f$ K \f$, and
-///      \f$ |T| < 2^{31} - 1 \f$ if `I` has 32 bits
+/// \pre every symbol of \f$ T \f$ is less than \f$ K \f$
+/// \throw std::length_error if \f$ |T| \ge 2^{31} - 1 \f$ and `I` has 32
+///        bits
 /// \post a suffix array of \f$ T \f$ (an audit)
 template< class I >
  requires( std::same_as< I , std::uint32_t > ||
 	   std::same_as< I , std::uint64_t > )
-[[nodiscard]] std::vector< I > suffixArray( const std::vector< I > & T ,
-					    std::size_t K );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< I >
+suffixArray( const std::vector< I > & T , std::size_t K );
 
 /// the length of the text from which `withSuffixArray()` builds the suffix
 /// array in entries of 64 bits, \f$ 2^{31} - 1 \f$, below which those of 32
@@ -312,8 +314,9 @@ inline constexpr std::size_t suffixArrayWideFrom =
 /// \pre `wideFrom` \f$ \le \f$ `suffixArrayWideFrom`; \f$ f \f$ takes both
 ///      vectors, and gives the same type on both
 template< class F >
-decltype( auto ) withSuffixArray( std::string_view T , F && f ,
-				  std::size_t wideFrom = suffixArrayWideFrom );
+ADS_LEVEL_TAG decltype( auto )
+withSuffixArray( std::string_view T , F && f ,
+		 std::size_t wideFrom = suffixArrayWideFrom );
 
 /// the permuted LCP array: \f$ \mathit{PLCP}[ i ] \f$ is the lcp of the
 /// suffix \f$ i \f$ and the one before it in \f$ \mathit{SA} \f$ (0 for the
@@ -341,8 +344,8 @@ decltype( auto ) withSuffixArray( std::string_view T , F && f ,
 /// \f]
 /// \pre \f$ \mathit{SA} \f$ is a suffix array of \f$ T \f$ (an audit)
 template< class I >
-[[nodiscard]] std::vector< I > plcpArray( std::string_view T ,
-					  const std::vector< I > & SA );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< I >
+plcpArray( std::string_view T , const std::vector< I > & SA );
 
 /// the LCP array by the permuted LCP array, \f$ n - 1 \f$ entries (none if
 /// \f$ n < 2 \f$)
@@ -364,8 +367,8 @@ template< class I >
 ///       \f$ \mathit{SA}[ r ] \f$ and \f$ \mathit{SA}[ r + 1 ] \f$ (an
 ///       audit)
 template< class I >
-[[nodiscard]] std::vector< I > lcpArrayPhi( std::string_view T ,
-					    const std::vector< I > & SA );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< I >
+lcpArrayPhi( std::string_view T , const std::vector< I > & SA );
 
 /*--------------------------------------------------------------------------*/
 

@@ -39,7 +39,7 @@ void DirectTable< V >::insert( long k , const V & v )
   ++f_size;
  c = v;
  ADS_POST( f_A[ H( k ) ].has_value() );
- ADS_INVARIANT( counted() );
+ ADS_INVARIANT( ( f_A.size() > detail::auditFull ) || counted() );
  }
 
 template< class V >
@@ -50,7 +50,7 @@ void DirectTable< V >::remove( long k )
   --f_size;
  c.reset();
  ADS_POST( ! f_A[ H( k ) ].has_value() );
- ADS_INVARIANT( counted() );
+ ADS_INVARIANT( ( f_A.size() > detail::auditFull ) || counted() );
  }
 
 template< class V >

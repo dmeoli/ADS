@@ -109,7 +109,7 @@ class EpochDomain
  /// the frees of the nodes waiting in the limbo of the records, and of the
  /// records
  /// \pre no record is alive
- ~EpochDomain();
+ ADS_LEVEL_TAG ~EpochDomain();
 
  /// the epoch \f$ E \f$
  [[nodiscard]] std::uint64_t epoch( void ) const {
@@ -216,7 +216,7 @@ class EpochDomain< R >::Local
  /// 4 & \quad L_j \gets L_j \cup \{ p \}
  /// \end{array}}
  /// \f]
- void retire( Retirable * p ) noexcept;
+ ADS_LEVEL_TAG void retire( Retirable * p ) noexcept;
 
  /// the record, for the tests
  [[nodiscard]] const void * record( void ) const { return( f_r ); }
@@ -259,7 +259,7 @@ class EpochDomain< R >::Local::Guard
  /// 7 & \quad a \gets 0
  /// \end{array}}
  /// \f]
- explicit Guard( Local & l ) noexcept;
+ ADS_LEVEL_TAG explicit Guard( Local & l ) noexcept;
 
  /// no copy, since a guard is one span of an operation
  Guard( const Guard & ) = delete;

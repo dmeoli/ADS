@@ -120,7 +120,7 @@ namespace ADS
 /// with the numerator plus 1 (Robison), exact on the states below
 /// \f$ 2^{32} \f$ for every \f$ f_s \f$ [see `detail::ransSymbol()`].
 /// \post the output decompresses to the input (audit)
-[[nodiscard]] inline std::vector< std::uint8_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint8_t >
 ransCompress( std::span< const std::uint8_t > in );
 
 /// the bytes that `ransCompress()` coded in `in`
@@ -143,7 +143,10 @@ ransCompress( std::span< const std::uint8_t > in );
 /// 8 & \quad \textbf{return}\ s_0 \cdots s_{n-1}
 /// \end{array}}
 /// \f]
-/// \pre `in` is an output of `ransCompress()`
+/// \throws malformed_input if `in` is not an output of `ransCompress()`:
+///         a header cut, frequencies not summing to \f$ 2^{12} \f$, a
+///         state below \f$ 2^{16} \f$, or words cut or left over
+///         (since 0.2.0)
 [[nodiscard]] inline std::vector< std::uint8_t >
 ransDecompress( std::span< const std::uint8_t > in );
 
@@ -169,8 +172,9 @@ ransDecompress( std::span< const std::uint8_t > in );
 /// 7 & \quad \textbf{return}\ g
 /// \end{array}}
 /// \f]
-/// \pre some frequency is positive, and at most \f$ 2^b \f$ are
-[[nodiscard]] inline std::array< std::uint32_t , 256 >
+/// \pre \f$ 1 \le b \le 31 \f$, some frequency is positive, and at most
+///      \f$ 2^b \f$ are
+ADS_LEVEL_TAG [[nodiscard]] inline std::array< std::uint32_t , 256 >
 scaleFrequencies( const std::array< std::uint64_t , 256 > & f , int b );
 
 /*--------------------------------------------------------------------------*/

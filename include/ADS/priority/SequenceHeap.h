@@ -33,7 +33,10 @@
  * \f$ O( ( 1 / B ) \log_{M / B} ( n / M ) ) \f$ amortized misses per item in a
  * cache of \f$ M \f$ items in blocks of \f$ B \f$, against the
  * \f$ O( \log ( n / M ) ) \f$ of a heap (Sanders, theorem 1, with \f$ m \f$
- * and \f$ k \f$ chosen as \f$ \Theta( M ) \f$ and \f$ \Theta( M / B ) \f$).
+ * and \f$ k \f$ chosen as \f$ \Theta( M ) \f$ and \f$ \Theta( M / B ) \f$;
+ * the theorem does not cover the compaction of a full group that is half
+ * empty, for which no bound is given, and the bulk below has expected
+ * bounds).
  * Here \f$ m = 4096 \f$, so that the insertion heap of the pairs of two words
  * fills the first level of the cache and its sequences the second, and
  * \f$ k = 16 \f$. The merges are done by trees of losers [see `LoserTree.h`]
@@ -190,9 +193,10 @@ class SequenceHeap
  /// 18 & \quad \text{add } s \text{ to the sequences of } G_i
  /// \end{array}}
  /// \f]
- void push( const T & x );
+ ADS_LEVEL_TAG void push( const T & x );
 
- /// the best item
+ /// the best item, in \f$ O( 1 ) \f$ amortized time (it may scan the bulk
+ /// or refill the buffers)
  /// \pre the heap is not empty
  [[nodiscard]] const T & top( void );
 
@@ -237,7 +241,7 @@ class SequenceHeap
  /// \end{array}}
  /// \f]
  /// \pre the heap is not empty
- T pop( void );
+ ADS_LEVEL_TAG T pop( void );
 
  /// whether the heap has no item
  [[nodiscard]] bool empty( void ) const { return( f_n == 0 ); }
@@ -297,7 +301,7 @@ class SequenceHeap
 
  /// the bulk closed, and the insertion heap made, before a top() or a
  /// pop(), and the deletion buffer refilled if empty
- void ready( void );
+ ADS_LEVEL_TAG void ready( void );
 
  /// the bulk closed: a few items to the insertion heap, many to the
  /// incremental quicksort

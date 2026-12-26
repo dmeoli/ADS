@@ -74,6 +74,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/compression/BurrowsWheeler.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/RankSelect.h"
 #include "ADS/succinct/HuffmanWaveletTree.h"
@@ -84,6 +85,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -137,7 +139,7 @@ class MoveRIndex
  ///     \text{ of } x - 1
  /// \end{array}}
  /// \f]
- explicit MoveRIndex( std::string_view s );
+ ADS_LEVEL_TAG explicit MoveRIndex( std::string_view s );
 
  /// the length \f$ n \f$ of the text
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -207,7 +209,8 @@ class MoveRIndex
  /// \end{array}}
  /// \f]
  /// \pre \f$ P \f$ is not empty
- [[nodiscard]] std::vector< std::size_t > locate( std::string_view P ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
+ locate( std::string_view P ) const;
 
  /// the bits of the index: the two move structures, the ranks of the tags
  /// and the samples
@@ -223,16 +226,24 @@ class MoveRIndex
  template< class A >
  void persist( A & a );
 
+ /// whether the index is that of a text: the images of the intervals are
+ /// those of \f$ \mathrm{LF} \f$ for the counts of their tags, the tags
+ /// ranked and counted, and the text read backwards by \f$ \mathrm{LF}
+ /// \f$ meets \f$ \$ \f$ after \f$ n \f$ steps with the samples of its
+ /// suffix array, in \f$ O( n \log n ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  /// the backward search of \f$ P \f$: the rows \f$ [ s , e ] \f$ with their
  /// intervals, and the place of the suffix of \f$ e \f$ with its interval
  /// of \f$ \phi \f$ if `Toehold`; false if \f$ P \f$ does not occur
  template< bool Toehold >
- [[nodiscard]] bool search( std::string_view P , std::uint64_t & s ,
-			    std::size_t & is , std::uint64_t & e ,
-			    std::size_t & ie , std::uint64_t & v ,
-			    std::size_t & iv ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool
+ search( std::string_view P , std::uint64_t & s , std::size_t & is ,
+	 std::uint64_t & e , std::size_t & ie , std::uint64_t & v ,
+	 std::size_t & iv ) const;
 
  std::size_t f_n = 0;
  int f_w = 1 , f_wi = 1;                   ///< the widths of the samples
@@ -242,9 +253,7 @@ class MoveRIndex
  MoveStructure f_phi;                     ///< \f$ \phi \f$ on the places
  BitVector f_end;                         ///< the samples at the interval ends
  BitVector f_endPhi;                      ///< the interval of each sample - 1
-#if ADS_CONTRACTS >= 3
- std::string f_text;  ///< the text, for the audits
-#endif
+ std::string f_text;                      ///< the text, for the audits
 
  };  // end( class MoveRIndex )
 

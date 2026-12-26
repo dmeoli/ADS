@@ -12,7 +12,14 @@
  * realization is for, and a removed subtree returns its places to a free
  * list. The operations and the visits are those of `CursorTree` [see
  * `CursorTree.h`], and a copy of the tree gives the nodes the positions of
- * their cells in its own lists.
+ * their cells in its own lists. The vector of the nodes moves them when it
+ * grows, and the move of a `List` keeps its cells, so that the positions
+ * held by the nodes stay valid; but it copies them if their move may
+ * throw, and a copy of the lists would make new cells and leave the
+ * positions in the old ones. Hence a value whose move may throw (e.g., of
+ * a type with a copy constructor and no move one) is kept apart, in a
+ * vector of its own beside the nodes, and only such a value: the others
+ * stay in the node, read with no further miss.
  *
  * The contracts [see `Contract.h`]: a node is a used place, and a sibling is
  * inserted next to a node that is not the root; the invariant is that the
@@ -45,8 +52,10 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Portable.h"
 #include "ADS/sequence/List.h"
 
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -133,6 +142,7 @@ class ChildListTree
  [[nodiscard]] int size( void ) const;
 
  /// a new first child of \f$ n \f$ of value \f$ v \f$, in \f$ O( 1 ) \f$
+ /// amortized (the vector grows when the free list is empty)
  ///
  /// In pseudocode (Aho, Hopcroft and Ullman, section 3.3), \f$ N \f$ the
  /// vector of the nodes and \f$ C_n \f$ the list of the children of
@@ -148,13 +158,13 @@ class ChildListTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ n \f$ is a node
- int insertChild( int n , const T & v );
+ ADS_LEVEL_TAG int insertChild( int n , const T & v );
 
  /// a new next sibling of \f$ n \f$, not the root, of value \f$ v \f$, in
- /// \f$ O( 1 ) \f$: as `insertChild()` on the list of the parent of
+ /// \f$ O( 1 ) \f$ amortized: as `insertChild()` on the list of the parent of
  /// \f$ n \f$, after the cell of \f$ n \f$
  /// \pre \f$ n \f$ is a node other than the root
- int insertSibling( int n , const T & v );
+ ADS_LEVEL_TAG int insertSibling( int n , const T & v );
 
  /// a copy of the subtree of \f$ t \f$ in \f$ s \f$ as the first child of
  /// \f$ n \f$, in \f$ O( m ) \f$ for \f$ m \f$ the nodes of the subtree;
@@ -177,20 +187,21 @@ class ChildListTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ n \f$ is a node, \f$ s \f$ a node of \f$ t \f$
- int insertChildTree( int n , const ChildListTree & t , int s );
+ ADS_LEVEL_TAG int insertChildTree( int n , const ChildListTree & t , int s );
 
  /// a copy of the subtree of \f$ t \f$ in \f$ s \f$ as the next sibling of
  /// \f$ n \f$, as `insertChildTree()` after the cell of \f$ n \f$;
  /// \f$ t \f$ may be this tree, copied as it was before the call
  /// \pre \f$ n \f$ is a node other than the root, \f$ s \f$ a node of
  ///      \f$ t \f$
- int insertSiblingTree( int n , const ChildListTree & t , int s );
+ ADS_LEVEL_TAG int insertSiblingTree( int n , const ChildListTree & t ,
+				      int s );
 
  /// removes the subtree of \f$ n \f$, detached from its parent in
  /// \f$ O( 1 ) \f$ by the position of its cell, its places back to the free
  /// list
  /// \pre \f$ n \f$ is a node
- void remove( int n );
+ ADS_LEVEL_TAG void remove( int n );
 
  /// the nodes in previsit
  [[nodiscard]] std::vector< int > previsit( void ) const;
@@ -200,22 +211,32 @@ class ChildListTree
 
  /// the nodes in invisit with index \f$ i \f$, as
  /// `CursorTree::invisit()` on the lists of the children
- [[nodiscard]] std::vector< int > invisit( int i ) const;
+ /// \pre \f$ i \ge 0 \f$, as for `Tree`
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< int > invisit( int i ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
- /// a node: its value, its parent, its children and its own cell
+ /// whether the value is in the node: if its move cannot throw
+ static constexpr bool kInline = std::is_nothrow_move_constructible_v< T >;
+
+ /// nothing, the value of a node when it is kept apart
+ struct Apart
+ { };
+
+ /// a node: its value if `kInline`, its parent, its children and its own
+ /// cell, moved with no copy when the vector of the nodes grows
  struct Node
  {
-  T value;                          ///< the value
+  /// the value
+  ADS_NO_UNIQUE_ADDRESS std::conditional_t< kInline , T , Apart > value;
   int parent;                       ///< the parent, or the next free place
   List< int > children;             ///< the places of the children
   typename List< int >::Pos where;  ///< the cell of the node in its parent
   bool used;                        ///< false for a free place
   };
 
- const Node & node( int n ) const;
- Node & node( int n );
+ ADS_LEVEL_TAG const Node & node( int n ) const;
+ ADS_LEVEL_TAG Node & node( int n );
 
  /// a new node of value \f$ v \f$ under \f$ p \f$, not yet in a list of
  /// children
@@ -236,10 +257,25 @@ class ChildListTree
  /// the list of their parent, and are all the nodes, \f$ O( n ) \f$
  [[nodiscard]] bool linked( void ) const;
 
- std::vector< Node > f_N;  ///< the nodes, used or free
- int f_root = NIL;         ///< the root
- int f_free = NIL;         ///< the first free place, linked by parent
- int f_size = 0;           ///< the number of nodes
+ /// the value of \f$ n \f$, in the node or apart
+ const T & value( int n ) const;
+ T & value( int n );
+
+ /// a value kept apart, in a struct so that the vector of the values is
+ /// not the one of `bool`, whose items are not objects
+ struct Value
+ {
+  T value;  ///< the value
+  };
+
+ static_assert( std::is_nothrow_move_constructible_v< Node > ,
+		"the nodes move with their cells" );
+
+ std::vector< Node > f_N;   ///< the nodes, used or free
+ std::vector< Value > f_V;  ///< the values kept apart, by place
+ int f_root = NIL;          ///< the root
+ int f_free = NIL;          ///< the first free place, linked by parent
+ int f_size = 0;            ///< the number of nodes
 
  };  // end( class ChildListTree )
 

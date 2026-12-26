@@ -107,7 +107,7 @@ class QuicksortAdversary
   /// \end{array}}
   /// \f]
   /// \pre \f$ x , y < n \f$
-  bool operator()( std::size_t x , std::size_t y ) const;
+  ADS_LEVEL_TAG bool operator()( std::size_t x , std::size_t y ) const;
 
   private:
   QuicksortAdversary * f_a;

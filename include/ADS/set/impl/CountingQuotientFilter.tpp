@@ -21,6 +21,13 @@ namespace ADS
 namespace detail
 {
 
+/// \f$ a + b \f$, saturated at \f$ 2^{64} - 1 \f$: a count of a key never
+/// wraps to 0, which would encode no slot and lose the key
+inline std::uint64_t countSum( std::uint64_t a , std::uint64_t b )
+{
+ return( a > ~std::uint64_t( 0 ) - b ? ~std::uint64_t( 0 ) : a + b );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS QuotientTable ---------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -267,32 +274,44 @@ void QuotientTable< S >::clear( void )
 template< class S >
 bool QuotientTable< S >::consistent( void ) const
 {
- std::size_t used = 0 , runs = 0 , ends = 0 , last = 0;
- bool ok = true , any = false;
- std::vector< std::size_t > E;  // the end of the runs, by quotient
- forEachRun( [ & ]( std::size_t q , std::size_t s , std::size_t e ) {
-  ok &= ( s >= q ) && ( ! any || ( s > last ) );
-  used += e - s + 1;
-  ++runs;
-  any = true;
-  last = e;
-  E.push_back( q );
-  E.push_back( e );
-  } );
- for( std::size_t b = 0 ; b < f_nb ; ++b )
-  ends += std::size_t( std::popcount( end( b ) ) );
- ok &= ( used == f_used ) && ( runs == ends );
- // the offset of each block from the runs of the quotients before it
- std::size_t r = 0 , reach = 0;  // the end of the runs before the block
- for( std::size_t b = 1 ; b < f_nb ; ++b ) {
-  while( ( r < E.size() ) && ( E[ r ] < 64 * b ) ) {
-   reach = E[ r + 1 ] + 1;
-   r += 2;
+ // block by block, with no slot read past the table whatever its bits:
+ // the runs of the quotients in order, each from max( q , pos ) to its
+ // first end bit, and the offset of each block before a run of a
+ // quotient in it, from the end pos of the runs before
+ if( block( 0 )[ 0 ] != 0 )
+  return( false );
+ std::size_t used = 0 , runs = 0 , ends = 0 , pos = 0 , b = 1;
+ auto offsetOk = [ & ]( std::size_t c ) {
+  const std::size_t o = pos > 64 * c ? pos - 64 * c : 0;
+  return( block( c )[ 0 ] == std::min< std::size_t >( o , kSat ) );
+  };
+ for( std::size_t qb = 0 ; qb < quotients() / 64 ; ++qb )
+  for( std::uint64_t w = occ( qb ) ; w != 0 ; w &= w - 1 ) {
+   const std::size_t q = 64 * qb + std::size_t( std::countr_zero( w ) ) ,
+		     s = std::max( q , pos );
+   for( ; ( b < f_nb ) && ( 64 * b <= q ) ; ++b )
+    if( ! offsetOk( b ) )
+     return( false );
+   std::size_t c = s / 64;
+   if( c >= f_nb )
+    return( false );
+   std::uint64_t u = end( c ) & ~low( s % 64 );
+   while( u == 0 ) {
+    if( ++c >= f_nb )
+     return( false );
+    u = end( c );
+    }
+   const std::size_t e = 64 * c + std::size_t( std::countr_zero( u ) );
+   used += e - s + 1;
+   ++runs;
+   pos = e + 1;
    }
-  const std::size_t o = reach > 64 * b ? reach - 64 * b : 0;
-  ok &= ( block( b )[ 0 ] == std::min< std::size_t >( o , kSat ) );
-  }
- return( ok );
+ for( ; b < f_nb ; ++b )
+  if( ! offsetOk( b ) )
+   return( false );
+ for( std::size_t c = 0 ; c < f_nb ; ++c )
+  ends += std::size_t( std::popcount( end( c ) ) );
+ return( ( used == f_used ) && ( runs == ends ) );
  }
 
 template< class S >
@@ -303,8 +322,16 @@ inline void QuotientTable< S >::persist( A & a )
  a.require(
    ( f_l >= 6 ) && ( f_l < 40 ) &&
      ( std::uint64_t( f_nb ) >= ( std::uint64_t( 1 ) << f_l ) / 64 ) &&
-     ( f_T.size() == f_nb * kBlock ) ,
+     ( std::uint64_t( f_used ) <= ( std::uint64_t( 1 ) << f_l ) ) ,
    "the blocks of a QuotientTable" );
+ a.requireSize( f_T.size() , persistCount( f_nb , kBlock ) ,
+		"the bytes of a QuotientTable" );
+ }
+
+template< class S >
+bool QuotientTable< S >::persistAudit( void ) const
+{
+ return( consistent() );
  }
 
 }  // end( namespace detail )
@@ -320,7 +347,8 @@ CountingQuotientFilter< T , F , H >::CountingQuotientFilter( std::size_t n ,
 {
  const std::size_t m = std::max< std::size_t >(
    64 , std::bit_ceil( std::size_t( std::ceil( double( n ) / 0.95 ) ) ) );
- ADS_PRE( std::uint64_t( m ) < ( std::uint64_t( 1 ) << 40 ) );
+ checkLimit( m , ( std::uint64_t( 1 ) << 40 ) - 1 ,
+	     "CountingQuotientFilter: 2^40 slots or more" );
  f_Q = detail::QuotientTable< F >( std::countr_zero( m ) );
  }
 
@@ -471,14 +499,14 @@ bool CountingQuotientFilter< T , F , H >::add( std::uint64_t y ,
  std::size_t i , j = 0;
  std::uint64_t c0 = 0;
  const bool f = find( y , i , j , c0 );
- Code C;
- const std::size_t k =
-   code( y & ( ( std::uint64_t( 1 ) << f_r ) - 1 ) , ( f ? c0 : 0 ) + c , C );
+ Code C{};  // code() writes the first k, which GCC cannot tell
+ const std::size_t k = code( y & ( ( std::uint64_t( 1 ) << f_r ) - 1 ) ,
+			     detail::countSum( f ? c0 : 0 , c ) , C );
  if( ! f_Q.replace( std::size_t( y >> f_r ) , i , f ? j - i + 1 : 0 ,
 		    C.data() ,
 		    k ) )
   return( false );
- f_n += c;
+ f_n = detail::countSum( f_n , c );
  f_d += ! f;
  return( true );
  }
@@ -502,11 +530,11 @@ bool CountingQuotientFilter< T , F , H >::removeHash( std::uint64_t h ,
  std::uint64_t c0 = 0;
  if( ! find( y , i , j , c0 ) || ( c0 < c ) )
   return( false );
- Code C;
+ Code C{};  // as in add()
  const std::size_t k =
    code( y & ( ( std::uint64_t( 1 ) << f_r ) - 1 ) , c0 - c , C );
  f_Q.replace( std::size_t( y >> f_r ) , i , j - i + 1 , C.data() , k );
- f_n -= c;
+ f_n -= std::min( f_n , c );  // f_n may have saturated
  f_d -= ( c0 == c );
  return( true );
  }
@@ -628,7 +656,7 @@ bool CountingQuotientFilter< T , F , H >::merge(
    C.push_back( CA[ a ] );
    }
   if( ( a < YA.size() ) && ( YA[ a ] == y ) )
-   c += CA[ a++ ];
+   c = detail::countSum( c , CA[ a++ ] );
   Y.push_back( y );
   C.push_back( c );
   } );
@@ -725,6 +753,13 @@ inline void CountingQuotientFilter< T , F , H >::persist( A & a )
   a( f_h );
  a.require( ( f_r >= 2 ) && ( f_r <= int( 8 * sizeof( F ) ) ) ,
 	    "the remainders of a CountingQuotientFilter" );
+ }
+
+template< class T , class F , class H >
+bool CountingQuotientFilter< T , F , H >::persistAudit( void ) const
+{
+ // a counter read from a slot of a run ends in it [see decode()]
+ return( ADS::persistAudit( f_Q ) );
  }
 
 /*--------------------------------------------------------------------------*/

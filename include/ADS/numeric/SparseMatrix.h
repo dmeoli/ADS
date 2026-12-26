@@ -3,22 +3,23 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * A sparse matrix on orthogonal lists, beyond the book (section 2.2.6 of
- * Knuth): each nonzero entry is a node on the circular list of its row,
- * sorted by column, and on that of its column, sorted by row, each list with
- * a head node; the space is \f$ O( m + n + \mathit{nnz} ) \f$ and an entry is
- * found by walking its row. `pivot()` is the pivot step of Algorithm 2.2.6S,
- * the core of the elimination by exchange: with the pivot \f$ a \f$ in the
- * row \f$ r \f$ and the column \f$ c \f$, the pivot becomes \f$ 1 / a \f$,
+ * Knuth): each nonzero entry is a node on the circular list of its row, sorted
+ * by column, and on that of its column, sorted by row, each list with a head
+ * node; the space is \f$ O( m + n + \mathit{nnz} ) \f$, \f$ \mathit{nnz} \f$
+ * the most nonzeros held (the nodes removed are kept for reuse), and an entry
+ * is found by walking its row. `pivot()` is the pivot step of Algorithm
+ * 2.2.6S, the core of the elimination by exchange: with the pivot \f$ a \f$ in
+ * the row \f$ r \f$ and the column \f$ c \f$, the pivot becomes \f$ 1 / a \f$,
  * the rest of its row \f$ b / a \f$, the rest of its column \f$ - c / a \f$,
  * and every other entry \f$ d \f$ with a nonzero \f$ b \f$ in its column of
  * the pivot row and \f$ c \f$ in its row of the pivot column becomes
  * \f$ d - b c / a \f$, the entries that become zero leaving the lists and
- * those that appear (the fill-in) entering them. As in Knuth's step, each
- * row of the pivot column is walked side by side with the pivot row, and
- * for each column of the pivot row the node above the current row only
- * moves down, in time proportional to the nonzeros of these rows and
- * columns plus \f$ |R| \cdot |C| \f$. A pivot step on each diagonal
- * place, in turn, inverts a matrix whose pivots are not zero.
+ * those that appear (the fill-in) entering them. As in Knuth's step, each row
+ * of the pivot column is walked side by side with the pivot row, and for each
+ * column of the pivot row the node above the current row only moves down, in
+ * time proportional to the nonzeros of these rows and columns plus
+ * \f$ |R| \cdot |C| \f$. A pivot step on each diagonal place, in turn, inverts
+ * a matrix whose pivots are not zero.
  *
  * The contracts [see `Contract.h`]: the places are in the matrix, and the
  * pivot is not zero; the invariant is that the lists are sorted and that a
@@ -135,7 +136,7 @@ class SparseMatrix
  /// the entry \f$ ( i , j ) \f$, 0 if it has no node, by a walk of the row
  /// \f$ i \f$
  /// \pre \f$ i < m \f$ and \f$ j < n \f$
- [[nodiscard]] double get( std::size_t i , std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] double get( std::size_t i , std::size_t j ) const;
 
  /// sets the entry \f$ ( i , j ) \f$ to \f$ v \f$, removing its node if
  /// \f$ v \f$ is 0
@@ -160,16 +161,16 @@ class SparseMatrix
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < m \f$ and \f$ j < n \f$
- void set( std::size_t i , std::size_t j , double v );
+ ADS_LEVEL_TAG void set( std::size_t i , std::size_t j , double v );
 
  /// the nonzeros of the row \f$ i \f$, by column
  /// \pre \f$ i < m \f$
- [[nodiscard]] std::vector< std::pair< std::size_t , double > >
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::pair< std::size_t , double > >
  row( std::size_t i ) const;
 
  /// the nonzeros of the column \f$ j \f$, by row
  /// \pre \f$ j < n \f$
- [[nodiscard]] std::vector< std::pair< std::size_t , double > >
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::pair< std::size_t , double > >
  col( std::size_t j ) const;
 
  /// the pivot step on the entry \f$ ( r , c ) \f$; the entries of absolute
@@ -201,7 +202,7 @@ class SparseMatrix
  /// \f]
  /// \pre \f$ r < m \f$, \f$ c < n \f$ and the entry \f$ ( r , c ) \f$ is
  ///      not 0
- void pivot( std::size_t r , std::size_t c , double eps = 0 );
+ ADS_LEVEL_TAG void pivot( std::size_t r , std::size_t c , double eps = 0 );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -225,12 +226,12 @@ class SparseMatrix
 
  /// the nonzeros of the row \f$ i \f$ as (column, value), by column
  /// \pre \f$ i < m \f$
- [[nodiscard]] std::ranges::subrange< const_iterator >
+ ADS_LEVEL_TAG [[nodiscard]] std::ranges::subrange< const_iterator >
  rowEntries( std::size_t i ) const;
 
  /// the nonzeros of the column \f$ j \f$ as (row, value), by row
  /// \pre \f$ j < n \f$
- [[nodiscard]] std::ranges::subrange< const_iterator >
+ ADS_LEVEL_TAG [[nodiscard]] std::ranges::subrange< const_iterator >
  colEntries( std::size_t j ) const;
 
  private:

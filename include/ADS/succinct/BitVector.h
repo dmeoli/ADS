@@ -12,13 +12,15 @@
  * \f$ O( 1 ) \f$ amortized time, and reads a field of
  * \f$ \mathit{len} \f$ bits, `get()`, in \f$ O( 1 ) \f$ time; the space is
  * \f$ n + O( 512 ) \f$ bits for \f$ n \f$ bits, the vector of words
- * growing as `std::vector` does. The words are whole lines of the cache of
- * 64 bytes, with one word at least past the last bit, and they start on a
- * line (on a huge page from 2 MB on, which spares the misses of the TLB of
- * a random access); the bits past the size are 0 (the invariant). Hence
- * `count()` and the rank of a word [see `RankSelect.h`] need no mask at the
- * end, a field is read with no test of the end, and a directory may read
- * the words of a line of its own. Unlike `std::vector< bool >`, whose
+ * growing as `std::vector` does (its capacity, after appends, may reach
+ * about \f$ 2 n \f$ bits, unless it is built of its size or reserved). The
+ * words are whole lines of the cache of 64 bytes, with one word at least
+ * past the last bit, and they start on a line (on a huge page from 2 MB on,
+ * which spares the misses of the TLB of a random access); the bits past
+ * the size are 0 (the invariant). Hence `count()` and the rank of a word
+ * [see `RankSelect.h`] need no mask at the end, a field is read with no
+ * test of the end, and a directory may read the words of a line of its
+ * own. Unlike `std::vector< bool >`, whose
  * layout is left to the implementation, `BitVector` exposes its words,
  * which is what a rank directory or a code reading a word at a time needs.
  *
@@ -308,7 +310,7 @@ using Words = std::vector< Word , detail::LineAllocator< Word > >;
 /// is instead the byte \f$ k \f$ of the bytes \f$ 0 , \ldots , 63 \f$
 /// compressed by the bits of \f$ x \f$ [see `select()` of `FastBitwise.h`]
 /// \pre \f$ k < \f$ `sidewaysSum( x )`
-[[nodiscard]] constexpr int selectInWord( Word x , int k );
+ADS_LEVEL_TAG [[nodiscard]] constexpr int selectInWord( Word x , int k );
 
 namespace detail
 {
@@ -343,7 +345,8 @@ concept RankSelectBits = requires( const R & r , std::size_t i )
 /// `BitVector`].
 /// \pre \f$ p < 512 \, \mathit{Lines} \f$
 template< bool Scalar = false , unsigned Lines = 1 >
-[[nodiscard]] std::size_t lineRank( const Word * w , unsigned p );
+ADS_LEVEL_TAG [[nodiscard]] std::size_t lineRank( const Word * w ,
+						  unsigned p );
 
 /// the 1s of the line of 8 words at \f$ w \f$, aligned to 32 bytes, by the
 /// kernel of `lineRank()` above
@@ -370,7 +373,8 @@ std::uint64_t copyCount( Word * P , const Word * w , std::size_t n ,
 /// \f$ k - 1 \f$
 /// \post \f$ r[ p ] = b \f$ and its rank is \f$ k - 1 \f$
 template< RankSelectBits R >
-std::size_t selected( const R & r , std::size_t k , bool b , std::size_t p );
+ADS_LEVEL_TAG std::size_t selected( const R & r , std::size_t k , bool b ,
+				    std::size_t p );
 
 /// the ranks of \f$ r \f$ agree with a scan of its bits
 template< RankSelectBits R >
@@ -501,17 +505,17 @@ class BitVector
  BitVector( void ) = default;
 
  /// \f$ n \f$ bits equal to \f$ b \f$
- explicit BitVector( std::size_t n , bool b = false );
+ ADS_LEVEL_TAG explicit BitVector( std::size_t n , bool b = false );
 
  /// the bits written in \f$ s \f$, the bit 0 first
  /// \pre \f$ s \f$ has only the characters `'0'` and `'1'`
- explicit BitVector( std::string_view s );
+ ADS_LEVEL_TAG explicit BitVector( std::string_view s );
 
  /// the \f$ n \f$ bits of the words \f$ w \f$, the bit \f$ i \f$ in the bit
  /// \f$ i \bmod 64 \f$ of the word \f$ \lfloor i / 64 \rfloor \f$, as in
  /// `words()`
  /// \pre \f$ w \f$ holds \f$ \lceil n / 64 \rceil \f$ words at least
- BitVector( std::span< const Word > w , std::size_t n );
+ ADS_LEVEL_TAG BitVector( std::span< const Word > w , std::size_t n );
 
  /// the number of bits
  [[nodiscard]] std::size_t size( void ) const;
@@ -521,16 +525,16 @@ class BitVector
 
  /// the bit \f$ i \f$
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] bool operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool operator[]( std::size_t i ) const;
 
  /// writes \f$ b \f$ in the bit \f$ i \f$
  /// \pre \f$ i < \f$ `size()`
  /// \post the bit \f$ i \f$ is \f$ b \f$
- void set( std::size_t i , bool b = true );
+ ADS_LEVEL_TAG void set( std::size_t i , bool b = true );
 
  /// appends the bit \f$ b \f$
  /// \post the size grows by 1 and the last bit is \f$ b \f$
- void push_back( bool b );
+ ADS_LEVEL_TAG void push_back( bool b );
 
  /// appends the \f$ \mathit{len} \f$ bits of \f$ v \f$, its bit 0 first
  ///
@@ -549,7 +553,7 @@ class BitVector
  /// \f]
  /// \pre \f$ \mathit{len} \le 64 \f$ and \f$ v < 2^{\mathit{len}} \f$
  /// \post `get( size() - len , len )` is \f$ v \f$
- void append( Word v , int len );
+ ADS_LEVEL_TAG void append( Word v , int len );
 
  /// the \f$ \mathit{len} \f$ bits from the place \f$ i \f$, the bit
  /// \f$ i \f$ in the bit 0 of the result
@@ -567,14 +571,14 @@ class BitVector
  /// \f]
  /// \pre \f$ \mathit{len} \le 64 \f$ and
  ///      \f$ i + \mathit{len} \le \f$ `size()`
- [[nodiscard]] Word get( std::size_t i , int len ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Word get( std::size_t i , int len ) const;
 
  /// writes the \f$ \mathit{len} \f$ bits of \f$ v \f$ from the place
  /// \f$ i \f$, its bit 0 in the bit \f$ i \f$
  /// \pre \f$ \mathit{len} \le 64 \f$, \f$ v < 2^{\mathit{len}} \f$ and
  ///      \f$ i + \mathit{len} \le \f$ `size()`
  /// \post `get( i , len )` is \f$ v \f$
- void put( std::size_t i , Word v , int len );
+ ADS_LEVEL_TAG void put( std::size_t i , Word v , int len );
 
  /// the number of 1 bits, in \f$ O( n / 64 ) \f$ time
  [[nodiscard]] std::size_t count( void ) const;

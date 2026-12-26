@@ -70,6 +70,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -119,7 +120,7 @@ class AhoCorasick
  /// \end{array}}
  /// \f]
  /// \pre \f$ P \f$ is not empty
- std::size_t add( std::string_view P );
+ ADS_LEVEL_TAG std::size_t add( std::string_view P );
 
  /// the failures, the transitions and the output links, in
  /// \f$ O( 256 M ) \f$
@@ -170,19 +171,23 @@ class AhoCorasick
  /// \end{array}}
  /// \f]
  /// \pre built
+ /// \throw std::logic_error if not built, also with the contracts off
  /// \post the occurrences of `naiveMatching()` for each pattern (audit)
+ ADS_LEVEL_TAG
  [[nodiscard]] std::vector< std::pair< std::size_t , std::size_t > >
  findAll( std::string_view T ) const;
 
  /// the number of the occurrences of the patterns in \f$ T \f$, by the
  /// scan of `findAll()`
  /// \pre built
+ /// \throw std::logic_error if not built, also with the contracts off
  [[nodiscard]] std::size_t count( std::string_view T ) const;
 
  /// each occurrence \f$ ( \mathit{start} , \mathit{number} ) \f$ of the
  /// patterns in \f$ T \f$ given to `report()`, by increasing end, the
  /// longer pattern first for one end
  /// \pre built
+ /// \throw std::logic_error if not built, also with the contracts off
  template< class F >
  void forEach( std::string_view T , F && report ) const {
   scan( T , [ & ]( std::size_t j , std::uint32_t id ) {
@@ -200,7 +205,7 @@ class AhoCorasick
  private:
  /// the occurrences in T, each ( end , number ) given to report()
  template< class F >
- void scan( std::string_view T , F && report ) const;
+ ADS_LEVEL_TAG void scan( std::string_view T , F && report ) const;
 
  std::vector< std::string > f_P;                        ///< the patterns
  std::vector< std::array< std::uint32_t , 256 > > f_go;  ///< delta

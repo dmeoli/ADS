@@ -121,7 +121,8 @@ namespace ADS
 /// \pre \f$ n \ge 0 \f$ and the literals of \f$ F \f$ are variables of
 ///      \f$ [ 0 , n ) \f$
 /// \post a model returned passes `satCertificate()`
-inline std::optional< std::vector< bool > > dpll( const Cnf & F , int n );
+ADS_LEVEL_TAG inline std::optional< std::vector< bool > > dpll( const Cnf & F ,
+								int n );
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS BasicCdcl -----------------------------*/
@@ -151,7 +152,7 @@ class BasicCdcl
  /// unit clauses assigned at the level 0
  /// \pre \f$ n \ge 0 \f$ and the literals of \f$ F \f$ are variables of
  ///      \f$ [ 0 , n ) \f$
- BasicCdcl( const Cnf & F , int n );
+ ADS_LEVEL_TAG BasicCdcl( const Cnf & F , int n );
 
  /// the search, `UNKNOWN` after `maxConflicts` conflicts if that is
  /// \f$ \ge 0 \f$
@@ -223,7 +224,7 @@ class BasicCdcl
  /// \end{array}}
  /// \f]
  /// \post `SAT` means that `model()` passes `satCertificate()`
- Result solve( long maxConflicts = -1 );
+ ADS_LEVEL_TAG Result solve( long maxConflicts = -1 );
 
  /// the model found by `solve()`
  [[nodiscard]] const std::vector< bool > & model( void ) const;

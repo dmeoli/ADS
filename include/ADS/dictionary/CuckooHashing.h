@@ -63,6 +63,15 @@
  * a long sequence of operations at the level 3 stays linear. The operations
  * are defined in `CuckooHashing.tpp`.
  *
+ * The guarantees when a copy, a hash or an allocation throws (since 0.2.0):
+ * a rebuild copies the pairs into the new places and keeps the old ones and
+ * the old functions until the end, so that it leaves the table as it was;
+ * an insertion that throws in the rebuild with new functions that it needs
+ * leaves its key in, and the key that the walk of the evictions left
+ * homeless in the stash, the count right; a hash that throws during the walk
+ * may lose the key evicted last, the count right; a removal gives the strong
+ * guarantee but for the rebuild that may follow it.
+ *
  * \see P. Ferragina, Pearls of Algorithm Engineering, Cambridge University
  *      Press, 2023, chapter 8, The Dictionary Problem,
  *      doi:10.1017/9781009128933
@@ -139,9 +148,11 @@ class CuckooHashTable
  /// the empty table of \f$ m \f$ places and a stash of \f$ s \f$ places,
  /// from `alloc`
  /// \pre \f$ m \ge 2 \f$ and \f$ 0 < \mathit{maxLoad} < 1 / 2 \f$
- explicit CuckooHashTable( std::size_t m = 16 , double maxLoad = 0.4 ,
-			   std::size_t s = 0 , std::uint64_t seed = 1 ,
-			   H h = H() , const A & alloc = A() );
+ ADS_LEVEL_TAG explicit CuckooHashTable( std::size_t m = 16 ,
+					 double maxLoad = 0.4 ,
+					 std::size_t s = 0 ,
+					 std::uint64_t seed = 1 , H h = H() ,
+					 const A & alloc = A() );
 
  /// the value of the key \f$ k \f$, or nothing, from its two places
  /// \f$ h_1( k ) \f$ and \f$ h_2( k ) \f$ and the stash, \f$ O( 1 ) \f$ in the
@@ -187,12 +198,12 @@ class CuckooHashTable
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes the key \f$ k \f$, if it is there, emptying its place; the table
  /// is halved below a load of \f$ \mathit{maxLoad} / 4 \f$
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;
@@ -296,9 +307,9 @@ class CuckooHashTable
  /// \f$ c \f$ in the table or in the stash; false if it is homeless
  bool settle( Cell & c );
 
- /// the table rebuilt on \f$ m \f$ places with new functions, with the
- /// `extra` key
- void rebuild( std::size_t m , std::optional< Cell > extra );
+ /// the table rebuilt on \f$ m \f$ places with new functions, with a copy
+ /// of the `extra` key if not nil; a throw leaves the table as it was
+ void rebuild( std::size_t m , const Cell * extra );
 
  /// the functions of the seed
  void draw( void );

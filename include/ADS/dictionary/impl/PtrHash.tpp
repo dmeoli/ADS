@@ -66,8 +66,9 @@ template< Executor E >
 void PtrHash< T , F , R , H >::make( E & ex , const std::vector< T > & keys ,
 				  double lambda , double alpha )
 {
- ADS_PRE( ( std::uint64_t( keys.size() ) < ( std::uint64_t( 1 ) << 32 ) ) &&
-	  ( lambda >= 1 ) && ( alpha >= 0.5 ) && ( alpha <= 1 ) );
+ checkLimit( keys.size() , ( std::uint64_t( 1 ) << 32 ) - 1 ,
+	     "PtrHash: 2^32 keys or more" );
+ ADS_PRE( ( lambda >= 1 ) && ( alpha >= 0.5 ) && ( alpha <= 1 ) );
  ADS_AUDIT( [ & ]( void ) {
   std::vector< T > S( keys );
   std::sort( S.begin() , S.end() );
@@ -487,11 +488,35 @@ inline void PtrHash< T , F , R , H >::persist( A & a )
     f_evictions );
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
- a.require( ( f_n == 0 ) ||
-	      ( ( f_P >= 1 ) && ( f_S >= 1 ) && ( f_P * f_S >= f_n ) &&
-		( f_pilot.size() == f_P * f_B ) &&
-		( f_remap.size() == f_P * f_S - f_n ) ) ,
-	    "the pilots of a PtrHash" );
+ if( f_n == 0 ) {  // as built with no key
+  a.require( f_pilot.empty() && ( f_remap.size() == 0 ) ,
+	     "the pilots of a PtrHash" );
+  return;
+  }
+ a.require( ( f_n < ( std::uint64_t( 1 ) << 32 ) ) && ( f_P >= 1 ) &&
+	      ( f_S >= 1 ) && ( f_B >= 1 ) &&
+	      ( f_mS == ~std::uint64_t( 0 ) / f_S + 1 ) ,
+	    "the sizes of a PtrHash" );
+ a.requireSize( f_pilot.size() , persistCount( f_P , f_B ) ,
+		"the pilots of a PtrHash" );
+ const auto slots = persistCount( f_P , f_S );
+ a.require( slots && ( *slots >= f_n ) , "the slots of a PtrHash" );
+ a.requireSize( f_remap.size() , slots ? persistCount( *slots - f_n ) : slots ,
+		"the remap of a PtrHash" );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class T , PtrHashBucket F , PtrHashRemap R , class H >
+bool PtrHash< T , F , R , H >::persistAudit( void ) const
+{
+ if constexpr( R == PtrHashRemap::EliasFano )  // non-decreasing
+  return( ADS::persistAudit( f_remap ) &&
+	   ( ( f_remap.size() == 0 ) ||
+	     ( f_remap.access( f_remap.size() - 1 ) < f_n ) ) );
+ else
+  return( std::all_of( f_remap.begin() , f_remap.end() ,
+			[ & ]( std::uint32_t v ) { return( v < f_n ); } ) );
  }
 
 /*--------------------------------------------------------------------------*/

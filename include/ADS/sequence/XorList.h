@@ -123,11 +123,11 @@ class XorList
 
  /// the first item
  /// \pre the list is not empty
- [[nodiscard]] const T & front( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & front( void ) const;
 
  /// the last item
  /// \pre the list is not empty
- [[nodiscard]] const T & back( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & back( void ) const;
 
  /// \f$ x \f$ at the front, \f$ O( 1 ) \f$
  ///
@@ -143,11 +143,11 @@ class XorList
  /// \end{array}}
  /// \f]
  /// \post one item more, \f$ x \f$ first
- void push_front( const T & x );
+ ADS_LEVEL_TAG void push_front( const T & x );
 
  /// \f$ x \f$ at the back, \f$ O( 1 ) \f$, the mirror of `push_front()`
  /// \post one item more, \f$ x \f$ last
- void push_back( const T & x );
+ ADS_LEVEL_TAG void push_back( const T & x );
 
  /// removes the first item, \f$ O( 1 ) \f$
  ///
@@ -165,12 +165,12 @@ class XorList
  /// \f]
  /// \pre the list is not empty
  /// \post one item less
- void pop_front( void );
+ ADS_LEVEL_TAG void pop_front( void );
 
  /// removes the last item, \f$ O( 1 ) \f$, the mirror of `pop_front()`
  /// \pre the list is not empty
  /// \post one item less
- void pop_back( void );
+ ADS_LEVEL_TAG void pop_back( void );
 
  /// the order of the items reversed in \f$ O( 1 ) \f$, by exchanging the
  /// first and the last cell

@@ -159,6 +159,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Namespace.h"
 #include "ADS/Portable.h"
 #include "ADS/dictionary/RandomHashing.h"
 #include "ADS/numeric/NumberTheory.h"
@@ -216,6 +217,10 @@ concept FullWordGenerator =
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS Xoshiro256 -----------------------------*/
 /*--------------------------------------------------------------------------*/
+
+// the class, of ADS or of Boost, in the inline namespace of
+// ADS_RANDOM_BOOST [see Namespace.h]
+ADS_CONFIG_BEGIN( random_boost , ADS_RANDOM_BOOST )
 
 #if ! ADS_RANDOM_BOOST
 /// xoshiro256++ (or xoshiro256** if `StarStar`), a
@@ -316,6 +321,8 @@ class Xoshiro256T
  G f_g;  ///< the generator of Boost
  };  // end( class Xoshiro256T )
 #endif
+
+ADS_CONFIG_END
 
 using Xoshiro256 = Xoshiro256T< false >;         ///< xoshiro256++
 using Xoshiro256StarStar = Xoshiro256T< true >;  ///< xoshiro256**
@@ -487,8 +494,9 @@ class AliasTable
  /// \end{array}}
  /// \f]
  /// \pre \f$ w \f$ not empty, its items finite and \f$ \ge 0 \f$ with a
- ///      positive sum, and at most \f$ 2^{32} - 1 \f$ of them
- explicit AliasTable( const std::vector< double > & w );
+ ///      positive sum
+ /// \throw std::length_error if it has more than \f$ 2^{32} - 1 \f$ items
+ ADS_LEVEL_TAG explicit AliasTable( const std::vector< double > & w );
 
  /// the number \f$ n \f$ of the items
  [[nodiscard]] std::size_t size( void ) const { return( f_T.size() ); }
@@ -512,7 +520,7 @@ class AliasTable
 
  /// the probability of \f$ i \f$, as the table gives it
  /// \pre \f$ i < \mathrm{size}() \f$
- [[nodiscard]] double probability( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] double probability( std::size_t i ) const;
 
  private:
  /// a cell of the table
@@ -547,7 +555,7 @@ class AliasTable
 /// \pre \f$ s \ge 1 \f$
 /// \post the result is below \f$ s \f$
 template< FullWordGenerator G >
-std::uint64_t uniformBelow( G && g , std::uint64_t s );
+ADS_LEVEL_TAG std::uint64_t uniformBelow( G && g , std::uint64_t s );
 
 /// a double uniform in \f$ [ 0 , 1 ) \f$, the top 53 bits of a word times
 /// \f$ 2^{-53} \f$

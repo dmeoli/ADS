@@ -45,8 +45,9 @@ FingerprintPerfectHash< T , H >::FingerprintPerfectHash(
   const std::vector< T > & keys , double gamma , std::uint64_t seed , H h )
     : f_seed( seed ) , f_n( keys.size() ) , f_h( h )
 {
- ADS_PRE( ( std::uint64_t( keys.size() ) < ( std::uint64_t( 1 ) << 32 ) ) &&
-	  ( gamma >= 1 ) );
+ checkLimit( keys.size() , ( std::uint64_t( 1 ) << 32 ) - 1 ,
+	     "FingerprintPerfectHash: 2^32 keys or more" );
+ ADS_PRE( gamma >= 1 );
  ADS_AUDIT( [ & ]( void ) {
   std::vector< T > S( keys );
   std::sort( S.begin() , S.end() );
@@ -198,9 +199,38 @@ inline void FingerprintPerfectHash< T , H >::persist( A & a )
  a( f_seed , f_n , f_bits , f_rank , f_at , f_m );
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
- a.require( ( f_at.size() == f_m.size() ) && ( f_m.size() <= kMaxLevels ) &&
-	      ( f_rank.size() * kBlock >= f_bits.size() * 64 ) ,
+ a.require( ( f_n < ( std::uint64_t( 1 ) << 32 ) ) &&
+	      ( f_at.size() == f_m.size() ) && ( f_m.size() <= kMaxLevels ) &&
+	      ( f_bits.size() % ( kBlock / 64 ) == 0 ) ,
 	    "the levels of a FingerprintPerfectHash" );
+ a.requireSize( f_rank.size() ,
+		persistCount( f_bits.size() , 1 , kBlock / 64 , 1 ) ,
+		"the ranks of a FingerprintPerfectHash" );
+ // the levels one after another, of whole blocks, at most kMaxLevels
+ const auto bits = persistCount( f_bits.size() , 64 );
+ bool ok = bits.has_value() && ( f_at.size() == f_m.size() );
+ std::uint64_t at = 0;
+ for( std::size_t i = 0 ; ok && ( i < f_m.size() ) ; ++i ) {
+  ok = ( f_at[ i ] == at ) && ( f_m[ i ] >= kBlock ) &&
+       ( f_m[ i ] % kBlock == 0 ) && ( f_m[ i ] <= *bits - at );
+  at += f_m[ i ];
+  }
+ a.require( ok && ( at == *bits ) , "the levels of a FingerprintPerfectHash" );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class T , class H >
+bool FingerprintPerfectHash< T , H >::persistAudit( void ) const
+{
+ std::size_t r = 0;
+ for( std::size_t b = 0 ; b < f_bits.size() / 8 ; ++b ) {
+  if( f_rank[ b ] != r )
+   return( false );
+  for( std::size_t w = 8 * b ; w < 8 * b + 8 ; ++w )
+   r += std::size_t( std::popcount( f_bits[ w ] ) );
+  }
+ return( ( f_rank.back() == r ) && ( r == f_n ) );
  }
 
 /*--------------------------------------------------------------------------*/

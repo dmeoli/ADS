@@ -18,6 +18,8 @@
 namespace ADS
 {
 
+ADS_CONFIG_BEGIN( pointertable_boost , ADS_POINTERTABLE_BOOST )
+
 /*--------------------------------------------------------------------------*/
 /*------------------------- THE PLACES OF ADS ------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -38,8 +40,8 @@ PointerTable< T , Eq , A , P >::PointerTable( PointerTable && o ) noexcept
 
 
 template< class T , class Eq , class A , class P >
-PointerTable< T , Eq , A , P > &
-PointerTable< T , Eq , A , P >::operator=( PointerTable && o ) noexcept
+PointerTable< T , Eq , A , P > & PointerTable< T , Eq , A , P >::operator=(
+  PointerTable && o ) noexcept( detail::moveAssignNoexcept< A > )
 {
  if( this != &o ) {
   f_S = std::move( o.f_S );
@@ -386,8 +388,8 @@ PointerTable< T , Eq , A , P >::PointerTable( PointerTable && o ) noexcept
 
 template< class T , class Eq , class A , class P >
  requires detail::BoostPointerPlaces< A , P >
-PointerTable< T , Eq , A , P > &
-PointerTable< T , Eq , A , P >::operator=( PointerTable && o ) noexcept
+PointerTable< T , Eq , A , P > & PointerTable< T , Eq , A , P >::operator=(
+  PointerTable && o ) noexcept( detail::moveAssignNoexcept< A > )
 {
  if( this != &o ) {
   f_set = std::move( o.f_set );
@@ -572,6 +574,8 @@ void PointerTable< T , Eq , A , P >::tellRebuilt( void ) noexcept
  }
 
 #endif
+
+ADS_CONFIG_END
 
 /*--------------------------------------------------------------------------*/
 

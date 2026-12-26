@@ -130,7 +130,7 @@ class DenseMap
 /*--------------------------------------------------------------------------*/
  private:
  /// the place of \f$ k \f$
- [[nodiscard]] std::size_t at( const Key & k ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t at( const Key & k ) const {
   const auto i = std::size_t( f_g->id( k ) );
   ADS_PRE( i < f_n );
   return( i );
@@ -176,7 +176,7 @@ class IndexMap
 
  /// the map of the items of \f$ g \f$ on \f$ s \f$; both must stay alive
  /// \pre \f$ s \f$ has room for `maxId( Item() ) + 1` values
- IndexMap( const GR & g , S & s ) : f_g( &g ) , f_s( &s ) {
+ ADS_LEVEL_TAG IndexMap( const GR & g , S & s ) : f_g( &g ) , f_s( &s ) {
   ADS_PRE( std::size_t( g.maxId( Item() ) + 1 ) <= s.size() );
   }
 
@@ -202,7 +202,7 @@ class IndexMap
 /*--------------------------------------------------------------------------*/
  private:
  /// the index of \f$ k \f$
- [[nodiscard]] std::size_t at( const Key & k ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t at( const Key & k ) const {
   const auto i = std::size_t( f_g->id( k ) );
   ADS_PRE( i < f_s->size() );
   return( i );

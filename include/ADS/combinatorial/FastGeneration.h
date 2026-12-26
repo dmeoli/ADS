@@ -5,8 +5,10 @@
  * The engineered generation of permutations and combinations, beyond the book
  * [see `Generation.h` for the algorithms of Knuth (section 7.2.1 of The Art of
  * Computer Programming) as written there]: the same objects, with the work per
- * object brought down to a few instructions, so that `visit()` is the larger
- * part of the time. Each function calls `visit()` on every object and returns
+ * object brought down to a few instructions (for `forEachPermutationLex()`
+ * when the items are distinct, and for `forEachCombination()` when \f$ t \f$
+ * is not close to \f$ n \f$), so that `visit()` is the larger part of the
+ * time. Each function calls `visit()` on every object and returns
  * their number; if `visit()` returns `bool`, true stops the generation, and if
  * it returns `void` there is no test at all.
  *
@@ -24,7 +26,10 @@
  *   from \f$ a \f$ sorted): Knuth's Algorithm 7.2.1.2L for the places up to
  *   \f$ n - 4 \f$, and the permutations of the last 3 items written directly,
  *   6 of them if they are distinct and 3 or 1 otherwise; the loops of L then
- *   run once every 6 objects instead of at each.
+ *   run once every 6, 3 or 1 objects (at each object, and in
+ *   \f$ \Theta( n ) \f$ each, on a multiset such as
+ *   \f$ ( 0 , \ldots , 0 , 1 ) \f$, where the last three are mostly
+ *   equal).
  * -  `forEachCombination( n , t , visit )` visits the increasing
  *   \f$ t \f$-tuples of \f$ [ 0 , n ) \f$ in lexicographic order: the last
  *   place runs through its values by a loop of its own, and the successor of
@@ -180,7 +185,7 @@ long forEachPermutationLex( std::vector< T > & a , F && visit );
 /// \f]
 /// \pre \f$ 0 \le t \le n \f$
 template< class F >
-long forEachCombination( int n , int t , F && visit );
+ADS_LEVEL_TAG long forEachCombination( int n , int t , F && visit );
 
 /// the next larger word with as many 1 bits as \f$ x \f$
 ///
@@ -196,7 +201,7 @@ long forEachCombination( int n , int t , F && visit );
 /// \end{array}}
 /// \f]
 /// \pre \f$ x \ne 0 \f$ and the result fits in 64 bits
-[[nodiscard]] constexpr Word nextCombination( Word x );
+ADS_LEVEL_TAG [[nodiscard]] constexpr Word nextCombination( Word x );
 
 /// the words of \f$ t \f$ 1 bits below \f$ 2^n \f$ in increasing order,
 /// `visit( x )` on each
@@ -221,7 +226,7 @@ long forEachCombination( int n , int t , F && visit );
 /// \f]
 /// \pre \f$ 0 \le t \le n \le 64 \f$
 template< class F >
-long forEachCombinationMask( int n , int t , F && visit );
+ADS_LEVEL_TAG long forEachCombinationMask( int n , int t , F && visit );
 
 /*--------------------------------------------------------------------------*/
 

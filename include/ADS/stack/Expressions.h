@@ -11,7 +11,9 @@
  *   notation, e.g., `5 9 8 + 4 6 * * 7 + *`: an operand is pushed, an
  *   operator pops its right operand \f$ t \f$ and then its left operand
  *   \f$ s \f$ and pushes \f$ s \mathbin{\mathrm{op}} t \f$, and the value is
- *   the one item left, in \f$ O( n ) \f$;
+ *   the one item left, in \f$ O( L ) \f$ on an expression of
+ *   \f$ L \f$ characters (\f$ O( n ) \f$ on \f$ n \f$ tokens of bounded
+ *   length), as the two translations below;
  * - `toPostfixParenthesized()` turns a fully parenthesized infix
  *   expression, e.g., `( 5 * ( ( ( 9 + 8 ) * ( 4 * 6 ) ) + 7 ) )`, into
  *   postfix: an operand goes to the output, an open parenthesis is skipped,
@@ -94,7 +96,7 @@ namespace ADS
 /// \f]
 /// \pre \f$ e \f$ is a well formed postfix expression with no division by
 ///      0 and no operation whose result is out of a `long`
-long evalPostfix( std::string_view e );
+ADS_LEVEL_TAG long evalPostfix( std::string_view e );
 
 /// the postfix form of the fully parenthesized infix expression \f$ e \f$,
 /// its tokens separated by one space
@@ -118,7 +120,7 @@ long evalPostfix( std::string_view e );
 /// \end{array}}
 /// \f]
 /// \pre \f$ e \f$ is fully parenthesized
-std::string toPostfixParenthesized( std::string_view e );
+ADS_LEVEL_TAG std::string toPostfixParenthesized( std::string_view e );
 
 /// the postfix form of the infix expression \f$ e \f$, with the usual
 /// precedences and the associativity to the left, its tokens separated by
@@ -156,7 +158,7 @@ std::string toPostfixParenthesized( std::string_view e );
 /// \end{array}}
 /// \f]
 /// \pre the parentheses of \f$ e \f$ are balanced
-std::string toPostfix( std::string_view e );
+ADS_LEVEL_TAG std::string toPostfix( std::string_view e );
 
 /*--------------------------------------------------------------------------*/
 

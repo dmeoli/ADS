@@ -133,7 +133,7 @@ lexicographicPosition( const std::vector< std::string > & A ,
 /// \pre \f$ A \f$ is sorted (audit)
 /// \post the strings before \f$ r \f$ are smaller than \f$ P\# \f$, those
 ///       from \f$ r \f$ on are not
-[[nodiscard]] inline std::size_t
+ADS_LEVEL_TAG [[nodiscard]] inline std::size_t
 prefixEnd( const std::vector< std::string > & A , std::string_view P );
 
 /// the range \f$ [ l , r ) \f$ of the strings of the sorted \f$ A \f$
@@ -198,7 +198,7 @@ class BinnedSearch
  /// \end{array}}
  /// \f]
  /// \pre \f$ X \f$ is sorted (audit)
- explicit BinnedSearch( std::vector< std::uint64_t > X );
+ ADS_LEVEL_TAG explicit BinnedSearch( std::vector< std::uint64_t > X );
 
  /// the number of items smaller than \f$ y \f$
  ///
@@ -218,7 +218,7 @@ class BinnedSearch
  /// \end{array}}
  /// \f]
  /// \post \f$ X[ r - 1 ] < y \le X[ r ] \f$
- [[nodiscard]] std::size_t position( std::uint64_t y ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t position( std::uint64_t y ) const;
 
  /// whether \f$ y \f$ is an item, i.e., \f$ X[ r ] = y \f$ at the place
  /// \f$ r \f$ that `position( y )` gives
@@ -233,7 +233,7 @@ class BinnedSearch
  /// the places \f$ [ \mathit{first} , \mathit{last} ) \f$ of \f$ X \f$ in
  /// the bin \f$ j \f$
  /// \pre \f$ j \f$ is less than `bins()`
- [[nodiscard]] std::pair< std::size_t , std::size_t >
+ ADS_LEVEL_TAG [[nodiscard]] std::pair< std::size_t , std::size_t >
  bin( std::size_t j ) const;
 
  /// the bin of \f$ y \f$, or none if \f$ y \f$ is out of
@@ -266,7 +266,7 @@ class BinnedStringSearch
  /// the bins of the integers of the first 8 characters of \f$ A \f$, a
  /// `BinnedSearch` on them
  /// \pre \f$ A \f$ is sorted (audit)
- explicit BinnedStringSearch( std::vector< std::string > A );
+ ADS_LEVEL_TAG explicit BinnedStringSearch( std::vector< std::string > A );
 
  /// the number of strings smaller than \f$ Q \f$
  ///
@@ -288,7 +288,8 @@ class BinnedStringSearch
  /// \end{array}}
  /// \f]
  /// \post \f$ A[ r - 1 ] < Q \le A[ r ] \f$
- [[nodiscard]] std::size_t lexicographicPosition( std::string_view Q ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t
+ lexicographicPosition( std::string_view Q ) const;
 
  /// the number of strings smaller than \f$ P\# \f$
  ///
@@ -311,7 +312,7 @@ class BinnedStringSearch
  ///     \text{)}
  /// \end{array}}
  /// \f]
- [[nodiscard]] std::size_t prefixEnd( std::string_view P ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t prefixEnd( std::string_view P ) const;
 
  /// the range \f$ [ l , r ) \f$ of the strings prefixed by \f$ P \f$, by
  /// `lexicographicPosition()` and `prefixEnd()`

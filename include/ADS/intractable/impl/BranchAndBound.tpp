@@ -92,8 +92,8 @@ T tspLowerBound( const std::vector< std::vector< T > > & D , const Nodes & S ,
      best = std::min( best , D[ p ][ h ] + D[ h ][ q ] );
   sum += best;
   }
- if constexpr( std::integral< T > )
-  return( C + ( sum + 1 ) / 2 );
+ if constexpr( std::integral< T > )  // the ceiling of the half, also of a
+  return( C + sum / 2 + T( sum % 2 > 0 ) );  // negative sum
  else
   return( C + sum / 2 );
  }
@@ -122,9 +122,9 @@ inline void improved( const T & from , const T & to , O &... o )
 
 /// bbTsp() with the observers `obs...` of the incumbents
 template< class T , class... O >
-std::pair< T , Nodes > bbTspRun( const std::vector< std::vector< T > > & D ,
-				const Nodes & start , TspBound how ,
-				long * generated , O &... obs )
+ADS_LEVEL_TAG std::pair< T , Nodes >
+bbTspRun( const std::vector< std::vector< T > > & D , const Nodes & start ,
+	  TspBound how , long * generated , O &... obs )
 {
  ADS_PRE( detail::square( D ) );
  ADS_PRE( start.empty() || detail::permutation( start , D.size() ) );
@@ -340,9 +340,9 @@ namespace detail
 
 /// maxWeightClique() with the observers `obs...` of the incumbents
 template< class... O >
-std::pair< long , Nodes > maxWeightCliqueRun( const Adjacency & G ,
-					     const std::vector< long > & w ,
-					     long * generated , O &... obs )
+ADS_LEVEL_TAG std::pair< long , Nodes >
+maxWeightCliqueRun( const Adjacency & G , const std::vector< long > & w ,
+		    long * generated , O &... obs )
 {
  ADS_PRE( detail::symmetric( G ) && ( w.size() == G.size() ) );
  ADS_PRE( detail::nonnegative( w ) );
@@ -421,10 +421,9 @@ inline bool denser( const std::vector< long > & p ,
 
 /// knapsackBB() with the observers `obs...` of the incumbents
 template< class... O >
-std::pair< long , Nodes > knapsackBBRun( const std::vector< long > & p ,
-					const std::vector< long > & v ,
-					long C ,
-					long * generated , O &... obs )
+ADS_LEVEL_TAG std::pair< long , Nodes >
+knapsackBBRun( const std::vector< long > & p , const std::vector< long > & v ,
+	       long C , long * generated , O &... obs )
 {
  ADS_PRE( ( p.size() == v.size() ) && ( C >= 0 ) );
  ADS_PRE(

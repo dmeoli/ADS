@@ -125,8 +125,8 @@ namespace ADS
 /// \post the sum of \f$ c \f$ is the number of inversions of \f$ A \f$
 ///       (audit)
 template< class T , class C = std::less<> >
-std::vector< std::size_t > smallerToTheRight( const std::vector< T > & A ,
-					      C less = C() );
+ADS_LEVEL_TAG std::vector< std::size_t >
+smallerToTheRight( const std::vector< T > & A , C less = C() );
 
 /// the start and the length of the first longest run of consecutive items
 /// of \f$ S \f$ with at most \f$ k \f$ distinct values, by a sliding window;
@@ -152,8 +152,8 @@ std::vector< std::size_t > smallerToTheRight( const std::vector< T > & A ,
 /// \f]
 /// \post the run has at most \f$ k \f$ distinct values (audit)
 template< std::ranges::random_access_range R >
-std::pair< std::size_t , std::size_t > longestKDistinctRun( const R & S ,
-							   std::size_t k );
+ADS_LEVEL_TAG std::pair< std::size_t , std::size_t >
+longestKDistinctRun( const R & S , std::size_t k );
 
 /// the longest stretch \f$ ( x , y ) \f$, between the first start and the
 /// last end, covered by none of the closed intervals \f$ I \f$, the first one
@@ -178,7 +178,7 @@ std::pair< std::size_t , std::size_t > longestKDistinctRun( const R & S ,
 /// \post no interval meets \f$ ( x , y ) \f$ (audit)
 template< class T >
  requires( std::is_arithmetic_v< T > && ! std::is_same_v< T , bool > )
-std::optional< std::pair< T , T > >
+ADS_LEVEL_TAG std::optional< std::pair< T , T > >
 largestGap( std::vector< std::pair< T , T > > I );
 
 /// the least sum of \f$ | H[ i ] - L[ \pi( i ) ] | \f$ over the permutations
@@ -198,7 +198,7 @@ largestGap( std::vector< std::pair< T , T > > I );
 /// \pre \f$ H \f$ and \f$ L \f$ have the same size
 template< class T , class W = T >
  requires std::is_arithmetic_v< T >
-W lineAssignment( std::vector< T > H , std::vector< T > L );
+ADS_LEVEL_TAG W lineAssignment( std::vector< T > H , std::vector< T > L );
 
 /*--------------------------------------------------------------------------*/
 

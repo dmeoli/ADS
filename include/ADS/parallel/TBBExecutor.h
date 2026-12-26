@@ -30,18 +30,21 @@
  * until its workers return results (the farm with feedback [see
  * `Farm.h`]), would wait forever for calls that never begin. The executor
  * makes \f$ f( 0 ) \f$ on the calling thread, as `ThreadPool` does, so that
- * `isRunCaller()` holds in it, and each of the other \f$ p - 1 \f$ calls on
- * a thread of its own, made the first time that too few are idle and kept
- * for the next runs [see `detail::RunThreads`]: the \f$ p \f$ calls run at
- * the same time whatever the load of the arena and whatever \f$ p \f$, two
- * runs at once (from two threads, or one nested in a call of another) take
- * distinct threads, and none waits for the other. The jobs that a call
- * makes on the executor (a `bulk()`, a parallel algorithm of ADS) run in
- * its arena, which the thread of the call joins as any thread does (for
- * `TBBExecutor( current )`, the arena of the thread that called `run()`),
- * so that the constraints of the arena hold for them, while the calls
- * themselves run outside it. Its lock is the spin mutex of oneTBB
- * (`tbb::spin_mutex`), for the short sections of the workers.
+ * `isRunCaller()` holds in it (and not in a task of another job that the
+ * thread takes in a wait, which takes the mark of the frame that made it
+ * [see `detail::TaskMark`]; since 0.2.0), and each of the other
+ * \f$ p - 1 \f$ calls on a thread of its own, made the first time that too
+ * few are idle and kept for the next runs [see `detail::RunThreads`]: the
+ * \f$ p \f$ calls run at the same time whatever the load of the arena and
+ * whatever \f$ p \f$, two runs at once (from two threads, or one nested
+ * in a call of another) take distinct threads, and none waits for the
+ * other. The jobs that a call makes on the executor (a `bulk()`, a
+ * parallel algorithm of ADS) run in its arena, which the thread of the
+ * call joins as any thread does (for `TBBExecutor( current )`, the arena of
+ * the thread that called `run()`), so that the constraints of the arena
+ * hold for them, while the calls themselves run outside it. Its lock is
+ * the spin mutex of oneTBB (`tbb::spin_mutex`), for the short sections of
+ * the workers.
  *
  * The contracts [see `Contract.h`]: \f$ p \ge 1 \f$; an exception thrown by
  * \f$ f \f$ is thrown again by `bulk()`, as oneTBB does, and by `run()`
@@ -119,7 +122,7 @@ class TBBExecutor
  /// the executor of an arena of its own, of \f$ p \f$ threads (the
  /// hardware threads if \f$ p = 0 \f$)
  /// \pre \f$ p \ge 1 \f$ once the hardware threads are counted
- explicit TBBExecutor( std::size_t p = 0 )
+ ADS_LEVEL_TAG explicit TBBExecutor( std::size_t p = 0 )
      : f_p( p ? p
 	      : std::max< std::size_t >( std::thread::hardware_concurrency() ,
 					 1 ) ) ,
@@ -173,10 +176,14 @@ class TBBExecutor
     f( i );
    return;
    }
+  // a thread that waits in the arena may take a task of another job, which
+  // must not see the mark of the frame in which the thread waits
+  const detail::TaskMark mark;
   execute( [ & ] {
    tbb::parallel_for(
      tbb::blocked_range< std::size_t >( 0 , n , 1 ) ,
      [ & ]( const tbb::blocked_range< std::size_t > & r ) {
+      const detail::TaskFrame frame( mark );
       for( std::size_t i = r.begin() ; i < r.end() ; ++i )
        f( i );
       } ,
@@ -193,7 +200,18 @@ class TBBExecutor
    g();
    return;
    }
-  execute( [ & ] { tbb::parallel_invoke( f , g ); } );
+  const detail::TaskMark mark;  // as in bulk()
+  execute( [ & ] {
+   tbb::parallel_invoke(
+     [ & ] {
+      const detail::TaskFrame frame( mark );
+      f();
+      } ,
+     [ & ] {
+      const detail::TaskFrame frame( mark );
+      g();
+      } );
+   } );
   }
 
  /// the lock of the data shared by the workers of `run()`
@@ -218,7 +236,7 @@ class TBBExecutor
  /// \f]
  /// \pre \f$ p \le \f$ `concurrency()`
  template< class F >
- void run( std::size_t p , F && f ) {
+ ADS_LEVEL_TAG void run( std::size_t p , F && f ) {
   ADS_PRE( p <= concurrency() );
   detail::RunCaller caller;
   if( p <= 1 ) {
@@ -234,7 +252,7 @@ class TBBExecutor
    arena = &*here;
    }
   detail::FirstError error;
-  detail::RunWitness witness( p );
+  detail::RunWitness< ADS_CONTRACTS > witness( p );
   auto call = [ & ]( std::size_t i ) noexcept {
    tbb::task_arena * const old = tl_arena;
    tl_arena = arena;

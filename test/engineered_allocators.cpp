@@ -30,6 +30,7 @@
 #include "ADS/dictionary/CuckooHashing.h"
 #include "ADS/dictionary/DenseHashMap.h"
 #include "ADS/dictionary/FlatHashTable.h"
+#include "ADS/dictionary/PointerTable.h"
 #include "ADS/memory/Arena.h"
 #include "ADS/memory/HugePageAllocator.h"
 #include "ADS/memory/PoolAllocator.h"
@@ -785,6 +786,15 @@ ADS_TEST( "alloc-swap-unequal" )
  check( BTrees() );
  static_assert( noexcept( std::declval< FlatHashTable< int , int > & >().swap(
    std::declval< FlatHashTable< int , int > & >() ) ) );
+ // the move assignment of PointerTable as that of the containers of the
+ // standard: noexcept on the default allocator and on one that
+ // propagates, not on unequal ones that do not, which move the places one
+ // by one
+ using PY = PointerTable< int , StateEqual , Yes >;
+ using PN = PointerTable< int , StateEqual , No >;
+ static_assert( std::is_nothrow_move_assignable_v< PointerTable< int > > );
+ static_assert( std::is_nothrow_move_assignable_v< PY > );
+ static_assert( ! std::is_nothrow_move_assignable_v< PN > );
  }
 
 ADS_TEST( "alloc-default-layout" )

@@ -146,12 +146,12 @@ equal items cannot be told apart, as integers or strings).
 |---|---|---|---|---|
 | `selectionSort()` | $\Theta( n^2 )$ | $\Theta( n^2 )$ | $O( 1 )$ | no |
 | `insertionSort()` | $\Theta( n^2 )$ | $\Theta( n + I( A ) )$ | $O( 1 )$ | yes |
-| `shellSort()` | $O( n^{3/2} )$ (the gaps of the book) | depends on the gaps | $O( 1 )$ | no |
+| `shellSort()` | $O( n^{3/2} )$ (the gaps of the book) | depends on the gaps | $O( 1 )$, besides the gaps ($O( \log^2 n )$ words for `prattGaps()`, $O( \log n )$ for the others) | no |
 | `mergeSort()` | $n \lceil \log_2 n \rceil$ | $\Theta( n \log n )$ | $\Theta( n )$ | yes |
 | `powerSort()` | $n H + O( n )$ | $n H + O( n )$ | $O( n )$ | yes |
 | `quickSort()` | $n ( n - 1 ) / 2$ | $1.386 \, n \log_2 n$ | $O( n )$ stack | no |
 | `pdqSort()`, `vectorQuickSort()` | $O( n \log n )$ | $O( n \log n )$ | $O( \log n )$ stack | no |
-| `sampleSort()` | $O( n \log n )$ | $n \log_2 n + O( n )$ | $O( k b )$ items | no |
+| `sampleSort()` | $O( n \log n )$ | $n \log_2 n + O( n )$ | $O( k b )$ items, and $O( k )$ words per level of the recursion | no |
 | `learnedSort()` | $O( n \log n )$ | $O( n \log ( n / k ) )$ when the model fits | $\Theta( n )$ | no |
 | `heapsort()` | $2 n \log_2 n + O( n )$ | $\Theta( n \log n )$ | $O( 1 )$ | no |
 | `countingSort()` | $\Theta( n + k )$ | $\Theta( n + k )$ | $\Theta( k )$ | n.a. |
@@ -370,8 +370,11 @@ swapping it with $A[ i ]$, whatever the input
 cards, moving one place to the right the items larger than it. Its overload
 on a range $[ \mathit{lo} , \mathit{hi} )$ is the base case of
 all the hybrid sorts of the area, and `insertionSortSentinel()` first moves
-the minimum to $A[ 0 ]$, and its inner loop then needs no test of the left
-end ([Knuth 1998, §5.2.1](Z-bibliography.md#ref-knuth1998v3)).
+the first minimum to $A[ 0 ]$, and its inner loop then needs no test of the
+left end ([Knuth 1998, §5.2.1](Z-bibliography.md#ref-knuth1998v3)); the
+minimum gets there by a rotation of the items before it, not by a swap, which
+would carry $A[ 0 ]$ past its equals, so that the sort stays stable (since
+0.2.0).
 
 In `ADS/sort/SelectionSort.h`, the functions are declared as
 
@@ -418,9 +421,11 @@ The cost of Insertion Sort, instead, depends on the input through its
 inversions.
 
 <span id="lem-12-6"></span>**Lemma 12.6.** *Insertion Sort makes exactly
-$I( A )$ moves and at most $I( A ) + n - 1$ comparisons; any sort that only
-swaps adjacent items makes at least $I( A )$ swaps, and hence
-$n ( n - 1 ) / 4$ on average over the permutations of distinct items.*
+$I( A )$ moves of an item to the right (besides the $2 ( n - 1 )$ moves of
+the item inserted into and out of a temporary) and at most $I( A ) + n - 1$
+comparisons; any sort that only swaps adjacent items makes at least $I( A )$
+swaps, and hence $n ( n - 1 ) / 4$ on average over the permutations of distinct
+items.*
 
 *Proof.* The item $A[ i ]$ moves past exactly the items of the prefix
 larger than it, i.e., the inversions $( j , i )$ with $j < i$, and each
@@ -452,8 +457,9 @@ insertion sorts ([Knuth 1998, §5.2.1](Z-bibliography.md#ref-knuth1998v3)).
 <span id="lem-12-7"></span>**Lemma 12.7.** *`binaryInsertionSort()` makes
 at most $\sum_{k=1}^{n} \lceil \log_2 k \rceil \le \log_2 n! + n$
 comparisons and $\Theta( n^2 )$ moves on average; `listInsertionSort()`
-makes at most $n ( n - 1 ) / 2$ comparisons and $n$ moves. Both are
-stable.*
+makes at most $n ( n - 1 ) / 2$ comparisons and $n$ moves on a
+`std::vector` ($2 n$ on any other store, which gets the items back from the
+new vector). Both are stable.*
 
 *Proof.* A binary search in a prefix of $i$ items halves an interval of
 $i + 1$ places, and hence it makes at most $\lceil \log_2 ( i + 1 ) \rceil$
@@ -462,9 +468,10 @@ $\lceil \log_2 k \rceil < \log_2 k + 1$. The insertion then moves the items
 of the prefix larger than $A[ i ]$, i.e., $I( A )$ in all, whose average is
 $n ( n - 1 ) / 4$ by [Lemma 12.6](12-sort.md#lem-12-6). The list insertion
 of the item $j$ walks at most the $n - 1 - j$ items already in the list, and
-the final pass moves each item once into a new vector. Since the binary search
-stops after the items equal to $A[ i ]$, and the list insertion, from the
-right, puts the item $j$ before the equal items that follow it in the
+the final pass moves each item once into a new vector, which replaces a
+`std::vector` and is moved back into the places of any other store. Since the
+binary search stops after the items equal to $A[ i ]$, and the list insertion,
+from the right, puts the item $j$ before the equal items that follow it in the
 input; both keep thus the order of the equal items. $\square$
 
 The sorts by adjacent exchanges of `ExchangeSorts.h` are all bound by [Lemma
@@ -1661,8 +1668,9 @@ sample gives) is sorted by `pdqSort()`.
 
 <span id="lem-12-28"></span>**Lemma 12.28.** *`sampleSort()` makes $O( n
 \log n )$ comparisons in the worst case, with $O( k b )$ extra items for the
-buffers. On distinct keys, with the sample drawn at random, it makes $n
-\log_2 n + O( n )$ comparisons in expectation.*
+buffers (and $O( k )$ words of counts and bounds of the buckets on the stack,
+per level of the recursion). On distinct keys, with the sample drawn at random,
+it makes $n \log_2 n + O( n )$ comparisons in expectation.*
 
 *Proof.* A level classifies each item of a part with $\log_2 k \le 8$
 comparisons, and the sample costs $O( \alpha k \log ( \alpha k ) )$ (i.e., $O(
@@ -1683,12 +1691,15 @@ Odorisio 2025](Z-bibliography.md#ref-ferragina2025)), keeps the splitters of
 samplesort but replaces the search among them by a model of the cumulative
 distribution function (CDF) $F$ of the keys, $F( x )$ the fraction of the keys
 not larger than $x$ ([Algorithm 12.17](12-sort.md#alg-12-17)). It sorts the
-numbers of 32 or 64 bits in their natural order, the total order of IEEE 754
-for the floating point numbers, and gives bit for bit the result of `sort()`. A
-distribution into $k$ buckets is balanced when the bucket of $x$ is $\lfloor k
-F( x ) \rfloor$, and the splitters at the quantiles $i / k$ of a sample
-approximate it within the error of the empirical CDF $F_s$ of the sample, which
-is bounded whatever $F$ is.
+numbers of 32 or 64 bits in the order of `<`, refined by the keys of
+`radixKey()` ($-0$ before $+0$, the NaN at the ends), and gives the result of
+`sort()` up to the order of $-0$ and $+0$, which `<` finds equal and which the
+two place each in its own way (since 0.2.0, the bit-for-bit claim of before
+being false; the stable sorts of `ParallelSort.h` give the two zeros one
+key). A distribution into $k$ buckets is balanced when the
+bucket of $x$ is $\lfloor k F( x ) \rfloor$, and the splitters at the quantiles
+$i / k$ of a sample approximate it within the error of the empirical CDF $F_s$
+of the sample, which is bounded whatever $F$ is.
 
 <span id="lem-12-29"></span>**Lemma 12.29.** *(Dvoretzky, Kiefer and
 Wolfowitz, with the constant of Massart) For a sample of $s$ keys drawn
@@ -1778,7 +1789,7 @@ size of a block and $c_{\max}$ the most splitters in a cell.
 
 The grid fails where the keys are dense with respect to their mean on the range
 (the laws with a heavy tail, such as those of Zipf and Pareto, and the clusters
-far apart), where some cell of the finest grid allowed holds more than
+far apart), where some cell of the finest grid tried holds more than
 $c_{\max}$ splitters, or where the sample repeats its quantiles (few distinct
 keys). One can see both on the sample before any key
 moves, and the sort then
@@ -2158,6 +2169,19 @@ of the positive numbers puts them above all the negative ones, and
 complementing the negative ones reverses their order and clears their sign
 bit (a larger magnitude gives a smaller key). $\square$
 
+The order of the keys thus refines that of `<`, which finds $-0$ and $+0$
+equal. A structure whose keys must have the order of `<` itself (an index
+that looks up $-0$ among the $+0$, a stable sort, the first item of a pair
+among the keys of the queues of chapter [9](09-priority.md#ch-9)) takes
+`orderedBits( x )` instead (since 0.2.0): the key of `radixKey()`, but with
+the bits of a negative number negated rather than complemented, i.e., one
+more, so that $-0$, whose complement is just below the key of $+0$, gets the
+key of $+0$, and the order of the other keys is kept. It costs one
+subtraction more than `radixKey()`, and it is made on the bits, which no
+option of the floating point arithmetic changes (an addition $x + 0$, which
+is $+0$ for $x = -0$, is removed by `-fno-signed-zeros`, a part of
+`-ffast-math`).
+
 <span id="alg-12-21"></span>**Algorithm 12.21.** The LSD radix sort of
 numbers by bytes.
 
@@ -2189,11 +2213,11 @@ the states of a search in one array, and the operators that made them in
 another). A sort of the records as a vector would then first gather them and
 then scatter them back. Instead, `radixSortSoA( k , v... )` (since 0.2.0) sorts
 the unsigned keys $k$ and applies the same permutation to each array of $v$.
-The bytes in which some keys differ are found and counted in one sweep, as
-above. Each pass then scatters the keys and each array into separate buffers by
-the byte of the key; hence a pass moves the $n$ keys and $n$ items of each
-array, and never a record of all of them. Its parallel form, on an executor, is
-that of [§25.6](25-parallel.md#sec-25-6).
+The bytes in which some keys differ are found in a first sweep and counted
+in a second, as above. Each pass then scatters the keys and each array into
+separate buffers by the byte of the key; hence a pass moves the $n$ keys and
+$n$ items of each array, and never a record of all of them. Its parallel form,
+on an executor, is that of [§25.6](25-parallel.md#sec-25-6).
 
 --8<-- "generated/RadixSort-radixSortSoA.pseudo.md"
 
@@ -2330,7 +2354,10 @@ group of equal strings, or of strings with a long common prefix, costs one
 comparison instead of one pass per character, and the groups of at most 16
 strings are sorted by insertion ([McIlroy et al.
 1993](Z-bibliography.md#ref-mcilroy1993r); [Kärkkäinen and Rantala
-2008](Z-bibliography.md#ref-karkkainen2008)).
+2008](Z-bibliography.md#ref-karkkainen2008)). The buckets still to sort wait on
+an explicit stack instead of in nested calls, so that a long common prefix
+(e.g., the strings $a^i b$ for $i$ up to some thousands) cannot overflow the
+stack of the thread (since 0.2.0).
 
 <span id="lem-12-39"></span>**Lemma 12.39.** *`msdRadixSort()` sorts $n$
 strings in $O( ( 1 + \sigma / 16 ) D + n )$ time.*
@@ -2357,8 +2384,10 @@ strings by one character at a time ([Algorithm 12.25](12-sort.md#alg-12-25)): a
 partition into three parts, the strings whose character $d$ is smaller, equal
 and larger than that of the pivot, the equal part going on with the character
 $d + 1$ and the others with $d$. It is the sort that corresponds to the ternary
-search tree of the same paper, and its pivot is (simply) the first string of
-the part. It sorts in place and is not stable.
+search tree of the same paper, and its pivot is the middle string of the part;
+of the three parts the largest is iterated and the others are sorted by a
+call, so that the calls nest at most $\log_2 n$ deep whatever the length of
+the strings (since 0.2.0). It sorts in place and is not stable.
 
 <span id="lem-12-40"></span>**Lemma 12.40.** *`multikeyQuickSort()` makes at
 most $( \sigma + 2 ) ( D + n )$ comparisons of characters on $n$ strings
@@ -2695,7 +2724,12 @@ registers are there (unless a sample shows at most 16 distinct strings) and
 to `msdRadixSort()` otherwise. With any other order, items copied as bytes
 go to `pdqSort()` below `kRadix` items, to the merges if they have few runs,
 and otherwise to `sampleSort()`. Any other item goes to `pdqSort()` or, from
-`kRadix` items, to `sampleSort()`.
+`kRadix` items, to `sampleSort()`, whose buckets are built by the default
+constructor of the items; an item with no default constructor (e.g.,
+`struct K { explicit K( int ); }`) goes to `pdqSort()` at any size, so that
+`sort()` asks of the items only what `std::sort()` asks, and so does
+`mergeSort()`, whose buffer is then built by moves out of the vector and back
+(since 0.2.0).
 
 `stableSort()` makes the same choices where two equal items cannot be told
 apart (the numbers and the strings), but for the floating point numbers that
@@ -2704,7 +2738,8 @@ hold a $-0$, which `std::less` finds equal to $+0$: these go to
 $+0$ as one key from there. For the items copied as bytes it merges few
 runs, and it counts by their keys the vectors whose sample of 64 shows at
 most 16 distinct keys that all the items have (each item found among the
-keys by a binary search with no branch, through a buffer of $n / 2$ items).
+keys by a binary search with no branch, through a buffer of $n / 2$ items
+and $n$ bytes of key numbers).
 It sorts the others by a merge sort through a buffer of $n / 2$ items, as
 the spinsort of Boost does ([Tapia 2018](Z-bibliography.md#ref-tapia2018)):
 the halves are sorted with the other array as their room and merged back

@@ -146,27 +146,27 @@ its operations, which the following sections prove one by one.
 `ADS/concurrent`, the threads they admit, their progress and the cost of
 their operations; $m$ is the number of the pairs of a queue or of a heap,
 $n$ that of the elements of the union-find or of the queues of the
-MultiQueue, $k$ that of the messages taken at once and $\ell$ that of the
-lanes of an inbox.
+MultiQueue, $k$ that of the messages taken at once, $\ell$ that of the
+lanes of an inbox and $L$ that of the lanes ever made in an `MPSCQueue`.
 
 | Structure | Threads | Progress | Cost of an operation |
 |---|---|---|---|
 | `SPSCQueue` | one producer, one consumer | wait-free | $O( 1 )$, no read-modify-write |
-| `MPSCQueue` | many producers, one consumer | wait-free push but for the allocation of a block | $O( 1 )$ amortized, no read-modify-write but per block |
+| `MPSCQueue` | many producers, one consumer | wait-free push but for the allocation of a block | $O( 1 )$ amortized per item, no read-modify-write but per block; a pop also $O( L )$ for the empty lanes it passes |
 | `MPSCInbox` | many producers, one consumer | wait-free push but for the allocation of a block, the first push of a thread (a lock) and that of a lane, lock-free take | a sequentially consistent store per push, no read-modify-write but per block; per take, $O( k + \ell )$ and a CAS per block given back |
 | `MPMCQueue` | many producers, many consumers | lock-free but for a thread stopped between claim and publication | one CAS per operation without contention |
-| `WorkStealingDeque` | one owner, many thieves | wait-free calls, a steal may fail (abort); retried steals lock-free | $O( 1 )$ amortized for the owner, a CAS only on the last item; one per steal |
-| `ConcurrentUnionFind` | any | lock-free | $O( \log_{2 + m / n} n )$ amortized on one thread |
+| `WorkStealingDeque` | one owner, many thieves | wait-free calls but for the allocation of a ring when a push doubles it, a steal may fail (abort); retried steals lock-free | $O( 1 )$ amortized for the owner, a CAS only on the last item; one per steal |
+| `ConcurrentUnionFind` | any | lock-free | $O( \log_{2 + r / n} n )$ amortized over $r \ge n$ operations on one thread |
 | `ConcurrentCuckooTable` | any | blocking (a lock per region), lookups without locks for atomic keys and values | $O( 1 )$ expected, $O( 1 )$ amortized for the doublings |
-| `ConcurrentFlatTable` | any | wait-free lookups but across a growth, insertions blocking only during a growth (and the renewal of a group, with epochs) | $O( 1 )$ expected, $O( 1 )$ amortized for the growths; no removals; `clear()` $O( 1 )$ amortized with epochs |
-| `MultiQueue` | any, by a handle each | blocking (a lock per queue, taken at the first try) | $O( \log m )$ amortized, $q / ( q - 1 )$ draws expected; relaxed |
+| `ConcurrentFlatTable` | any | wait-free lookups but across a growth, insertions blocking only during a growth (and the renewal of a group, with epochs) | $O( 1 )$ expected, $O( 1 )$ amortized for the growths; no removals; `clear()` $O( 1 + c / 2^{\lvert S \rvert} )$ amortized with epochs of $S$, for a capacity of $c$ places |
+| `MultiQueue` | any, by a handle each | blocking (a lock per queue, taken at the first try but by the scan, which waits for each lock) | $O( \log m )$ amortized, $q / ( q - 1 )$ draws expected, plus $O( n )$ locks and reads for a pop that scans all the queues; relaxed |
 | `StealablePriorityQueue` | one owner, many thieves | wait-free for the owner, lock-free steal | $O( \log m )$ for the owner, no read-modify-write; one exchange per steal |
-| `LockFreePriorityQueue` | any, by a handle each | lock-free but for the allocation of a node; reclamation blocking | $O( \log m )$ expected insertion, two CAS on average; one FAO per DeleteMin, plus the prefix walked; exact |
+| `LockFreePriorityQueue` | any, by a handle each | lock-free but for the allocation of a node; reclamation blocking | $O( \log m )$ expected insertion plus the prefix it passes, two CAS on average; one FAO per DeleteMin, plus the prefix walked; the prefix bounded on one thread (Lemma 24.35), unbounded while a thread is stopped in an insertion or a cut; exact |
 | `LockFreeStack` | any, by a handle each | lock-free but for the allocation of a node and for the reclamation | one CAS per push and per pop without contention, plus the reclamation |
 | `LockFreeQueue` | any, by a handle each | lock-free but for the allocation of a node and for the reclamation | two CAS per enqueue, one per dequeue without contention, plus the reclamation |
 | `EpochDomain` (`FraserEpochs`) | any, by a record each | blocking: a thread stopped in a guard stops the frees | one exchange per guard; $O( N )$ per $R$ retirements, for $N$ records |
 | `HazardDomain` (`HazardPointers`, `hazard_pointer`) | any, by a record or a hazard pointer each | lock-free; fewer than $B ( 2 H + 64 )$ nodes waiting | one exchange per node protected; $O( \log H )$ amortized per node retired, for $H$ slots and $B$ bins |
-| `ConcurrentBTreeMap` | any, by a handle each | lookups that write nothing and wait only for a lock held; modifications blocking (a lock per node changed), deadlock-free; reclamation blocking | $O( h \log C )$ reads per lookup on a tree of height $h$ and nodes of $C$ keys, plus $O( C )$ per modification, restarts excluded; ordered scans |
+| `ConcurrentBTreeMap` | any, by a handle each | lookups that write nothing and wait only for a lock held; modifications blocking (a lock per node changed), deadlock-free; reclamation blocking | $O( h \log C )$ reads per lookup on a tree of height $h$ and nodes of $C$ keys, plus $O( C )$ amortized per insertion without erasures and $O( h C )$ per modification in the worst case (a split or a merge per level, each followed by a restart), restarts by contention excluded; ordered scans |
 | `EventCount` | any | a waiter sleeps, a notifier never waits | a fence and a read when nobody waits |
 | `SingleWriterFlatTable` | one writer, many readers | wait-free for the writer but for the allocation of a growth, wait-free lookups but across a growth | $O( 1 )$ expected, no read-modify-write; $O( 1 )$ amortized for the growths |
 | `MinBoard` | one writer per slot, many readers | wait-free | a load and at most a store per publish, $p$ loads per `min()`; coherence only |
@@ -188,6 +188,52 @@ the priority queues (and, in `StealablePriorityQueue`, `Entry` for the
 pair kept and `Bound` for its bound, see
 [§24.11](24-concurrent.md#sec-24-11)), and `Key` and `Value` for the
 tables; we name them in the following sections only where they matter.
+
+<span id="sec-24-2-exceptions"></span>**The exception contract** (since
+0.2.0). Every structure of the area, and the channels, the mailbox and the
+pool of [Chapter 25](25-parallel.md#ch-25) built on them, gives the basic
+guarantee of the containers of the standard library when a function of the
+user (a handler, a hash, an equality, the function of an update), a
+constructor, a copy, a move or an allocation throws: the exception goes
+through, no thread waits for ever for the one that threw (a lock, a critical
+section, a claimed place or a counter left behind), no object is destroyed
+twice or used after its destruction, and each item is either in the
+structure, once, or has been handed out, once. The last point rests on one
+rule for the two ends of a queue, the rule of `SPSCQueue::consume()`: an item
+whose construction throws is not inserted, and a batch pushed at once is
+pushed whole or not at all; an item handed to a function that throws counts
+as handed, as do the items before it, while those after it stay for the next
+call, in their order. We list in [Table 24.2](24-concurrent.md#tab-24-2) what
+each structure does when it meets an exception; the tests
+`exceptions-*` (the label `exceptions` of ctest) make each case throw, with
+an item that aborts on a second destructor, and run the structure on under a
+watchdog of 60 seconds.
+
+<span id="tab-24-2"></span>**Table 24.2.** What the structures do when an
+operation throws.
+
+| Structure | Throws in | Guarantee |
+|---|---|---|
+| `SPSCQueue` | a construction, a move out, the function of `consume()` | the item not pushed, and `pushMany()` all or none; a pop keeps its item; `consume()` dequeues the items called |
+| `MPSCQueue` | the same, an allocation of a block | the item not pushed, and `pushMany()` (since 0.2.0) all or none; a pop and `consume()` (since 0.2.0) dequeue the item whose move or call threw, and those before it |
+| `MPSCInbox` | the same | as `MPSCQueue`; `takeInto()` loses the message whose append throws, `consume()` (since 0.2.0) appends nothing |
+| `MPMCQueue` | a construction after the claim, a move out | the place published as a hole, which the consumer that claims it skips; a pop frees its place, the item lost |
+| `WorkStealingDeque` | the allocation of a doubling | the deque as it was; `reserve( m )` (since 0.2.0) makes the room of $m$ pushes first |
+| `ConcurrentFlatTable` | a node, a copy, the equality, the function of `update()` | the critical section left by a guard, nothing inserted |
+| `ConcurrentCuckooTable` | the hash, the equality, a copy, an allocation | the locks released, the table with its pairs; a doubling copies the pairs and keeps the old table until the new one replaces it, so that a throw in any part of the migration leaves the old one in use |
+| `MultiQueue` | the copy of an item, an allocation of the heap | every lock released by a guard; with moves that do not throw, the queue with its pairs (in `pushAll()`, those before the one that threw) |
+| `SharedWorkPool` | a push | the count taken back, so that `size()` counts the pairs in the queue |
+
+The implementations commit the state of the consumer per item by a guard
+(`detail::CommitGuard`), give a block back to its producer only once the
+consumer has left it, leave every lock and every critical section through a
+guard, and, where an index is claimed before its item exists (the queue of
+Vyukov), publish the place as a hole that the consumers skip, as the queue
+of folly does with a failed slot. On the path that does not throw a guard
+costs the stores it makes, which the code made already; a doubling of the
+cuckoo table, instead, copies the pairs that are not trivially copyable
+(e.g., strings) where it moved them, which is the price of a table that a
+throwing hash cannot leave without pairs.
 
 ## 24.3 Queues of one producer {#sec-24-3}
 
@@ -359,7 +405,11 @@ one ([Figure 24.3](24-concurrent.md#fig-24-3)). A producer is a handle of class
 `Producer` that `producer()` returns, used by one thread at a time. All the
 lanes form a list built by the push of Treiber of
 [§24.4](24-concurrent.md#sec-24-4), and they live as long as the queue, also
-when their producer is gone and its items are still to be taken.
+when their producer is gone and its items are still to be taken; hence a pop
+also reads the count of each empty lane that it passes, and costs $O( L )$
+time for the $L$ lanes ever made besides the $O( 1 )$ amortized of its items
+(e.g., $\Theta( L )$ for a `tryPop()` on an empty queue, or for each pop when
+only the oldest and the newest lane receive items, in turn).
 
 ![Figure 24.3. An `MPSCQueue` with two lanes of blocks of 4 places; $f$ is the count of the items written in a block, the consumer reads from the place below its arrow and the producer writes at the place under its own; the first lane has a block that the consumer gave back, on the stack from which the producer takes its next block.](../figures/concurrent-mpsc.svg){#fig-24-3}
 
@@ -378,11 +428,16 @@ class MPSCQueue
   void emplace( Args &&... args );
   void push( const T & v );
   void push( T && v );
+  template< class It >
+  void pushMany( It first , std::size_t n );
   void notify( void );
   };
  Producer producer( void );
  bool tryPop( T & x );
  std::size_t popInto( T * out , std::size_t n );
+ template< class F >
+ std::size_t
+ consume( F && f , std::size_t n = std::numeric_limits< std::size_t >::max() );
  void waitPop( T & x );
  std::size_t waitPopInto( T * out , std::size_t n );
  bool empty( void );
@@ -409,6 +464,11 @@ while( got < 4000 ) {
 for( auto & t : T )
  t.join();
 ```
+
+where `pushMany( first , n )` (since 0.2.0) writes $n$ items into the lane
+and publishes them by one store, all of them or none if a copy throws, and
+`consume( f , n )` (since 0.2.0) calls $f$ on at most $n$ items of one lane
+in place, which `popInto()` does with the moves into its array.
 
 <span id="alg-24-2"></span>**Algorithm 24.2.** The operations of
 `MPSCQueue` (the list of bounded buffers of [Aldinucci et al.
@@ -539,7 +599,7 @@ $10^6$ and $10^7$ messages from one producer, sizes at which a backlog no
 longer fits the caches. It compares the inbox with `MPSCQueue`,
 `boost::lockfree::queue` and the queue of [Desrochers
 2014](Z-bibliography.md#ref-desrochers2014) (`moodycamel::ConcurrentQueue`);
-the ratios of the last two go in [Table 24.2](24-concurrent.md#tab-24-2), empty
+the ratios of the last two go in [Table 24.3](24-concurrent.md#tab-24-3), empty
 until the campaign. The benchmark `mpsc producers` (`ADS_BENCH_PRODUCERS=k`,
 4 producers in `bench/run.sh`) sends the same numbers of messages from $k$
 threads into one inbox. There the producers of the lanes write no common
@@ -548,7 +608,7 @@ its tail; built with `ADS_BENCH_OLD` on the headers of the release 0.1.0, whose
 inbox is a stack of Treiber with one top shared by all the producers, the same
 cells measure what the lanes save.
 
-<span id="tab-24-2"></span>**Table 24.2.** The time of each competitor divided
+<span id="tab-24-3"></span>**Table 24.3.** The time of each competitor divided
 by that of `MPSCInbox` in the case `mpsc` of `concurrent` (above 1 when the
 inbox is faster). The ratios are those of each size of the campaign, as
 `bench/plots.py` writes them.
@@ -569,6 +629,8 @@ class MPSCInbox
  void push( T v );
  std::vector< T > take( void );
  std::size_t takeInto( std::vector< T > & out );
+ template< class F >
+ std::size_t consume( F && f );
  std::vector< T > waitTake( void );
  bool empty( void ) const;
  std::size_t lanes( void ) const;
@@ -576,7 +638,8 @@ class MPSCInbox
 ```
 
 where `takeInto()` (since 0.2.0) appends the messages of `take()` to a
-vector that keeps its room from call to call, and `waitTake()` is the
+vector that keeps its room from call to call, `consume( f )` (since 0.2.0)
+calls $f$ on each of them in place, with no vector, and `waitTake()` is the
 `take()` that sleeps until a message comes, on the event count of
 [§24.10](24-concurrent.md#sec-24-10); only the consumer calls `empty()`
 (since 0.2.0; before, any thread could), which reads the counts of the lanes.
@@ -585,8 +648,10 @@ lanes, which any thread may read. A lane and its first block are made at the
 first push of an index of threads into the inbox, and never before, so that
 an inbox that $\ell$ threads have reached holds $\ell$ lanes of 512 bytes
 (four pairs of lines) with $\ell$ blocks of $16 + B \cdot
-\mathrm{sizeof}( T )$ bytes, besides its directory of $2^{11}$ bytes and the
-blocks of a backlog; [§25.13](25-parallel.md#sec-25-13) uses this bound for
+\mathrm{sizeof}( T )$ bytes, besides its directory of $2^{11}$ bytes, a
+chunk of $2^{11}$ bytes for each range of 256 indices of threads that pushed
+into it (one at least, after the first push) and the blocks of a backlog;
+[§25.13](25-parallel.md#sec-25-13) uses this bound for
 the channels among $p$ workers.
 
 <span id="alg-24-3"></span>**Algorithm 24.3.** The push and the take of
@@ -614,7 +679,9 @@ message calls `notify()` after the consumer announced itself; (iv) a push
 costs $O( 1 )$ time, a sequentially consistent store and the read of the
 flag, and no read-modify-write but an exchange when its block is full (none
 when its lane has a spare block), the lock of the indices at the first push
-of a thread, and, at the first push of a lane, the allocation and the loop
+of a thread (under which it finds the smallest of the $f$ indices given back,
+in $O( f )$ time), and, at the first push of a lane, the allocation and the
+loop
 of compare-and-swap that links it; a take costs
 $O( k + \ell )$ time for the $k$ messages taken and the $\ell$ lanes, and
 one loop of compare-and-swap per block given back.*
@@ -799,6 +866,7 @@ class WorkStealingDeque
  public:
  explicit WorkStealingDeque( std::size_t capacity = 1024 );
  void push( T x );                 // the owner
+ void reserve( std::size_t m );    // the owner
  std::optional< T > take( void );  // the owner
  bool steal( T & x );              // any thief
  std::size_t size( void ) const;
@@ -808,7 +876,11 @@ class WorkStealingDeque
 ```
 
 in which `push()` doubles the vector when it is full, so that only `take()`
-and `steal()` may fail, the latter also when it loses a race.
+and `steal()` may fail, the latter also when it loses a race, and
+`reserve( m )` (since 0.2.0) makes the room of $m$ more pushes at once, so
+that the pushes after it allocate nothing and cannot throw (the pool of
+[§25.3](25-parallel.md#sec-25-3) reserves the room of the tokens of a call
+of `bulk()` before it pushes the first).
 
 <span id="alg-24-5"></span>**Algorithm 24.5.** The operations of
 `WorkStealingDeque` ([Chase and Lev 2005](Z-bibliography.md#ref-chase2005),
@@ -1671,9 +1743,14 @@ $\square$
 We remark that the load may pass $1/2$ before a growth, since each of the 64
 counters triggers the sum only once per period of $2^{\min( \max( l - 10 , 0 )
 , 10 )}$ of its insertions. Between two sums the pairs grow by less than $64
-\cdot 2^{l - 10} = 2^l / 16$, and hence $\alpha < 9/16$; this is the proviso of
-[Lemma 24.17](24-concurrent.md#lem-24-17), at which the two averages of (24.6)
-are below 1.65 and 3.12. A growth for a crowded insertion (more than 128 words
+\cdot 2^{l - 10} = 2^l / 16$, and hence $\alpha < 9/16$, as long as no
+`Inserter` is open (see below); each open session may also hold up to $P - 1$
+pairs not yet added, and with $s$ sessions open the bound becomes $\alpha <
+1/2 + ( 64 + s ) / 1024$ (e.g., about $0.69$ for $s = 128$), beyond which only
+a crowded probe grows the table before the sessions count. The load $9/16$ is
+the proviso of [Lemma 24.17](24-concurrent.md#lem-24-17), at which the two
+averages of (24.6) are below 1.65 and 3.12. A growth for a crowded insertion
+(more than 128 words
 read at a load of at least $1/8$) is outside the lemma: with random hashes it
 is rare, and with keys of equal hash it may follow the previous growth with few
 insertions. Most of the places of (24.6) lie on the line of 8 words of the
@@ -1739,7 +1816,8 @@ class ConcurrentFlatTable< K , V , H , Eq , C , P >::Inserter
  };
 ```
 
-Its insertions thus cost the probe and one compare-and-swap, as those of the
+Its insertions thus cost the probe and one compare-and-swap (and the write of
+a tag, in a table with tags), as those of the
 phase-concurrent table of [Shun and Blelloch
 2014](Z-bibliography.md#ref-shun2014), while lookups, insertions and other
 sessions run at once: if no growth is needed, $s$ insertions that place their
@@ -1751,7 +1829,12 @@ $$
 $$
 
 where $P \le 1024$ is the period of the counters of the table, after which a
-session adds its pairs to its counter. [Lemma
+session adds its pairs to its counter. These counts are those of a table
+without tags; in a table with tags (above, the pairs in the words while a word
+cannot tell its key) the tag of a place is written by a `fetch_or` on the word
+of 8 tags, and an insertion pays one read-modify-write more, plus one for each
+place without its tag that its probe passes, i.e., at least $4 s$ and $2 s +
+2 + \lfloor s / P \rfloor$. [Lemma
 24.16](24-concurrent.md#lem-24-16) holds for a session, with the raise and the
 lowering of its counter in place of those of an insertion. The pairs not yet
 added are given by `pending()`, and when they pass half the places, or when a
@@ -1796,12 +1879,12 @@ The case `hash` of the benchmark `parallel` measures the table, with and
 without an `Inserter`, against `boost::concurrent_flat_map`, the tables of
 oneTBB and the phase-concurrent table of ParlayLib (whose insertions and
 lookups run in separate phases), on the operations of [Table
-24.3](24-concurrent.md#tab-24-3) ([§B.7](B-benchmarks.md#sec-B-7)). By (24.7)
+24.4](24-concurrent.md#tab-24-4) ([§B.7](B-benchmarks.md#sec-B-7)). By (24.7)
 we expect the sessions to gain on the insertions as the threads grow, since the
 read-modify-writes of the counters wait for the stores of their thread. The
 lookups, which the sessions do not touch, should be within the noise.
 
-<span id="tab-24-3"></span>**Table 24.3.** The time of each competitor divided
+<span id="tab-24-4"></span>**Table 24.4.** The time of each competitor divided
 by that of `ConcurrentFlatTable` in the case `hash` of `parallel` (with an
 `Inserter` on the insertions; above 1 when the table of ADS is faster). The
 ratios are those at the largest number of threads and the largest size of the
@@ -1821,8 +1904,11 @@ campaign.
 cleared often and filled little in between (the restarts of an incremental
 search) pays at each clear. With the policy `EpochClear< S >`, the fifth
 template parameter (`ZeroingClear`, the default, leaves the table as above; the
-concept `FlatClear` admits these two policies only), `clear()` takes $O( 1 )$
-amortized time instead. Each group of 8 places has a stamp of the unsigned type
+concept `FlatClear` admits these two policies only), `clear()` takes $O( 1 +
+c / 2^{|S|} )$ amortized time instead, for a capacity of $c$ places, i.e.,
+$O( 1 )$ when $2^{|S|}$ is at least about $c$ (as with the default $S$ of 32
+bits, but not, e.g., with `EpochClear< std::uint8_t >` on $2^{20}$ places).
+Each group of 8 places has a stamp of the unsigned type
 $S$ (32 bits by default, i.e., half a byte per place), and the group is in use
 only if its stamp is the epoch of the table. `clear()` raises the epoch, and
 all the groups thus fall out of use at once. A lookup reads the tags of a
@@ -1845,7 +1931,8 @@ takes only the groups in use, into a vector whose groups all have the epoch.
 The stamps of the old epochs are less than the epoch, and when the epoch would
 reach the mark, the largest value of $S$, `clear()` writes 0 to all the vector
 and starts again from the epoch 1. This happens once per $2^{|S|} - 2$ clears,
-and no stamp left from an old epoch can then equal a new one. Of course, the
+which gives the amortized bound above, and no stamp left from an old epoch can
+then equal a new one. Of course, the
 pairs of a table in nodes are then dropped with no destructor, their nodes
 reused by the next epoch, and the policy therefore requires keys and values
 trivially destructible; `epoch()` gives the epoch (test
@@ -1917,6 +2004,8 @@ class MultiQueue
   void push( K k , T x );
   template< class It >
   void pushAll( It first , It last );
+  template< class It >
+  void pushAll( It first , It last , std::size_t & placed );
   std::optional< Entry > tryPop( void );
   };
  explicit MultiQueue( std::size_t n , unsigned s = 16 ,
@@ -2012,9 +2101,9 @@ E[ R ] = \sum_{i = 1}^{n - 1} \sigma_{\le i} \, \frac{n - i - 1}{i} ,
 \tag{24.10}
 $$
 
-somewhat less than (24.9) ([Table 24.4](24-concurrent.md#tab-24-4)).
+somewhat less than (24.9) ([Table 24.5](24-concurrent.md#tab-24-5)).
 
-<span id="tab-24-4"></span>**Table 24.4.** The expected rank error of the
+<span id="tab-24-5"></span>**Table 24.5.** The expected rank error of the
 limit of the sequential model, for two queues drawn with replacement, by
 (24.9), and for two distinct queues, by (24.10).
 
@@ -2060,9 +2149,9 @@ keeps the pairs present and gives $R_t$ by its `rank()`. A quantile $q$ of the
 $d$ errors is the error of place $\lfloor q ( d - 1 ) \rfloor$ of their sorted
 sequence. The job `rank-error` of the CI runs all the combinations at these
 sizes, since the counts do not depend on the machine, and keeps their table as
-an artifact ([Table 24.5](24-concurrent.md#tab-24-5)).
+an artifact ([Table 24.6](24-concurrent.md#tab-24-6)).
 
-<span id="tab-24-5"></span>**Table 24.5.** The quartiles of the rank errors
+<span id="tab-24-6"></span>**Table 24.6.** The quartiles of the rank errors
 (24.11) of the sequential simulation above (seed 1), for $c = 2$ and $c = 4$
 queues per thread and $p = 56$ and $p = 256$, over $10^7$ operations ("ops")
 or $10^7$ pops ("pops"), for the `MultiQueue` of ADS and for the sequential
@@ -2173,8 +2262,13 @@ default, given by `stickiness()`); the bounds above are those of $s = 1$.
 Furthermore, `pushAll()` puts a range of pairs into one queue under one lock. A
 thread that makes several pairs at once (e.g., the successors of a node) thus
 takes one lock instead of one per pair, at the price of a relaxation like that
-of a stickiness of the number of the pairs. A pop that finds both queues empty
-scans all the queues, each under its lock. When no push runs at the same time,
+of a stickiness of the number of the pairs; its overload with `placed`
+(since 0.2.0) tells how many pairs it put also when the copy of a pair
+throws, so that a pool that counts its pairs counts those in the queue. A pop
+that finds both queues empty scans all the queues, each under its lock, which
+it waits for when held (spinning, then yielding), at a cost of $O( n )$ locks
+and reads besides the pop of the queue where it finds a pair. When no push
+runs at the same time,
 a scan that finds no pair proves the structure empty, which a parallel search
 needs in order to stop. Its locks are test-and-test-and-set on a byte, taken by
 an exchange after a plain read; a pop holds one lock, a push one, and the scan
@@ -2359,6 +2453,36 @@ delay added to a wait is less than the wait (plus one pause), and a
 wait longer than $2^{S + 1}$ pauses gives the processor back to the system.
 The test `engineered_search.backoff-threads` checks the steps and four
 threads that wait with it for a flag.
+
+The same backoff makes the waits of `SpinBarrier< F >` (since 0.2.0), the
+barrier of $n$ threads by the sense reversal of [Mellor-Crummey and Scott
+1991](Z-bibliography.md#ref-mellorcrummey1991): `arriveAndWait()` reads the
+generation $g$ of the barrier and adds one to a counter of the arrivals; the
+arrival that brings it to $n$ runs the completion $f$, sets the counter to 0
+and stores $g + 1$ with release, while the others back off until they read a
+new generation with acquire. Hence what a thread wrote before its arrival, and
+what $f$ wrote, is seen by every thread once it returns, and $f$ runs once per
+phase, before any thread of the phase returns (e.g., the next threshold of an
+iterative deepening, computed once from what the threads found), as with
+`std::barrier`, whose waiters may instead sleep in the system. The counter and
+the generation lie on lines of their own, and the barrier serves the next phase
+at once, since a thread reads the generation before it arrives (test
+`engineered_runtime.spin-barrier`). It suits phases that are short and threads
+that are no more than the processors, since each waiter keeps one busy for the
+$2^{S + 1} - 1$ pauses of its backoff before it yields.
+
+```cpp
+// declarations of <ADS/concurrent/SpinBarrier.h>
+template< class F = NoCompletion >
+class SpinBarrier
+{
+ public:
+ explicit SpinBarrier( std::size_t n , F f = F() );
+ void arriveAndWait( void );
+ std::size_t threads( void ) const;
+ std::uint64_t phases( void ) const;
+ };
+```
 
 ## 24.11 Priority queues that are stolen {#sec-24-11}
 
@@ -2859,9 +2983,14 @@ when one does. With bounds independent of the keys, a pop takes the least of
 $m$ bounds with probability about $1 / m$, and the scans cost $O( 1 )$ expected
 per pop. With bounds that go with the keys, as in a search by best first, each
 pop takes it, and each scan costs $\Theta( m )$. Hence, when the pairs scanned
-exceed 16 times the pops and the pairs held, plus $2^{16}$ for the start, on a
-heap of 64 pairs at least, the heap keeps instead, in a vector apart, the least
-bound $\mu( i )$ of the pairs of the subtree of each node $i$:
+exceed twice the pops and the pairs held, on a heap of 64 pairs at least, the
+heap keeps instead, in a vector apart, the least bound $\mu( i )$ of the pairs
+of the subtree of each node $i$ (since 0.2.0 the factor is 2, where it was 16
+plus $2^{16}$ pairs for the start, so that the scans before the change cost at
+most twice the pops and the pairs, and a heap built again from the pairs of
+others, by the deal of the two halves, the merge of an offer taken back or a
+steal, keeps $\mu$ if one of them kept it, so that the scans do not start
+again at each steal; test `engineered_queues.stealable-pq-subtrees`):
 
 $$
 \mu( i ) = \min\{ b( i ) , \mu( 4 i + 1 ) , \ldots , \mu( 4 i + 4 ) \} ,
@@ -2878,8 +3007,9 @@ $b$ from $i$ up as long as $b$ is less, since $\mu$ does not increase
 toward the root. A pop moves the last pair $z$ down from the root along a
 path $P$. A node off $P$ on the path of the old last leaf lost $z$ only; it
 keeps its $\mu$ if $\mu$ is less than the bound of $z$, and so do all those
-above it off $P$. The rest of that path, and then $P$ from its end up, get
-(24.12) again.
+above it off $P$. The rest of that path and $P$ get (24.12) again, the
+two walked up together by decreasing index, so that the children of a node are
+right before it and a node of both is recomputed once.
 
 <span id="lem-24-27"></span>**Lemma 24.27.** *A heap of $m$ pairs that keeps
 its least bound by scans spends $O( c )$ expected time on the scans per pop
@@ -3349,8 +3479,9 @@ meanwhile. The counters of the threads and the protocol of Dekker of [Lemma
 read-modify-writes per insertion, are thus gone, and an insertion is made of
 plain loads and stores on x86-64. With `EpochClear` the writer renews a group
 out of use when an insertion first reaches it, writing 0 to its words and then
-its stamp with release, so that `clear()` takes $O( 1 )$ as in
-[§24.8](24-concurrent.md#sec-24-8). Its public members, but for the variants
+its stamp with release, so that `clear()` takes $O( 1 + c / 2^{|S|} )$
+amortized time for $c$ places, as in [§24.8](24-concurrent.md#sec-24-8). Its
+public members, but for the variants
 that take the hash already computed, are
 
 ```cpp
@@ -4312,7 +4443,13 @@ a model, which neglects the upper levels that the cache usually keeps (and
 which make a lookup cheaper) and the misses of the translation of the
 addresses (which make it dearer). A modification also shifts up to $C$ pairs
 of its leaf, and a split or a merge up to $2 C$ more, plus the separators of
-the parent.
+the parent. Each split (or merge, or share) is followed by a descent from the
+root again, also on one thread; an insertion that meets $h$ full nodes on its
+path (or an erasure that meets $h$ short children) therefore costs $O( h C )$
+shifts and $O( h^2 \log C )$ reads in the worst case. Without erasures a
+node splits at most once per $\lfloor C / 2 \rfloor$ insertions into it (as
+in the proof of [Lemma 24.49](24-concurrent.md#lem-24-49)), and the shifts
+are then $O( C )$ amortized per insertion.
 
 Each handle is also a subject of the policy `P` of `Modification.h` (the sixth
 parameter of the map, `NoObservers` by default, with which the operations
@@ -4356,7 +4493,7 @@ links of the leaves follow the order of their ranges. Each handle counts in
 compared on a busy machine without timing them. The case `omap` of the
 benchmark `parallel` sets the map against `tbb::concurrent_map` and the B+-tree
 of [Leis et al. 2016](Z-bibliography.md#ref-leis2016) on the mixes of [Table
-24.6](24-concurrent.md#tab-24-6), from 1 to all the threads of the machine
+24.7](24-concurrent.md#tab-24-7), from 1 to all the threads of the machine
 ([§B.7](B-benchmarks.md#sec-B-7)). By (24.15), and since a lookup of the map
 pays the fence of its announce, we expect the map to be within the noise of the
 code of Leis et al. on the lookups of uniform keys. We also expect it to be
@@ -4364,7 +4501,7 @@ ahead of the skiplist of oneTBB by a factor that grows with the size, and its
 scans to report more pairs than those of the code of Leis et al., which stop at
 the end of a leaf.
 
-<span id="tab-24-6"></span>**Table 24.6.** The time of each competitor divided
+<span id="tab-24-7"></span>**Table 24.7.** The time of each competitor divided
 by that of `ConcurrentBTreeMap` in the case `omap` of `parallel` (above 1 when
 the map of ADS is faster). The ratios are those at the largest number of
 threads and the largest size of the campaign, as `bench/plots.py` writes them;
@@ -4520,10 +4657,13 @@ store ([Algorithm 24.21](24-concurrent.md#alg-24-21)). A search that keeps
 in the payload the list of its improvements (e.g., an anytime search, or
 one that reports each solution as it is found) thus sees each of them,
 once and in order; the price is that the offers that improve wait for one
-another, which matters little since the improvements are usually few. The
-lock is taken at most once per improvement, an offer that does not improve
-usually costs one load, and an incumbent with no payload never takes the
-lock when its kind is `atomic`.
+another, which matters little since the improvements are usually few. An
+offer takes the lock at most once, and only when it passes the test without
+the lock (i.e., when it improves on the value it read, which a concurrent
+improvement may still beat under the lock), but for the kind `locked`, whose
+offers all take it; an offer that does not improve usually costs one load,
+and an incumbent with no payload never takes the lock when its kind is
+`atomic`.
 
 <span id="alg-24-21"></span>**Algorithm 24.21.** The offer of a value $v$
 with the function $f$ of the payload, for the kind `atomic`; $X$ is the
@@ -4669,7 +4809,8 @@ returns nothing only when no worker holds a pair ([Lemma
 24.25](24-concurrent.md#lem-24-25)). The `MultiQueue` and the
 `LockFreePriorityQueue` are used through handles, one per thread, and model
 the concepts through the adapter `SharedWorkPool< Q >` (since 0.2.0), which
-keeps the
+refers to a queue made by the program or owns one that it builds from the
+arguments of its constructor, and keeps the
 handle of each worker, with its counts of the pushes and of the pops, on a
 line of its own, and one more handle, of index $p$, through which `seed()`
 (or `push( p , k , x )`) lets one thread that is not a worker push at any
@@ -4682,7 +4823,13 @@ which has no push of a batch. Their pairs are shared: `minBound( w )` and
 returns nothing when the queue looks empty at that moment. The scheme then
 decides by a counter of its own whether the search is over, as the test
 `work-pool` does with the count of the pairs pending, in the search that it
-runs on the four pools. Its public members are
+runs on the four pools. The handles of a `MultiQueue` draw their queues from
+generators seeded one after the other from the seed of the queue, and hence
+the order in which the pool takes them, `HandleOrder::WORKERS_FIRST` (the
+default) or `SEED_FIRST`, fixes the draws of each worker; with the handle of
+`seed()` taken first, a run with one worker repeats pop by pop the one of a
+program that took the first handle for itself and the second for its worker
+(test `work-pool-owning`). Its public members are
 
 ```cpp
 // declarations of <ADS/concurrent/WorkPool.h>
@@ -4691,6 +4838,11 @@ class SharedWorkPool
 {
  public:
  SharedWorkPool( Q & q , std::size_t p );
+ SharedWorkPool( Q & q , std::size_t p , HandleOrder o );
+ template< class... Args >
+ SharedWorkPool( std::in_place_t , std::size_t p , HandleOrder o ,
+                 Args &&... args );
+ bool owns( void ) const;
  Q & queue( void );
  std::size_t workers( void ) const;
  void push( std::size_t w , Key k , Item x );
@@ -4720,6 +4872,46 @@ item types, `bounded`, `minBound( w )` of a frontier without bounds (its
 least key, by `StealablePriorityQueue::minKey()`), `size( w )`, `empty( w
 )`, `pushAll()` and `seed()`, add to its interface and change none of its
 members.
+
+**Smaller pieces.** The workers of a search also share words that only go one
+way, e.g., the least bound of a phase or the largest depth reached, and
+`atomicMin( a , v )` and `atomicMax( a , v )` of `concurrent/AtomicMinMax.h`
+(since 0.2.0) store $v$ into the atomic $a$, a `std::atomic< T >` or a
+`std::atomic_ref< T >` on a word of a vector, if it is below (above) the value
+of $a$, under `std::less<>` or an order given, and return whether they stored.
+Their loop of compare-and-swap ends as soon as the value read is not above
+(below) $v$, so that a value that does not improve costs one load and no write
+to the line; the loads have the part of the order given that a load may have,
+the store the order itself, and the value of $a$ never moves the other way, so
+that it is at most (at least) $v$ once the call returns. They are the
+`fetch_min()` and `fetch_max()` of C++26 with the answer that a search wants,
+whether the value changed, and on any type with an order; the incumbent of
+`atomic` kind with no payload offers its values by `atomicMin()` under its
+order, and the shortest paths by steps of
+[§25.12](25-parallel.md#sec-25-12) lower their distances by it (test
+`engineered_runtime.atomic-min-max`). `Stopwatch` of `Stopwatch.h` (since
+0.2.0) measures the time of the wall since it was made or since `restart()`,
+by `elapsed()` as a duration and by `seconds()`, on
+`std::chrono::steady_clock`, which never goes back (e.g., the limit of time of
+a search, or the time of a phase that a program reports).
+
+```cpp
+// declarations of <ADS/concurrent/AtomicMinMax.h> <ADS/Stopwatch.h>
+template< class A , class T , class Less = std::less<> >
+ requires detail::AtomicOf< std::remove_reference_t< A > ,
+                            typename std::remove_reference_t< A >::value_type >
+bool atomicMin( A && a , const T & v ,
+                std::memory_order order = std::memory_order_seq_cst ,
+                Less less = Less() );
+class Stopwatch
+{
+ public:
+ Stopwatch( void );
+ void restart( void );
+ Duration elapsed( void ) const;
+ double seconds( void ) const;
+ };
+```
 
 ## 24.17 Discussion and references {#sec-24-17}
 

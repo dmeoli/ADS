@@ -4,7 +4,9 @@
 /** @file
  * The SET on any DICTIONARY with a foreach (sections 8.4 and 8.5):
  * `ChainedHashSet` and `OpenHashSet` on the hash tables, `contains()`,
- * `insert()` and `remove()` in \f$ O( 1 ) \f$ expected time and `forEach()`
+ * `insert()` and `remove()` in \f$ O( 1 ) \f$ expected amortized time, when
+ * the table is built with the restructuring on (the second argument of its
+ * constructor, false by default), and `forEach()`
  * in \f$ O( m + n ) \f$ and \f$ O( m ) \f$, \f$ m \f$ the size of the table;
  * `TreeSet` on a Red-Black tree, the three in \f$ O( \log n ) \f$ and
  * `forEach()` in \f$ O( n ) \f$, in order. Their operations of two sets are
@@ -123,7 +125,7 @@ class DictionarySet
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is in the set
- bool insert( const Item & x );
+ ADS_LEVEL_TAG bool insert( const Item & x );
 
  /// \f$ x \f$ out of the set, the key removed from the dictionary
  ///
@@ -141,7 +143,7 @@ class DictionarySet
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is not in the set
- bool remove( const Item & x );
+ ADS_LEVEL_TAG bool remove( const Item & x );
 
  /// the address of the item equal to \f$ x \f$, nil if none, by
  /// `findKey()` of the dictionary: the `find( x )` of a USet of Morin
@@ -192,7 +194,7 @@ class DictionarySet
 /// the set on a hash table with lists of overflow
 template< class T , class H = std::hash< T > >
 using ChainedHashSet =
-  DictionarySet< ChainedHashTable< T , bool , Chain::FRONT , H > >;
+  DictionarySet< ChainedHashTable< T , bool , Chain::FRONT , H , NoCount > >;
 
 /// the set on a hash table with open addressing
 template< class T , class H = std::hash< T > >

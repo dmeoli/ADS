@@ -90,7 +90,7 @@ class BoundaryTagAllocator
 
  /// the memory of \f$ N \f$ words, one free block, with the choice `fit`
  /// \pre \f$ N \ge 4 \f$
- explicit BoundaryTagAllocator( long N , Fit fit = Fit::FIRST );
+ ADS_LEVEL_TAG explicit BoundaryTagAllocator( long N , Fit fit = Fit::FIRST );
 
  /// a block of at least \f$ n \f$ words, its first word, or \f$ -1 \f$
  ///
@@ -118,7 +118,7 @@ class BoundaryTagAllocator
  /// \end{array}}
  /// \f]
  /// \pre \f$ n \ge 1 \f$
- long allocate( long n );
+ ADS_LEVEL_TAG long allocate( long n );
 
  /// frees the block whose first word is \f$ a \f$
  ///
@@ -140,7 +140,7 @@ class BoundaryTagAllocator
  /// \end{array}}
  /// \f]
  /// \pre \f$ a \f$ was given by `allocate()` and is in use
- void free( long a );
+ ADS_LEVEL_TAG void free( long a );
 
  /// the number of the words in free blocks, tags included
  [[nodiscard]] long freeWords( void ) const;
@@ -181,7 +181,7 @@ class BuddyAllocator
  /// the memory of \f$ 2^m \f$ words, one free block
  /// \pre \f$ 0 \le m \le 40 \f$, and \f$ 2^m \f$ fits in a `long`
  ///      (\f$ m \le 30 \f$ where `long` has 32 bits)
- explicit BuddyAllocator( int m );
+ ADS_LEVEL_TAG explicit BuddyAllocator( int m );
 
  /// a block of at least \f$ n \f$ words, a power of 2, its address, or
  /// \f$ -1 \f$
@@ -204,7 +204,7 @@ class BuddyAllocator
  /// \end{array}}
  /// \f]
  /// \pre \f$ n \ge 1 \f$
- long allocate( long n );
+ ADS_LEVEL_TAG long allocate( long n );
 
  /// frees the block at \f$ a \f$
  ///
@@ -221,14 +221,14 @@ class BuddyAllocator
  /// \end{array}}
  /// \f]
  /// \pre \f$ a \f$ was given by `allocate()` and is in use
- void free( long a );
+ ADS_LEVEL_TAG void free( long a );
 
  /// the number of the words in free blocks
  [[nodiscard]] long freeWords( void ) const;
 
  /// the size of the block in use at \f$ a \f$
  /// \pre \f$ a \f$ is in use
- [[nodiscard]] long blockSize( long a ) const;
+ ADS_LEVEL_TAG [[nodiscard]] long blockSize( long a ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

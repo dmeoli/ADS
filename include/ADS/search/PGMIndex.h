@@ -94,6 +94,7 @@
 #include "ADS/Portable.h"
 #include "ADS/Wide.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/memory/HugePageAllocator.h"
 #include "ADS/memory/Prefetch.h"
 
@@ -167,8 +168,9 @@ class PGMIndex
  /// \f]
  /// where closing a segment keeps the line through the crossing of the two
  /// extreme lines with the average of their slopes, not negative.
- /// \pre \f$ A \f$ is sorted (audit), \f$ n < 2^{32} \f$
- explicit PGMIndex( const std::vector< K > & A );
+ /// \pre \f$ A \f$ is sorted (audit)
+ /// \throw std::length_error if \f$ n \ge 2^{32} \f$
+ ADS_LEVEL_TAG explicit PGMIndex( const std::vector< K > & A );
 
  /// the first place of an item not smaller than \f$ v \f$, `size()` if
  /// none
@@ -200,29 +202,29 @@ class PGMIndex
  /// \end{array}}
  /// \f]
  /// \post \f$ A[ r - 1 ] < v \le A[ r ] \f$
- [[nodiscard]] std::size_t lowerBound( const K & v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t lowerBound( const K & v ) const;
 
  /// true if \f$ v \f$ is an item, by `lowerBound( v )`
- [[nodiscard]] bool contains( const K & v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool contains( const K & v ) const;
 
  /// the item of place \f$ i \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] const K & operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const K & operator[]( std::size_t i ) const;
 
  /// the number \f$ n \f$ of the items
- [[nodiscard]] std::size_t size( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t size( void ) const;
 
  /// true if there are no items
- [[nodiscard]] bool empty( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool empty( void ) const;
 
  /// the segments of the last level
- [[nodiscard]] std::size_t segments( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t segments( void ) const;
 
  /// the levels of segments
- [[nodiscard]] int height( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int height( void ) const;
 
  /// the bytes of the index, the items aside
- [[nodiscard]] std::size_t bytes( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t bytes( void ) const;
 
 /*----------------------------- THE PERSISTENCE ----------------------------*/
 
@@ -239,6 +241,13 @@ class PGMIndex
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items are sorted and the levels a chain of segments, the
+ /// first places of each level increasing, the first keys those of the
+ /// level below at those places (of the items, for the last level), and
+ /// the lines finite, in \f$ O( n ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -264,9 +273,11 @@ class PGMIndex
   template< class A >
   void persist( A & a ) {
    a( key , line , start );
-   a.require( ( line.size() == key.size() ) &&
-		( start.size() == key.size() + 1 ) ,
-	      "a level of a PGMIndex" );
+   a.require( ! key.empty() , "a level of a PGMIndex" );
+   a.requireSize( line.size() , persistCount( key.size() ) ,
+		  "the lines of a level of a PGMIndex" );
+   a.requireSize( start.size() , persistCount( key.size() , 1 , 1 , 1 ) ,
+		  "the places of a level of a PGMIndex" );
    }
   };
 
@@ -281,8 +292,8 @@ class PGMIndex
 
  /// the place predicted by the segment \f$ s \f$ of \f$ l \f$ for \f$ x \f$,
  /// within its range
- [[nodiscard]] static std::size_t predict( const Level & l , std::size_t s ,
-					   std::uint64_t x );
+ ADS_LEVEL_TAG [[nodiscard]] static std::size_t
+ predict( const Level & l , std::size_t s , std::uint64_t x );
 
  std::vector< K , HugePageAllocator< K > > f_A;  ///< the items
  std::vector< Level > f_L;                      ///< the levels, the last first

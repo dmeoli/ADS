@@ -8,7 +8,10 @@
  /// that with integer values the repair ends after at most the total flow
  /// of steps, and it is the excess left at the tails that the phases of the
  /// algorithm send on, as init( flowMap ) does. Unlike init( flowMap ),
- /// which refuses such a flow, this always gives a preflow to start from.
+ /// which refuses such a flow, this always gives a preflow to start from:
+ /// with floating point values, a deficit that the round-off of the repair
+ /// leaves beyond the tolerance of init( flowMap ) makes it start from the
+ /// zero flow, as init() does.
  /// \pre The digraph has the nodes it had when the algorithm was built.
  template< typename FlowMap >
  void initWarm( const FlowMap & flowMap ) {
@@ -22,9 +25,8 @@
    _flow->set( e , f );
    }
   repairDeficits();
-  const bool ok = init( *_flow );
-  LEMON_ASSERT( ok , "A deficit is left after the repair" );
-  ( void )ok;
+  if( ! init( *_flow ) )
+   init();
   }
 
  /// \brief Run the algorithm again from the flow of the last run.
@@ -51,7 +53,9 @@
 
  private:
  // the deficits of the nodes other than the source moved forward along the
- // arcs that carry flow out of them [see initWarm()]
+ // arcs that carry flow out of them, however small that flow, since many
+ // flows each within the tolerance may sum to a deficit beyond it [see
+ // initWarm()]
  void repairDeficits() {
   typename Digraph::template NodeMap< Value > ex( _graph , 0 );
   typename Digraph::template NodeMap< bool > queued( _graph , false );
@@ -73,9 +77,9 @@
    for( OutArcIt e( _graph , n ) ;
 	e != INVALID && _tolerance.negative( ex[ n ] ) ; ++e ) {
     const Value f = ( *_flow )[ e ];
-    if( ! _tolerance.positive( f ) )
+    if( ! ( f > 0 ) )
      continue;
-    const Value d = _tolerance.less( f , -ex[ n ] ) ? f : -ex[ n ];
+    const Value d = f < -ex[ n ] ? f : -ex[ n ];  // never beyond f
     _flow->set( e , f - d );
     ex[ n ] += d;
     const Node v = _graph.target( e );

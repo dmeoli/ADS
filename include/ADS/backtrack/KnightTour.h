@@ -85,7 +85,7 @@ namespace ADS
 /// \f]
 /// \pre \f$ ( x , y ) \f$ is on the board if \f$ n \ge 1 \f$
 /// \post a tour of moves of the knight from \f$ ( x , y ) \f$ (audit)
-inline std::optional< std::vector< std::vector< int > > >
+ADS_LEVEL_TAG inline std::optional< std::vector< std::vector< int > > >
 knightTour( int n , int x , int y , bool warnsdorff = true );
 
 /*--------------------------------------------------------------------------*/

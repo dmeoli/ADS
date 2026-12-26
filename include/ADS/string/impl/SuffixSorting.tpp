@@ -1746,7 +1746,8 @@ template< class I >
 std::vector< I > suffixArray( std::string_view T )
 {
  using S = std::make_signed_t< I >;
- ADS_PRE( T.size() < std::size_t( std::numeric_limits< S >::max() ) );
+ checkLimit( T.size() , std::uint64_t( std::numeric_limits< S >::max() ) - 1 ,
+	     "suffixArray: a text too long for the signed entries" );
  auto SA = detail::saisVector< I >( T.size() );
  detail::sais( reinterpret_cast< const unsigned char * >( T.data() ) ,
 	       reinterpret_cast< S * >( SA.data() ) , S( T.size() ) ,
@@ -1763,8 +1764,10 @@ template< class I >
 std::vector< I > suffixArray( const std::vector< I > & T , std::size_t K )
 {
  using S = std::make_signed_t< I >;
- ADS_PRE( T.size() < std::size_t( std::numeric_limits< S >::max() ) );
- ADS_PRE( K <= std::size_t( std::numeric_limits< S >::max() ) );
+ checkLimit( T.size() , std::uint64_t( std::numeric_limits< S >::max() ) - 1 ,
+	     "suffixArray: a text too long for the signed entries" );
+ checkLimit( K , std::uint64_t( std::numeric_limits< S >::max() ) ,
+	     "suffixArray: an alphabet too large for the signed entries" );
  ADS_PRE(
    std::all_of( T.begin() , T.end() , [ K ]( I c ) { return( c < K ); } ) );
  auto SA = detail::saisVector< I >( T.size() );

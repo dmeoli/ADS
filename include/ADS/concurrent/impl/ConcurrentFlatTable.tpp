@@ -33,7 +33,7 @@ namespace ADS
 
 namespace detail
 {
-ADS_ABI_BEGIN
+ADS_CONFIG_BEGIN( flat_cas16 , ADS_FLAT_CAS16 )
 
 /// the mask of the bytes equal to 0 in the word w, their bits 7 set,
 /// exactly (no false byte after a borrow)
@@ -50,10 +50,10 @@ inline std::atomic< std::uint64_t > flatTableIds{ 0 };
 /// the identities of the threads, which pick their counters
 inline std::atomic< unsigned > flatThreadIds{ 0 };
 
-ADS_ABI_END
+ADS_CONFIG_END
 }  // end( namespace detail )
 
-ADS_ABI_BEGIN
+ADS_CONFIG_BEGIN( flat_cas16 , ADS_FLAT_CAS16 )
 
 /*------------------------------- THE WORDS --------------------------------*/
 
@@ -154,7 +154,9 @@ std::uint64_t ConcurrentFlatTable< K , V , H , Eq , C , P >::mark( void )
 template< class K , class V , class H , class Eq , class C , class P >
 bool ConcurrentFlatTable< K , V , H , Eq , C , P >::zeroKey( const K & k )
 {
- if constexpr( packed || inlined )
+ if constexpr( ( packed || inlined ) && std::is_floating_point_v< K > )
+  return( k == K( 0 ) );  // -0 too, equal to +0 by Eq
+ else if constexpr( packed || inlined )
   return( bits( k , 0 ) == 0 );
  else {
   ( void )k;
@@ -973,7 +975,19 @@ ConcurrentFlatTable< K , V , H , Eq , C , P >::placeWord( const K & k ,
  for( ; ; ) {
   Table * T = enter( s );
   std::uint64_t w = 0;
-  const Probe p = probeWord( *T , k , h , v , w , nd , idx );
+  Probe p;
+  {
+   // the section left, and the node made destroyed, if the claim of a
+   // node, a copy or the equality throws, so that no growth waits for ever
+   detail::CommitGuard out( [ & ] {
+    s.w.fetch_sub( 1 , std::memory_order_release );
+    if constexpr( ! packed )
+     if( nd )
+      nd->~Node();
+    } );
+   p = probeWord( *T , k , h , v , w , nd , idx );
+   out.dismiss();
+   }
   if( p == Probe::inserted ) {
    leave( s , T , 1 );
    return( std::pair< std::uint64_t , bool >( w , true ) );
@@ -1007,8 +1021,15 @@ auto ConcurrentFlatTable< K , V , H , Eq , C , P >::placeInline( const K & k ,
   }
  for( ; ; ) {
   Table * T = enter( s );
+  Probe p;
   V x = v;
-  const Probe p = probeInline( *T , k , h , v , x );
+  {
+   // the section left if the equality throws
+   detail::CommitGuard out(
+     [ & ] { s.w.fetch_sub( 1 , std::memory_order_release ); } );
+   p = probeInline( *T , k , h , v , x );
+   out.dismiss();
+   }
   if( p == Probe::inserted ) {
    leave( s , T , 1 );
    return( std::pair< Ref , bool >( v , true ) );
@@ -1064,6 +1085,9 @@ bool ConcurrentFlatTable< K , V , H , Eq , C , P >::update( const K & k ,
  // a writer, so that no growth copies the word while it changes
  Stripe & s = stripe();
  Table * T = enter( s );
+ // the section left also when f or the equality throws
+ detail::CommitGuard out(
+   [ & ] { s.w.fetch_sub( 1 , std::memory_order_release ); } );
  const std::size_t m = T->places() - 1;
  bool found = false;
  for( std::size_t i = home( h , *T ) , r = 0 ; r <= m ; i = ( i + 1 ) & m ,
@@ -1086,7 +1110,6 @@ bool ConcurrentFlatTable< K , V , H , Eq , C , P >::update( const K & k ,
    break;
    }
   }
- s.w.fetch_sub( 1 , std::memory_order_release );
  return( found );
  }
 
@@ -1448,7 +1471,7 @@ bool ConcurrentFlatTable< K , V , H , Eq , C , P >::consistent( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-ADS_ABI_END
+ADS_CONFIG_END
 
 }  // end( namespace ADS )
 

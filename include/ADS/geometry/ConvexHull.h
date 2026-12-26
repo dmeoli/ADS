@@ -33,9 +33,9 @@
  *   by \f$ x \f$ and then \f$ y \f$, are sorted by `sort()` [see `Sort.h`],
  *   \f$ O( k \log k ) \f$, \f$ O( k ) \f$ when it takes the radix sort (at
  *   most 8 passes of bytes), and the lower and the upper chain of the
- *   monotone chain of Andrew pop the points that make a turn not to the
- *   left, each point pushed and popped at most once, \f$ O( k ) \f$: in all
- *   \f$ O( n + k \log k ) \f$, \f$ k \le n \f$; for points uniform in a
+ *   monotone chain of Andrew pop the points that make a turn not to the left,
+ *   each point pushed and popped at most once per chain, \f$ O( k ) \f$: in
+ *   all \f$ O( n + k \log k ) \f$, \f$ k \le n \f$; for points uniform in a
  *   square the octagon leaves a vanishing fraction of them, and the expected
  *   time is \f$ O( n ) \f$ (Devroye and Toussaint), whereas in a disk about
  *   \f$ 1 - 2 \sqrt{2} / \pi \approx 10\% \f$ of them survive. The vertices
@@ -151,7 +151,7 @@ inline bool sameSide( const Point & p1 , const Point & p2 , const Point & p ,
 /// \post a value in \f$ [ 0 , 4 ) \f$, also for the extreme values of `long`
 ///       (a direction just below the positive \f$ x \f$ axis may round to
 ///       the largest `double` below 4, tying with the ones next to it)
-inline double pseudoAngle( long dx , long dy );
+ADS_LEVEL_TAG inline double pseudoAngle( long dx , long dy );
 
 /// the hull by checking every segment, \f$ O( n^3 ) \f$; the vertices in
 /// counterclockwise order from the lowest one
@@ -178,7 +178,8 @@ inline double pseudoAngle( long dx , long dy );
 /// \pre \f$ |x| \le 10^9 \f$ and \f$ |y| \le 10^9 \f$, so that the cross
 ///      products fit a `long long`
 /// \post the hull of \f$ P \f$ (audit)
-inline std::vector< Point > convexHullBrute( std::vector< Point > P );
+ADS_LEVEL_TAG inline std::vector< Point >
+convexHullBrute( std::vector< Point > P );
 
 /// the vertices of the hull in counterclockwise order from the lowest point,
 /// the rightmost of the lowest ones, by the scan of Graham
@@ -210,7 +211,7 @@ inline std::vector< Point > convexHullBrute( std::vector< Point > P );
 /// \pre \f$ |x| \le 10^9 \f$ and \f$ |y| \le 10^9 \f$, so that the cross
 ///      products fit a `long long`
 /// \post the hull of \f$ P \f$ (audit)
-inline std::vector< Point > graham( std::vector< Point > P );
+ADS_LEVEL_TAG inline std::vector< Point > graham( std::vector< Point > P );
 
 /// the hull by the octagon of Akl and Toussaint, the radix sort and the
 /// monotone chain of Andrew; the vertices as `graham()` gives them
@@ -242,7 +243,8 @@ inline std::vector< Point > graham( std::vector< Point > P );
 /// \f]
 /// \pre \f$ |x| \le 10^9 \f$ and \f$ |y| \le 10^9 \f$
 /// \post the hull of \f$ P \f$ (audit)
-inline std::vector< Point > convexHull( const std::vector< Point > & P );
+ADS_LEVEL_TAG inline std::vector< Point >
+convexHull( const std::vector< Point > & P );
 
 /*--------------------------------------------------------------------------*/
 

@@ -79,7 +79,7 @@ namespace ADS
 /// \f]
 /// \pre the items of \f$ A \f$ are bits (audit)
 /// \post at most \f$ k \f$ bits changed
-inline std::size_t add( std::vector< int > & A );
+ADS_LEVEL_TAG inline std::size_t add( std::vector< int > & A );
 
 /*--------------------------------------------------------------------------*/
 

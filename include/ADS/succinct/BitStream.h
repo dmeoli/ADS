@@ -110,7 +110,7 @@ class BitWriter
  /// \end{array}}
  /// \f]
  /// \pre \f$ \mathit{len} \le 64 \f$ and \f$ v < 2^{\mathit{len}} \f$
- void writeBinary( Word v , int len );
+ ADS_LEVEL_TAG void writeBinary( Word v , int len );
 
  /// \f$ q \f$ zeros and a 1, the unary code \f$ U( q + 1 ) \f$
  ///
@@ -152,32 +152,34 @@ class BitReader
  public:
  /// the bits of \f$ b \f$ from the place \f$ p \f$
  /// \pre \f$ p \le \f$ `b.size()`
- explicit BitReader( const BitVector & b , std::size_t p = 0 );
+ ADS_LEVEL_TAG explicit BitReader( const BitVector & b , std::size_t p = 0 );
 
  /// the place of the next bit
  [[nodiscard]] std::size_t position( void ) const;
 
  /// moves to the place \f$ p \f$
  /// \pre \f$ p \f$ is at most the size of the bits
- void seek( std::size_t p );
+ ADS_LEVEL_TAG void seek( std::size_t p );
 
  /// whether all the bits have been read
  [[nodiscard]] bool atEnd( void ) const;
 
  /// the next bit
- /// \pre not `atEnd()`
+ /// \throws malformed_input at the end (since 0.2.0)
  [[nodiscard]] bool readBit( void );
 
  /// the next \f$ \mathit{len} \f$ bits, the first in the least significant
  /// place
- /// \pre \f$ \mathit{len} \le 64 \f$ and \f$ \mathit{len} \f$ bits are
- ///      left
- [[nodiscard]] Word read( int len );
+ /// \pre \f$ \mathit{len} \le 64 \f$
+ /// \throws malformed_input if fewer than \f$ \mathit{len} \f$ bits are
+ ///         left (since 0.2.0)
+ ADS_LEVEL_TAG [[nodiscard]] Word read( int len );
 
  /// the next \f$ \mathit{len} \f$ bits, the first in the most significant
  /// place, the field of `writeBinary()`
- /// \pre \f$ \mathit{len} \le 64 \f$ and \f$ \mathit{len} \f$ bits are
- ///      left
+ /// \pre \f$ \mathit{len} \le 64 \f$
+ /// \throws malformed_input if fewer than \f$ \mathit{len} \f$ bits are
+ ///         left (since 0.2.0)
  [[nodiscard]] Word readBinary( int len );
 
  /// the number of zeros before the next 1, which is read too
@@ -199,7 +201,8 @@ class BitReader
  /// 7 & \qquad q \gets q + \mathit{len};\ p \gets p + \mathit{len}
  /// \end{array}}
  /// \f]
- /// \pre a 1 is left
+ /// \throws malformed_input if no 1 is left, instead of reading for ever
+ ///         (since 0.2.0)
  [[nodiscard]] std::uint64_t readUnary( void );
 
 /*--------------------------------------------------------------------------*/

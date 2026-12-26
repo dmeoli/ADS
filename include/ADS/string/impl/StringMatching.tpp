@@ -51,11 +51,10 @@ namespace detail
 {
 
 /// the search of KMP, G on a mismatch and F[ m ] after an occurrence
-inline std::vector< std::size_t > kmpSearch( std::string_view T ,
-					     std::string_view P ,
-					     const std::vector< long > & G ,
-					     const std::vector< long > & F ,
-					     long * comparisons )
+ADS_LEVEL_TAG inline std::vector< std::size_t >
+kmpSearch( std::string_view T , std::string_view P ,
+	   const std::vector< long > & G , const std::vector< long > & F ,
+	   long * comparisons )
 {
  std::vector< std::size_t > R;
  const long m = long( P.size() );

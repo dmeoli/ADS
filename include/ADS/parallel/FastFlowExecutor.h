@@ -231,7 +231,8 @@ class FastFlowExecutor
  /// the executor of \f$ p \f$ workers of FastFlow (the hardware threads if
  /// \f$ p = 0 \f$), which spin between the calls if `spin`
  /// \pre \f$ p \ge 1 \f$ once the hardware threads are counted
- explicit FastFlowExecutor( std::size_t p = 0 , bool spin = true )
+ ADS_LEVEL_TAG explicit FastFlowExecutor( std::size_t p = 0 ,
+					  bool spin = true )
      : f_p( p ? p
 	      : std::max< std::size_t >( std::thread::hardware_concurrency() ,
 					 1 ) ) ,
@@ -314,7 +315,7 @@ class FastFlowExecutor
  /// of a run, checked at every level of the contracts, since the run would
  /// wait forever for the one that holds the workers
  template< class F >
- void run( std::size_t p , F && f ) {
+ ADS_LEVEL_TAG void run( std::size_t p , F && f ) {
   ADS_PRE( p <= f_p );
   detail::RunCaller caller;
   if( p <= 1 ) {
@@ -329,7 +330,7 @@ class FastFlowExecutor
 		     __FILE__ , __LINE__ );
   std::lock_guard< std::mutex > g( f_lock );
   detail::FirstError error;
-  detail::RunWitness witness( p );
+  detail::RunWitness< ADS_CONTRACTS > witness( p );
   workers().parallel_for(
     0 , long( p ) , 1 , 1 ,
     [ & ]( const long i ) {

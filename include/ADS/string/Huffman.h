@@ -10,8 +10,12 @@
  * frequency \f$ f_1 + f_2 \f$, whose children in a binary tree are
  * \f$ c_1 \f$ and \f$ c_2 \f$; after \f$ n - 1 \f$ steps the root is left,
  * and the code of a character is the path from the root to its leaf, 0 to
- * the left and 1 to the right, in \f$ O( n \log n ) \f$ time. The least
- * frequent characters get the longest codes.
+ * the left and 1 to the right, in \f$ O( n \log n + \sum_c \ell( c ) ) \f$
+ * time, \f$ \ell( c ) \f$ the length of the code of \f$ c \f$ (the size of
+ * the result, which is \f$ \Theta( n^2 ) \f$ on the frequencies 1, 1, 2, 4,
+ * ...): the path is kept in one buffer down the tree, and each code is
+ * copied once, at its leaf (since 0.2.0). The least frequent characters
+ * get the longest codes.
  *
  * The contracts [see `Contract.h`]: `huffman()` needs at least one
  * character and no negative frequency, and gives a prefix-free code of each
@@ -51,6 +55,7 @@
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -86,13 +91,14 @@ namespace ADS
 /// \pre `freq` is not empty, and no frequency is negative
 /// \post a prefix-free code of each character
 template< class C , class F >
-std::map< C , std::string > huffman( const std::map< C , F > & freq );
+ADS_LEVEL_TAG std::map< C , std::string >
+huffman( const std::map< C , F > & freq );
 
 /// the text encoded by the codes, the code of each character in turn
 /// \pre each character of `text` has a code
 template< class C >
-std::string encode( const std::basic_string< C > & text ,
-		    const std::map< C , std::string > & code );
+ADS_LEVEL_TAG std::string encode( const std::basic_string< C > & text ,
+				  const std::map< C , std::string > & code );
 
 /// the bits decoded by the codes, a prefix code
 ///
@@ -113,8 +119,8 @@ std::string encode( const std::basic_string< C > & text ,
 /// \f]
 /// \pre `bits` is a concatenation of codes of a prefix-free code
 template< class C >
-std::basic_string< C > decode( const std::string & bits ,
-			       const std::map< C , std::string > & code );
+ADS_LEVEL_TAG std::basic_string< C >
+decode( const std::string & bits , const std::map< C , std::string > & code );
 
 /*--------------------------------------------------------------------------*/
 

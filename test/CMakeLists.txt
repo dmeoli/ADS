@@ -97,15 +97,71 @@ foreach (line IN LISTS lines)
                          -P ${CMAKE_CURRENT_SOURCE_DIR}/registry.cmake)
     endif ()
     add_test(NAME ${program}.${name} COMMAND ${program} ${name})
+    # the tests of the exception contract of the concurrent structures,
+    # run alone by ctest -L exceptions
+    if (name MATCHES "^exceptions-")
+        set_tests_properties(${program}.${name} PROPERTIES LABELS exceptions)
+    endif ()
+    # the model-based tests of the subject [see engineered_model.cpp], with
+    # a label of their own, run longer in CI by ctest -L model
+    if (program STREQUAL "engineered_model")
+        set_tests_properties(${program}.${name} PROPERTIES LABELS model)
+    endif ()
+    # the label lemon on the interoperation with abLEMON, and differential
+    # on the tests that check a warm solve against one from scratch on random
+    # changes, so that a job of CI with abLEMON runs them by ctest -L
+    if (program STREQUAL "engineered_lemon")
+        set(labels lemon)
+        if (name MATCHES "-differential$")
+            list(APPEND labels differential)
+        endif ()
+        set_tests_properties(${program}.${name} PROPERTIES LABELS "${labels}")
+    endif ()
 endforeach ()
+
+# fastmath under the options that let the compiler ignore the sign of a
+# zero, on which the keys of the floating point numbers must not depend
+set(ADS_NO_SIGNED_ZEROS
+    $<IF:$<CXX_COMPILER_ID:MSVC>,/fp:fast,-fno-signed-zeros>)
+target_compile_options(fastmath PRIVATE ${ADS_NO_SIGNED_ZEROS})
 
 # the tests of the runs that would hang, each under a watchdog that ends
 # the program instead: the label hangs, for ctest -L hangs
 set_tests_properties(engineered_runtime.worker-run-nested
+                     engineered_runtime.pool-lock-order
+                     engineered_runtime.stolen-task-frame
+                     engineered_runtime.stolen-task-frame-executors
                      engineered_runtime.tbb-run-together
                      engineered_runtime.run-witness
                      engineered_runtime.stealing-frontier-rerun
                      PROPERTIES LABELS hangs)
+
+# the bounds of the manual checked by counts [see complexity.cpp]: the
+# label complexity, for ctest -L complexity
+get_property(_ads_tests DIRECTORY PROPERTY TESTS)
+foreach (t IN LISTS _ads_tests)
+    if (t MATCHES "^complexity\\.")
+        set_tests_properties(${t} PROPERTIES LABELS complexity)
+    endif ()
+endforeach ()
+
+# the exhaustive tests [see exhaustive.cpp], not in tests.txt: minutes on a
+# runner and hours under the sanitizers, so built only with
+# ADS_TEST_EXHAUSTIVE, under the label exhaustive, which the scheduled job
+# of .github/workflows/exhaustive.yml runs
+option(ADS_TEST_EXHAUSTIVE "the exhaustive tests, label exhaustive" OFF)
+if (ADS_TEST_EXHAUSTIVE)
+    add_executable(exhaustive exhaustive.cpp)
+    target_link_libraries(exhaustive PRIVATE ADS::ADS Threads::Threads)
+    target_compile_definitions(exhaustive PRIVATE
+                               ADS_CONTRACTS=${ADS_TEST_CONTRACTS})
+    target_compile_options(exhaustive PRIVATE ${ADS_TEST_OPTIONS})
+    foreach (t miller-rabin-32 miller-rabin-64)
+        add_test(NAME exhaustive.${t} COMMAND exhaustive ${t})
+        set_tests_properties(exhaustive.${t} PROPERTIES LABELS exhaustive
+                             TIMEOUT 7200)
+    endforeach ()
+endif ()
 
 # the sort and the runtime over the processes of MPI, not in tests.txt:
 # on 1 to 4 processes
@@ -284,6 +340,104 @@ foreach (t abi_unit_a abi_unit_b abi_units)
 endforeach ()
 add_test(NAME abi-units COMMAND abi_units)
 
+# the units of one program on ADS::core and on ADS::ADS [see Namespace.h
+# and config_units.cpp], the first without the vectors of Highway at the
+# level 0 of the contracts, the second at the level 3 and, with Boost, with
+# the SmallVector and the FlatHashTable of Boost: the classes shared, those
+# of a backend distinct, the same hashes and the same files, and no weak
+# symbol of a class of a backend outside its namespace [see
+# config_symbols.py]; where the PointerTable of ADS::ADS is on Boost, a unit
+# on ADS::core that calls a function of it must fail to link [see
+# config_link.cpp]
+add_library(config_unit_core OBJECT config_unit.cpp)
+target_compile_definitions(config_unit_core PRIVATE ADS_CONFIG_UNIT=Core
+                           ADS_SIMD_SCALAR=1 ADS_CONTRACTS=0)
+target_link_libraries(config_unit_core PRIVATE ADS::core)
+add_library(config_unit_full OBJECT config_unit.cpp)
+target_compile_definitions(config_unit_full PRIVATE ADS_CONFIG_UNIT=Full
+                           ADS_CONTRACTS=3)
+if (ADS_USE_BOOST)
+    target_compile_definitions(config_unit_full PRIVATE
+                               ADS_SMALLVECTOR_BOOST=1 ADS_FLATHASH_BOOST=1)
+endif ()
+target_link_libraries(config_unit_full PRIVATE ADS::ADS)
+# the code of the inline functions kept out of line, so that the two
+# objects hold the weak symbols that the linker merges
+foreach (t config_unit_core config_unit_full)
+    target_compile_options(${t} PRIVATE
+                           $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-O0>)
+endforeach ()
+add_executable(config_units config_units.cpp
+               $<TARGET_OBJECTS:config_unit_core>
+               $<TARGET_OBJECTS:config_unit_full>)
+target_link_libraries(config_units PRIVATE ADS::ADS)
+foreach (t config_unit_core config_unit_full config_units)
+    target_compile_options(${t} PRIVATE ${ADS_TEST_WARNINGS})
+endforeach ()
+add_test(NAME config-units COMMAND config_units)
+if (Python3_FOUND AND CMAKE_NM AND NOT MSVC AND NOT APPLE)
+    add_test(NAME config-symbols
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/config_symbols.py ${CMAKE_NM}
+                     $<TARGET_OBJECTS:config_unit_core>
+                     $<TARGET_OBJECTS:config_unit_full>)
+endif ()
+
+if (ADS_USE_BOOST)
+    add_library(config_link_core OBJECT EXCLUDE_FROM_ALL config_link.cpp)
+    target_link_libraries(config_link_core PRIVATE ADS::core)
+    add_executable(config_link EXCLUDE_FROM_ALL
+                   $<TARGET_OBJECTS:config_link_core>
+                   $<TARGET_OBJECTS:config_unit_full>)
+    target_link_libraries(config_link PRIVATE ADS::ADS)
+    add_test(NAME config-link
+             COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
+                     --target config_link --config $<CONFIG>)
+    set_tests_properties(config-link PROPERTIES
+            PASS_REGULAR_EXPRESSION "configPointerNullFull"
+            RESOURCE_LOCK ads_build_tree)
+endif ()
+
+# the dispatch of the vector kernels mixed in a program [see Simd.h and
+# dispatch_units.cpp]: one program from two units of dispatch_unit.cpp, A
+# with the kernels chosen when the program runs and B with those of the
+# flags of the compiler, which share a FastHash and a FlatHashTable
+if (ADS_USE_HIGHWAY)
+    add_library(dispatch_unit_a OBJECT dispatch_unit.cpp)
+    target_compile_definitions(dispatch_unit_a PRIVATE ADS_DISPATCH_UNIT=A
+                               ADS_DISPATCH_VALUE=1)
+    add_library(dispatch_unit_b OBJECT dispatch_unit.cpp)
+    target_compile_definitions(dispatch_unit_b PRIVATE ADS_DISPATCH_UNIT=B
+                               ADS_DISPATCH_VALUE=0)
+    add_executable(dispatch_units dispatch_units.cpp
+                   $<TARGET_OBJECTS:dispatch_unit_a>
+                   $<TARGET_OBJECTS:dispatch_unit_b>)
+    foreach (t dispatch_unit_a dispatch_unit_b dispatch_units)
+        target_link_libraries(${t} PRIVATE ADS::ADS)
+        target_compile_options(${t} PRIVATE ${ADS_TEST_WARNINGS})
+    endforeach ()
+    add_test(NAME simd-dispatch-units COMMAND dispatch_units)
+endif ()
+
+# the levels of the contracts mixed in a program [see contract_units.cpp]:
+# one program from two units of contract_unit.cpp, B at the level 0 linked
+# before A at the level 3, whose witness of the runs waits 2 s
+add_library(contract_unit_a OBJECT contract_unit.cpp)
+target_compile_definitions(contract_unit_a PRIVATE ADS_CONTRACT_UNIT=A
+                           ADS_CONTRACTS=3 ADS_RUN_WITNESS_MS=2000)
+add_library(contract_unit_b OBJECT contract_unit.cpp)
+target_compile_definitions(contract_unit_b PRIVATE ADS_CONTRACT_UNIT=B
+                           ADS_CONTRACTS=0)
+add_executable(contract_units contract_units.cpp
+               $<TARGET_OBJECTS:contract_unit_b>
+               $<TARGET_OBJECTS:contract_unit_a>)
+foreach (t contract_unit_a contract_unit_b contract_units)
+    target_link_libraries(${t} PRIVATE ADS::ADS Threads::Threads)
+    target_compile_options(${t} PRIVATE ${ADS_TEST_WARNINGS})
+endforeach ()
+add_test(NAME contract-units COMMAND contract_units)
+set_tests_properties(contract-units PROPERTIES LABELS hangs TIMEOUT 600)
+
 # the order of the includes of FastFlowExecutor.h, a test of the compiler
 # [see fastflow_order.cpp]: the build of a program that includes a header of
 # FastFlow first must fail with the error of the header; this and the tests
@@ -312,6 +466,31 @@ if (ADS_USE_HIGHWAY AND ADS_HAS_WPEDANTIC)
     set_tests_properties(highway-pedantic PROPERTIES
             RESOURCE_LOCK ads_build_tree)
 endif ()
+
+# ADS::core, the headers with the threads alone [see
+# packaging/test/core.cpp]: a program on its executors and containers that
+# links no library of a backend, and a header that needs Boost, whose build
+# must stop with the error that names ADS::ADS
+set(ADS_CORE_TEST ${PROJECT_SOURCE_DIR}/packaging/test)
+add_executable(core_target ${ADS_CORE_TEST}/core.cpp)
+target_link_libraries(core_target PRIVATE ADS::core)
+target_compile_options(core_target PRIVATE ${ADS_TEST_WARNINGS})
+add_test(NAME core-target COMMAND core_target)
+find_program(ADS_LDD NAMES ldd otool)
+if (ADS_LDD)
+    add_test(NAME core-target.libraries
+             COMMAND ${CMAKE_COMMAND} -DLDD=${ADS_LDD}
+                     -DPROGRAM=$<TARGET_FILE:core_target>
+                     -P ${ADS_CORE_TEST}/core_libraries.cmake)
+endif ()
+add_executable(core_boost EXCLUDE_FROM_ALL ${ADS_CORE_TEST}/core_boost.cpp)
+target_link_libraries(core_boost PRIVATE ADS::core)
+add_test(NAME core-boost
+         COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
+                 --target core_boost --config $<CONFIG>)
+set_tests_properties(core-boost PROPERTIES
+        PASS_REGULAR_EXPRESSION "link ADS::ADS, not ADS::core"
+        RESOURCE_LOCK ads_build_tree)
 
 # the wrong attachments of an observer, a test of the compiler [see
 # modification_attach.cpp]: each case must fail with the error of the

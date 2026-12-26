@@ -27,17 +27,19 @@
  *
  * Coding \f$ S[ i ] \f$ takes \f$ O( K ( K + \sigma_K ) \log n ) \f$ time,
  * with \f$ \sigma_K \f$ the largest number of symbols seen in a context, the
- * contexts being in a balanced tree keyed by their strings; the practice keeps
- * them in a trie of the contexts with links to the suffixes (Moffat), where
- * the next context is a step away. The compression approaches the entropy of
- * order \f$ K \f$ [see `Entropy.h`], and that of the text grows with \f$ K \f$
- * up to 4 or 5 symbols, beyond which the escapes cost more than the longer
- * contexts gain, as the same chapter observes. The escape methods of the
- * literature are A, \f$ 1 / ( n + 1 ) \f$, and B, \f$ q / n \f$, of Cleary and
- * Witten; C, here; D, \f$ q / 2 n \f$; P, X and XC of Witten and Bell, from
- * the symbols seen once; the PPMd of Shkarin estimates it from the statistics
- * of similar contexts, and PPM* of Cleary, Teahan and Witten uses contexts of
- * unbounded length.
+ * contexts being in a balanced tree keyed by their strings and the symbols
+ * excluded in a sorted list, and \f$ O( |\Sigma| ) \f$ more for a symbol never
+ * seen, which reaches the context of order \f$ -1 \f$; the practice keeps them
+ * in a trie of the contexts with links to the suffixes (Moffat), where the
+ * next context is a step away. The compression approaches the entropy of order
+ * \f$ K \f$ [see `Entropy.h`], and that of the text grows with \f$ K \f$ up to
+ * 4 or 5 symbols, beyond which the escapes cost more than the longer contexts
+ * gain, as the same chapter observes. The escape methods of the literature are
+ * A, \f$ 1 / ( n + 1 ) \f$, and B, \f$ q / n \f$, of Cleary and Witten; C,
+ * here; D, \f$ q / 2 n \f$; P, X and XC of Witten and Bell, from the symbols
+ * seen once; the PPMd of Shkarin estimates it from the statistics of similar
+ * contexts, and PPM* of Cleary, Teahan and Witten uses contexts of unbounded
+ * length.
  *
  * The contracts [see `Contract.h`]: \f$ K \ge 0 \f$,
  * \f$ 1 \le |\Sigma| \le 2^{16} \f$, a symbol in \f$ [ 0 , |\Sigma| ) \f$;
@@ -126,7 +128,7 @@ class PPMModel
  /// the model of order \f$ K \f$ = `order` on \f$ \sigma \f$ = `sigma`
  /// symbols, with no symbol seen
  /// \pre \f$ K \ge 0 \f$, \f$ 1 \le \sigma \le 2^{16} \f$
- PPMModel( int order , std::uint32_t sigma = 256 );
+ ADS_LEVEL_TAG PPMModel( int order , std::uint32_t sigma = 256 );
 
  /// the order \f$ K \f$
  [[nodiscard]] int order( void ) const { return( f_order ); }
@@ -165,7 +167,8 @@ class PPMModel
  /// \end{array}}
  /// \f]
  /// \pre \f$ c < \f$ `sigma()`
- [[nodiscard]] std::vector< Step > steps( std::uint32_t c ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< Step >
+ steps( std::uint32_t c ) const;
 
  /// codes \f$ c \f$ after the symbols seen, by the steps of `steps()`
  /// \pre \f$ c < \f$ `sigma()`
@@ -194,7 +197,7 @@ class PPMModel
  /// \end{array}}
  /// \f]
  /// \pre \f$ c < \f$ `sigma()`
- void update( std::uint32_t c );
+ ADS_LEVEL_TAG void update( std::uint32_t c );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -205,7 +208,7 @@ class PPMModel
  /// item) and total the total with the escape, choose( sym , cum , total )
  /// gives the index of the symbol, sym.size() for the escape; the symbol
  template< class Choose >
- std::uint32_t walk( Choose choose ) const;
+ ADS_LEVEL_TAG std::uint32_t walk( Choose choose ) const;
 
  static constexpr std::uint64_t kLimit = std::uint64_t( 1 ) << 16;
 
@@ -233,8 +236,8 @@ class PPMModel
 /// \f]
 /// \pre \f$ K \ge 0 \f$
 /// \post `ppmDecode( result , s.size() , K )` is \f$ s \f$ (audit)
-[[nodiscard]] inline std::vector< std::uint8_t > ppmEncode( std::string_view s ,
-							    int K );
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint8_t >
+ppmEncode( std::string_view s , int K );
 
 /// the \f$ n \f$ bytes of the code by PPM of order \f$ K \f$
 ///
@@ -251,6 +254,8 @@ class PPMModel
 /// \end{array}}
 /// \f]
 /// \pre \f$ K \ge 0 \f$
+/// \throws malformed_input on an escape past every symbol, which no
+///         output of `ppmEncode()` holds (since 0.2.0)
 [[nodiscard]] inline std::string
 ppmDecode( std::span< const std::uint8_t > code , std::size_t n , int K );
 

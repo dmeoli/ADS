@@ -196,9 +196,10 @@ class GridGraph : public mod::Observed< GridGraph< W , C , Policy > >
  /// the grid of \f$ \mathit{rows} \times \mathit{cols} \f$ free cells of
  /// cost 1, with no vector; the diagonal cost \f$ \sqrt{2} \f$ times the
  /// straight one if not given
- /// \pre \f$ \mathit{rows} , \mathit{cols} \ge 0 \f$, at most
- ///      \f$ 2^{31} - 1 \f$ cells, positive costs of the moves, the diagonal
- ///      one given if \f$ W \f$ is integral and the moves are eight
+ /// \throw std::length_error if there are more than \f$ 2^{31} - 1 \f$ cells
+ /// \pre \f$ \mathit{rows} , \mathit{cols} \ge 0 \f$, positive costs of the
+ ///      moves, the diagonal one given if \f$ W \f$ is integral and the
+ ///      moves are eight
  GridGraph( int rows , int cols , GridMoves moves = GridMoves::FOUR ,
 	    Corners corners = Corners::NO_CUT , W straight = W( 1 ) ,
 	    std::optional< W > diagonal = std::nullopt ,
@@ -264,15 +265,15 @@ class GridGraph : public mod::Observed< GridGraph< W , C , Policy > >
 
  /// the node of the cell \f$ ( r , c ) \f$
  /// \pre \f$ ( r , c ) \f$ is a cell of the grid
- [[nodiscard]] int node( int r , int c ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int node( int r , int c ) const;
 
  /// the cell \f$ ( r , c ) \f$ of the name \f$ u \f$
  /// \pre \f$ 0 \le u < \mathrm{bound}() \f$
- [[nodiscard]] GridCell cell( int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] GridCell cell( int u ) const;
 
  /// the cost of the cell \f$ u \f$, not positive if blocked
  /// \pre \f$ 0 \le u < \mathrm{bound}() \f$
- [[nodiscard]] C cost( int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] C cost( int u ) const;
 
  /// the least cost of a free cell, 1 if there is no vector of the costs or
  /// no free cell
@@ -311,7 +312,7 @@ class GridGraph : public mod::Observed< GridGraph< W , C , Policy > >
  /// The test of line 9 is false at compile time with `NoObservers`, and
  /// the change is then the code of the grid alone.
  /// \pre \f$ 0 \le u < \mathrm{bound}() \f$
- void setCost( int u , const C & c );
+ ADS_LEVEL_TAG void setCost( int u , const C & c );
 
  /// \f$ f( v ) \f$, in increasing order of \f$ v \f$, on each cell
  /// \f$ v \f$ whose moves in may have been created, removed or weighed
@@ -342,26 +343,27 @@ class GridGraph : public mod::Observed< GridGraph< W , C , Policy > >
  /// \f]
  /// \pre \f$ 0 \le u < \mathrm{bound}() \f$
  template< class F >
- void forEachAffected( int u , const C & from , const C & to , F && f ) const;
+ ADS_LEVEL_TAG void forEachAffected( int u , const C & from , const C & to ,
+				     F && f ) const;
 
  /// the set of the nodes, in increasing order
  [[nodiscard]] std::vector< int > V( void ) const;
 
  /// the neighbors of \f$ u \f$, in increasing order
  /// \pre \f$ u \f$ is a node
- [[nodiscard]] std::vector< int > adj( int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< int > adj( int u ) const;
 
  /// \f$ f( v ) \f$ on each neighbor \f$ v \f$ of \f$ u \f$, in increasing
  /// order, with no allocation
  /// \pre \f$ u \f$ is a node
  template< class F >
- void forEachAdj( int u , F && f ) const;
+ ADS_LEVEL_TAG void forEachAdj( int u , F && f ) const;
 
  /// \f$ f( v , w ) \f$ on each neighbor \f$ v \f$ of \f$ u \f$, \f$ w \f$ the
  /// cost of the move, in increasing order of \f$ v \f$
  /// \pre \f$ u \f$ is a node
  template< class F >
- void forEachEdge( int u , F && f ) const;
+ ADS_LEVEL_TAG void forEachEdge( int u , F && f ) const;
 
  /// \f$ f( v , d ) \f$ on each neighbor \f$ v \f$ of \f$ u \f$, in
  /// increasing order, \f$ d \f$ whether the move is to a corner, with no
@@ -370,7 +372,7 @@ class GridGraph : public mod::Observed< GridGraph< W , C , Policy > >
  /// that `moveCost()` names
  /// \pre \f$ u \f$ is a node
  template< class F >
- void forEachMove( int u , F && f ) const;
+ ADS_LEVEL_TAG void forEachMove( int u , F && f ) const;
 
 /*--------------------------- THE OBSERVERS --------------------------------*/
 
@@ -394,7 +396,7 @@ class GridGraph : public mod::Observed< GridGraph< W , C , Policy > >
 /*--------------------------------------------------------------------------*/
  private:
  /// the checks of the constructors and the counts of the free cells
- void init( std::optional< W > diagonal );
+ ADS_LEVEL_TAG void init( std::optional< W > diagonal );
 
  /// whether the cell \f$ u \f$ is free
  [[nodiscard]] bool open( int u ) const {
@@ -472,8 +474,9 @@ class GridGraph : public mod::Observed< GridGraph< W , C , Policy > >
 /// \post 0 on the sources, and each other reached cell one move farther
 ///       than a neighbor from which it is reached (audit)
 template< class W , class C , class P >
-std::vector< int > gridDistances( const GridGraph< W , C , P > & g ,
-				  const std::vector< int > & S );
+ADS_LEVEL_TAG std::vector< int > gridDistances( const GridGraph< W , C ,
+								 P > & g ,
+						const std::vector< int > & S );
 
 /// the distance of Manhattan between the cells \f$ a \f$ and \f$ b \f$,
 /// \f$ \mathit{straight} \cdot ( | \Delta r | + | \Delta c | ) \f$, the
@@ -481,7 +484,7 @@ std::vector< int > gridDistances( const GridGraph< W , C , P > & g ,
 /// \f$ \mathit{straight} \f$
 /// \pre \f$ \mathit{straight} \ge 0 \f$
 template< class W = int >
-W manhattan( GridCell a , GridCell b , W straight = W( 1 ) );
+ADS_LEVEL_TAG W manhattan( GridCell a , GridCell b , W straight = W( 1 ) );
 
 /// the octile distance between the cells \f$ a \f$ and \f$ b \f$,
 /// \f$ \mathit{straight} \cdot ( M - m ) + \mathit{diagonal} \cdot m \f$
@@ -491,7 +494,7 @@ W manhattan( GridCell a , GridCell b , W straight = W( 1 ) );
 /// \pre \f$ 0 \le \mathit{straight} \le \mathit{diagonal} \le 2 \,
 ///      \mathit{straight} \f$
 template< class W >
-W octile( GridCell a , GridCell b , W straight , W diagonal );
+ADS_LEVEL_TAG W octile( GridCell a , GridCell b , W straight , W diagonal );
 
 /// the distance of Chebyshev between the cells \f$ a \f$ and \f$ b \f$,
 /// \f$ \mathit{straight} \cdot \max\{ | \Delta r | , | \Delta c | \} \f$, the
@@ -499,7 +502,7 @@ W octile( GridCell a , GridCell b , W straight , W diagonal );
 /// king)
 /// \pre \f$ \mathit{straight} \ge 0 \f$
 template< class W = int >
-W chebyshev( GridCell a , GridCell b , W straight = W( 1 ) );
+ADS_LEVEL_TAG W chebyshev( GridCell a , GridCell b , W straight = W( 1 ) );
 
 /// a lower bound on the cost of a path from \f$ u \f$ to \f$ t \f$ in
 /// \f$ g \f$, consistent, for the A* of Hart, Nilsson and Raphael: the least
@@ -525,7 +528,8 @@ W chebyshev( GridCell a , GridCell b , W straight = W( 1 ) );
 /// \pre \f$ u \f$ and \f$ t \f$ are cells of the grid; for eight moves,
 ///      \f$ \mathit{diagonal} \ge \mathit{straight} \f$
 template< class W , class C , class P >
-W gridHeuristic( const GridGraph< W , C , P > & g , int u , int t );
+ADS_LEVEL_TAG W gridHeuristic( const GridGraph< W , C , P > & g , int u ,
+			       int t );
 
 /// the grid of a map in the format of the benchmarks of Sturtevant: the
 /// lines `type octile`, `height` \f$ h \f$, `width` \f$ w \f$ and `map`,
@@ -545,7 +549,10 @@ W gridHeuristic( const GridGraph< W , C , P > & g , int u , int t );
 /// 5 & \quad \textbf{return}\ \mathrm{GridGraph}( h , w , \mathit{cost} )
 /// \end{array}}
 /// \f]
-/// \pre the stream holds a map of that format
+/// \throws malformed_input if the stream does not hold a map of that
+///         format: a key missing, repeated or out of order, a size below 0
+///         or of more than `INT_MAX` cells, a row of another width, or
+///         fewer rows (since 0.2.0)
 template< class W = double , class C = unsigned char >
 GridGraph< W , C > readGridMap( std::istream & in ,
 			       GridMoves moves = GridMoves::EIGHT ,

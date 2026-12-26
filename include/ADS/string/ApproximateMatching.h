@@ -123,7 +123,8 @@ Table matchingTable( const S & P , const S & T , bool edit = false );
 /// \f]
 /// \post the cost is in \f$ [ 0 , m ] \f$
 template< class S >
-std::pair< long , int > stringMatching( const S & P , const S & T );
+ADS_LEVEL_TAG std::pair< long , int > stringMatching( const S & P ,
+						     const S & T );
 
 /// the place where the occurrence of \f$ P \f$ starts in \f$ T \f$ that
 /// ends at \f$ T[ j - 1 ] \f$ with \f$ \mathit{DP}[ m ][ j ] \f$ errors,
@@ -151,8 +152,8 @@ std::pair< long , int > stringMatching( const S & P , const S & T );
 /// \pre \f$ \mathit{DP} \f$ is `matchingTable( P , T )` and
 ///      \f$ j \le |T| \f$
 template< class S >
-std::size_t occurrence( const Table & DP , const S & P , const S & T ,
-			std::size_t j );
+ADS_LEVEL_TAG std::size_t occurrence( const Table & DP , const S & P ,
+				      const S & T , std::size_t j );
 
 /// the least number of errors of an occurrence of \f$ P \f$ in \f$ T \f$,
 /// with two rows of the table only
@@ -197,7 +198,7 @@ int stringMatchingSingleRow( const S & P , const S & T );
 /// \f]
 /// \post the distance is in \f$ [ | m - n | , \max( m , n ) ] \f$
 template< class S >
-int editDistance( const S & P , const S & T );
+ADS_LEVEL_TAG int editDistance( const S & P , const S & T );
 
 /*--------------------------------------------------------------------------*/
 

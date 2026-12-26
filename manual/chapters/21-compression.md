@@ -99,8 +99,10 @@ increase the entropy, and $n H_k$ is the measure of the compressors of
 order $k$. In `Entropy.h`, three functions `entropy()` compute (21.1)
 on a map of frequencies and on a string, and (21.2) on a string
 ([Algorithm 21.1](21-compression.md#alg-21-1)). They take $O( n \log n )$
-time, with the counts in ordered maps, and their contract checks that
-$H_k \le H_0$ on the result, up to the rounding.
+time for $H_0$ and $O( k n \log n )$ for $H_k$, with the counts in ordered maps
+(whose keys, for $H_k$, are contexts of $k$ symbols, compared in up to $k$
+steps), and their contract checks that $H_k \le H_0$ on the result, up to the
+rounding.
 
 <span id="alg-21-1"></span>**Algorithm 21.1.** The empirical entropies of
 order 0 and of order $k$.
@@ -152,8 +154,10 @@ integer lengths can come. This is answered by the code of [Huffman
 symbols into one of their total probability, $\sigma - 1$ times, and the
 codewords of the two are those of the merged symbol followed by 0 and by 1. In
 ADS we make the merges by `huffman()` of `ADS/string/Huffman.h`, with a heap,
-in $O( \sigma \log \sigma )$ time, and `huffmanLengths()` of
-`CanonicalHuffman.h` reads the lengths off its codewords.
+in $O( \sigma \log \sigma )$ time plus the total length of the codewords, and
+`huffmanLengths()` of `CanonicalHuffman.h` reads the lengths as the depths of
+the leaves of the same tree, in $O( \sigma \log \sigma )$ time, with no
+codeword built (since 0.2.0).
 
 <span id="thm-21-1"></span>**Theorem 21.1 (Huffman).** *The code of Huffman
 has the least average length among the prefix-free codes of the symbols,
@@ -247,8 +251,10 @@ cache, instead of $l$ steps along the pointers of a tree, each a possible miss.
 The implementation follows the pseudocode, with $\mathit{fc}[ 1 .. \ell_{\max}
 ]$ and the symbols by length in vectors.
 
-Encoding a symbol is a lookup of its codeword and its length in $O( 1 )$ time
-([Algorithm 21.3](21-compression.md#alg-21-3)), and the construction takes $O(
+Encoding a symbol is a lookup of its codeword and its length
+([Algorithm 21.3](21-compression.md#alg-21-3)), in $O( 1 )$ time for the bytes,
+by a table of 256 places (since 0.2.0), and in $O( \log \sigma )$ time for the
+other symbols, by the maps of the codes; and the construction takes $O(
 \sigma \log \sigma )$ time. The class (whose symbols are of the type
 `symbol_type`) is built from the lengths or, by `fromFrequencies()`, from the
 frequencies through `huffmanLengths()`; `maxLength()` gives the longest length
@@ -316,12 +322,15 @@ Hirschberg 1990](Z-bibliography.md#ref-larmore1990) ([Algorithm
 the cache of the first level. This limit usually costs a fraction of a percent
 on a text of bytes, since the optimum under it is found exactly. Second, the
 code is canonical, and its preamble is the lengths of the 256 bytes in 4 bits
-each. Third, the codewords are written from the least significant bit of a word
-of 64 bits, each turned around to keep the code prefix-free in the order of
-reading, and four of them are joined by shifts and stored at once. Fourth, the
-input is cut in four quarters, each coded into a separate stream. Since the
-four streams are decoded together, the four chains of dependences of the
-decoder (a lookup gives the length of a codeword, which gives the place of the
+each, followed by the sizes of the first three of the four streams in 32
+bits, so that `huffmanCompress()` throws `std::length_error` when one of them
+takes $2^{32}$ bytes or more (since 0.2.0). Third, the codewords are
+written from the least significant bit of a word of 64 bits, each turned
+around to keep the code prefix-free in the order of reading, and four of
+them are joined by shifts and stored at once. Fourth, the input is cut in
+four quarters, each coded into a separate stream. Since the four streams
+are decoded together, the four chains of dependences of the decoder (a
+lookup gives the length of a codeword, which gives the place of the
 next lookup) overlap in the pipeline of the processor; this is the interleaving
 of Zstandard ([Collet and Kucherawy 2021](Z-bibliography.md#ref-collet2021)).
 
@@ -393,9 +402,9 @@ area on a text of $n$ symbols, and their costs.
 |---|---|---|---|
 | `CanonicalHuffman` | $n \bar\ell_H < n ( H_0 + 1 )$ | $O( \ell( c ) )$ to decode, a bit at a time | static, any alphabet, the lengths as preamble |
 | `huffmanCompress()` | as above, lengths at most 11 | up to 3 symbols per lookup to decode | static, bytes, four streams |
-| `arithmeticEncode()` | $\le 2 + n H_0$ (exact), about $10^{-4} n$ more on 32 bits | $O( \log \sigma )$ adaptive (a tree of Fenwick) | static or adaptive |
+| `arithmeticEncode()` | $\le 2 + n H_0$ (exact), about $10^{-4} n$ more on 32 bits | $O( \log \sigma )$, amortized when adaptive (a tree of Fenwick, built in $O( \sigma )$) | static or adaptive |
 | `ransCompress()`, `tansCompress()` | $n H_0$ plus a fraction of a percent | $O( 1 )$, a multiplication or a lookup | static, bytes |
-| `ppmEncode()` | approaches $n H_K$ plus the escapes | $O( K ( K + \sigma_K ) \log n )$ | contexts of up to $K$ symbols |
+| `ppmEncode()` | approaches $n H_K$ plus the escapes | $O( K ( K + \sigma_K ) \log n )$, and $O( \sigma )$ more for a symbol never seen | contexts of up to $K$ symbols |
 
 ## 21.4 The arithmetic code {#sec-21-4}
 
@@ -533,8 +542,10 @@ $l$ with $l_c$ occurrences of $c$, takes $P[ c ] = ( l_c + 1 ) / ( l + \sigma
 text whose statistics change. Furthermore, the cumulative counts are in a tree
 of [Fenwick 1994](Z-bibliography.md#ref-fenwick1994), where an increment, a
 prefix sum and the search of the symbol of a cumulative count take $O( \log
-\sigma )$ time; hence a symbol costs $O( \log \sigma )$ time, for alphabets of
-up to $2^{20}$ symbols. In practice the coders typically emit bytes instead of
+\sigma )$ time; hence a symbol costs $O( \log \sigma )$ amortized time, for
+alphabets of up to $2^{20}$ symbols (a halving rebuilds the tree in $O( \sigma
+)$, after at least $\sigma$ symbols, and the tree is built at the start in
+$O( \sigma )$). In practice the coders typically emit bytes instead of
 bits (the range coder of [Martin 1979](Z-bibliography.md#ref-martin1979)), or
 use the asymmetric numeral systems of the next section, which reach the same
 compression with a multiplication or a lookup per symbol. [Howard and Vitter
@@ -742,9 +753,16 @@ dependences thus overlap. At the end of the stream of each half are its four
 final states, $R$ bits each. Against rANS, tANS needs no multiplication (cf.
 (21.11)), but it needs a table per alphabet, which the encoder builds too. Both
 keep the static model of the frequencies in the header (2 bytes for each of the
-256 bytes), and both check the header in the decoder: the frequencies sum to
-the total and the stream fits in the input, so that a "corrupted" input stops
-the decoder instead of making it read out of bounds.
+256 bytes), and both check the header in the decoder, at every level of the
+contracts (since 0.2.0, [Table 21.9](21-compression.md#tab-21-9)): the
+frequencies sum to the total and the stream fits in the input. The loop over
+the rounds of the states stops where the stream ends (rANS), at one comparison
+a round, or where the place of a reader passes the start of its stream (tANS).
+Since a round of tANS reads at most 44 bits of each stream, from places $p_0$
+and $p_1$ the next $\lfloor \min( p_0 , p_1 ) / 44 \rfloor + 1$ rounds all
+start within their streams, and the places are compared once for that run of
+rounds. A malformed input thus throws `malformed_input` instead of making the
+decoder read out of bounds.
 
 ## 21.6 Prediction by partial matching {#sec-21-6}
 
@@ -835,7 +853,12 @@ on the text; beyond that, the escapes cost more than the longer contexts gain,
 as chapter 12 of [Ferragina 2023](Z-bibliography.md#ref-ferragina2023)
 observes. Coding a symbol takes $O( K ( K + \sigma_K ) \log n )$ time, with
 $\sigma_K$ the largest number of symbols seen in a context, since the contexts
-are kept in a balanced tree keyed by their strings. In practice they are kept
+are kept in a balanced tree keyed by their strings; the symbols excluded are
+kept in a sorted list, walked together with the counts of each context (all
+of them were seen in the shorter contexts too), and only a symbol never seen
+before, at most $\sigma$ times in a text, costs $O( \sigma )$ more for the
+context of order $-1$ (since 0.2.0; before, a table of the $\sigma$ symbols,
+up to $2^{16}$, was cleared for every symbol). In practice they are kept
 in a trie of the contexts with links to the suffixes ([Moffat
 1990](Z-bibliography.md#ref-moffat1990)), where the next shorter context is a
 step away. Among the escape methods of the literature are A, $1 / ( m + 1 )$,
@@ -1433,8 +1456,9 @@ once.
 
 <span id="thm-21-3"></span>**Theorem 21.3.** *`lz77ParseLinear()` gives
 the phrases of LZ77 with no window, with the lengths of `lz77Parse()`, in
-$O( n )$ time and two arrays of $n$ integers of 32 bits besides the text
-and the suffix array.*
+$O( n )$ time and three arrays of up to $n$ integers of 32 bits besides the
+text and the suffix array (the third is the stack, which reaches $n$ places
+when the suffix array increases, e.g., on $a^{n-1} b$).*
 
 *Proof.* We first show that lines 3 to 6 of [Algorithm
 21.22](21-compression.md#alg-21-22) compute (21.18). After the scan of
@@ -1698,8 +1722,10 @@ result also allows one to compute a posteriori. In all, the parse costs $O( n
 )$ time for the suffix array and the LCP array, $O( n K )$ for the walk with
 $K$ candidates, and $O( n )$ for each of the shortest paths (two for the
 extremes, and at most the limit of the iterations for the cutting planes). Its
-memory is about four arrays of $n$ words while the graph is built, and the
-sources of the graph afterwards. The decoder moves a copy of distance at least
+memory is $O( n )$ words, with a peak of about 8 words (64 bytes) per
+character of the text while the graph is built (the parse returned included,
+on random texts of 4 symbols), and the sources of the graph afterwards. The
+decoder moves a copy of distance at least
 16 by blocks of 16 bytes, each of which ends at least 16 bytes before the place
 it is written to, and a copy of shorter distance one byte at a time, which is
 right on an overlap too (cf. (i) of [Lemma
@@ -1733,7 +1759,8 @@ first. `bwt()`, `FMIndex`, `HuffmanFMIndex`, `RIndex` and `MoveRIndex` take
 it from the engineered SA-IS of `ADS/string/SuffixSorting.h`, with entries of
 32 bits for the texts of fewer than $2^{31} - 1$ symbols and of 64 bits beyond
 (for `bwt()`, beyond its argument `wideFrom` (since 0.2.0), $2^{31} - 1$ by
-default), and with the row of the $\$$ given by the arithmetic of the places
+default, a larger one read as $2^{31} - 1$, past which the entries of 32 bits
+would wrap), and with the row of the $\$$ given by the arithmetic of the places
 instead of a shift of the array (`FMIndex` since 0.2.0: it took before the
 SA-IS of `ADS/string/SuffixArray.h`, and its construction ran about 2.4 times
 the instructions, with 55 bytes of heap per symbol at the peak against 11, the
@@ -2208,9 +2235,10 @@ sdsl-lite nor to the r-index of its authors.
 
 <span id="tab-21-8"></span>**Table 21.8.** The indexes of the area on a text
 of $n$ bytes, for a pattern of $p$ symbols with $\mathit{occ}$
-occurrences.
+occurrences; `locate( P )` sorts the places it returns, in $O( \mathit{occ}
+\log \mathit{occ} )$ time more.
 
-| Index | Space | `count( P )` | `locate( P )`, beyond the count |
+| Index | Space | `count( P )` | `locate( P )`, beyond the count and the sort |
 |---|---|---|---|
 | `FMIndex` | $8 n + 32 \sigma n / b$ bits, and the samples | $O( p b )$, a count each $b$ places and a scan | $O( \mathit{occ} \, \mu b )$ |
 | `HuffmanFMIndex` | $n ( H_0 + 1 ) ( 1 + o( 1 ) )$ bits, and the samples | $O( p ( H_0 + 1 ) )$ on average, a descent of the tree per step | $O( \mathit{occ} \, \mu ( H_0 + 1 ) )$ on average |
@@ -2426,19 +2454,20 @@ escape, is followed by a byte that no symbol covers. A string is coded by
 itself, and any one of them is therefore decoded alone, which the general
 compressors (e.g., LZ4 and Zstandard), whose unit is a block of many strings,
 do not allow. Its decoder copies 8 bytes of the symbol of each code and moves
-by its length, from two tables of 255 entries, with no test but that of the
-escape (made on 4 codes at a time). The encoder takes at each place the longest
-symbol that it finds by two lookups: the symbols of 3 bytes or more are in a
-hash table of 1024 slots by their first 3 bytes, one symbol per slot, and a
-table of $2^{16}$ entries gives, for the next 2 bytes, the code of the symbol
+by its length, from two tables of 255 entries, with no test but one of 4 codes
+at a time, that their bytes are below the number of symbols, which stops both
+at the escape and at a code of no symbol. The encoder takes at each place the
+longest symbol that it finds by two lookups: the symbols of 3 bytes or more are
+in a hash table of 1024 slots by their first 3 bytes, one symbol per slot, and
+a table of $2^{16}$ entries gives, for the next 2 bytes, the code of the symbol
 of 2 bytes, or else of the symbol of 1 byte, or else the escape. The greedy
 choice is not necessarily the longest match, since two symbols of 3 bytes or
 more with the same slot do not both enter the table; however, the construction
 takes this into account. As in the encoder of the authors, the byte least
 frequent in the sample, the terminator, enters no symbol of 2 bytes or more, so
 that the last 7 bytes of a string are read as one word followed by the
-terminator, which no symbol can run past, and are coded by the same step as
-the others, with no test of the bytes left.
+terminator, which no symbol can run past, and are coded by the same step as the
+others, with no test of the bytes left.
 
 We build the table in 5 generations on a sample of about 16 KB of the strings
 (pieces of 512 bytes of strings drawn at random, or all the strings if they are
@@ -2455,8 +2484,11 @@ the symbol that tends to follow it, while one that it no longer uses leaves the
 table. `FSSTColumn` keeps the codes of all the strings one after the other,
 with the place where each one begins; it writes them into one buffer of $2$
 bytes per byte of the strings (the most that they take, by Lemma 21.25), so
-that its construction takes time linear in the bytes of the strings besides
-that of the table, and `assign()` rebuilds it in the room that it already has.
+that its construction takes time linear in the number of the strings and in
+their bytes besides that of the table (whose sample of 16 KB takes about
+$16384 / \bar b$ draws of a string at random, $\bar b$ the average bytes of a
+string cut at 512, and hence many draws when most strings are empty), and
+`assign()` rebuilds it in the room that it already has.
 Finally, `serialize()` writes the table as the number of its symbols, their
 lengths and their bytes.
 
@@ -2514,6 +2546,46 @@ and the members that only the implementation uses; each block points to the
 section that describes its functions, and the two examples at the end show the
 main structures at work. The examples compile against the headers as they
 stand, and their assertions hold.
+
+The decoders take their codes from outside the program, and since 0.2.0 they
+check them at every level of the contracts, `NDEBUG` included, by the third
+class of checks of [section 1.7.1](01-introduction.md#sec-1-7-1): a code that
+is cut, has a field out of range or reads past its buffers throws
+`malformed_input` ([Table 21.9](21-compression.md#tab-21-9)), while what the
+caller chooses (the number of values of the codes that do not hold it, the room
+of a buffer, the model of an arithmetic code, the parameters of the codes of
+the integers) stays a precondition. The checks cost the reading of the header,
+plus at most a comparison per symbol where a symbol of the code indexes a table
+or a buffer (one per 4 codes of FSST), or per round of the interleaved states
+of rANS (per run of rounds of tANS), whose loops stop where the stream ends. A
+code that holds the length of its text (rANS, tANS, Huffman, bzip and the
+bicriteria LZ) makes the decoder allocate that length, which a short code may
+give for a long text (a run of one byte costs rANS no bits), so that a caller
+of untrusted codes bounds it first, e.g., by `lzBicriteriaSize()` or the first
+8 bytes of rANS; a length above the memory throws `std::bad_alloc`.
+
+<span id="tab-21-9"></span>**Table 21.9.** The checks of the inputs of the
+decoders, evaluated at every level (since 0.2.0), and what stays a
+precondition of the caller.
+
+| Decoder | Rejected as `malformed_input` | Preconditions |
+|---|---|---|
+| `ransDecompress()` | header cut, frequencies above or below $2^{12}$ in sum, a state below $2^{16}$, words cut or left over | none |
+| `tansDecompress()` | header cut, frequencies not summing to $2^{11}$, a stream length past the input (before its bytes are rounded up), a stream not read to its start | none |
+| `huffmanDecompress()` | header cut, a length above 11, the inequality of Kraft broken, a stream past the input | none |
+| `binaryUnpack()`, `patchedUnpack()` | widths cut or above 32, widths out of order, an exception outside its block of 128 | the number $n$ of integers |
+| `alpDecompress()` | a scheme, exponent, factor, width, dictionary index or exception out of range, a vector cut | the number of values |
+| `fastLanesDecode()` | a width above $W$, a number of runs out of $[ 1 , 1024 ]$, a run past them, a vector cut | the number of values and the scheme |
+| `streamVByteDecode()` | fewer bytes than the control bytes and the lengths they give, bytes left over | the number of integers |
+| `decodeUnary()` to `decodeGolomb()`, `BitReader` | the end of the bits inside a codeword, a $\gamma$ of 64 zeros or more, a $\delta$ of more than 64 bits, a bounded value above its bound | the parameters $k$ and $b$ |
+| `decodeVByte()`, `decodeDense()`, `decodePForDelta()` | the end inside a codeword, a digit not below $s + c$, a width out of $[ 1 , 63 ]$, escapes and exceptions in different numbers | $s$ and $c$; the pointer `decodeVByte()` tests no end |
+| `lzBicriteriaDecode()` | a phrase longer than the text left or than the code, a distance beyond the bytes written, bytes after the last phrase | the room of `out` |
+| `lz77Decode()`, `lzssDecode()`, `lz78Decode()`, `lzwDecode()` | a copy before the text, an identifier past the dictionary | `maxPhrases > 0` |
+| `FSSTTable::deserialize()`, `decode()` | a count past the bytes, a length out of 1 to 8, a symbol twice, a code of no symbol, a final escape | the room of 8 bytes per code |
+| `ppmDecode()` | an escape past every symbol | $K \ge 0$, the length |
+| `arithmeticDecodeExact()` | a bit that is not `'0'` or `'1'` | the model; `RangeDecoder` and the other arithmetic decoders read zeros past the end, by design |
+| `CanonicalHuffman::decode()` | bits that are no code of an incomplete code, bits past the end | the lengths of the constructor |
+| `bzipDecompress()`, `inverseBwt()`, `inverseMoveToFront()`, `zeroRunDecode()`, `runLengthDecode()` | a block past the text or the code, lengths of no prefix code, a primary index out of range, a mapping LF of more than one cycle, a place past the alphabet, a symbol above 256, a zero run of 64 digits or past its block, a run of length 0 | the alphabet of distinct symbols |
 
 `ALP.h` ([§21.12](21-compression.md#sec-21-12)).
 
@@ -3234,7 +3306,15 @@ genomes, whose construction costs a suffix array, may thus be written once
 and then opened in place by `restoreMapped()`, with its vectors of bits and
 its wavelet trees as views over the mapping. We remark that an r-index read
 from a file has no copy of its text; under the contracts of level 3, the
-audit of `locate()` against the text is then skipped.
+audit of `locate()` against the text is then skipped. On a reading, an index
+checks the invariants of its sizes against its counts in exact arithmetic
+(the marks and the samples of an `FMIndex` against $n + 1$ rows and its
+step $\mu$, the runs of an r-index against the heads, the ends and the
+samples of $\phi$), in $O( 1 )$ time per member; its items, i.e., the
+counts of its blocks, its samples and the walk of LF from the first row to
+the end of the text, are checked only by its audit `persistAudit()`, in
+$O( n )$ time, which `restoreMapped( p , Verify::deep )` runs (since
+0.2.0).
 
 ## 21.15 Exercises {#sec-21-15}
 
@@ -3269,8 +3349,9 @@ Each exercise names the test of the library that solves it (run it with
    `pearls_compression.arithmetic-adaptive`.
 7. Realize rANS with four interleaved states and the renormalization of
    [Lemma 21.5](21-compression.md#lem-21-5), and make the decoder stop on
-   a corrupted input instead of reading out of bounds. Tests:
-   `engineered_succinct.rans-coder`, `engineered_succinct.rans-corrupted`.
+   a corrupted input instead of reading out of bounds, also when the
+   contracts are off. Tests: `engineered_succinct.rans-coder`,
+   `engineered_succinct.rans-corrupted`, `engineered_hostile.hostile-rans`.
 8. Realize tANS with the spread of the states by the step
    $L / 2 + L / 8 + 3$ and two halves of four states each. Test:
    `engineered_succinct.tans-coder`.

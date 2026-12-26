@@ -26,7 +26,8 @@
  * `allocate()` and `deallocate()` give and take back the raw slots, the
  * objects built and destroyed by the caller, as with `std::allocator`.
  *
- * `clear()` drops all the objects at once in \f$ O( 1 ) \f$ time, with no
+ * `clear()` drops all the objects at once in \f$ O( 1 ) \f$ time (besides
+ * one call per block under the sanitizer of addresses), with no
  * destructor called (as at the death of the pool), and keeps the blocks,
  * which the next objects take again from the last one down, before a new
  * block is taken: a worker of a parallel search, which owns a pool, drops
@@ -112,8 +113,8 @@ class ObjectPool
  /// the empty pool whose blocks grow up to \f$ n \f$ slots, taken from
  /// `alloc`
  /// \pre \f$ n \ge 1 \f$
- explicit ObjectPool( std::size_t n = std::size_t( 1 ) << 24 ,
-		      const A & alloc = A() );
+ ADS_LEVEL_TAG explicit ObjectPool( std::size_t n = std::size_t( 1 ) << 24 ,
+				    const A & alloc = A() );
 
  /// no copy, since its objects are reached by their addresses
  ObjectPool( const ObjectPool & ) = delete;
@@ -190,7 +191,7 @@ class ObjectPool
  /// \end{array}}
  /// \f]
  /// \pre \f$ x \f$ was made by this pool and is alive
- void free( T * x );
+ ADS_LEVEL_TAG void free( T * x );
 
  /// the raw slot of an object, not built, as `std::allocator` gives it: the
  /// caller builds the object in it (and destroys it before `deallocate()`)
@@ -199,7 +200,7 @@ class ObjectPool
  /// keeps the slot of \f$ x \f$, whose object is already destroyed (or was
  /// never built), for the next `make()` or `allocate()`
  /// \pre \f$ x \f$ was given by this pool
- void deallocate( T * x );
+ ADS_LEVEL_TAG void deallocate( T * x );
 
  /// all the objects and the free slots dropped, with no destructor called,
  /// and the blocks kept for the next objects, from the last block down: a

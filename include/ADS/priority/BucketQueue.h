@@ -253,7 +253,7 @@ class BucketQueue
  /// appends a run of a \f$ g \f$ less than the last), and line 7 lowers
  /// \f$ \ell.\mathit{topG} \f$ to \f$ g \f$ instead of raising it.
  /// \pre \f$ f \ge 0 \f$ and \f$ g \ge 0 \f$
- void push( const T & x , K f , K g );
+ ADS_LEVEL_TAG void push( const T & x , K f , K g );
 
  /// an item of least \f$ f \f$ and, among those, of largest \f$ g \f$ (of
  /// least \f$ g \f$ with `LeastSecondKey`), the last pushed
@@ -611,8 +611,8 @@ class BucketQueue
  static constexpr bool heard = Subject::template listened< E >;
 
  /// `push()` and `pop()` with no event
- void pushPlain( const T & x , K f , K g );
- T popPlain( void );  ///< as pushPlain()
+ ADS_LEVEL_TAG void pushPlain( const T & x , K f , K g );
+ ADS_LEVEL_TAG T popPlain( void );  ///< as pushPlain()
 
  /// the changes when someone listens, out of the hot code
  ADS_COLD_PATH void pushCold( const T & x , K f , K g );
@@ -620,7 +620,7 @@ class BucketQueue
 
  /// the layer of the least f, its topG moved to its largest dense g if
  /// it has no run
- Layer & front( void );
+ ADS_LEVEL_TAG Layer & front( void );
 
  /// whether top() is in the runs of l, after front()
  [[nodiscard]] static bool inRuns( const Layer & l );
@@ -643,7 +643,7 @@ class BucketQueue
  static Index & run( Runs & v , K g );
 
  /// pop() from the last run of l, the layer of the least f
- T popRun( Layer & l );
+ ADS_LEVEL_TAG T popRun( Layer & l );
 
  /// the item of the head h, unlinked and its cell freed
  T take( Index & h );

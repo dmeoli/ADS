@@ -112,8 +112,14 @@ std::size_t SPSCQueue< T >::pushMany( It first , std::size_t n )
  if( capacity() - ( t - f_headSeen ) < n )  // too little room, as far as
   f_headSeen = f_head.load( std::memory_order_acquire );  // we know
  const std::size_t k = std::min( n , capacity() - ( t - f_headSeen ) );
- for( std::size_t j = 0 ; j < k ; ++j , ++first )
+ std::size_t j = 0;  // those made destroyed, none pushed, if a copy throws
+ detail::CommitGuard unmake( [ & ] {
+  while( j > 0 )
+   at( t + --j )->~T();
+  } );
+ for( ; j < k ; ++j , ++first )
   ::new( static_cast< void * >( at( t + j ) ) ) T( *first );
+ unmake.dismiss();
  if( k > 0 )
   f_tail.store( t + k , std::memory_order_release );
  return( k );

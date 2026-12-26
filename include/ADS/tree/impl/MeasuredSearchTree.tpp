@@ -141,6 +141,7 @@ void MeasuredSearchTree< K , V >::insert( const K & k , const V & v )
 template< std::totally_ordered K , class V >
 void MeasuredSearchTree< K , V >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  Node * u = findLast( k );
  if( u && ! ( u->key < k ) && ! ( k < u->key ) ) {
   while( u->left || u->right ) {  // down to a leaf, pairs moved up
@@ -167,7 +168,7 @@ void MeasuredSearchTree< K , V >::remove( const K & k )
    }
   --f_size;
   }
- ADS_POST( ! contains( k ) );
+ ADS_POST( ! contains( *k0 ) );
  ADS_INVARIANT( valid() );
  }
 

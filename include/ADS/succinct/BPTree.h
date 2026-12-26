@@ -69,6 +69,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BalancedParentheses.h"
 #include "ADS/succinct/BitVector.h"
 
@@ -123,11 +124,12 @@ class BPTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ c \f$ describes a tree rooted at 0
- explicit BPTree( const std::vector< std::vector< std::size_t > > & c );
+ ADS_LEVEL_TAG explicit BPTree(
+   const std::vector< std::vector< std::size_t > > & c );
 
  /// the tree whose parentheses are \f$ b \f$
  /// \pre \f$ b \f$ is balanced and encloses one tree (an audit)
- explicit BPTree( BitVector b );
+ ADS_LEVEL_TAG explicit BPTree( BitVector b );
 
  /// the number of nodes
  [[nodiscard]] std::size_t size( void ) const;
@@ -189,7 +191,8 @@ class BPTree
  /// whether \f$ u \f$ is \f$ v \f$ or one of its ancestors, i.e., whether
  /// \f$ u \le v < u + \mathrm{subtreeSize}( u ) \f$
  /// \pre \f$ u , v < \mathrm{size}() \f$
- [[nodiscard]] bool isAncestor( std::size_t u , std::size_t v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool isAncestor( std::size_t u ,
+					      std::size_t v ) const;
 
  /// whether \f$ v \f$ has no children
  /// \pre \f$ v < \mathrm{size}() \f$
@@ -208,10 +211,16 @@ class BPTree
  template< class A >
  void persist( A & a );
 
+ /// whether the items meet the invariants that the queries need, the
+ /// parentheses of one tree (the excess positive but at the end), in
+ /// \f$ O( n ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
+
 /*--------------------------------------------------------------------------*/
  private:
  /// the place of the open parenthesis of \f$ v \f$
- [[nodiscard]] std::size_t open( std::size_t v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t open( std::size_t v ) const;
 
  BalancedParentheses f_p;  ///< the parentheses of the visit in depth
 

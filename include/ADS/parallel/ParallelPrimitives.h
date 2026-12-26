@@ -57,32 +57,50 @@
  * threads, the work \f$ W \f$ and the depth \f$ D \f$ are those of the
  * patterns they are made of: \f$ W = O( n ) \f$ and
  * \f$ D = O( n / B + B ) \f$ for `tabulate()`, the packs, `tokens()` and
- * `split()`, \f$ W = O( n + m ) \f$ and \f$ D = O( n / B + m ) \f$ for
- * `histogram()` (by blocks; \f$ D = O( n / B ) \f$ by atomics, against the
- * \f$ O( \log n ) \f$ of the PRAM bounds of ParlayLib, which assume
- * \f$ B = n / \log n \f$ blocks), \f$ W = O( n + m B ) \f$ and
+ * `split()` (with \f$ n + |L| \f$ in place of \f$ n \f$ for `flatten()`
+ * of \f$ n \f$ items in \f$ |L| \f$ vectors), \f$ W = O( n + m ) \f$ and
+ * \f$ D = O( n / B + m ) \f$ for `histogram()` (by blocks;
+ * \f$ D = O( n / B ) \f$ by atomics, against the \f$ O( \log n ) \f$ of
+ * the PRAM bounds of ParlayLib, which assume \f$ B = n / \log n \f$
+ * blocks), \f$ W = O( n + m B ) \f$ and
  * \f$ D = O( n / B + m B / p ) \f$ for `countingSort()`,
  * \f$ W = O( n \lceil b / 8 \rceil ) \f$ for `integerSort()`, whose depth is
- * that of \f$ \lceil b / 8 \rceil \f$ counting sorts plus
- * \f$ O( \max\{ 2^{14} , n / p \} ) \f$ for the buckets sorted on one
- * thread, and \f$ W = O( n ) \f$ expected for `semisort()` and
+ * that of \f$ \lceil b / 8 \rceil \f$ levels of counting sorts, where the
+ * buckets of a level larger than \f$ \max\{ 2^{14} , n / p \} \f$ (at
+ * most \f$ p \f$) are sorted one after the other, each adding a loop of
+ * \f$ O( 2^8 ) \f$ over its own buckets, plus
+ * \f$ O( \max\{ 2^{14} , n / p \} \lceil b / 8 \rceil ) \f$ for a bucket
+ * sorted on one thread, by up to \f$ \lceil b / 8 \rceil - 1 \f$
+ * passes, and \f$ W = O( n ) \f$ expected for `semisort()` and
  * `randomShuffle()`, with the depth of `integerSort()` on the hashes and
- * \f$ O( n / B + 4096 ) \f$ respectively. A vector of \f$ n \f$
- * items takes a buffer of \f$ n \f$ items in the sorts, the semisort and the
- * shuffle, and \f$ n \f$ bytes of flags in `filter()` and `packIndex()`.
+ * \f$ O( n / B + 4096 ) \f$ respectively. To these depths one adds the
+ * \f$ O( n ) \f$ initialization, on the calling thread, of the
+ * `std::vector` that `tabulate()`, the packs, `flatten()`, `tokens()` and
+ * `split()` return, and of the buffer of \f$ n \f$ items of
+ * `countingSort()`, `semisort()` and `randomShuffle()` of items not
+ * trivially copyable, which the `std::vector` value-initializes; the
+ * buffers of `integerSort()` and of `randomShuffle()` of items trivially
+ * copyable are left uninitialized. A vector of \f$ n \f$ items takes a
+ * buffer of \f$ n \f$ items in the sorts, the semisort and the shuffle,
+ * and \f$ n \f$ bytes of flags in `filter()` and `packIndex()`.
  *
  * The semisort sorts the pairs \f$ ( h( k ) , i ) \f$ of the hash of the key
  * of each item and of its place by `integerSort()` on the top
  * \f$ t = \min\{ 64 , \lceil \log_2 ( n + 1 ) \rceil + 8 \} \f$ bits of the
- * hash, so that equal keys fall into one run of equal top bits; two distinct
- * keys share their top bits with probability \f$ 2^{-t} \f$, and the runs
- * that hold distinct keys, about \f$ n / 512 \f$ on average and found by a
- * pack of the places where a key differs from the one before in the same
- * run, are regrouped by a sequential scan; the items are moved once, into
- * the order of the pairs. The algorithm of Gu et al. samples the heavy keys
- * and sends each to a bucket of its own; here a heavy key makes one run of
- * equal hashes, which the radix sort moves once per level and never
- * compares, so that the samples are not needed.
+ * hash, so that equal keys fall into one run of equal top bits; the hash is
+ * mixed by `hashWord()` unless it declares `is_avalanching` (as in the hash
+ * tables, since `std::hash` of an integer is the identity, whose top bits
+ * would put all the keys below \f$ 2^{64 - t} \f$ in one run). Two distinct
+ * keys share their top bits with probability about \f$ 2^{-t} \f$, and the
+ * runs that hold distinct keys, about \f$ n / 512 \f$ on average and found
+ * by a pack of the places where a key differs from the one before in the
+ * same run, are regrouped each on one thread, by a sort on the whole hashes
+ * and the places, \f$ O( r \log r ) \f$ for a run of \f$ r \f$ items,
+ * and then by the keys only among the items of equal hashes; the items are
+ * moved once, into the order of the pairs. The algorithm of Gu et al.
+ * samples the heavy keys and sends each to a bucket of its own; here a
+ * heavy key makes one run of equal hashes, which the radix sort moves once
+ * per level and never compares, so that the samples are not needed.
  *
  * The contracts [see `Contract.h`]: the keys of `histogram()` and
  * `countingSort()` are less than \f$ m \f$ (a precondition, checked on each
@@ -136,6 +154,7 @@
 #include "ADS/Wide.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/parallel/Executor.h"
+#include "ADS/parallel/Scratch.h"
 #include "ADS/sort/RadixSort.h"
 
 #include <bit>
@@ -188,8 +207,8 @@ template< Executor E , class F >
 /// \f]
 /// \pre \f$ |\mathit{flags}| = |A| \f$
 template< Executor E , class T , class F >
-[[nodiscard]] std::vector< T > pack( E & ex , const std::vector< T > & A ,
-				     const std::vector< F > & flags );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< T >
+pack( E & ex , const std::vector< T > & A , const std::vector< F > & flags );
 
 /// the indices \f$ i \in [ 0 , n ) \f$ with \f$ \mathit{pred}( i ) \f$, in
 /// increasing order: the pack above of the indices, the predicate evaluated
@@ -254,8 +273,8 @@ flatten( E & ex , const std::vector< std::vector< T > > & L ,
 /// \f]
 /// \pre \f$ \mathit{key}( i ) < m \f$ for every \f$ i < n \f$
 template< Executor E , class K >
-[[nodiscard]] std::vector< std::size_t > histogram( E & ex , std::size_t n ,
-						    K && key , std::size_t m );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
+histogram( E & ex , std::size_t n , K && key , std::size_t m );
 
 /// the counts of the unsigned integers of \f$ A \f$, less than \f$ m \f$:
 /// `histogram()` above with \f$ \mathit{key}( i ) = A[ i ] \f$
@@ -335,7 +354,7 @@ std::vector< std::size_t > countingSort( E & ex , std::vector< T > & A ,
 /// \post \f$ A \f$ is sorted by the keys, equal keys in their former order
 ///       (an audit)
 template< Executor E , class T , class K >
-void integerSort( E & ex , std::span< T > A , K && key , int b );
+ADS_LEVEL_TAG void integerSort( E & ex , std::span< T > A , K && key , int b );
 
 /// `integerSort()` above on a vector
 template< Executor E , class T , class K >
@@ -360,7 +379,8 @@ void radixSortBy( E & ex , std::vector< T > & A , K key );
 ///      that is made by default and moved
 /// \post as `radixSortSoA()`
 template< Executor E , std::unsigned_integral K , class... V >
-void radixSortSoA( E & ex , std::span< K > k , std::span< V >... v );
+ADS_LEVEL_TAG void radixSortSoA( E & ex , std::span< K > k ,
+				 std::span< V >... v );
 
 /// the items of \f$ A \f$ reordered so that those of equal keys are
 /// adjacent, the keys hashed by \f$ h \f$
@@ -372,8 +392,9 @@ void radixSortSoA( E & ex , std::span< K > k , std::span< V >... v );
 /// 1 & \textbf{procedure}\ \mathrm{semisort}( \mathit{ex} , A ,
 ///     \mathit{key} , h ) \cr
 /// 2 & \quad t \gets \min\{ 64 , \lceil \log_2 ( n + 1 ) \rceil + 8 \} \cr
-/// 3 & \quad P \gets \mathrm{tabulate}( n , i \mapsto ( h( \mathit{key}( A[
-///     i ] ) ) , i ) ) \cr
+/// 3 & \quad P \gets \mathrm{tabulate}( n , i \mapsto ( h'( \mathit{key}(
+///     A[ i ] ) ) , i ) )\quad \triangleright\ h' = \mathrm{hashWord} \circ
+///     h \text{ unless } h \text{ avalanches} \cr
 /// 4 & \quad \mathrm{integerSort}( \mathit{ex} , P , \mathit{top} , t ) \cr
 /// 5 & \quad D \gets \mathrm{packIndex}( n , j \mapsto j > 0\ \textbf{and}
 ///     \ \mathit{top}( j ) = \mathit{top}( j - 1 )\ \textbf{and}
@@ -381,7 +402,8 @@ void radixSortSoA( E & ex , std::span< K > k , std::span< V >... v );
 ///     ) \cr
 /// 6 & \quad \textbf{for each}\ \text{run of equal } \mathit{top}
 ///     \text{ that holds a place of } D\ \textbf{do in parallel} \cr
-/// 7 & \qquad \text{regroup the run by the keys, stably, on one thread} \cr
+/// 7 & \qquad \text{sort the run by } ( h , i ) \text{, then regroup by the }
+///     \text{keys its items of equal } h \text{, on one thread} \cr
 /// 8 & \quad A \gets \mathrm{tabulate}( n , j \mapsto A[ P[ j ].i ] )
 /// \end{array}}
 /// \f]
@@ -391,7 +413,8 @@ void radixSortSoA( E & ex , std::span< K > k , std::span< V >... v );
 template< Executor E , class T , class K ,
 	  class H = DefaultHash<
 	    std::decay_t< std::invoke_result_t< K & , const T & > > > >
-void semisort( E & ex , std::vector< T > & A , K && key , H hash = H() );
+ADS_LEVEL_TAG void semisort( E & ex , std::vector< T > & A , K && key ,
+			     H hash = H() );
 
 /// the pairs \f$ ( k , V_k ) \f$ of the distinct keys \f$ k \f$ of the pairs
 /// of \f$ A \f$ and of the vectors \f$ V_k \f$ of their values, in the order

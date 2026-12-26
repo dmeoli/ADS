@@ -50,12 +50,26 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildType.cmake)
 # generating the target import file (ADSTargets.cmake): a target that finds
 # ADS in its build directory looks into the BUILD_INTERFACE path for the
 # headers, one that finds it installed into the INSTALL_INTERFACE path.
+# ADS_core, exported as ADS::core (since 0.2.0), has the same headers, the
+# threads, libatomic and Highway alone: none of the optional backends below
+# (GMP, BLAS, Boost, hwloc, Hurchalla, libsais), which ADS::ADS links when
+# they are found, and ADS_CORE_ONLY, by which the headers that need one of
+# them stop with the name of the target to link [see
+# include/ADS/interop/boost]. It is for a program that wants the executors
+# and the containers without the libraries of the backends; Highway, which
+# ADS::ADS has whenever it is on, is linked in the same way, so that the
+# classes of Abi.h are the same in a unit of each [see Namespace.h].
 add_library(ADS INTERFACE)
-target_include_directories(ADS INTERFACE
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
-        $<INSTALL_INTERFACE:include>)
-target_compile_features(ADS INTERFACE cxx_std_20)
+add_library(ADS_core INTERFACE)
+set_target_properties(ADS_core PROPERTIES EXPORT_NAME core)
+foreach (t IN ITEMS ADS ADS_core)
+    target_include_directories(${t} INTERFACE
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
+            $<INSTALL_INTERFACE:include>)
+    target_compile_features(${t} INTERFACE cxx_std_20)
+endforeach ()
+target_compile_definitions(ADS_core INTERFACE ADS_CORE_ONLY)
 
 # ----- Sanitizers ---------------------------------------------------------- #
 # The sanitizers of this build, read from the options of the compiler
@@ -82,8 +96,10 @@ foreach (s IN LISTS _ads_san)
 endforeach ()
 foreach (s ADDRESS THREAD)
     if (ADS_SANITIZE_${s})
-        target_compile_definitions(ADS INTERFACE
-                                   $<BUILD_INTERFACE:ADS_SANITIZE_${s}>)
+        foreach (t IN ITEMS ADS ADS_core)
+            target_compile_definitions(${t} INTERFACE
+                                       $<BUILD_INTERFACE:ADS_SANITIZE_${s}>)
+        endforeach ()
     endif ()
 endforeach ()
 message(STATUS "ADS: sanitizers: address ${ADS_SANITIZE_ADDRESS}, "
@@ -93,6 +109,7 @@ message(STATUS "ADS: sanitizers: address ${ADS_SANITIZE_ADDRESS}, "
 # projects that take ADS as a subproject, can use the library with the same
 # notation as the installed one.
 add_library(ADS::ADS ALIAS ADS)
+add_library(ADS::core ALIAS ADS_core)
 
 # ----- Configuration header ------------------------------------------------ #
 # This generates ADS/ADSConfig.h, with the version, in the build directory;
@@ -125,6 +142,7 @@ endif ()
 # The pool of threads of ADS [see include/ADS/parallel].
 find_package(Threads REQUIRED)
 target_link_libraries(ADS INTERFACE Threads::Threads)
+target_link_libraries(ADS_core INTERFACE Threads::Threads)
 
 # libatomic for the atomics wider than two words, which std::atomic_ref
 # reads and writes under a lock [see ConcurrentCuckooTable.h]: linked only
@@ -151,6 +169,7 @@ endif ()
 cmake_pop_check_state()
 if (ADS_ATOMIC_LIBATOMIC)
     target_link_libraries(ADS INTERFACE atomic)
+    target_link_libraries(ADS_core INTERFACE atomic)
 endif ()
 
 # BigInteger and Rational on GMP [see BigInteger.h and Rational.h], gemm()
@@ -323,8 +342,13 @@ set(ADS_USE_HIGHWAY OFF)
 if (ADS_HWY_MODE STREQUAL "AUTO" OR ADS_WITH_HIGHWAY)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ADSHighway.cmake)
     if (ADS_HWY_FOUND)
+        # the directory of the contrib too, which a distribution may keep
+        # apart from that of hwy (e.g., the output contrib of Nix)
         get_filename_component(ADS_HWY_LIBDIR "${HWY_LIBRARY}" DIRECTORY)
-        set(ADS_HWY_HINTS "${HWY_INCLUDE_DIR};${ADS_HWY_LIBDIR}")
+        get_filename_component(ADS_HWY_CONTRIBDIR "${HWY_CONTRIB_LIBRARY}"
+                DIRECTORY)
+        set(ADS_HWY_HINTS
+            "${HWY_INCLUDE_DIR};${ADS_HWY_LIBDIR};${ADS_HWY_CONTRIBDIR}")
     else ()
         set(ADS_HWY_VERSION 1.4.0)
         message(STATUS "ADS: Highway not found, fetching ${ADS_HWY_VERSION}")
@@ -361,8 +385,10 @@ if (ADS_HWY_MODE STREQUAL "AUTO" OR ADS_WITH_HIGHWAY)
             "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}")
     endif ()
     set(ADS_USE_HIGHWAY ON)
-    target_compile_definitions(ADS INTERFACE ADS_WITH_HIGHWAY)
-    target_link_libraries(ADS INTERFACE ADS::Highway)
+    foreach (t IN ITEMS ADS ADS_core)
+        target_compile_definitions(${t} INTERFACE ADS_WITH_HIGHWAY)
+        target_link_libraries(${t} INTERFACE ADS::Highway)
+    endforeach ()
 endif ()
 message(STATUS "ADS: Highway ${ADS_USE_HIGHWAY}")
 
@@ -372,12 +398,15 @@ message(STATUS "ADS: Highway ${ADS_USE_HIGHWAY}")
 # that Highway knows and chooses among them when the program runs, for one
 # binary shipped to many machines, at about twice the time and the memory
 # of the compiler per unit. The setting reaches every unit of the clients
-# through the targets of ADS, so that it is the same in all of them
+# through the targets of ADS, ADS::core included, so that it is the same
+# in all of them
 option(ADS_SIMD_DISPATCH
        "the kernels of Highway for every set of instructions, chosen at run"
        OFF)
 if (ADS_USE_HIGHWAY AND ADS_SIMD_DISPATCH)
-    target_compile_definitions(ADS INTERFACE ADS_SIMD_DISPATCH=1)
+    foreach (t IN ITEMS ADS ADS_core)
+        target_compile_definitions(${t} INTERFACE ADS_SIMD_DISPATCH=1)
+    endforeach ()
 endif ()
 
 # The interoperation with abLEMON [see include/ADS/interop/lemon] and the
@@ -1144,8 +1173,8 @@ set(ADS_INSTALL_CMAKEDIR ${CMAKE_INSTALL_DATADIR}/cmake/ADS
 set(ADS_INSTALL_PKGCONFIGDIR ${CMAKE_INSTALL_DATADIR}/pkgconfig
     CACHE STRING "where to install ads.pc")
 
-# Install the library
-install(TARGETS ADS EXPORT ADSTargets)
+# Install the library, and ADS::core
+install(TARGETS ADS ADS_core EXPORT ADSTargets)
 
 # Install the target of the interoperation with abLEMON, in a file of its own
 # that ADSConfig.cmake includes when abLEMON is found again
@@ -1287,6 +1316,34 @@ if (ADS_USE_HIGHWAY)
 endif ()
 configure_file(cmake/ads.pc.in ${CMAKE_CURRENT_BINARY_DIR}/ads.pc @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ads.pc
+        DESTINATION ${ADS_INSTALL_PKGCONFIGDIR})
+
+# Generate and install ads-core.pc, the flags of ADS::core: the headers,
+# ADS_CORE_ONLY, the option of the threads that FindThreads found,
+# libatomic where the targets link it, and Highway where ADS::ADS has it.
+set(ADS_CORE_PC_REQUIRES "")
+set(ADS_CORE_PC_CFLAGS "")
+if (ADS_USE_HIGHWAY)
+    set(ADS_CORE_PC_REQUIRES " libhwy-contrib libhwy")
+    set(ADS_CORE_PC_CFLAGS " -DADS_WITH_HIGHWAY")
+    # its headers as system headers, as in ads.pc
+    if (NOT ADS_PC_HWY_DIR IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
+        string(APPEND ADS_CORE_PC_CFLAGS "${ADS_PC_HWY_FLAG}")
+    endif ()
+    if (ADS_SIMD_DISPATCH)
+        string(APPEND ADS_CORE_PC_CFLAGS " -DADS_SIMD_DISPATCH=1")
+    endif ()
+endif ()
+set(ADS_CORE_PC_LIBS "")
+if (CMAKE_THREAD_LIBS_INIT)
+    set(ADS_CORE_PC_LIBS " ${CMAKE_THREAD_LIBS_INIT}")
+endif ()
+if (ADS_ATOMIC_LIBATOMIC)
+    string(APPEND ADS_CORE_PC_LIBS " -latomic")
+endif ()
+configure_file(cmake/ads-core.pc.in ${CMAKE_CURRENT_BINARY_DIR}/ads-core.pc
+               @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ads-core.pc
         DESTINATION ${ADS_INSTALL_PKGCONFIGDIR})
 
 # Generate and install ads-lemon.pc, ads.pc with the define and the flags of

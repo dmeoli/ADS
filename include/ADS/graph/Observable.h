@@ -22,8 +22,11 @@
  *   whose direction is that of the weights (`ArcRaised` and `ArcLowered`
  *   are the changes with one direction, for a list that tells them apart).
  *
- * `deleteNode( u )` first sends the deletion of each edge of \f$ u \f$, so
- * that an observer never sees an edge whose end is gone, and in an
+ * `deleteNode( u )` sends the deletion of each edge of \f$ u \f$ before
+ * that of \f$ u \f$, so that an observer is never told of an edge whose end
+ * it was told gone; all of them go out after the node and its edges are
+ * removed from the graph, so that a graph read in `on()` no longer has
+ * them (the timing of the erasures of section 1.13), and in an
  * unoriented graph the ends of an edge in an event are in increasing order,
  * \f$ u < v \f$. The graph classes of ADS (`ArrayGraph`, `StaticGraph`,
  * `ListGraph`) tell the same events themselves, through a subject policy of
@@ -56,7 +59,7 @@
  * (iii) `batch()` opens a channel of RAII, and the events of the channels,
  * which nest, are collected and sent as one span, coalesced by the rule of
  * the batches of every structure, keyed by the node or by the arc, into
- * their net effect per edge, (8) of \ref theory_graph_dynamic, when the
+ * their net effect per edge, (3) of \ref theory_graph_dynamic, when the
  * outermost one closes; (iv) an observer may defer its work to the next
  * query, as those of `Reoptimization.h` do, and an observer with a recompute
  * policy may get `Rebuilt` instead of a batch [see `mod::with_policy`]. The
@@ -279,16 +282,16 @@ template< class W >
 
 /// the net effect of the events \f$ E \f$ by the rule of the batches of
 /// every structure [see `mod::coalesce_traits`], keyed by the node or by
-/// the arc of each event: the events of an arc compose into the event (8)
+/// the arc of each event: the events of an arc compose into the event (3)
 /// of \ref theory_graph_dynamic, from its state before the first to its
 /// state after the last, the insertion and the deletion of a node cancel,
 /// and the net events follow the order of their first events, in
 /// \f$ O( |E| ) \f$ expected time
 ///
-/// In pseudocode (beyond the book; it is correct by Lemma 12 of
-/// \ref theory_graph_dynamic), \f$ N \f$ the chains of the net events of
-/// the handles in the order of their first events and \f$ P \f$ a hash
-/// table from a handle to its chain:
+/// In pseudocode (beyond the book; it is correct by
+/// \manual{14-graph,lem-14-60,Lemma 14.60} of the manual), \f$ N \f$ the
+/// chains of the net events of the handles in the order of their first
+/// events and \f$ P \f$ a hash table from a handle to its chain:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{coalesce}( E ) \cr
@@ -578,7 +581,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// `EdgeDeleted` for each edge of \f$ u \f$, `deleteNode()` of the graph,
  /// and `NodeDeleted`
  /// \pre \f$ u \f$ is a node
- void deleteNode( int u )
+ ADS_LEVEL_TAG void deleteNode( int u )
   requires DynamicGraph< G >;
 
  /// the weight of the edge \f$ ( u , v ) \f$ set to \f$ w \f$, and
@@ -607,7 +610,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// not want \f$ k \f$ it is the test of an open batch, whose trail the
  /// rollback needs, and the rest is out of the hot code.
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes
- bool setWeight( int u , int v , const Weight & w ) {
+ ADS_LEVEL_TAG bool setWeight( int u , int v , const Weight & w ) {
   ADS_PRE( f_g.hasNode( u ) && f_g.hasNode( v ) );
   if constexpr( Subject::template listened< WeightChanged< Weight > > ||
 		Subject::collects )
@@ -674,7 +677,7 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// mute of the batch, which tells nobody); the graph is then the one at
  /// \f$ t \f$, up to the order of the edges in its lists
  /// \pre `revertible( t )`
- void rollback( std::size_t t )
+ ADS_LEVEL_TAG void rollback( std::size_t t )
   requires( Subject::collects );
 
 /*--------------------------- THE OBSERVERS --------------------------------*/

@@ -98,7 +98,13 @@ using ADS::thread_safe_reads_t;
 using ADS::undoable;
 
 // Contract.h
+using ADS::checkLimit;
 using ADS::contract_violation;
+using ADS::malformed_input;
+using ADS::narrow;
+
+// Count.h
+using ADS::NoCount;
 
 // Iterators.h
 using ADS::CircularIterator;
@@ -111,6 +117,9 @@ using ADS::PathIterator;
 using ADS::RankIterator;
 using ADS::SlotIterator;
 using ADS::WalkIterator;
+
+// Stopwatch.h
+using ADS::Stopwatch;
 
 // Wide.h
 using ADS::Word128;
@@ -520,6 +529,9 @@ using ADS::ByteOrder;
 using ADS::PersistReader;
 using ADS::PersistWriter;
 using ADS::Persistent;
+using ADS::Verify;
+using ADS::persistAudit;
+using ADS::persistCount;
 using ADS::restore;
 using ADS::restoreMapped;
 using ADS::store;
@@ -574,7 +586,6 @@ using ADS::edgeDisjointPaths;
 using ADS::DynamicGraph;
 using ADS::Graph;
 using ADS::GraphNodes;
-using ADS::NoCount;
 using ADS::NoCounts;
 using ADS::adjFromIncidence;
 using ADS::incidence;
@@ -757,6 +768,7 @@ using ADS::ObjectPool;
 
 // memory/Prefetch.h
 using ADS::Locality;
+using ADS::kCacheLine;
 
 // mfset/ListMFSet.h
 using ADS::ListMFSet;
@@ -1140,6 +1152,7 @@ using ADS::compressedBloom;
 
 // set/BoolSet.h
 using ADS::BoolSet;
+using ADS::FixedBoolSet;
 using ADS::setDifference;
 using ADS::setIntersection;
 using ADS::setSymmetricDifference;

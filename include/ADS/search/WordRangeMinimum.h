@@ -150,7 +150,7 @@ class WordRangeMinimum
  /// 8 & \quad S \gets \text{the sparse table of the minima of the blocks}
  /// \end{array}}
  /// \f]
- /// \pre \f$ n < 2^{32} \f$
+ /// \throw std::length_error if \f$ n \ge 2^{32} \f$
  explicit WordRangeMinimum( std::vector< T > A , Compare less = {} );
 
  /// the place of the leftmost minimum of \f$ A[ i .. j ] \f$,
@@ -176,14 +176,15 @@ class WordRangeMinimum
  /// \f]
  /// \pre \f$ i \le j < n \f$
  /// \post a leftmost minimum of \f$ A[ i .. j ] \f$ (audit)
- [[nodiscard]] std::size_t query( std::size_t i , std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t query( std::size_t i ,
+						std::size_t j ) const;
 
  /// the number \f$ n \f$ of the items
  [[nodiscard]] std::size_t size( void ) const { return( f_A.size() ); }
 
  /// the item of place \f$ i \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

@@ -13,15 +13,15 @@
  12, by a sweep and by a randomized grid; the queries are those of the
  intervals that contain a point and of the points in a rectangle, answered by
  two maps augmented with a summary of each subtree (`IntervalTree.h` and
- `RangeTree.h`, beyond the book). This page collects what the headers take
- for granted: the notation and the predicate of orientation on which every
- algorithm rests (see \ref theory_geometry_notation), and, for each problem
- and each query, the property on which the correctness of its algorithms
- rests, the argument behind their bounds and, for the problems, the lower
- bound that they meet (from \ref theory_geometry_hull to \ref
- theory_geometry_ranges). The pseudocode of each algorithm is instead on the
- page of its header, in the comment of its function, together with the
- section of the book, or the paper, that it follows.
+ `RangeTree.h`, beyond the book). This page collects the notation and the
+ predicate of orientation on which every algorithm rests (see
+ \ref theory_geometry_notation) and, for each problem and each query, the
+ property on which its algorithms are correct, their bounds and the lower
+ bound that they meet (from \ref theory_geometry_hull to
+ \ref theory_geometry_ranges); the proofs, the figures and the discussion
+ are in \manual{16-geometry,ch-16,chapter 16} of the manual, and the
+ pseudocode of each algorithm is on the page of its header, in the comment
+ of its function.
 
  \tableofcontents
 
@@ -59,86 +59,48 @@
    \mathrm{cross}( a , b , c ) = ( x_b - x_a ) ( y_c - y_a )
                                - ( y_b - y_a ) ( x_c - x_a ) , \tag{1}
  \f]
- i.e., twice the signed area of the triangle \f$ a b c \f$, which is positive
- when the turn from \f$ a \f$ through \f$ b \f$ to \f$ c \f$ is to the left.
- On integer coordinates (1) is exact, which makes every decision of the
- algorithms below exact too: with \f$ |x| , |y| \le 10^9 \f$ each factor of
- (1) is below \f$ 2^{31} \f$ in absolute value and the products fit a
- `long long`, and the same bound keeps the square of a distance within 63
- bits. Two points \f$ p \f$ and \f$ q \f$ are on the same side of the line
- through \f$ p_1 \f$ and \f$ p_2 \f$ (`sameSide()`) when the two signs of (1)
- agree, and the angle of a vector is compared without trigonometry either by
+ i.e., twice the signed area of the triangle \f$ a b c \f$, positive when
+ the turn from \f$ a \f$ through \f$ b \f$ to \f$ c \f$ is to the left. With
+ \f$ |x| , |y| \le 10^9 \f$, (1) and the square of a distance are computed
+ exactly in a `long long`, which makes every decision of the algorithms
+ below exact (\manual{16-geometry,lem-16-1,Lemma 16.1} of the manual). Two
+ points are on the same side of a line (`sameSide()`) when the two signs of
+ (1) agree, and the angle of a vector is compared without trigonometry by
  (1) or by `pseudoAngle()`, an increasing function of the angle with values
- in \f$ [ 0 , 4 ) \f$ (exercise 16.1).
+ in \f$ [ 0 , 4 ) \f$ (exercise 16.1,
+ \manual{16-geometry,lem-16-2,Lemma 16.2}).
 
  \section theory_geometry_hull The convex hull
 
- The algorithms of `ConvexHull.h` rest on one characterization of the edges,
- which is the following.
-
- <em>Lemma 1 (the edges of the hull).</em> Two points \f$ p , q \in P \f$ are
- consecutive vertices of the hull in counterclockwise order if and only if
- \f[
-   \mathrm{cross}( p , q , r ) \ge 0 \quad \forall r \in P , \tag{2}
- \f]
- and no point of \f$ P \f$ lies on the line through \f$ p \f$ and \f$ q \f$
- out of the segment \f$ p q \f$.
-
- Indeed, the line through \f$ p \f$ and \f$ q \f$ leaves all of \f$ P \f$, and
- hence its hull, in the closed half-plane on its left, so that the segment
- \f$ p q \f$ is on the boundary of the hull; the second condition makes its
- ends vertices rather than inner points of a longer edge. Checking (2) for each
- of the \f$ n ( n - 1 ) \f$ ordered pairs costs \f$ O( n ) \f$ each, i.e.,
- \f$ O( n^3 ) \f$ in all (`convexHullBrute()`).
-
- The scan of Graham (`graham()`) avoids the pairs that cannot be edges. The
- lowest point \f$ o \f$ is a vertex, and the other points sorted by angle
- around it are scanned with a stack \f$ S \f$ that keeps the following
- invariant: after the scan of the \f$ i \f$-th point \f$ p_i \f$,
- \f[
-   S \text{ holds, from its bottom, the vertices of the hull of }
-   \{ o , p_1 , \ldots , p_i \} \text{ in counterclockwise order} . \tag{3}
- \f]
- A new point \f$ p_{i+1} \f$ is a vertex of the next hull, since it has the
- largest angle; a vertex \f$ t \f$ on top of \f$ S \f$, below which lies
- \f$ s \f$, stays a vertex if and only if the turn from \f$ s \f$ through
- \f$ t \f$ to \f$ p_{i+1} \f$ is to the left, since otherwise \f$ t \f$ lies in
- the triangle \f$ o s p_{i+1} \f$. Popping the vertices that make a turn not
- to the left, a backtrack on the choices made, restores (3). Each point is
- pushed once and popped at most once; hence the scan costs \f$ O( n ) \f$, and
- the sort by angle, \f$ O( n \log n ) \f$, dominates. Of the points collinear
- with \f$ o \f$ only the farthest is kept, and on a tie of the angle the nearer
- point comes first, so that no vertex is left strictly inside an edge.
-
- The bound is the best possible for the algorithms that compare: the points
- \f$ ( a_i , a_i^2 ) \f$ lie on a parabola, each one is a vertex of their
- hull, and the hull gives them in the order of the \f$ a_i \f$; hence a hull
- in \f$ o( n \log n ) \f$ would sort \f$ n \f$ numbers in
- \f$ o( n \log n ) \f$ on the algebraic decision trees, where sorting costs
- \f$ \Omega( n \log n ) \f$.
-
- The lower bound concerns the worst case, and `convexHull()` is faster on the
- usual inputs by two devices. First, the points extreme in the eight
- directions of the axes and of the diagonals lie on the boundary of the hull
- (each is a vertex unless a tie leaves it inside an edge), and a point
- strictly inside their octagon is no vertex; the heuristic of Akl and
- Toussaint drops it with at most 8 evaluations of (1), and for points
- uniform in a square the octagon contains all of them but a vanishing
- fraction, so that \f$ k = o( n ) \f$ points survive in expectation (Devroye
- and Toussaint), whereas in a disk a fraction near
- \f$ 1 - 2 \sqrt{2} / \pi \approx 0.1 \f$ survives. Second, the survivors
- are sorted by \f$ x \f$ and then \f$ y \f$ instead of by angle, as keys of
- 64 bits that `sort()` sorts in \f$ O( k \log k ) \f$, and in
- \f$ O( k ) \f$ when it takes the radix sort; the monotone chain of Andrew
- then builds the lower and the upper chain of the hull by the scan of Graham
- from the leftmost point to the rightmost and back, with the same invariant
- (3) on each chain.
+ Two distinct points \f$ p , q \in P \f$ are consecutive vertices of the
+ hull, in counterclockwise order, if and only if
+ \f$ \mathrm{cross}( p , q , r ) \ge 0 \f$ for every \f$ r \in P \f$ and no
+ point lies on their line out of the segment \f$ p q \f$
+ (\manual{16-geometry,lem-16-3,Lemma 16.3} of the manual), which
+ `convexHullBrute()` checks on every ordered pair in \f$ O( n^3 ) \f$. The
+ scan of Graham (`graham()`) sorts the points by angle around the lowest
+ one and keeps on a stack the vertices of the hull of the points scanned,
+ popping, as a backtrack, the vertices that make a turn not to the left;
+ each point is pushed once and popped at most once, so that the sort
+ dominates, \f$ O( n \log n ) \f$ time
+ (\manual{16-geometry,lem-16-4,Lemma 16.4}). The bound is the best
+ possible on the algebraic decision trees, since the hull of the points
+ \f$ ( a_i , a_i^2 ) \f$ sorts the \f$ a_i \f$
+ (\manual{16-geometry,thm-16-1,Theorem 16.1}). `convexHull()` is faster on
+ the usual inputs: the heuristic of Akl and Toussaint drops the points
+ strictly inside the octagon of the points extreme in the eight directions
+ of the axes and of the diagonals, which leaves \f$ k = o( n ) \f$ points in
+ expectation for points uniform in a square (Devroye and Toussaint), and
+ the monotone chain of Andrew builds the hull of the survivors sorted by
+ \f$ x \f$ and then \f$ y \f$, as keys that `sort()` sorts by radix
+ (\manual{16-geometry,lem-16-5,Lemma 16.5}).
 
  <table>
  <caption>The algorithms of the convex hull</caption>
  <tr><th>Function</th><th>Algorithm</th><th>Time</th><th>Source</th></tr>
  <tr><td><tt>convexHullBrute()</tt></td><td>every segment checked by
-     (2)</td><td>\f$ O( n^3 ) \f$</td><td>section 16.1</td></tr>
+     the characterization of the edges</td><td>\f$ O( n^3 ) \f$</td>
+     <td>section 16.1</td></tr>
  <tr><td><tt>graham()</tt></td><td>sort by angle and scan with a
      stack</td><td>\f$ O( n \log n ) \f$</td><td>Graham (1972),
      section 16.1</td></tr>
@@ -152,66 +114,29 @@
 
  The closest pair of \f$ P \f$, \f$ n \ge 2 \f$, minimizes \f$ d( p , q ) \f$
  over the pairs of distinct places, and the comparison of all the pairs costs
- \f$ \Theta( n^2 ) \f$ (`closestPairBrute()`). The headers compare the squares
- \f$ d^2 \f$, which are integers, so that no root is ever taken.
-
- <em>Lemma 2 (the strip).</em> Let the points be split by a vertical line
- \f$ x = x_m \f$ into two halves whose closest pairs are at distance at least
- \f$ \delta \f$. A pair closer than \f$ \delta \f$ that crosses the line has
- both points in the strip \f$ | x - x_m | < \delta \f$, and in the strip sorted
- by \f$ y \f$ each point has at most 7 others within \f$ \delta \f$ above
- it.
-
- Indeed, the points of the strip with ordinate in \f$ [ y , y + \delta ) \f$
- lie in a \f$ 2 \delta \times \delta \f$ rectangle whose two
- \f$ \delta \times \delta \f$ squares, one on each side of the line, hold at
- most 4 points each, since the four \f$ \delta / 2 \f$ squares of each hold at
- most one point of its half (their diameter is below \f$ \delta \f$).
-
- The divide et impera of `closestPair()` sorts the points by \f$ x \f$ once,
- solves the two halves recursively, and scans the strip comparing each point
- with the next ones until their difference in \f$ y \f$ reaches
- \f$ \delta \f$, i.e., with \f$ O( 1 ) \f$ of them by Lemma 2. The strip is
- sorted by \f$ y \f$ in linear time since each recursive call returns its range
- sorted by \f$ y \f$, and the two ranges are merged as in mergesort; hence
- \f[
-   T( n ) = 2 T( n / 2 ) + O( n ) = O( n \log n ) . \tag{4}
- \f]
- This is optimal on the algebraic decision trees, since \f$ n \f$ numbers are
- distinct if and only if the closest pair of the points
- \f$ ( a_i , 0 ) \f$ is at a positive distance, and the distinctness of
- \f$ n \f$ numbers costs \f$ \Omega( n \log n ) \f$ there.
-
- The randomized algorithms escape the lower bound by the floor function, which
- the decision trees do not have. In the grid of Golin, Raman, Schwarz and Smid
- the points are taken in a random order, and the \f$ i \f$-th one is compared
- with the points of the 9 cells around its own in a grid of side
- \f$ \lfloor \delta_i \rfloor + 1 \f$, \f$ \delta_i \f$ the least distance
- among the points before it; a cell holds \f$ O( 1 ) \f$ of those points,
- since they are at distance at least \f$ \delta_i \f$ from one another (the
- points are shuffled by a generator seeded with \f$ n \f$, so that the order
- is random only as far as the generator is). The grid is rebuilt, in
- \f$ O( i ) \f$, only when the \f$ i \f$-th point lowers the least distance,
- i.e., when it belongs to the closest pair of the first \f$ i \f$ points; over
- the random order this happens with probability at most \f$ 2 / i \f$, since
- that pair has two points and each of the \f$ i \f$ is the last with the same
- probability (a backward analysis). The expected time is therefore
- \f[
-   \sum_{i=2}^{n} \Bigl( O( 1 ) + \frac{2}{i} \, O( i ) \Bigr) = O( n ) ,
-   \tag{5}
- \f]
- on any input, the expectation being over the random order only.
-
- The sweep of `closestPairSweep()` exploits the usual inputs instead: the
- points sorted by \f$ x \f$ (by `sort()`, in \f$ O( n ) \f$ when it takes
- the radix sort, \f$ O( n \log n ) \f$ otherwise) are scanned from the
- left, and each one is compared with the ones before it whose difference in
- \f$ x \f$ is below the current \f$ \delta \f$. On points spread in the plane
- there are \f$ O( 1 ) \f$ of them, and the sweep is linear; on inputs that
- crowd the strip with points far apart in \f$ y \f$ it is not, and after
- \f$ 16 n \f$ comparisons the sweep gives up, tries the other axis and, if
- that fails too, leaves the problem to the grid, whose bound (5) holds on any
- input.
+ \f$ \Theta( n^2 ) \f$ (`closestPairBrute()`); the headers compare the squares
+ \f$ d^2 \f$, which are integers, so that no root is ever taken. The divide et
+ impera of `closestPair()` (Shamos and Hoey) solves the two halves of a
+ vertical cut and scans the strip of width \f$ 2 \delta \f$ about the cut
+ sorted by \f$ y \f$, in which each point has at most 7 others within
+ \f$ \delta \f$ above it (\manual{16-geometry,lem-16-6,Lemma 16.6} of the
+ manual); with the halves returned sorted by \f$ y \f$ and merged, it takes
+ \f$ O( n \log n ) \f$ time (\manual{16-geometry,thm-16-2,Theorem 16.2}), which
+ is optimal on the algebraic decision trees by the reduction of the
+ distinctness of \f$ n \f$ numbers
+ (\manual{16-geometry,sec-16-3-1,section 16.3.1}). The randomized grid of
+ Golin, Raman, Schwarz and Smid escapes the bound by the floor function: the
+ points, taken in a random order, are each compared with those of the 9 cells
+ around their own in a grid of side about the current \f$ \delta \f$, and the
+ grid is rebuilt only when a point lowers \f$ \delta \f$, which happens to the
+ \f$ i \f$-th one with probability at most \f$ 2 / i \f$; hence \f$ O( n ) \f$
+ expected time on any input, the expectation over the order alone
+ (\manual{16-geometry,lem-16-8,Lemma 16.8}). The sweep of `closestPairSweep()`
+ scans the points sorted by \f$ x \f$ comparing each with the ones before it
+ closer than \f$ \delta \f$ in \f$ x \f$, linear on points spread in the plane
+ (\manual{16-geometry,lem-16-7,Lemma 16.7}); after \f$ 16 n \f$ comparisons it
+ gives up, tries the other axis and, if that fails too, leaves the problem to
+ the grid.
 
  <table>
  <caption>The algorithms of the closest pair</caption>
@@ -232,73 +157,43 @@
  \f$ ( \mathcal{A} , \oplus , \mathbf{0} ) \f$,
  \f[
    \mathit{aug}( u ) = \mathit{aug}( u.\mathit{left} ) \oplus
-   g( \mathit{key}( u ) ) \oplus \mathit{aug}( u.\mathit{right} ) , \tag{6}
+   g( \mathit{key}( u ) ) \oplus \mathit{aug}( u.\mathit{right} ) , \tag{2}
  \f]
  \f$ g \f$ the summary of one key and \f$ \mathit{aug} = \mathbf{0} \f$ on
  the empty tree (the augmented maps of Sun and Blelloch, `JoinTree.h`, see
- \ref theory_tree_augmented). Every
- change of the tree passes through its join, which recomputes (6) on the
- nodes that it creates or rebalances; hence the augmentation costs one
- evaluation of \f$ \oplus \f$ per node touched, i.e., a constant factor on
- the bounds of the map when \f$ \oplus \f$ costs \f$ O( 1 ) \f$, and the
- cost of \f$ \oplus \f$ times the nodes touched otherwise. A range of keys is
- the disjoint union of \f$ O( \log n ) \f$ whole subtrees and single nodes,
- those that hang from the two paths to its ends, so that the sum of the
- augmentation over a range is read in \f$ O( \log n ) \f$ evaluations of
- \f$ \oplus \f$.
+ \ref theory_tree_augmented). Every change passes through the join, which
+ recomputes (2) on the nodes that it creates or rebalances, and a range of
+ keys is the disjoint union of \f$ O( \log n ) \f$ whole subtrees and single
+ nodes, so that the sum of the augmentation over a range takes
+ \f$ O( \log n ) \f$ evaluations of \f$ \oplus \f$
+ (\manual{16-geometry,sec-16-4,section 16.4} of the manual).
 
  The interval tree (`IntervalTree`) keeps the closed intervals
  \f$ [ a , b ] \f$ ordered by \f$ ( a , b ) \f$, with \f$ g( a , b ) = b \f$
- and \f$ \oplus = \max \f$, the identity being no interval.
-
- <em>Lemma 3 (the stabbing query).</em> An interval of the tree contains
- \f$ x \f$ if and only if
- \f[
-   \max\{ b : ( a , b ) \in T ,\ a \le x \} \ge x . \tag{7}
- \f]
-
- Indeed, \f$ [ a , b ] \f$ contains \f$ x \f$ if and only if \f$ a \le x \f$
- and \f$ b \ge x \f$, and the intervals with \f$ a \le x \f$ form a prefix of
- the order, the keys up to \f$ ( x , +\infty ) \f$. The prefix is the union of
- the left subtrees and of the nodes that the path from the root leaves on its
- left while it searches for \f$ ( x , +\infty ) \f$, and `stabbed()` reads
- the maximum of (7) on that path in \f$ O( \log n ) \f$. To report the
- intervals, `stab()` visits the tree in symmetric order but enters a subtree
- only if its \f$ \mathit{aug} \f$ is at least \f$ x \f$, and never goes right
- of a node with \f$ a > x \f$; a subtree entered holds an interval with
- \f$ b \ge x \f$, and either that interval has \f$ a \le x \f$ and is
- reported, or the visit stops at the first node with \f$ a > x \f$ on the
- path to it. Each node visited is thus on the path from the root to a
- reported interval or to the end of the prefix, and the visit costs
- \f$ O( \min( n , ( k + 1 ) \log n ) ) \f$ for \f$ k \f$ intervals reported,
- against the \f$ O( \log n + k ) \f$ of the interval tree of Edelsbrunner
- and of the priority search tree of McCreight, which are structures built
- for this query rather than ordered maps.
-
- The range tree (`RangeTree`) keeps the points ordered by \f$ ( x , y ) \f$,
- with \f$ g( x , y ) \f$ the sequence \f$ ( y ) \f$ and \f$ \oplus \f$ the
- merge of two sorted sequences, the identity being the empty one; the
- augmentation of a node is then the sorted ordinates of its subtree, and a
- point is in the augmentation of each of its \f$ O( \log n ) \f$ ancestors,
- which gives the \f$ \Theta( n \log n ) \f$ space of the range tree of
- Bentley. The points of \f$ [ x_1 , x_2 ] \times [ y_1 , y_2 ] \f$ are those
- of the keys from \f$ ( x_1 , -\infty ) \f$ to \f$ ( x_2 , +\infty ) \f$
- whose ordinate lies in \f$ [ y_1 , y_2 ] \f$; the range of the keys is
- covered by \f$ O( \log n ) \f$ pieces, and in each piece two binary searches
- on its sorted ordinates count the ordinates in \f$ [ y_1 , y_2 ] \f$, so
- that `count()` costs
- \f[
-   O( \log n ) \cdot O( \log n ) = O( \log^2 n ) . \tag{8}
- \f]
- The fractional cascading of Lueker and of Willard removes one factor
- \f$ \log n \f$ from (8) with pointers from each sequence into those of the
- children, which every merge would have to rebuild. The merge is not of
- constant cost: the construction by joins of balanced halves merges each
- point once per level, \f$ O( n \log n ) \f$ work in all, while one insertion
- or deletion merges again the sequences of all the ancestors of its point,
- the root's of \f$ n \f$ ordinates included, i.e., \f$ O( n ) \f$; the
- dynamic range tree of Sun and Blelloch keeps \f$ O( \log^2 n ) \f$ per
- update by sharing the inner trees between persistent versions.
+ and \f$ \oplus = \max \f$; an interval of the tree contains \f$ x \f$ if
+ and only if the largest \f$ b \f$ over the intervals with \f$ a \le x \f$,
+ a prefix of the order, is at least \f$ x \f$
+ (\manual{16-geometry,lem-16-9,Lemma 16.9}), which `stabbed()` reads in
+ \f$ O( \log n ) \f$, and `stab()` reports the \f$ k \f$ intervals that
+ contain \f$ x \f$ by a visit that enters only the subtrees whose
+ augmentation is at least \f$ x \f$, in
+ \f$ O( \min( n , ( k + 1 ) \log n ) ) \f$
+ (\manual{16-geometry,lem-16-10,Lemma 16.10}), against the
+ \f$ O( \log n + k ) \f$ of the interval tree of Edelsbrunner and of the
+ priority search tree of McCreight, which are structures built for this
+ query rather than ordered maps. The range tree (`RangeTree`) keeps the
+ points ordered by \f$ ( x , y ) \f$, with \f$ \oplus \f$ the merge of two
+ sorted sequences of ordinates, so that a point is in the augmentation of
+ each of its \f$ O( \log n ) \f$ ancestors, the \f$ \Theta( n \log n ) \f$
+ space of the range tree of Bentley
+ (\manual{16-geometry,lem-16-11,Lemma 16.11}); `count()` covers the range
+ of the abscissae by \f$ O( \log n ) \f$ pieces and counts the ordinates of
+ each by two binary searches, \f$ O( \log^2 n ) \f$ time
+ (\manual{16-geometry,lem-16-12,Lemma 16.12}), a factor that the fractional
+ cascading of Lueker and of Willard would remove at the price of pointers
+ that every merge would rebuild. An insertion or a deletion merges again
+ the sequences of all the ancestors of its point, \f$ O( n ) \f$, while the
+ construction by joins of balanced halves takes \f$ O( n \log n ) \f$.
 
  <table>
  <caption>The queries of the augmented maps</caption>

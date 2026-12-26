@@ -23,7 +23,9 @@ MinHashSketch< T , H >::MinHashSketch( std::size_t K , std::uint64_t seed ,
 				       H h )
     : f_seed( seed ) , f_h( h )
 {
- ADS_PRE( K >= 1 && std::uint64_t( K ) <= ( std::uint64_t( 1 ) << 32 ) );
+ ADS_PRE( K >= 1 );
+ checkLimit( K , std::uint64_t( 1 ) << 32 ,
+	     "MinHashSketch: more than 2^32 buckets" );
  f_B.assign( K , kEmpty );
  }
 
@@ -147,11 +149,15 @@ inline void MinHashSketch< T , H >::persist( A & a )
  a.require( ! f_B.empty() &&
 	      std::uint64_t( f_B.size() ) <= ( std::uint64_t( 1 ) << 32 ) ,
 	    "the bins of a MinHashSketch" );
+ }
+
+template< class T , class H >
+bool MinHashSketch< T , H >::persistAudit( void ) const
+{
  // a bin holds 63 bits, or is empty
- bool ok = true;
- for( const std::uint64_t b : f_B )
-  ok = ok && ( b == kEmpty || ( b >> 63 ) == 0 );
- a.require( ok , "the values of a MinHashSketch" );
+ return( std::all_of( f_B.begin() , f_B.end() , []( std::uint64_t b ) {
+  return( b == kEmpty || ( b >> 63 ) == 0 );
+  } ) );
  }
 
 /*--------------------------------------------------------------------------*/

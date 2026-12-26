@@ -22,6 +22,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADSTest.h"
+#include "CountedNew.h"
 
 #include "ADS/ADT.h"
 #include "ADS/dictionary/FlatHashTable.h"
@@ -807,7 +808,8 @@ ADS_TEST( "ods-ex2.11.tiered-deque" )
  TieredVector< std::string > v;
  listRandom( v , test::scaled< std::size_t >( 60000 , 6000 ) , 9 , 38 );
  listRandom( v , test::scaled< std::size_t >( 30000 , 3000 ) , 4 , 39 );
- CHECK( v.capacity() - v.size() < 2 * v.block() );
+ // the places wasted: a gap below 2 b, the last block and one kept empty
+ CHECK( v.capacity() - v.size() < 4 * v.block() );
  dequeRandom( v , 20000 , 5 , 40 );
  TieredVector< int > w;
  for( int k = 0 ; k < 20000 ; ++k )
@@ -815,7 +817,7 @@ ADS_TEST( "ods-ex2.11.tiered-deque" )
  for( int k = 0 ; k < 20000 ; ++k )
   CHECK( w[ std::size_t( k ) ] == 19999 - k );
  CHECK( w.block() * w.block() >= w.size() &&
-	w.capacity() - w.size() < 2 * w.block() );
+	w.capacity() - w.size() < 4 * w.block() );
  while( ! w.empty() )
   w.pop_front();
  CHECK( w.capacity() == 0 );
@@ -847,6 +849,30 @@ ADS_TEST( "ods-ex2.12.cubish" )
  while( w.size() > 10 )
   w.erase( w.size() / 3 );
  CHECK( w.block() == 16 );
+ }
+
+// CubishArrayStack at three sizes, each a whole number of middle blocks:
+// 1000 pairs { push_back(); pop_back() } at the boundary allocate one
+// middle block at most (and the vector of the middle blocks), where a
+// directory of 2 b leaves made and freed at each pair took
+// Theta( n^{1/3} ) per pair
+ADS_TEST( "ods-ex2.12.cubish-boundary" )
+{
+ for( int n : { 1 << 12 , 1 << 14 , 1 << 16 } ) {
+  CubishArrayStack< int > w;
+  for( int i = 0 ; i < n ; ++i )
+   w.push_back( i );
+  CHECK( n % int( w.block() * w.block() ) == 0 );
+  test::CountedNew::start();
+  for( int r = 0 ; r < 1000 ; ++r ) {
+   w.push_back( n + r );
+   w.pop_back();
+   }
+  test::CountedNew::stop();
+  CHECK( test::CountedNew::calls.load() <= 4 );
+  CHECK( ( w.size() == std::size_t( n ) ) && ( w[ 0 ] == 0 ) &&
+	 ( w[ std::size_t( n - 1 ) ] == n - 1 ) );
+  }
  }
 
 /*--------------------------------------------------------------------------*/

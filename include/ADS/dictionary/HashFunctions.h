@@ -95,7 +95,7 @@ unsigned bin_bit( std::string_view k , std::size_t j );
 /// \f$ \mathrm{int}( \mathrm{bin}( k ) ) \f$ of a key of at most 8
 /// characters
 /// \pre \f$ k \f$ has at most 8 characters
-std::uint64_t int_bin( std::string_view k );
+ADS_LEVEL_TAG std::uint64_t int_bin( std::string_view k );
 
 /// the extraction: the \f$ p \f$ bits of \f$ \mathrm{bin}( k ) \f$ from the
 /// place \f$ s \f$ on, counted from the left, as an integer in
@@ -113,7 +113,8 @@ std::uint64_t int_bin( std::string_view k );
 /// \f]
 /// \pre \f$ 1 \le p \le 63 \f$
 /// \post the result is below \f$ 2^p \f$
-std::uint64_t hash_extraction( std::string_view k , int p , std::size_t s );
+ADS_LEVEL_TAG std::uint64_t hash_extraction( std::string_view k , int p ,
+					     std::size_t s );
 
 /// the XOR of the blocks of \f$ p \f$ bits of \f$ \mathrm{bin}( k ) \f$, the
 /// last one padded with zeros on the right
@@ -130,7 +131,7 @@ std::uint64_t hash_extraction( std::string_view k , int p , std::size_t s );
 /// \f]
 /// \pre \f$ 1 \le p \le 63 \f$
 /// \post the result is below \f$ 2^p \f$
-std::uint64_t hash_xor( std::string_view k , int p );
+ADS_LEVEL_TAG std::uint64_t hash_xor( std::string_view k , int p );
 
 /// the division \f$ \mathrm{int}( \mathrm{bin}( k ) ) \bmod m \f$ by the rule
 /// of Horner in the given base, each character being a digit, from the
@@ -156,9 +157,10 @@ std::uint64_t hash_xor( std::string_view k , int p );
 /// \pre \f$ m > 0 \f$, \f$ \beta > 0 \f$, and \f$ ( m - 1 ) \beta + 255 \f$
 ///      fits in 64 bits
 /// \post the result is below \f$ m \f$
-std::uint64_t hash_division( std::string_view k , std::uint64_t m ,
-			     std::uint64_t base = 256 ,
-			     std::uint64_t seed = 0 );
+ADS_LEVEL_TAG std::uint64_t hash_division( std::string_view k ,
+					   std::uint64_t m ,
+					   std::uint64_t base = 256 ,
+					   std::uint64_t seed = 0 );
 
 /// the multiplication in floating point, the formula of the book,
 /// \f$ \lfloor m ( C i - \lfloor C i \rfloor ) \rfloor \f$: exact only
@@ -167,9 +169,9 @@ std::uint64_t hash_division( std::string_view k , std::uint64_t m ,
 /// `long double`
 /// \pre \f$ 0 \le C < 1 \f$
 /// \post the result is below \f$ m \f$, if \f$ m > 0 \f$
-std::uint64_t hash_multiplication( std::uint64_t i , std::uint64_t m ,
-				   long double C = ( std::sqrt( 5.0L ) - 1 ) /
-						   2 );
+ADS_LEVEL_TAG std::uint64_t
+hash_multiplication( std::uint64_t i , std::uint64_t m ,
+		     long double C = ( std::sqrt( 5.0L ) - 1 ) / 2 );
 
 /// the multiplication with integers for \f$ m = 2^p \f$, \f$ w = 64 \f$:
 /// the \f$ p \f$ most significant bits of the 64 least significant ones of
@@ -190,7 +192,7 @@ std::uint64_t hash_multiplication( std::uint64_t i , std::uint64_t m ,
 /// \f]
 /// \pre \f$ 1 \le p \le 63 \f$
 /// \post the result is below \f$ 2^p \f$
-std::uint64_t hash_fibonacci( std::uint64_t i , int p );
+ADS_LEVEL_TAG std::uint64_t hash_fibonacci( std::uint64_t i , int p );
 
 /// the middle square: the \f$ p \f$ bits in the middle of the 64 least
 /// significant ones of \f$ i^2 \f$
@@ -207,7 +209,7 @@ std::uint64_t hash_fibonacci( std::uint64_t i , int p );
 /// \f]
 /// \pre \f$ 1 \le p \le 32 \f$
 /// \post the result is below \f$ 2^p \f$
-std::uint64_t hash_midsquare( std::uint64_t i , int p );
+ADS_LEVEL_TAG std::uint64_t hash_midsquare( std::uint64_t i , int p );
 
 /*--------------------------------------------------------------------------*/
 

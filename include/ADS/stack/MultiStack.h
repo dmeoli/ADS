@@ -17,6 +17,11 @@
  * list, and that the sizes count the cells of each stack. The operations
  * are defined in `MultiStack.tpp`.
  *
+ * The guarantees when a copy or an allocation throws (since 0.2.0):
+ * `push()` and `pop()` give the strong guarantee, the stacks as they were;
+ * a free cell holds no item, so that `T` need not have a default
+ * constructor.
+ *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, exercise 4.7,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap04.pdf
  *
@@ -41,7 +46,9 @@
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
 
+#include <memory>
 #include <ranges>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -67,22 +74,37 @@ class MultiStack
 
  /// \f$ k \f$ empty stacks
  /// \pre \f$ k > 0 \f$
- explicit MultiStack( int k );
+ ADS_LEVEL_TAG explicit MultiStack( int k );
+
+ /// a copy of the stacks, cell by cell
+ MultiStack( const MultiStack & ) = default;
+
+ /// the stacks of `o`, which is left with no cell
+ MultiStack( MultiStack && ) noexcept = default;
+
+ /// the stacks of `o`, by copy and move
+ MultiStack & operator=( const MultiStack & o ) {
+  MultiStack c( o );
+  return( *this = std::move( c ) );
+  }
+
+ /// the stacks of `o`, which is left with no cell
+ MultiStack & operator=( MultiStack && ) noexcept = default;
 
  /// the number \f$ k \f$ of stacks
  [[nodiscard]] int stacks( void ) const;
 
  /// true if the stack \f$ i \f$ has no item
  /// \pre \f$ 0 \le i < k \f$
- [[nodiscard]] bool empty( int i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool empty( int i ) const;
 
  /// the number of items of the stack \f$ i \f$
  /// \pre \f$ 0 \le i < k \f$
- [[nodiscard]] int size( int i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int size( int i ) const;
 
  /// the item on top of the stack \f$ i \f$
  /// \pre \f$ 0 \le i < k \f$, the stack \f$ i \f$ is not empty
- [[nodiscard]] const T & top( int i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( int i ) const;
 
  /// \f$ v \f$ on the stack \f$ i \f$; \f$ v \f$ may be an item of the
  /// stacks, e.g., `top( j )`
@@ -104,7 +126,7 @@ class MultiStack
  /// \f]
  /// \pre \f$ 0 \le i < k \f$
  /// \post one item more in the stack \f$ i \f$
- void push( int i , const T & v );
+ ADS_LEVEL_TAG void push( int i , const T & v );
 
  /// removes the item on top of the stack \f$ i \f$ and returns it
  ///
@@ -121,16 +143,71 @@ class MultiStack
  /// \f]
  /// \pre \f$ 0 \le i < k \f$, the stack \f$ i \f$ is not empty
  /// \post one item less in the stack \f$ i \f$
- T pop( int i );
+ ADS_LEVEL_TAG T pop( int i );
 
 /*--------------------------------------------------------------------------*/
  private:
- /// a cell: an item and the cell below it
+ /// a cell: an item and the cell below it; a free cell holds no item, so
+ /// that `T` needs no default constructor and no item outlives its `pop()`
  struct Cell
  {
-  T value;    ///< the item
-  int below;  ///< the cell below in its stack, or the next free cell
+  union
+  {
+   T value;  ///< the item, built in the cells of the stacks only
+   };
+  /// the cell below in its stack, -1 at the bottom; in a free cell, the
+  /// next free cell \f$ c \f$ as \f$ -3 - c \f$ [see `link()`]
+  int below;
+
+  /// the cell of \f$ v \f$ on the cell \f$ b \f$
+  Cell( const T & v , int b ) : value( v ) , below( b ) { }
+
+  /// a free cell, for an item that is trivial, so that the cells are
+  /// trivial too and moved as bytes when the vector grows
+  Cell( void )
+   requires std::is_trivial_v< T >
+  = default;
+
+  /// a copy of the bytes, for an item that is trivially copyable
+  Cell( const Cell & o )
+   requires std::is_trivially_copyable_v< T >
+  = default;
+
+  /// a copy, with the item if the cell has one
+  Cell( const Cell & o ) : below( o.below ) {
+   if( o.below >= -1 )
+    std::construct_at( &value , o.value );
+   }
+
+  /// a copy of the bytes, for an item that is trivially copyable
+  Cell( Cell && o )
+   requires std::is_trivially_copyable_v< T >
+  = default;
+
+  /// the item of `o`, if it has one, moved
+  Cell( Cell && o ) noexcept( std::is_nothrow_move_constructible_v< T > )
+      : below( o.below ) {
+   if( o.below >= -1 )
+    std::construct_at( &value , std::move( o.value ) );
+   }
+
+  Cell & operator=( const Cell & ) = delete;
+
+  /// the item destroyed, if the cell has one
+  ~Cell() {
+   if( below >= -1 )
+    std::destroy_at( &value );
+   }
+
+  /// nothing to destroy, for an item with a trivial destructor
+  ~Cell()
+   requires std::is_trivially_destructible_v< T >
+  = default;
   };
+
+ /// the link of a free cell to the next one, \f$ c \mapsto -3 - c \f$,
+ /// below -1 so that it tells a free cell; its own inverse
+ static constexpr int link( int c ) noexcept { return( -3 - c ); }
 
  public:
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
@@ -144,14 +221,16 @@ class MultiStack
 
  /// the items of the stack \f$ i \f$, the top first
  /// \pre \f$ 0 \le i < k \f$
- [[nodiscard]] std::ranges::subrange< const_iterator > stack( int i ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::ranges::subrange< const_iterator >
+ stack( int i ) const {
   ADS_PRE( ( i >= 0 ) && ( i < stacks() ) );
   return( std::ranges::subrange( const_iterator( &f_C , f_top[ i ] ) ,
 				  const_iterator( &f_C , -1 ) ) );
   }
 
  private:
- /// each cell in one stack or free, the sizes right, \f$ O( n ) \f$
+ /// each cell in one stack or free, the sizes right, in
+ /// \f$ O( | C | + k ) \f$, \f$ | C | \f$ the most items held so far
  [[nodiscard]] bool partitioned( void ) const;
 
  std::vector< Cell > f_C;    ///< the cells of all the stacks

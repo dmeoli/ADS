@@ -121,9 +121,9 @@ namespace ADS
 /// 14 & \quad \textbf{return}\ P
 /// \end{array}}
 /// \f]
-/// \pre \f$ |s| < 2^{32} - 1 \f$
+/// \throw std::length_error if \f$ |s| \ge 2^{32} - 1 \f$
 /// \post `lz77Decode( result ) == s` (an audit)
-[[nodiscard]] inline std::vector< LZ77Phrase >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< LZ77Phrase >
 lz77ParseLinear( std::string_view s );
 
 /*--------------------------------------------------------------------------*/

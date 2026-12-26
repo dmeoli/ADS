@@ -83,6 +83,7 @@
 #include "ADS/Contract.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 
 #include <algorithm>
 #include <array>
@@ -156,10 +157,10 @@ class BinaryFuseFilter
  ///     F[ h_i ] = 0
  /// \end{array}}
  /// \f]
- /// \pre fewer than \f$ 2^{31} \f$ keys
+ /// \throw std::length_error if there are \f$ 2^{31} \f$ keys or more
  /// \post every key is maybe there (an audit)
- explicit BinaryFuseFilter( const std::vector< T > & keys ,
-			    std::uint64_t seed = 1 , H h = H() );
+ ADS_LEVEL_TAG explicit BinaryFuseFilter( const std::vector< T > & keys ,
+					  std::uint64_t seed = 1 , H h = H() );
 
  /// whether \f$ x \f$ may be in the set: true for every key of the set,
  /// and for any other with probability about \f$ 2^{-b} \f$, \f$ b \f$

@@ -43,7 +43,7 @@
  *   the occurrences of \f$ P \f$ and of \f$ Q \f$, sorted together, have an
  *   occurrence of each at distance at most \f$ k \f$ exactly when two
  *   adjacent ones of different patterns do,
- *   \f$ O( |P| + |Q| + \mathit{occ} \log \mathit{occ} ) \f$;
+ *   \f$ O( |P| + |Q| + \log n + \mathit{occ} \log \mathit{occ} ) \f$;
  * - `kMismatches( T , P , k )`: the places
  *   where \f$ P \f$ occurs with at most \f$ k \f$ substitutions, each
  *   checked by at most \f$ k + 1 \f$ longest common extensions of a suffix
@@ -174,7 +174,7 @@ longestRepeatedSubstring( const SuffixArray & SA );
 /// \end{array}}
 /// \f]
 /// \pre \f$ C \ge 1 \f$
-[[nodiscard]] inline std::optional< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::optional< std::size_t >
 repeatedSubstring( const SuffixArray & SA , std::size_t L , std::size_t C );
 
 /// the number of distinct nonempty substrings,
@@ -215,7 +215,7 @@ distinctSubstrings( const SuffixArray & SA );
 /// \f]
 /// \pre \f$ 1 \le k \le |S| \f$
 /// \post a substring of at least \f$ k \f$ of the strings (an audit)
-[[nodiscard]] inline std::string
+ADS_LEVEL_TAG [[nodiscard]] inline std::string
 longestCommonSubstring( const std::vector< std::string > & S , std::size_t k );
 
 /// the maximal repeats, as the place of an occurrence and the length
@@ -303,14 +303,14 @@ kMismatches( std::string_view T , std::string_view P , std::size_t k );
 /// \end{array}}
 /// \f]
 /// \post `decodeCopyPhrases()` gives \f$ T \f$ back (an audit)
-[[nodiscard]] inline std::vector< CopyPhrase >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< CopyPhrase >
 lz77ByTree( std::string_view T );
 
 /// the text of a parsing, each phrase copying its symbols one at a time,
 /// so that a copy may overlap the symbols it writes
 /// \pre each distance is at most the length decoded before it, and
 ///      positive if its length is
-[[nodiscard]] inline std::string
+ADS_LEVEL_TAG [[nodiscard]] inline std::string
 decodeCopyPhrases( const std::vector< CopyPhrase > & Z );
 
 /*--------------------------------------------------------------------------*/

@@ -69,6 +69,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/RankSelect.h"
 
@@ -118,11 +119,12 @@ class LoudsTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ c \f$ describes a tree rooted at 0
- explicit LoudsTree( const std::vector< std::vector< std::size_t > > & c );
+ ADS_LEVEL_TAG explicit LoudsTree(
+   const std::vector< std::vector< std::size_t > > & c );
 
  /// the tree whose code is \f$ b \f$
  /// \pre \f$ b \f$ is a code of LOUDS (an audit)
- explicit LoudsTree( BitVector b );
+ ADS_LEVEL_TAG explicit LoudsTree( BitVector b );
 
  /// the number of nodes
  [[nodiscard]] std::size_t size( void ) const;
@@ -135,29 +137,30 @@ class LoudsTree
  /// \f$ \mathrm{select}_1( v + 2 ) - \mathrm{select}_1( v + 1 ) - 1 \f$
  /// with the ranks counted from 1
  /// \pre \f$ v < \mathrm{size}() \f$
- [[nodiscard]] std::size_t degree( std::size_t v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t degree( std::size_t v ) const;
 
  /// the parent of \f$ v \f$, `nil` for the root, i.e.,
  /// \f$ \mathrm{select}_0( v + 1 ) - v - 1 \f$, the 1s before the 0 of
  /// \f$ v \f$ less the one of the dummy root
  /// \pre \f$ v < \mathrm{size}() \f$
- [[nodiscard]] std::size_t parent( std::size_t v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t parent( std::size_t v ) const;
 
  /// the first child of \f$ v \f$, `nil` for a leaf, i.e.,
  /// \f$ \mathrm{select}_1( v + 1 ) - v \f$ when a 0 follows the
  /// \f$ ( v + 1 ) \f$-th 1
  /// \pre \f$ v < \mathrm{size}() \f$
- [[nodiscard]] std::size_t leftmostChild( std::size_t v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t leftmostChild( std::size_t v ) const;
 
  /// the next sibling of \f$ v \f$, `nil` for the last one, i.e.,
  /// \f$ v + 1 \f$ when a 0 follows the 0 of \f$ v \f$
  /// \pre \f$ v < \mathrm{size}() \f$
- [[nodiscard]] std::size_t rightSibling( std::size_t v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t rightSibling( std::size_t v ) const;
 
  /// the child \f$ i \f$ of \f$ v \f$, from 0, i.e.,
  /// \f$ \mathrm{leftmostChild}( v ) + i \f$
  /// \pre \f$ v < \mathrm{size}() \f$ and \f$ i < \mathrm{degree}( v ) \f$
- [[nodiscard]] std::size_t child( std::size_t v , std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t child( std::size_t v ,
+						std::size_t i ) const;
 
  /// whether \f$ v \f$ has no children
  /// \pre \f$ v < \mathrm{size}() \f$
@@ -175,6 +178,12 @@ class LoudsTree
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the code
+ /// of a tree (the \f$ k \f$-th 0 after the \f$ k \f$-th 1), in
+ /// \f$ O( n ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

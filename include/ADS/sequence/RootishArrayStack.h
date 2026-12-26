@@ -204,19 +204,19 @@ class RootishArrayStack
 
  /// the item of rank \f$ i \f$, in the block \f$ b( i ) \f$ of (1)
  /// \pre \f$ i < n \f$
- [[nodiscard]] T & operator[]( std::size_t i );
+ ADS_LEVEL_TAG [[nodiscard]] T & operator[]( std::size_t i );
 
  /// the item of rank \f$ i \f$, constant
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const;
 
  /// the first item
  /// \pre the list is not empty
- [[nodiscard]] const T & front( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & front( void ) const;
 
  /// the last item
  /// \pre the list is not empty
- [[nodiscard]] const T & back( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & back( void ) const;
 
  /// puts \f$ x \f$ at the rank \f$ i \f$, the items from \f$ i \f$ one rank
  /// on, in \f$ O( 1 + n - i ) \f$ amortized time
@@ -235,7 +235,7 @@ class RootishArrayStack
  /// \f]
  /// \pre \f$ i \le n \f$
  /// \post one item more, \f$ x \f$ at the rank \f$ i \f$
- void insert( std::size_t i , const T & x );
+ ADS_LEVEL_TAG void insert( std::size_t i , const T & x );
 
  /// removes the item of rank \f$ i \f$, those after it one rank back, in
  /// \f$ O( 1 + n - i ) \f$ amortized time
@@ -253,7 +253,7 @@ class RootishArrayStack
  /// \f]
  /// \pre \f$ i < n \f$
  /// \post one item less
- void erase( std::size_t i );
+ ADS_LEVEL_TAG void erase( std::size_t i );
 
  /// \f$ x \f$ before the item of \f$ p \f$, i.e., `insert( i , x )` with
  /// \f$ i \f$ the rank of \f$ p \f$: the members by iterator of a
@@ -309,7 +309,7 @@ class RootishArrayStack
 
  /// the item built from `args` at the end, \f$ O( 1 ) \f$ amortized
  template< class... Args >
- T & emplace_back( Args &&... args );
+ ADS_LEVEL_TAG T & emplace_back( Args &&... args );
 
  /// removes the last item
  /// \pre the list is not empty

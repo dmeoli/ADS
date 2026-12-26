@@ -121,7 +121,8 @@ class LoserTree
  /// \end{array}}
  /// \f]
  /// \pre at least one player
- explicit LoserTree( std::vector< std::optional< T > > keys , C less = C() );
+ ADS_LEVEL_TAG explicit LoserTree( std::vector< std::optional< T > > keys ,
+				   C less = C() );
 
  /// the number of players, \f$ k \f$
  [[nodiscard]] std::size_t players( void ) const;
@@ -131,11 +132,11 @@ class LoserTree
 
  /// the player with the smallest key
  /// \pre not `empty()`
- [[nodiscard]] std::size_t winner( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t winner( void ) const;
 
  /// the key of the winner
  /// \pre not `empty()`
- [[nodiscard]] const T & top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( void ) const;
 
  /// the winner takes the key, or is exhausted if it is empty, and the
  /// matches on its path are replayed, \f$ \lceil \log_2 k \rceil \f$
@@ -156,7 +157,7 @@ class LoserTree
  /// \end{array}}
  /// \f]
  /// \pre not `empty()`
- void replace( std::optional< T > key );
+ ADS_LEVEL_TAG void replace( std::optional< T > key );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -195,8 +196,8 @@ class LoserTree
 /// \pre each vector of \f$ R \f$ sorted
 /// \post the items of \f$ R \f$, sorted (an audit)
 template< class T , class C = std::less<> >
-std::vector< T > kWayMerge( const std::vector< std::vector< T > > & R ,
-			    C less = C() );
+ADS_LEVEL_TAG std::vector< T >
+kWayMerge( const std::vector< std::vector< T > > & R , C less = C() );
 
 /*--------------------------------------------------------------------------*/
 

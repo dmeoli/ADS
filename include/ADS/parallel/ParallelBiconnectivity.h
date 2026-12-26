@@ -34,10 +34,13 @@
  *
  * The work is \f$ O( n + m ) \f$ expected (the components and the ranking
  * are randomized), plus the sparse table of the \f$ n / 64 \f$ blocks, which
- * is built on one thread in \f$ O( ( n / 64 ) \log n ) \f$; the depth is
+ * is built on one thread in \f$ O( ( n / 64 ) \log n ) \f$, and the pointer
+ * jumping on the about \f$ n / 32 \f$ rulers, \f$ O( ( n / 32 ) \log n ) \f$,
+ * at most \f$ n \f$ for \f$ n < 2^{31} \f$; the depth is
  * that of the components and of the ruling set (\f$ O( \log n ) \f$
- * expected rounds of hooks on random graphs, and walks of
- * \f$ O( \log n ) \f$ arcs with high probability), but for the loops
+ * expected rounds of hooks on random graphs, walks of \f$ O( \log n ) \f$
+ * arcs with high probability, and \f$ O( \log n ) \f$ rounds of pointer
+ * jumping on the rulers, which add up the walks), but for the loops
  * over the arcs of a node of large degree, which run on one thread. Besides
  * the result, the algorithm keeps \f$ O( n ) \f$ integers, at most about 30
  * per node (the arcs of the forest included), and nothing per edge of the
@@ -165,8 +168,9 @@ namespace ADS
 /// 5 & \quad \textbf{foreach}\ x \in R\ \textbf{do in parallel}\ \text{walk }
 ///     \mathrm{next} \text{ from } x \text{ to the next arc of } R
 ///     \text{, ranking the arcs met from } x \cr
-/// 6 & \quad \textbf{foreach}\ \text{list}\ \textbf{do in parallel}
-///     \ \text{add up the lengths of its walks in their order} \cr
+/// 6 & \quad \text{add up the lengths of the walks of each list in their }
+///     \text{order, by pointer jumping on } R \text{ in } O( \log n )
+///     \text{ rounds} \cr
 /// 7 & \quad \mathit{rank}( x ) \gets \text{the place of } x \text{ in its }
 ///     \text{list, for each arc} \cr
 /// 8 & \quad \mathit{pre}( r ) \gets \text{the nodes of the trees of the }
@@ -185,8 +189,8 @@ namespace ADS
 /// \pre \f$ g \f$ is unoriented
 /// \post the result of `biconnectedComponents( g )` (audit)
 template< Executor E , Graph G >
-[[nodiscard]] BiconnectedComponents biconnectedComponents( E & ex ,
-							   const G & g );
+ADS_LEVEL_TAG [[nodiscard]] BiconnectedComponents
+biconnectedComponents( E & ex , const G & g );
 
 /// the least node of the 2-edge-connected component of each name,
 /// \f$ -1 \f$ for a name that is not a node, those of
@@ -206,8 +210,8 @@ template< Executor E , Graph G >
 /// \pre \f$ g \f$ is unoriented
 /// \post the result of `twoEdgeConnectedComponents( g )` (audit)
 template< Executor E , Graph G >
-[[nodiscard]] std::vector< int > twoEdgeConnectedComponents( E & ex ,
-							     const G & g );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< int >
+twoEdgeConnectedComponents( E & ex , const G & g );
 
 /*--------------------------------------------------------------------------*/
 

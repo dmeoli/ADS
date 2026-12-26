@@ -157,6 +157,7 @@ inline constexpr int NIL = -1;
 /// \post \f$ |B| = |R| - 1 \f$, each edge of \f$ B \f$ from a node already in
 ///       \f$ R \f$ (audit)
 template< Graph G >
+ADS_LEVEL_TAG
 std::pair< std::vector< int > , std::vector< std::pair< int , int > > >
 genericVisit( const G & g , int r , Choice c );
 
@@ -181,7 +182,7 @@ genericVisit( const G & g , int r , Choice c );
 /// \f]
 /// \pre \f$ r \f$ is a node
 template< Graph G , class FN , class FE >
-void bfs( const G & g , int r , FN && node , FE && edge );
+ADS_LEVEL_TAG void bfs( const G & g , int r , FN && node , FE && edge );
 
 /// the distances from \f$ r \f$, `INF` if not reachable, and the
 /// parents in the tree of the shortest paths, `NIL` for \f$ r \f$ and the
@@ -208,8 +209,8 @@ void bfs( const G & g , int r , FN && node , FE && edge );
 ///       \f$ d[ v ] \le d[ u ] + 1 \f$, and each reached \f$ v \ne r \f$ has
 ///       \f$ d[ v ] = d[ p[ v ] ] + 1 \f$ (audit)
 template< Graph G >
-std::pair< std::vector< int > , std::vector< int > > distance( const G & g ,
-							      int r );
+ADS_LEVEL_TAG std::pair< std::vector< int > , std::vector< int > >
+distance( const G & g , int r );
 
 /// what a visit did: the nodes taken out of its structure and the edges
 /// examined
@@ -252,7 +253,7 @@ template< Graph G , class Q , VisitCounters K >
   q.enqueue( v );
   { q.dequeue() } -> std::convertible_to< int >;
   }
-std::pair< std::vector< int > , std::vector< int > >
+ADS_LEVEL_TAG std::pair< std::vector< int > , std::vector< int > >
 distance( const G & g , int r , Q & S , K & k );
 
 /// the path from \f$ r \f$ to \f$ s \f$ in the tree of the parents \f$ p \f$,
@@ -274,7 +275,8 @@ distance( const G & g , int r , Q & S , K & k );
 /// \f]
 /// \pre \f$ r \f$ and \f$ s \f$ are places of \f$ p \f$
 /// \post the path is empty or goes from \f$ r \f$ to \f$ s \f$
-inline std::vector< int > path( int r , int s , const std::vector< int > & p );
+ADS_LEVEL_TAG inline std::vector< int > path( int r , int s ,
+					      const std::vector< int > & p );
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------------- DFS ------------------------------------*/
@@ -320,8 +322,8 @@ inline std::vector< int > path( int r , int s , const std::vector< int > & p );
 /// \f]
 /// \pre \f$ u \f$ is a node not visited, and `visited` has a place per name
 template< Graph G , class Pre , class Edge , class Post >
-void dfs( const G & g , int u , std::vector< bool > & visited , Pre && pre ,
-	  Edge && edge , Post && post );
+ADS_LEVEL_TAG void dfs( const G & g , int u , std::vector< bool > & visited ,
+			Pre && pre , Edge && edge , Post && post );
 
 /// the component of each node, numbered from 1, the visits starting
 /// from the nodes as they leave the stack \f$ S \f$ (its last item first)
@@ -349,7 +351,7 @@ void dfs( const G & g , int u , std::vector< bool > & visited , Pre && pre ,
 /// \f]
 /// \pre the items of \f$ S \f$ are nodes (audit)
 template< Graph G >
-std::vector< int > cc( const G & g , std::vector< int > S );
+ADS_LEVEL_TAG std::vector< int > cc( const G & g , std::vector< int > S );
 
 /// the components of `cc()` above, the visits starting from the nodes in
 /// increasing order
@@ -365,7 +367,7 @@ std::vector< int > cc( const G & g , std::vector< int > S );
 /// \f]
 /// \post each node has a component (audit)
 template< Graph G >
-std::vector< int > cc( const G & g );
+ADS_LEVEL_TAG std::vector< int > cc( const G & g );
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS DfsSchema ------------------------------*/
@@ -415,17 +417,17 @@ class DfsSchema
  /// \pre \f$ u \f$ is a node not discovered yet
  /// \post \f$ u \f$ is finished after it is discovered
  template< class Edge >
- void visit( int u , Edge && edge );
+ ADS_LEVEL_TAG void visit( int u , Edge && edge );
 
  /// the visits from all the nodes not discovered yet, in increasing order
  template< class Edge >
  void visitAll( Edge && edge );
 
  /// \pre \f$ u \f$ is a node
- [[nodiscard]] int dt( int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int dt( int u ) const;
 
  /// \pre \f$ u \f$ is a node
- [[nodiscard]] int ft( int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int ft( int u ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -501,7 +503,7 @@ bool isTopologicalOrder( const G & g , const std::vector< int > & S );
 /// \f]
 /// \post a topological order if the graph is acyclic (audit)
 template< Graph G >
-std::vector< int > topsort( const G & g );
+ADS_LEVEL_TAG std::vector< int > topsort( const G & g );
 
 /// the topological order by removing the nodes with no entering edge, in the
 /// order of `V()` and then of discovery; fewer than \f$ n \f$ nodes if there
@@ -528,9 +530,11 @@ std::vector< int > topsort( const G & g );
 /// \f]
 /// \post a topological order if it has all the nodes (audit)
 template< Graph G >
-std::vector< int > topsortKahn( const G & g );
+ADS_LEVEL_TAG std::vector< int > topsortKahn( const G & g );
 
-/// the transposed graph, with the edges reversed
+/// the transposed graph, with the edges reversed, in
+/// \f$ O( \mathit{bound} + m ) \f$ time (the copies of a parallel arc
+/// become one edge, as a `ListGraph` holds them)
 ///
 /// In pseudocode (section 9.5):
 /// \f[
@@ -544,7 +548,7 @@ std::vector< int > topsortKahn( const G & g );
 /// \post \f$ ( v , u ) \f$ is an edge of it for each edge \f$ ( u , v ) \f$
 ///       (audit)
 template< Graph G >
-ListGraph<> transpose( const G & g );
+ADS_LEVEL_TAG ListGraph<> transpose( const G & g );
 
 /// the strongly connected component of each node, numbered from 1
 ///
@@ -564,7 +568,7 @@ ListGraph<> transpose( const G & g );
 /// \post each node has a component, and an edge from the component
 ///       \f$ C \f$ to \f$ C' \ne C \f$ gives \f$ C < C' \f$ (audit)
 template< Graph G >
-std::vector< int > scc( const G & g );
+ADS_LEVEL_TAG std::vector< int > scc( const G & g );
 
 /// true if every two nodes have a path between them in one direction
 ///

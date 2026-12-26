@@ -61,10 +61,12 @@
  * \f$ O( | Q | + \sum_i | \hat s_i | ) \f$ for the bucket.
  *
  * The contracts [see `Contract.h`]: the dictionary sorted, an audit, the
- * strings and the coding shorter than \f$ 2^{30} \f$ and \f$ 2^{63} \f$
- * bytes, \f$ b \ge 1 \f$, and a pair of `rearDecode()` taking at most the
- * characters of the string before; the decoding of the coding gives the
- * strings back, an audit. The functions are defined in `RearCoding.tpp`.
+ * coding shorter than \f$ 2^{63} \f$ bytes, \f$ b \ge 1 \f$, and a pair of
+ * `rearDecode()` taking at most the characters of the string before; the
+ * decoding of the coding gives the strings back, an audit. The strings are
+ * shorter than \f$ 2^{30} \f$ bytes, the width of the escape of a length:
+ * a limit checked in every build, which throws `std::length_error` [see
+ * `checkLimit()`]. The functions are defined in `RearCoding.tpp`.
  *
  * \see P. Ferragina, R. Grossi, A. Gupta, R. Shah, J. S. Vitter, On
  *      searching compressed string collections cache-obliviously,
@@ -137,7 +139,7 @@ using RearPair = std::pair< std::size_t , std::string >;
 /// \end{array}}
 /// \f]
 /// \post `rearDecode()` of the result is \f$ D \f$ (audit)
-[[nodiscard]] inline std::vector< RearPair >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< RearPair >
 rearCode( const std::vector< std::string > & D );
 
 /// the strings of the rear coding \f$ R \f$
@@ -156,7 +158,7 @@ rearCode( const std::vector< std::string > & D );
 /// \f]
 /// \pre each \f$ r \f$ is at most the length of the string before (0 for
 ///      the first one)
-[[nodiscard]] inline std::vector< std::string >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::string >
 rearDecode( const std::vector< RearPair > & R );
 
 /*--------------------------------------------------------------------------*/
@@ -199,10 +201,10 @@ class RearCodedDictionary
  ///     \text{the common prefix of each first string}
  /// \end{array}}
  /// \f]
- /// \pre \f$ D \f$ is sorted (audit), its strings shorter than
- ///      \f$ 2^{30} \f$ bytes, and \f$ b \ge 1 \f$
- explicit RearCodedDictionary( const std::vector< std::string > & D ,
-			       std::size_t b = 16 );
+ /// \pre \f$ D \f$ is sorted (audit), and \f$ b \ge 1 \f$
+ /// \throw std::length_error if a string has \f$ 2^{30} \f$ bytes or more
+ ADS_LEVEL_TAG explicit RearCodedDictionary(
+   const std::vector< std::string > & D , std::size_t b = 16 );
 
  /// the number \f$ n \f$ of strings
  [[nodiscard]] std::size_t size( void ) const;
@@ -229,7 +231,7 @@ class RearCodedDictionary
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] std::string access( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::string access( std::size_t i ) const;
 
  /// the place of \f$ Q \f$, `size()` if it is not a string of the
  /// dictionary, by the search of `lexicographicPosition()`, which tells

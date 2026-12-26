@@ -120,7 +120,7 @@ class Fenwick
 
  /// the value \f$ a_i \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] const Value & get( std::size_t i ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const Value & get( std::size_t i ) const {
   ADS_PRE( i < f_a.size() );
   return( f_a[ i ] );
   }
@@ -140,17 +140,18 @@ class Fenwick
  /// \end{array}}
  /// \f]
  /// \pre \f$ r \le n \f$
- [[nodiscard]] Value prefix( std::size_t r ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Value prefix( std::size_t r ) const;
 
  /// the range \f$ a_l \oplus \cdots \oplus a_{r-1} \f$, i.e.,
  /// \f$ \pi_l^{-1} \oplus \pi_r \f$, in \f$ O( \log n ) \f$ time
  /// \pre \f$ l \le r \le n \f$
- [[nodiscard]] Value range( std::size_t l , std::size_t r ) const
+ ADS_LEVEL_TAG [[nodiscard]] Value range( std::size_t l , std::size_t r ) const
   requires Group< G >;
 
  /// \f$ a_i \gets v \f$: by the difference in \f$ O( \log n ) \f$ time in
- /// an abelian group, by the parts of the nodes in \f$ O( \log^2 n ) \f$
- /// time otherwise
+ /// an abelian group (amortized \f$ O( \log n + n / p ) \f$ when the values
+ /// are not exact, \f$ p \f$ the `period()` of the rebuilding), by the
+ /// parts of the nodes in \f$ O( \log^2 n ) \f$ time otherwise
  ///
  /// In pseudocode (beyond the book), \f$ \delta = a_i^{-1} \oplus v \f$
  /// in an abelian group:
@@ -170,11 +171,13 @@ class Fenwick
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < n \f$
- void set( std::size_t i , const Value & v );
+ ADS_LEVEL_TAG void set( std::size_t i , const Value & v );
 
- /// \f$ a_i \gets a_i \oplus d \f$, in \f$ O( \log n ) \f$ time
+ /// \f$ a_i \gets a_i \oplus d \f$, in \f$ O( \log n ) \f$ time (amortized
+ /// \f$ O( \log n + n / p ) \f$ in a group whose values are not exact,
+ /// \f$ p \f$ the `period()` of the rebuilding)
  /// \pre \f$ i < n \f$
- void add( std::size_t i , const Value & d )
+ ADS_LEVEL_TAG void add( std::size_t i , const Value & d )
   requires CommutativeMonoid< G >;
 
  /// \f$ v \f$ appended as \f$ a_n \f$, its node built in \f$ O( \log n ) \f$
@@ -184,7 +187,7 @@ class Fenwick
  /// the last value removed, in \f$ O( 1 ) \f$ time, since no other node
  /// contains it
  /// \pre the tree is not empty
- void pop_back( void ) {
+ ADS_LEVEL_TAG void pop_back( void ) {
   ADS_PRE( ! f_a.empty() );
   f_a.pop_back();
   f_t.pop_back();
@@ -199,6 +202,7 @@ class Fenwick
 
  /// the values of \f$ [ \mathit{first} , \mathit{last} ) \f$ in place of
  /// all the others, the nodes built in \f$ O( n ) \f$ time
+ /// \pre the iterators are not into the values, as for `std::vector`
  template< std::input_iterator I >
  void assign( I first , I last );
 
@@ -208,7 +212,7 @@ class Fenwick
 
  /// sets the period of the rebuilding to \f$ p \f$
  /// \pre \f$ p \ge 1 \f$
- void period( std::size_t p ) {
+ ADS_LEVEL_TAG void period( std::size_t p ) {
   ADS_PRE( p >= 1 );
   f_period = p;
   }
@@ -261,6 +265,10 @@ class FenwickObserver
  using Insert [[deprecated( "use Inserted" )]] = Inserted;
  /// \deprecated use `Erased`, the name of the emitters
  using Erase [[deprecated( "use Erased" )]] = Erased;
+ /// a view of its array: a kind that it has no `on()` for, as
+ /// `BulkErased`, reaches it as `Rebuilt`, and the tree is built again at
+ /// the next query [see `mod::view`]
+ static constexpr bool view = true;
 
  /// an observer of no array, given one later by `rebuild()`
  FenwickObserver( void ) = default;
@@ -293,7 +301,7 @@ class FenwickObserver
   }
 
  /// the value appended
- void on( const Inserted & e ) {
+ ADS_LEVEL_TAG void on( const Inserted & e ) {
   if( ! f_stale ) {
    ADS_PRE( e.h == f_f.size() );
    f_f.push_back( e.value );
@@ -316,7 +324,7 @@ class FenwickObserver
  void on( const mod::Rebuilt & ) noexcept { f_stale = true; }
 
  /// the tree built again if `Rebuilt` came
- void flush( void ) const {
+ ADS_LEVEL_TAG void flush( void ) const {
   if( f_stale ) {
    ADS_PRE( f_src != nullptr );
    f_f.assign( f_src->begin() , f_src->end() );

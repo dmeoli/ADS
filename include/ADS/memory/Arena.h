@@ -15,7 +15,8 @@
  * `clear()` destroys all the objects at once and keeps the blocks, which
  * the next objects take again in their order, so that a search restarted
  * many times (an incremental search that gives up its repair) drops its
- * nodes in \f$ O( 1 ) \f$ time when they are trivially destructible,
+ * nodes in \f$ O( 1 ) \f$ time when they are trivially destructible
+ * (besides one call per block under the sanitizer of addresses),
  * instead of freeing them one by one or giving the blocks back to `A`. We
  * call an epoch the time from one `clear()` (or from the construction) to
  * the next one: no object survives a new epoch, and a pointer made in an
@@ -108,8 +109,8 @@ class Arena
  public:
  /// the empty arena whose blocks hold \f$ n \f$ objects, taken from `alloc`
  /// \pre \f$ n \ge 1 \f$
- explicit Arena( std::size_t n = std::size_t( 1 ) << 12 ,
-		 const A & alloc = A() );
+ ADS_LEVEL_TAG explicit Arena( std::size_t n = std::size_t( 1 ) << 12 ,
+			       const A & alloc = A() );
 
  /// no copy, since the objects are reached by their addresses
  Arena( const Arena & ) = delete;
@@ -143,7 +144,7 @@ class Arena
  /// \end{array}}
  /// \f]
  template< class... Args >
- T * make( Args &&... args );
+ ADS_LEVEL_TAG T * make( Args &&... args );
 
  /// all the objects destroyed and the blocks kept for the next ones, the
  /// first of which goes to the first place of the first block: a new epoch,
@@ -163,7 +164,7 @@ class Arena
  /// \f]
  /// \pre no other thread accesses an object of the arena: each of its
  ///      accesses happens before the call
- void clear( void ) noexcept;
+ ADS_LEVEL_TAG void clear( void ) noexcept;
 
  /// whether \f$ p \f$ is the address of an object made in the current
  /// epoch, in time linear in the blocks: false for a pointer of an old
@@ -175,14 +176,14 @@ class Arena
  /// \f$ i \bmod n \f$ of the block \f$ \lfloor i / n \rfloor \f$: a shift
  /// and a mask when \f$ n \f$ is a power of 2, a division otherwise
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] T * at( std::size_t i ) {
+ ADS_LEVEL_TAG [[nodiscard]] T * at( std::size_t i ) {
   ADS_PRE( i < f_size );
   return( place( i ) );
   }
 
  /// the object made \f$ i \f$-th in the epoch, constant
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] const T * at( std::size_t i ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const T * at( std::size_t i ) const {
   ADS_PRE( i < f_size );
   return( place( i ) );
   }
@@ -192,7 +193,7 @@ class Arena
  /// block in use (e.g., the one just made), \f$ O( \beta ) \f$ for the
  /// \f$ \beta \f$ blocks otherwise
  /// \pre \f$ p \f$ is the address of an object made in the epoch
- [[nodiscard]] std::size_t index( const T * p ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t index( const T * p ) const;
 
  /// the number of objects made in the epoch
  [[nodiscard]] std::size_t size( void ) const;
@@ -397,8 +398,8 @@ class ArenaResource
  /// the empty resource whose blocks hold \f$ n \f$ bytes, taken from
  /// `alloc`
  /// \pre \f$ n \ge 1 \f$
- explicit ArenaResource( std::size_t n = std::size_t( 1 ) << 16 ,
-			 const A & alloc = A() );
+ ADS_LEVEL_TAG explicit ArenaResource( std::size_t n = std::size_t( 1 ) << 16 ,
+				       const A & alloc = A() );
 
  /// no copy, since its allocators point to it
  ArenaResource( const ArenaResource & ) = delete;
@@ -440,8 +441,8 @@ class ArenaResource
  /// \throws std::bad_alloc if a block of \f$ b + a \f$ bytes does not fit
  ///        in a `std::size_t`, or if the allocator throws it; the resource
  ///        is then as it was
- [[nodiscard]] void * allocate( std::size_t b ,
-				std::size_t a = alignof( std::max_align_t ) );
+ ADS_LEVEL_TAG [[nodiscard]] void *
+ allocate( std::size_t b , std::size_t a = alignof( std::max_align_t ) );
 
  /// nothing: the bytes go back with the blocks
  void deallocate( void * , std::size_t ,

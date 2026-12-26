@@ -345,7 +345,8 @@ inline std::vector< std::size_t > suffixArraySorting( std::string_view T )
 inline std::vector< std::size_t > suffixArrayDoubling( const Symbols & T )
 {
  const std::size_t n = T.size();
- ADS_PRE( std::uint64_t( n ) < ( std::uint64_t( 1 ) << 32 ) );
+ checkLimit( n , ( std::uint64_t( 1 ) << 32 ) - 1 ,
+	     "suffixArrayDoubling: a text of 2^32 symbols or more" );
  std::vector< std::size_t > SA( n ) , R( n ) , tmp( n );
  if( n == 0 )
   return( SA );

@@ -120,7 +120,7 @@ class BTree : public mod::Observed< BTree< K , V , Policy > >
  /// `o...`
  /// \pre \f$ t \ge 2 \f$
  template< class... O >
- explicit BTree( int t = 3 , O &... o );
+ ADS_LEVEL_TAG explicit BTree( int t = 3 , O &... o );
 
  /// the value of the key \f$ k \f$, or nothing
  ///
@@ -183,7 +183,7 @@ class BTree : public mod::Observed< BTree< K , V , Policy > >
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes the key \f$ k \f$, if there, in one pass down from the root
  ///
@@ -445,7 +445,7 @@ class BTree : public mod::Observed< BTree< K , V , Policy > >
 
  private:
  /// `insert()` when nobody listens
- void insertPlain( const K & key , const V & val );
+ ADS_LEVEL_TAG void insertPlain( const K & key , const V & val );
 
  /// the node and the place of `key`, the node nil if it is not there
  [[nodiscard]] std::pair< Node * , std::size_t > slot( const K & key ) const;
@@ -458,7 +458,7 @@ class BTree : public mod::Observed< BTree< K , V , Policy > >
  std::optional< Erased > removeTold( const K & key );
 
  /// `key` taken out, with no event
- void removePlain( const K & key );
+ ADS_LEVEL_TAG void removePlain( const K & key );
 
  /// the changes when someone listens, out of the hot code
  ADS_COLD_PATH void insertCold( const K & key , const V & val ) {

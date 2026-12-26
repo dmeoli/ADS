@@ -40,8 +40,8 @@ inline CellHeap::CellHeap( std::size_t n ) : f_C( n )
 
 inline CellHeap::Value CellHeap::cons( Value a , Value d )
 {
- if( f_free == nil )
-  collect();
+ if( f_free == nil )  // a and d held by the caller, roots meanwhile
+  sweep( true , a , d );
  ADS_PRE( f_free != nil );  // the memory is exhausted
  const Value c = f_free;
  f_free = f_C[ c ].car;
@@ -132,10 +132,12 @@ inline void CellHeap::markStack( Value root )
   }
  }
 
-inline std::vector< bool > CellHeap::reachable( void ) const
+inline std::vector< bool > CellHeap::reachable( Value a , Value b ) const
 {
  std::vector< bool > r( f_C.size() , false );
  std::vector< Value > S( f_roots.begin() , f_roots.end() );
+ S.push_back( a );
+ S.push_back( b );
  while( ! S.empty() ) {
   const Value c = S.back();
   S.pop_back();
@@ -150,17 +152,27 @@ inline std::vector< bool > CellHeap::reachable( void ) const
 
 inline std::size_t CellHeap::collect( bool reversal )
 {
+ return( sweep( reversal , nil , nil ) );
+ }
+
+inline std::size_t CellHeap::sweep( bool reversal , Value a , Value b )
+{
  std::vector< bool > live;  // for the audit
  std::vector< Cell > before;
  if constexpr( ADS_CONTRACTS >= 3 ) {
-  live = reachable();
+  live = reachable( a , b );
   before = f_C;
   }
- for( Value r : f_roots )
+ auto mark = [ & ]( Value r ) {
   if( reversal )
    markReversal( r );
   else
    markStack( r );
+  };
+ for( Value r : f_roots )
+  mark( r );
+ mark( a );  // the temporary roots, nil if none
+ mark( b );
  std::size_t freed = 0;
  f_free = nil;  // the sweep rebuilds the list
  f_nfree = 0;

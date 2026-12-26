@@ -147,7 +147,7 @@ inline std::vector< std::size_t > naiveMatching( std::string_view T ,
 /// \end{array}}
 /// \f]
 /// \post \f$ F[ q ] < q \f$ for \f$ q > 0 \f$
-inline std::vector< long > failure( std::string_view P );
+ADS_LEVEL_TAG inline std::vector< long > failure( std::string_view P );
 
 /// the places of all the occurrences of \f$ P \f$ in \f$ T \f$, by
 /// Knuth-Morris-Pratt; the comparisons of characters go to `*comparisons`,
@@ -192,7 +192,7 @@ inline std::vector< std::size_t > kmp( std::string_view T ,
 /// \end{array}}
 /// \f]
 /// \post \f$ G[ q ] \le F[ q ] \f$
-inline std::vector< long > strongFailure( std::string_view P );
+ADS_LEVEL_TAG inline std::vector< long > strongFailure( std::string_view P );
 
 /// the occurrences of `kmp()` above, with the strong failure function on a
 /// mismatch
@@ -237,9 +237,9 @@ inline std::vector< std::size_t > kmpStrong( std::string_view T ,
 /// \end{array}}
 /// \f]
 /// \post the occurrences of `naiveMatching( T , P )` (audit)
-inline std::vector< std::size_t > boyerMoore( std::string_view T ,
-					      std::string_view P ,
-					      long * comparisons = nullptr );
+ADS_LEVEL_TAG inline std::vector< std::size_t >
+boyerMoore( std::string_view T , std::string_view P ,
+	    long * comparisons = nullptr );
 
 /// the places of all the occurrences of \f$ P \f$ in \f$ T \f$, by Horspool
 ///
@@ -262,9 +262,9 @@ inline std::vector< std::size_t > boyerMoore( std::string_view T ,
 /// \end{array}}
 /// \f]
 /// \post the occurrences of `naiveMatching( T , P )` (audit)
-inline std::vector< std::size_t > horspool( std::string_view T ,
-					    std::string_view P ,
-					    long * comparisons = nullptr );
+ADS_LEVEL_TAG inline std::vector< std::size_t >
+horspool( std::string_view T , std::string_view P ,
+	  long * comparisons = nullptr );
 
 /// the places of all the occurrences of \f$ P \f$ in \f$ T \f$, by Shift-Or
 ///
@@ -288,8 +288,8 @@ inline std::vector< std::size_t > horspool( std::string_view T ,
 /// \f]
 /// \pre \f$ m \le 64 \f$
 /// \post the occurrences of `naiveMatching( T , P )` (audit)
-inline std::vector< std::size_t > shiftOr( std::string_view T ,
-					   std::string_view P );
+ADS_LEVEL_TAG inline std::vector< std::size_t > shiftOr( std::string_view T ,
+							 std::string_view P );
 
 /// the Z-function: \f$ Z[ i ] \f$ is the length of the longest common
 /// prefix of \f$ S \f$ and \f$ S[ i .. ] \f$, and \f$ Z[ 0 ] = |S| \f$
@@ -314,7 +314,8 @@ inline std::vector< std::size_t > shiftOr( std::string_view T ,
 /// \end{array}}
 /// \f]
 /// \post \f$ Z[ i ] \le |S| - i \f$
-inline std::vector< std::size_t > zFunction( std::string_view S );
+ADS_LEVEL_TAG inline std::vector< std::size_t >
+zFunction( std::string_view S );
 
 /// the places of all the occurrences of \f$ P \f$ in \f$ T \f$, by the
 /// Z-function of \f$ P \f$ and the Z-boxes of \f$ T \f$
@@ -339,8 +340,8 @@ inline std::vector< std::size_t > zFunction( std::string_view S );
 /// \end{array}}
 /// \f]
 /// \post the occurrences of `naiveMatching( T , P )` (audit)
-inline std::vector< std::size_t > zMatching( std::string_view T ,
-					     std::string_view P );
+ADS_LEVEL_TAG inline std::vector< std::size_t >
+zMatching( std::string_view T , std::string_view P );
 
 /// the places of all the occurrences of \f$ P \f$ in \f$ T \f$, by the
 /// Two-Way algorithm of Crochemore and Perrin
@@ -378,8 +379,8 @@ inline std::vector< std::size_t > zMatching( std::string_view T ,
 /// \end{array}}
 /// \f]
 /// \post the occurrences of `naiveMatching( T , P )` (audit)
-inline std::vector< std::size_t > twoWay( std::string_view T ,
-					  std::string_view P );
+ADS_LEVEL_TAG inline std::vector< std::size_t > twoWay( std::string_view T ,
+							std::string_view P );
 
 /*--------------------------------------------------------------------------*/
 

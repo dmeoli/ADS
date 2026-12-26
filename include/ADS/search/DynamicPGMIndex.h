@@ -22,7 +22,9 @@
  * - a pair is merged into a level at most once per level, \f$ B \f$ times
  *   at most before the level overflows into the next one, and the merge and
  *   the construction of a PGM-index are linear: an insertion or a removal
- *   costs \f$ O( B \log_B( n / b_0 ) ) \f$ amortized time;
+ *   costs \f$ O( b_0 + B \log_B( n / b_0 ) ) \f$ amortized time, the
+ *   \f$ b_0 \f$ for the shift of the sorted buffer (the logarithm counted
+ *   as 0 for \f$ n \le b_0 \f$);
  * - a lookup searches the buffer and then the levels from the newest, and
  *   stops at the first one that has the key;
  * - `lowerBound()` and `forEach()` merge the levels from their places of
@@ -53,8 +55,11 @@
  *   constant number of times, instead of at each merge into it;
  * - a merge copies the pair of the smaller key with a branch, which the
  *   merges of a short run into a long one, the most, predict well, and the
- *   tails as blocks; its two runs are kept for the next merge, so that it
- *   allocates no memory once the levels have grown.
+ *   tails as blocks; its two runs are kept for the next merge, with the
+ *   arrays that the level gives up, but the merges keep allocating: a level
+ *   emptied by a merge gives back its arrays and its filter, which the next
+ *   merge into it allocates again, and the PGM-index of an indexed level
+ *   copies its keys at each merge.
  *
  * The number of distinct keys is not kept: it would cost a lookup per
  * insertion; `entries()` counts the pairs stored, tombstones and older
@@ -63,6 +68,13 @@
  * The contracts [see `Contract.h`]: \f$ B \ge 2 \f$, the pairs of the
  * constructor sorted by key with no key twice (an audit). The functions are
  * defined in `DynamicPGMIndex.tpp`.
+ *
+ * The guarantees when a copy, a comparison or an allocation throws (since
+ * 0.2.0): `put()` gives the strong guarantee for the pairs, the merged run,
+ * its index and its filter made apart and put in place by moves (the filter
+ * of the level may keep a few keys more, which only adds false positives);
+ * the levels merged are kept until the new one is in place, so that a merge
+ * holds the old levels and the new one together.
  *
  * \see P. Ferragina, G. Vinciguerra, The PGM-index: a fully-dynamic
  *      compressed learned index with provable worst-case bounds, Proceedings
@@ -153,7 +165,8 @@ class DynamicPGMIndex
 
  /// the map of the pairs \f$ P \f$, put in the one level that holds them
  /// \pre \f$ P \f$ sorted by key, no key twice (an audit)
- explicit DynamicPGMIndex( const std::vector< std::pair< K , V > > & P );
+ ADS_LEVEL_TAG explicit DynamicPGMIndex(
+   const std::vector< std::pair< K , V > > & P );
 
  /// maps \f$ k \f$ to \f$ v \f$, whether \f$ k \f$ was there or not
  ///
@@ -180,10 +193,10 @@ class DynamicPGMIndex
  ///     \text{, with a PGM-index on its keys if } c_t \ge I
  /// \end{array}}
  /// \f]
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes \f$ k \f$, if there, by the insertion of a tombstone
- void erase( const K & k );
+ ADS_LEVEL_TAG void erase( const K & k );
 
  /// the value of \f$ k \f$, `nullptr` if absent; valid until the next
  /// insertion or removal
@@ -206,10 +219,10 @@ class DynamicPGMIndex
  /// 7 & \quad \textbf{return}\ \textbf{nil}
  /// \end{array}}
  /// \f]
- [[nodiscard]] const V * find( const K & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const V * find( const K & k ) const;
 
  /// whether \f$ k \f$ is there, by `find()`
- [[nodiscard]] bool contains( const K & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool contains( const K & k ) const;
 
  /// the pair of the least key \f$ \ge k \f$, none if there is none
  ///
@@ -231,7 +244,7 @@ class DynamicPGMIndex
  ///     \kappa\ \textbf{do}\ r_i \gets r_i + 1
  /// \end{array}}
  /// \f]
- [[nodiscard]] std::optional< std::pair< K , V > >
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< std::pair< K , V > >
  lowerBound( const K & k ) const;
 
  /// calls \f$ f( k , v ) \f$ on the pairs with \f$ lo \le k < hi \f$, by
@@ -241,10 +254,10 @@ class DynamicPGMIndex
 
  /// the pairs stored, the tombstones and the pairs hidden by newer ones
  /// included
- [[nodiscard]] std::size_t entries( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t entries( void ) const;
 
  /// the levels below the buffer, empty or not
- [[nodiscard]] std::size_t levels( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t levels( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -282,7 +295,7 @@ class DynamicPGMIndex
   /// the place of the first key \f$ \ge k \f$, by the PGM-index or by
   /// the binary search with no branch that prefetches the two places the
   /// next step may probe [see `branchlessLowerBound()`]
-  [[nodiscard]] std::size_t lowerBound( const K & k ) const;
+  ADS_LEVEL_TAG [[nodiscard]] std::size_t lowerBound( const K & k ) const;
   };
 
  /// the sorted run of a merge, or the buffer: a key at a place of each
@@ -299,21 +312,21 @@ class DynamicPGMIndex
 
  /// the place in the buffer of the first key \f$ \ge k \f$, by a binary
  /// search with no branch
- [[nodiscard]] std::size_t bufferBound( const K & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t bufferBound( const K & k ) const;
 
  /// inserts the pair \f$ ( k , v ) \f$, a tombstone if `dead`, the body
  /// of `insert()` and `erase()`
- void put( const K & k , const V & v , bool dead );
+ ADS_LEVEL_TAG void put( const K & k , const V & v , bool dead );
 
  /// the merge of the run \f$ M \f$ with the older level \f$ L \f$ into
  /// \f$ T \f$, the pair of \f$ M \f$ winning a tie; the tombstones of
  /// \f$ T \f$ are those of \f$ M \f$ and those of \f$ L \f$ whose key
  /// \f$ M \f$ does not have, merged apart
- static void merge( const Run & M , const Level & L , Run & T );
+ ADS_LEVEL_TAG static void merge( const Run & M , const Level & L , Run & T );
 
  /// the hash of the key \f$ k \f$ for the filters, the same for the keys
  /// that compare equal (the two zeros of a floating type)
- [[nodiscard]] static std::uint64_t hashOf( const K & k );
+ ADS_LEVEL_TAG [[nodiscard]] static std::uint64_t hashOf( const K & k );
 
  /// calls \f$ f( k , v ) \f$, while it returns true, on the pairs from the
  /// least key \f$ \ge lo \f$ on

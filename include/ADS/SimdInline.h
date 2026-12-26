@@ -11,12 +11,11 @@
  * would cost more than the kernel. They are compiled for the set of vector
  * instructions that the flags of the compiler give (the static target of
  * Highway, SSE2 on x86-64 and NEON on AArch64 by default), in the
- * namespace `ADS::detail::simd::HWY_NAMESPACE` of that set, which enters
- * the name of the configuration of the layouts [see Abi.h], so that two
+ * namespace `ADS::detail::simd::HWY_NAMESPACE` of that set, so that two
  * translation units built with different flags get distinct functions;
- * the classes that call them out of that inline namespace (the B-trees,
- * the searches in a node) must be compiled with the same flags in all the
- * units of a program, as any inline code.
+ * the classes that call them keep one layout and give the same results
+ * with any set, and the units of a program may differ in it, each call
+ * running the copy of one of them [see Abi.h], as any inline code.
  * Each kernel works on any number of lanes, one included, so that it
  * compiles for every target of Highway, the scalar ones too.
  *

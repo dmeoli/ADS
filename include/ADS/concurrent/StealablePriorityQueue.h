@@ -160,8 +160,10 @@
 #include "ADS/concurrent/EventCount.h"
 #include "ADS/concurrent/impl/PublishedValue.tpp"
 #include "ADS/memory/HugePageAllocator.h"
+#include "ADS/memory/Prefetch.h"
 #include "ADS/priority/DaryHeap.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <bit>
@@ -221,17 +223,18 @@ struct SpqEntry< K , T , void >
 /// also knows the least bound of its pairs: a 4-ary heap on a vector, as
 /// `DaryHeap` [see `DaryHeap.h`], with the least bound known as long as no
 /// pop takes a pair of that bound, and found again by a scan of the pairs
-/// when one does; once the scans cost more than 16 times the pops and the
-/// pairs held, plus \f$ 2^{16} \f$ for the start, on 64 pairs at least
-/// (bounds that go with the keys, as in a
+/// when one does; once the scans cost more than twice the pops and the
+/// pairs held, on 64 pairs at least (bounds that go with the keys, as in a
 /// search by best first, whose pops take the least bound each time; on
 /// fewer pairs a scan costs no more than the upkeep below), the heap keeps
-/// instead, in a
-/// vector apart, the least bound \f$ \mu( i ) \f$ of the pairs of the
-/// subtree of each node \f$ i \f$, so that the least bound is
+/// instead, in a vector apart, the least bound \f$ \mu( i ) \f$ of the
+/// pairs of the subtree of each node \f$ i \f$, so that the least bound is
 /// \f$ \mu( 0 ) \f$: a push lowers \f$ \mu \f$ from its place up while its
 /// bound is less, and a pop computes it again on the paths it changes (see
-/// \ref theory_concurrent_spq)
+/// \ref theory_concurrent_spq); a heap built again from the pairs of
+/// others (the deal of the two halves, the merge of an offer taken back,
+/// a steal) keeps \f$ \mu \f$ if one of them did, by `follow()`, so that
+/// the scans do not start again at each steal
 template< class E , class By , class Bd , class BdLess >
 class SpqHalf
 {
@@ -294,20 +297,28 @@ class SpqHalf
    }
   f_E[ i ] = std::move( z );
   if( f_sub ) {
-   // the path of the old last leaf first: a node off the path down lost z
-   // alone, and keeps its least bound, as all those above it off the path
-   // down, if that bound is less than the one of z; the nodes of the path
-   // down, all fixed after, read the children fixed here
-   for( std::size_t j = n ; j > 0 ; ) {
-    j = ( j - 1 ) / 4;
-    if( f_bl( f_M[ j ] , bz ) )
+   // the path of the old last leaf a and the path down b, from their ends
+   // up, the node of larger index first, so that the children of a node
+   // are fixed before it and a node of both is fixed once: a node off the
+   // path down lost z alone, and keeps its least bound, as all those above
+   // it off the path down, if that bound is less than the one of z
+   std::size_t a = ( n - 1 ) / 4 , b = i;
+   bool leaf = true;
+   for( ; ; ) {
+    if( leaf && ( a > b ) ) {  // a is not on the path down
+     if( f_bl( f_M[ a ] , bz ) )
+      leaf = false;
+     else {
+      fix( a );
+      a = ( a - 1 ) / 4;
+      }
+     continue;
+     }
+    leaf = leaf && ( a != b );  // the paths meet: the one down goes on
+    fix( b );
+    if( b == 0 )
      break;
-    fix( j );
-    }
-   for( std::size_t j = i ; ; j = ( j - 1 ) / 4 ) {  // the path down
-    fix( j );
-    if( j == 0 )
-     break;
+    b = ( b - 1 ) / 4;
     }
    }
   return( r );
@@ -330,6 +341,17 @@ class SpqHalf
 
  /// whether the heap keeps \f$ \mu \f$
  [[nodiscard]] bool subtrees( void ) const { return( f_sub ); }
+
+ /// the way of o, \f$ \mu \f$ kept or the scans, and its counts of the
+ /// scans and of the pops, for an empty heap that is then given the pairs
+ /// of o, or of a part of them, by `assign()`
+ /// \pre the heap is empty
+ ADS_LEVEL_TAG void follow( const SpqHalf & o ) {
+  ADS_PRE( empty() );
+  f_sub = f_sub || o.f_sub;
+  f_scanned = std::max( f_scanned , o.f_scanned );
+  f_pops = std::max( f_pops , o.f_pops );
+  }
 
  /// the number of the pairs
  [[nodiscard]] std::size_t size( void ) const { return( f_E.size() ); }
@@ -473,7 +495,7 @@ class SpqHalf
   f_least = m;
   f_known = true;
   f_scanned += n;
-  if( ( n >= 64 ) && ( f_scanned > 16 * ( f_pops + n ) + 65536 ) )
+  if( ( n >= 64 ) && ( f_scanned > 2 * ( f_pops + n ) ) )
    try {              // to the least bounds of the
     f_M.resize( n );  // subtrees, if there is room
     for( std::size_t k = n ; k-- > 0 ; )
@@ -497,10 +519,19 @@ class SpqHalf
   // would wait for the stores of their bounds, just written, which cannot
   // be forwarded to a wider load
   const Bd * M = f_M.data();
-  for( std::size_t k = c ; k < last ; ++k ) {
-   const Bd x = load( M[ k ] );
-   m = f_bl( x , m ) ? x : m;
+  if( last == c + 4 ) {  // four children, the common case, with no loop
+   const Bd x0 = load( M[ c ] ) , x1 = load( M[ c + 1 ] );
+   const Bd x2 = load( M[ c + 2 ] ) , x3 = load( M[ c + 3 ] );
+   const Bd y0 = f_bl( x1 , x0 ) ? x1 : x0;
+   const Bd y1 = f_bl( x3 , x2 ) ? x3 : x2;
+   const Bd y = f_bl( y1 , y0 ) ? y1 : y0;
+   m = f_bl( y , m ) ? y : m;
    }
+  else
+   for( std::size_t k = c ; k < last ; ++k ) {
+    const Bd x = load( M[ k ] );
+    m = f_bl( x , m ) ? x : m;
+    }
   f_M[ j ] = m;
   }
 
@@ -539,6 +570,8 @@ class SpqHalf< E , By , void , BdLess > : public DaryHeap< E , By , 4 >
  SpqHalf( By by , BdLess ) : DaryHeap< E , By , 4 >( by ) { }
  /// the order of the heap, checked by its own operations
  [[nodiscard]] bool consistent( void ) const { return( true ); }
+ /// nothing to follow, the heap keeping no bound
+ void follow( const SpqHalf & ) { }
  };
 
 }  // end( namespace detail )
@@ -614,8 +647,9 @@ class StealablePriorityQueue
  /// the least bound of the pairs that the owner holds, nothing if it holds
  /// none: those of its two heaps and, while no thief has claimed it, those
  /// of its offer, whose least bound the owner keeps from the moment it made
- /// it; exact at the moment of the load of the offer (Lemma 12 of
- /// \ref theory_concurrent_spq), \f$ O( \log m ) \f$ amortized
+ /// it; exact at the moment of the load of the offer
+ /// (\manual{24-concurrent,lem-24-28,Lemma 24.28} of the manual),
+ /// \f$ O( \log m ) \f$ amortized
  ///
  /// In pseudocode (beyond the book), \f$ \beta( H ) \f$ the least bound
  /// of the heap \f$ H \f$ and \f$ b_O \f$ that of the offer:
@@ -639,8 +673,9 @@ class StealablePriorityQueue
  /// 8 & \quad \ell \gets \text{the least bound of the pairs of } H
  ///     \text{, by a scan} \cr
  /// 9 & \quad \textbf{if}\ |H| \ge 64\ \textbf{and}\ \text{the pairs}
- ///     \text{ scanned} > 16 ( \text{pops} + |H| ) + 2^{16}\ \textbf{then}
- ///     \ \text{build } \mu \cr
+ ///     \text{ scanned} > 2 ( \text{pops} + |H| )\ \textbf{then}
+ ///     \ \text{build } \mu\quad \triangleright\ \text{kept by the}
+ ///     \text{ heaps built from } H \cr
  /// 10 & \quad \textbf{return}\ \ell
  /// \end{array}}
  /// \f]
@@ -689,11 +724,11 @@ class StealablePriorityQueue
  ///     \text{ pairs of } G \text{ and of the smaller heap into one heap}
  /// \end{array}}
  /// \f]
- std::optional< Entry > pop( void );
+ ADS_LEVEL_TAG std::optional< Entry > pop( void );
 
  /// the least pair of the queue, the offer taken back if it holds it
  /// \pre the queue is not empty
- const Entry & top( void );
+ ADS_LEVEL_TAG const Entry & top( void );
 
  /// the pair of least `score( e )` among the first \f$ k \f$ pairs that
  /// `pop()` would give (all of them if fewer), the first of them among
@@ -737,7 +772,7 @@ class StealablePriorityQueue
  /// line 9, \f$ H_2 \f$ offered again, and the exception thrown again.
  /// \pre \f$ k \ge 1 \f$, and `score` does not call the queue
  template< class S >
- std::optional< Entry > popBest( std::size_t k , S && score );
+ ADS_LEVEL_TAG std::optional< Entry > popBest( std::size_t k , S && score );
 
  /// answers a thief that asked, offering about half of the pairs if there
  /// are at least two and no offer waits; \f$ O( 1 ) \f$, or \f$ O( m ) \f$
@@ -799,7 +834,7 @@ class StealablePriorityQueue
  /// \end{array}}
  /// \f]
  /// \pre \f$ v \f$ is not this queue, and this queue is empty
- std::size_t steal( StealablePriorityQueue & v );
+ ADS_LEVEL_TAG std::size_t steal( StealablePriorityQueue & v );
 
  /// the number of the pairs of the queue, those of the offer included
  /// while no thief has claimed it; for the owner
@@ -822,6 +857,15 @@ class StealablePriorityQueue
  /// the pairs that the two heaps hold, \f$ |H_0| \f$ and \f$ |H_1| \f$
  [[nodiscard]] std::pair< std::size_t , std::size_t > halves( void ) const {
   return( std::make_pair( f_h[ 0 ].size() , f_h[ 1 ].size() ) );
+  }
+
+ /// whether the two heaps keep the least bounds of their subtrees,
+ /// \f$ \mu \f$ of `minBound()`, in place of the scans: once one of them
+ /// does, the heaps built from it after a steal or a deal do too
+ [[nodiscard]] std::pair< bool , bool > subtrees( void ) const
+  requires bounded
+ {
+  return( std::make_pair( f_h[ 0 ].subtrees() , f_h[ 1 ].subtrees() ) );
   }
 
  /// the two heaps ordered, and the hint of the thieves equal to their
@@ -851,7 +895,7 @@ class StealablePriorityQueue
  using Heap = detail::SpqHalf< Entry , ByKey , Bd , BdLess >;
 
  /// pushes the pair e into the smaller heap, the body of `push()`
- void place( Entry && e );
+ ADS_LEVEL_TAG void place( Entry && e );
 
  /// the heap with the least top, 0 on a tie or if \f$ H_1 \f$ is empty
  [[nodiscard]] int best( void ) const;
@@ -906,7 +950,6 @@ class StealablePriorityQueue
  /// their own operations)
  [[nodiscard]] bool hinted( void ) const;
 
- static constexpr std::size_t line = 64;  ///< a line of cache
 
  // of the owner alone
  Heap f_h[ 2 ];  ///< the two heaps
@@ -927,7 +970,8 @@ class StealablePriorityQueue
 
  // shared with the thieves, on lines of their own (the alignment of the
  // first rounds the size of the queue up to a multiple of two lines)
- alignas( 2 * line ) std::atomic< Heap * > f_offer{ nullptr };  ///< offer
+ /// the offer
+ alignas( 2 * kCacheLine ) std::atomic< Heap * > f_offer{ nullptr };
  std::atomic< bool > f_hungry{ false };   ///< a thief asked
  std::atomic< bool > f_canGive{ false };  ///< at least two pairs, a hint
 
@@ -983,9 +1027,11 @@ class StealingFrontier
  /// policy changes no pair returned and no steal, only the use of the
  /// processors by the workers that wait
  /// \pre \f$ p \ge 1 \f$
- explicit StealingFrontier( std::size_t p , std::uint64_t seed = 1 ,
-			    Less less = Less() , BdLess bl = BdLess() ,
-			    IdlePolicy idle = IdlePolicy::PARK );
+ ADS_LEVEL_TAG explicit StealingFrontier( std::size_t p ,
+					  std::uint64_t seed = 1 ,
+					  Less less = Less() ,
+					  BdLess bl = BdLess() ,
+					  IdlePolicy idle = IdlePolicy::PARK );
 
  /// no copy, since the workers share it by its address
  StealingFrontier( const StealingFrontier & ) = delete;
@@ -1000,14 +1046,14 @@ class StealingFrontier
 
  /// the queue of the worker \f$ i \f$
  /// \pre \f$ i < p \f$
- [[nodiscard]] Queue & queue( std::size_t i ) {
+ ADS_LEVEL_TAG [[nodiscard]] Queue & queue( std::size_t i ) {
   ADS_PRE( i < workers() );
   return( f_w[ i ].q );
   }
 
  /// pushes \f$ ( k , x ) \f$ into the queue of the worker \f$ i \f$
  /// \pre \f$ i < p \f$
- void push( std::size_t i , K k , T x )
+ ADS_LEVEL_TAG void push( std::size_t i , K k , T x )
   requires( ! Queue::bounded )
  {
   ADS_PRE( i < workers() );
@@ -1017,7 +1063,7 @@ class StealingFrontier
  /// pushes \f$ ( k , b , x ) \f$, with the bound \f$ b \f$, into the
  /// queue of the worker \f$ i \f$
  /// \pre \f$ i < p \f$
- void push( std::size_t i , K k , Bound b , T x )
+ ADS_LEVEL_TAG void push( std::size_t i , K k , Bound b , T x )
   requires Queue::bounded
  {
   ADS_PRE( i < workers() );
@@ -1031,7 +1077,7 @@ class StealingFrontier
  /// bound published once, at the end
  /// \pre \f$ i < p \f$
  template< std::forward_iterator It >
- void pushAll( std::size_t i , It first , It last ) {
+ ADS_LEVEL_TAG void pushAll( std::size_t i , It first , It last ) {
   ADS_PRE( i < workers() );
   Queue & q = f_w[ i ].q;
   for( ; first != last ; ++first ) {
@@ -1066,7 +1112,8 @@ class StealingFrontier
  /// not yet claimed included, nothing if it holds none [see
  /// `StealablePriorityQueue::minBound()`]
  /// \pre \f$ i < p \f$
- [[nodiscard]] std::optional< Bound > minBound( std::size_t i ) const
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< Bound >
+ minBound( std::size_t i ) const
   requires Queue::bounded
  {
   ADS_PRE( i < workers() );
@@ -1079,7 +1126,7 @@ class StealingFrontier
  /// concept `WorkPool` [see
  /// `StealablePriorityQueue::minKey()`]; for the worker \f$ i \f$
  /// \pre \f$ i < p \f$
- [[nodiscard]] std::optional< K > minBound( std::size_t i ) const
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< K > minBound( std::size_t i ) const
   requires( ! Queue::bounded )
  {
   ADS_PRE( i < workers() );
@@ -1090,7 +1137,7 @@ class StealingFrontier
  /// not yet claimed included [see `StealablePriorityQueue::size()`]; for
  /// the worker \f$ i \f$
  /// \pre \f$ i < p \f$
- [[nodiscard]] std::size_t size( std::size_t i ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t size( std::size_t i ) const {
   ADS_PRE( i < workers() );
   return( f_w[ i ].q.size() );
   }
@@ -1105,7 +1152,7 @@ class StealingFrontier
  /// number; the next `pop( i )` then steals or ends
  /// \pre \f$ i < p \f$
  template< class F >
- std::size_t drain( std::size_t i , F && f ) {
+ ADS_LEVEL_TAG std::size_t drain( std::size_t i , F && f ) {
   ADS_PRE( i < workers() );
   const std::size_t n = f_w[ i ].q.drain( std::forward< F >( f ) );
   publish( i );
@@ -1114,7 +1161,7 @@ class StealingFrontier
 
  /// lets the worker \f$ i \f$ answer a thief in a long computation
  /// \pre \f$ i < p \f$
- void serve( std::size_t i ) {
+ ADS_LEVEL_TAG void serve( std::size_t i ) {
   ADS_PRE( i < workers() );
   f_w[ i ].q.serve();
   }
@@ -1163,7 +1210,7 @@ class StealingFrontier
  /// yields and no queue can give it pairs before the next operation of its
  /// owner, and no notification is lost (Lemma 24.26 of the manual)
  /// \pre \f$ i < p \f$
- std::optional< Entry > pop( std::size_t i );
+ ADS_LEVEL_TAG std::optional< Entry > pop( std::size_t i );
 
  /// `pop( i )` with the victims of the steals chosen by `choose( i )`, a
  /// worker other than \f$ i \f$, or \f$ p \f$ (or \f$ i \f$) for one at
@@ -1174,7 +1221,7 @@ class StealingFrontier
  /// 24.1 of the manual)
  /// \pre \f$ i < p \f$; `choose` does not throw
  template< class C >
- std::optional< Entry > pop( std::size_t i , C && choose );
+ ADS_LEVEL_TAG std::optional< Entry > pop( std::size_t i , C && choose );
 
  /// the bound (the key, with no bounds) of the last pair that the worker
  /// \f$ v \f$ took by `pop( v , choose )`, nothing if it took none or if
@@ -1184,7 +1231,8 @@ class StealingFrontier
  /// never torn, whatever the size of `Peek` (as `peekBound()`); any thread
  /// may call it
  /// \pre \f$ v < p \f$
- [[nodiscard]] std::optional< Peek > lastBound( std::size_t v ) const
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< Peek >
+ lastBound( std::size_t v ) const
   requires std::is_trivially_copyable_v< Peek >
  {
   ADS_PRE( v < workers() );
@@ -1208,7 +1256,8 @@ class StealingFrontier
  /// claimed the offer of \f$ v \f$ since (Proposition 24.2 of the
  /// manual); any thread may call it
  /// \pre \f$ v < p \f$
- [[nodiscard]] std::optional< Bound > peekBound( std::size_t v ) const
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< Bound >
+ peekBound( std::size_t v ) const
   requires peekable
  {
   ADS_PRE( v < workers() );
@@ -1281,7 +1330,7 @@ class StealingFrontier
  /// by the owner, nothing if the bounds are not trivially copyable; a
  /// plain atomic, or a seqlock where the atomic would take a lock [see
  /// `detail::PublishedValue`]
- struct alignas( 64 ) LeastHint
+ struct alignas( kCacheLine ) LeastHint
  {
   detail::PublishedValue< Bound > v;  ///< the least bound published
   std::atomic< bool > set{ false };   ///< whether the queue held a pair
@@ -1289,7 +1338,7 @@ class StealingFrontier
 
  /// the hint of `lastBound()`, on a line of its own, nothing if the
  /// bounds are not trivially copyable; as `LeastHint`
- struct alignas( 64 ) PeekHint
+ struct alignas( kCacheLine ) PeekHint
  {
   detail::PublishedValue< Peek > v;  ///< the bound of the last pair taken
   std::atomic< bool > set{ false };  ///< whether there is one
@@ -1297,7 +1346,7 @@ class StealingFrontier
  struct NoHint
  { };
 
- struct alignas( 128 ) Worker
+ struct alignas( 2 * kCacheLine ) Worker
  {
   Queue q;          ///< the queue
   std::uint64_t x;  ///< the state of the generator of victims
@@ -1357,8 +1406,9 @@ class StealingFrontier
  std::size_t f_p;    ///< the number of the workers
  Worker * f_w;       ///< the workers, in a row
  IdlePolicy f_idle;  ///< what the idle workers do
- alignas( 128 ) std::atomic< std::int64_t > f_active;  ///< the counter C
- alignas( 128 ) std::atomic< bool > f_stop{ false };   ///< the stop
+ /// the counter C
+ alignas( 2 * kCacheLine ) std::atomic< std::int64_t > f_active;
+ alignas( 2 * kCacheLine ) std::atomic< bool > f_stop{ false };  ///< stop
  EventCount f_ec;  ///< where the idle workers park, on lines of its own
 
  };  // end( class StealingFrontier )

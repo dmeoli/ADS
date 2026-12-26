@@ -155,7 +155,7 @@ struct Partition
  /// the name of each node when the nodes are numbered part by part, in
  /// the order of their names within a part: a permutation for
  /// `StaticGraph::relabel()`, in \f$ O( n + k ) \f$ time
- [[nodiscard]] std::vector< int > order( void ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< int > order( void ) const {
   std::vector< int > start( std::size_t( k ) + 1 , 0 );
   for( const int p : part ) {
    ADS_PRE( ( p >= 0 ) && ( p < k ) );

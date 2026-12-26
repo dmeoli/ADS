@@ -21,7 +21,7 @@
 # and they are read only if the flags define the macro; those of the set      #
 # interop, which include the headers of another library [see                  #
 # include/ADS/interop and distributed/BoostMPI.h], are in no module and are   #
-# not read, and the inline namespace of the configuration [see Abi.h] is      #
+# not read, and the namespaces of the configurations [see Namespace.h] are    #
 # transparent. To be run whenever a header gains or loses a name or changes   #
 # its set.                                                                    #
 ###############################################################################
@@ -223,13 +223,15 @@ def collect( nodes , inc ):
             rng = node.get( "range" , {} )
             at( rng.get( "begin" , {} ) )
             at( rng.get( "end" , {} ) )
-            # an inline namespace (that of the configuration of the
-            # layouts, see Abi.h) is transparent: its names are exported as
-            # those of the namespace around it
+            # an inline namespace, and one of a configuration (cfg_*, see
+            # Namespace.h, whose class is named in the namespace around it
+            # by a using-declaration), is transparent: its names are
+            # exported as those of the namespace around it
             if kind == "NamespaceDecl":
+                name = node.get( "name" , "" )
                 walk( node.get( "inner" , [] ) ,
-                      ns if node.get( "isInline" ) else
-                      ns + [ node.get( "name" , "" ) ] )
+                      ns if node.get( "isInline" ) or
+                      name.startswith( "cfg_" ) else ns + [ name ] )
                 continue
             if kind == "LinkageSpecDecl":
                 walk( node.get( "inner" , [] ) , ns )

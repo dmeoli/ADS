@@ -150,7 +150,7 @@ namespace ADS
 /// \f]
 /// \pre the graph is unoriented, with a node
 template< Graph G >
-bool isTree( const G & g );
+ADS_LEVEL_TAG bool isTree( const G & g );
 
 /// the largest distance in edges between two nodes
 ///
@@ -166,7 +166,7 @@ bool isTree( const G & g );
 /// \f]
 /// \pre the graph has a node, and every node reaches all the others
 template< Graph G >
-int diameter( const G & g );
+ADS_LEVEL_TAG int diameter( const G & g );
 
 /// the edges of a longest path of the free tree
 ///
@@ -181,7 +181,7 @@ int diameter( const G & g );
 /// \f]
 /// \pre the graph is a free tree
 template< Graph G >
-int treeDiameter( const G & g );
+ADS_LEVEL_TAG int treeDiameter( const G & g );
 
 /// the diameter of a binary tree: its height and the edges of its longest
 /// path, \f$ ( -1 , 0 ) \f$ for the empty tree
@@ -222,13 +222,14 @@ std::pair< int , int > treeDiameter( const BinaryTree< T > * t );
 /// \pre the graph is unoriented and acyclic
 /// \post each edge has an end in the cover (audit)
 template< Graph G >
-std::vector< int > treeVertexCover( const G & g );
+ADS_LEVEL_TAG std::vector< int > treeVertexCover( const G & g );
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- STRUCTURE --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// the triangles of the unoriented graph
+/// the triangles of the unoriented graph, those of a graph with parallel
+/// edges by multiplicity (once for each choice of their three edges)
 ///
 /// In pseudocode (the ordering of Chiba and Nishizeki): each edge is oriented
 /// from the end of smaller degree, ties by name, and a triangle is counted at
@@ -251,7 +252,7 @@ std::vector< int > treeVertexCover( const G & g );
 /// \f]
 /// \pre the graph is unoriented
 template< Graph G >
-std::int64_t countTriangles( const G & g );
+ADS_LEVEL_TAG std::int64_t countTriangles( const G & g );
 
 /// a color 0 or 1 for each node, the ends of each edge
 /// apart, -1 on the names that are not nodes; nothing if there is an odd
@@ -279,7 +280,7 @@ std::int64_t countTriangles( const G & g );
 /// \pre the graph is unoriented
 /// \post the ends of each edge have different colors (audit)
 template< Graph G >
-std::optional< std::vector< int > > twoColoring( const G & g );
+ADS_LEVEL_TAG std::optional< std::vector< int > > twoColoring( const G & g );
 
 /// the node with an edge from every other one and no edge
 /// out, `NIL` if there is none, from the matrix of adjacency \f$ A \f$, whose
@@ -301,7 +302,7 @@ std::optional< std::vector< int > > twoColoring( const G & g );
 /// \f]
 /// \pre \f$ A \f$ is square
 template< class T >
-int universalSink( const std::vector< std::vector< T > > & A );
+ADS_LEVEL_TAG int universalSink( const std::vector< std::vector< T > > & A );
 
 /// the universal sink of the graph \f$ G \f$, `NIL` if there is none, by
 /// the elimination of `universalSink( A )` above on `hasEdge()`, at most
@@ -314,7 +315,7 @@ template< Graph G >
 {
   { g.hasEdge( u , v ) } -> std::convertible_to< bool >;
   }
-int universalSink( const G & g );
+ADS_LEVEL_TAG int universalSink( const G & g );
 
 /// the topological order of the oriented graph
 /// if it is the only one, nothing if it has a cycle or more orders
@@ -341,7 +342,8 @@ int universalSink( const G & g );
 /// \pre the graph is oriented
 /// \post an order given is topological (audit)
 template< Graph G >
-std::optional< std::vector< int > > uniqueTopologicalOrder( const G & g );
+ADS_LEVEL_TAG std::optional< std::vector< int > >
+uniqueTopologicalOrder( const G & g );
 
 /*--------------------------------------------------------------------------*/
 

@@ -191,7 +191,7 @@ concept VectorKey =
 /// \post \f$ A \f$ is sorted, with the same items (audit)
 template< SortStore Store , VectorKey T = std::ranges::range_value_t<
 			     std::remove_cvref_t< Store > > >
-void vectorQuickSort( Store && A );
+ADS_LEVEL_TAG void vectorQuickSort( Store && A );
 
 /// `vectorQuickSort()` above on a vector
 template< VectorKey T >

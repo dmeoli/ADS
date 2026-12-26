@@ -49,9 +49,10 @@
  * meets at most two blocks, whose images are at most two cyclic ranges of
  * \f$ [ 0 , r ) \f$ of \f$ \ell \f$ codes in all: the answer is whether a
  * code lies in them, one `nextGEQ()` and one `access()` each, in
- * \f$ O( 1 ) \f$ time for a constant \f$ B \f$. By the argument on the
- * theory page of the area (Theorem 3.4 and Corollary 3.5 of the paper,
- * which generalize the construction of Goswami, Grønlund, Larsen and Pagh),
+ * \f$ O( 1 ) \f$ time for a constant \f$ B \f$. By
+ * \manual{10-set,lem-10-25,Lemma 10.25} of the manual (Theorem 3.4 and
+ * Corollary 3.5 of the paper, which generalize the construction of
+ * Goswami, Grønlund, Larsen and Pagh),
  * \f[
  *   \varepsilon( \ell ) \le \min\Bigl( 1 , \frac{ n \ell }{ r } \Bigr) =
  *   \min\Bigl( 1 , \frac{ \ell }{ 2^{B-2} } \Bigr) ,
@@ -164,6 +165,7 @@
 #include "ADS/Contract.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/sort/RadixSort.h"
 #include "ADS/succinct/EliasFano.h"
 
@@ -214,8 +216,8 @@ class GrafiteFilter
  /// \f]
  /// \pre \f$ 2 \le B \le 40 \f$ and \f$ n \, 2^{B-2} < 2^{63} \f$
  /// \post every key may be there (an audit)
- explicit GrafiteFilter( const std::vector< T > & keys , int B = 16 ,
-			 std::uint64_t seed = 1 );
+ ADS_LEVEL_TAG explicit GrafiteFilter( const std::vector< T > & keys ,
+				       int B = 16 , std::uint64_t seed = 1 );
 
  /// true if \f$ [ a , b ] \f$ holds a key, and with probability at most
  /// \f$ ( b - a + 1 ) / 2^{B-2} \f$ otherwise
@@ -246,7 +248,8 @@ class GrafiteFilter
  /// \end{array}}
  /// \f]
  /// \pre \f$ a \le b \f$
- [[nodiscard]] bool mayContain( const T & a , const T & b ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool mayContain( const T & a ,
+					      const T & b ) const;
 
  /// `mayContain( x , x )`: true for a key, and with probability at most
  /// \f$ 2^{-(B-2)} \f$ otherwise
@@ -286,6 +289,11 @@ class GrafiteFilter
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the codes meet the invariants that the queries need, the
+ /// smallest of them \f$ f \f$ included, in \f$ O( n ) \f$ time, the
+ /// audit of a file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -339,7 +347,8 @@ class BucketingFilter
  /// \f]
  /// \pre \f$ 2 \le B \le 40 \f$ and \f$ n \, 2^{B-2} < 2^{63} \f$
  /// \post every key may be there (an audit)
- explicit BucketingFilter( const std::vector< T > & keys , int B = 16 );
+ ADS_LEVEL_TAG explicit BucketingFilter( const std::vector< T > & keys ,
+					 int B = 16 );
 
  /// true if \f$ [ a , b ] \f$ holds a key, and if a bucket of a key meets
  /// it
@@ -354,7 +363,8 @@ class BucketingFilter
  /// \end{array}}
  /// \f]
  /// \pre \f$ a \le b \f$
- [[nodiscard]] bool mayContain( const T & a , const T & b ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool mayContain( const T & a ,
+					      const T & b ) const;
 
  /// `mayContain( x , x )`
  [[nodiscard]] bool maybe( const T & x ) const;
@@ -382,6 +392,11 @@ class BucketingFilter
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the buckets meet the invariants that the queries need, in
+ /// \f$ O( n ) \f$ time, the audit of a file not trusted [see
+ /// `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

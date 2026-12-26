@@ -48,7 +48,7 @@
  *   \f$ O( \log n ) \f$ stack. The same tree comes from the sorted list in
  *   \f$ O( n ) \f$ by building the subtrees in symmetric order, and any tree
  *   is rebalanced in place, in \f$ O( n ) \f$ time and \f$ O( 1 ) \f$ space,
- *   by the algorithm of Day, Stout and Warren.
+ *   by the algorithm of Day, Stout and Warren (not implemented here).
  * - `fromPreorderInorder( pre , in )` rebuilds the binary tree of distinct
  *   values whose previsit is `pre` and whose invisit is `in`. The first value
  *   of `pre` is the root and splits `in` into the two subtrees; rather than
@@ -297,7 +297,7 @@ concept SizedBinaryNode = KeyedBinaryNode< N > && detail::SizedNode< N >;
 /// \post an ancestor of \f$ u \f$ and of \f$ v \f$, none of whose
 ///       children is one
 template< ParentBinaryNode N >
-N lowestCommonAncestor( N u , N v );
+ADS_LEVEL_TAG N lowestCommonAncestor( N u , N v );
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- THE COMPARISONS ------------------------------*/
@@ -401,8 +401,8 @@ template< BinaryNode N , class Red >
 /// \f]
 /// \pre not `less( hi , lo )`
 template< KeyedBinaryNode N , class K , class F , class Compare = std::less<> >
-std::size_t searchTreeRange( N t , const K & lo , const K & hi , F && f ,
-			     Compare less = {} );
+ADS_LEVEL_TAG std::size_t searchTreeRange( N t , const K & lo , const K & hi ,
+					   F && f , Compare less = {} );
 
 /// the node of the key \f$ k \f$ in the binary search tree \f$ t \f$, nil if
 /// absent; \f$ O( h ) \f$ time
@@ -487,7 +487,7 @@ template< KeyedBinaryNode N , class K , class Compare = std::less<> >
 /// \f]
 /// \pre \f$ i \f$ is smaller than the size of \f$ t \f$
 template< SizedBinaryNode N >
-[[nodiscard]] N searchTreeSelect( N t , std::size_t i );
+ADS_LEVEL_TAG [[nodiscard]] N searchTreeSelect( N t , std::size_t i );
 
 /// the number of the keys smaller than \f$ k \f$ in the binary search tree
 /// \f$ t \f$, the sizes of the left subtrees passed on the right along the
@@ -531,7 +531,8 @@ template< class N , class K , class Compare = std::less<> >
 /// \pre the node at `link` is not nil
 template< class N >
  requires BinaryNode< N * > && std::is_pointer_v< decltype( N::left ) >
-[[nodiscard]] N * searchTreeSplice( N ** link , std::vector< N * > & P );
+ADS_LEVEL_TAG [[nodiscard]] N * searchTreeSplice( N ** link ,
+						  std::vector< N * > & P );
 
 /*--------------------------------------------------------------------------*/
 /*--------------------- THE TRAVERSALS WITH NO STACK -----------------------*/
@@ -606,7 +607,7 @@ template< ParentBinaryNode N >
 /// node, from which `nextInorder()` starts; \f$ O( h ) \f$ time
 /// \pre \f$ u \f$ is not nil
 template< BinaryNode N >
-[[nodiscard]] N firstInorder( N u );
+ADS_LEVEL_TAG [[nodiscard]] N firstInorder( N u );
 
 /// the first node of the postvisit of the subtree of \f$ u \f$, reached by
 /// going left when possible and right otherwise, from which
@@ -614,7 +615,7 @@ template< BinaryNode N >
 /// previsit is \f$ u \f$ itself)
 /// \pre \f$ u \f$ is not nil
 template< BinaryNode N >
-[[nodiscard]] N firstPostorder( N u );
+ADS_LEVEL_TAG [[nodiscard]] N firstPostorder( N u );
 
 /// the height of the tree \f$ t \f$, \f$ -1 \f$ if empty, by levels with no
 /// recursion: \f$ O( n ) \f$ time and \f$ O( w ) \f$ space for a tree of
@@ -731,7 +732,7 @@ template< BinaryNode N >
 /// \end{array}}
 /// \f]
 /// \pre \f$ c \f$ has \f$ 2 ( n - 1 ) \f$ bits, the code of a tree
-inline BinaryTree< std::size_t > *
+ADS_LEVEL_TAG inline BinaryTree< std::size_t > *
 fromShapeCode( const std::vector< bool > & c , std::size_t n );
 
 /// `f( u )` on the nodes \f$ u \f$ of the binary search tree \f$ t \f$ whose
@@ -780,8 +781,8 @@ std::size_t lessOrEqual( N t , const K & x , F && f , Compare less = {} );
 /// \post the height is \f$ \lceil \log_2( n + 1 ) \rceil - 1 \f$ (an
 ///       audit)
 template< class T , class Make , class Compare = std::less<> >
-auto minimumHeightSearchTree( const std::vector< T > & A , Make make ,
-			      Compare less = {} )
+ADS_LEVEL_TAG auto minimumHeightSearchTree( const std::vector< T > & A ,
+					    Make make , Compare less = {} )
   -> std::invoke_result_t< Make & , const T & , std::nullptr_t ,
 			   std::nullptr_t >;
 
@@ -790,8 +791,8 @@ auto minimumHeightSearchTree( const std::vector< T > & A , Make make ,
 /// \pre \f$ A \f$ strictly increasing by `less`
 template< class T , class Compare = std::less<> >
  requires std::predicate< Compare & , const T & , const T & >
-BinaryTree< T > * minimumHeightSearchTree( const std::vector< T > & A ,
-					   Compare less = {} );
+ADS_LEVEL_TAG BinaryTree< T > *
+minimumHeightSearchTree( const std::vector< T > & A , Compare less = {} );
 
 /// the binary tree whose previsit is `pre` and whose invisit is `in`, nil
 /// if they are empty; \f$ O( n ) \f$ time; the caller owns it
@@ -819,8 +820,9 @@ BinaryTree< T > * minimumHeightSearchTree( const std::vector< T > & A ,
 /// \f]
 /// \pre `pre` and `in` are the visits of a binary tree of distinct values
 template< class T >
-BinaryTree< T > * fromPreorderInorder( const std::vector< T > & pre ,
-				       const std::vector< T > & in );
+ADS_LEVEL_TAG BinaryTree< T > *
+fromPreorderInorder( const std::vector< T > & pre ,
+		     const std::vector< T > & in );
 
 /// the Cartesian tree of \f$ A \f$, the leftmost minimum by `less` at the
 /// root, a heap whose invisit is \f$ A \f$, nil if \f$ A \f$ is empty;
@@ -844,8 +846,8 @@ BinaryTree< T > * fromPreorderInorder( const std::vector< T > & pre ,
 /// \f]
 /// \post the invisit is A (an audit)
 template< class T , class Compare = std::less< T > >
-BinaryTree< T > * cartesianBinaryTree( const std::vector< T > & A ,
-				       Compare less = {} );
+ADS_LEVEL_TAG BinaryTree< T > *
+cartesianBinaryTree( const std::vector< T > & A , Compare less = {} );
 
 /*--------------------------------------------------------------------------*/
 

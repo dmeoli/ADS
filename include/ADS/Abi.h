@@ -2,39 +2,51 @@
 /*------------------------------ File Abi.h --------------------------------*/
 /*--------------------------------------------------------------------------*/
 /** @file
- * The name of the configuration of the layouts, an inline namespace: the
- * headers whose classes change their layout or their inline code with the
- * flags of the compiler declare them in `inline namespace ADS_ABI_NAME`,
- * opened by `ADS_ABI_BEGIN` and closed by `ADS_ABI_END`, whose name spells
- * the options that change them. These are the matching of the control bytes
- * of the hash tables (`ADS_FLAT_SIMD`: 0 broadword, 1 by the vectors of
- * Highway), the compare-and-swap of 16 bytes of `ConcurrentFlatTable`
- * (`ADS_FLAT_CAS16`, that of Boost.Atomic, which `-mcx16` and
- * `-march=x86-64-v2` or later make free of locks on x86-64), the pairs of
- * `boost::unordered_flat_map` in `FlatHashTable` (`ADS_FLATHASH_BOOST`) and
- * the set of vector instructions at which Highway compiles the kernels
- * inlined in the searches [see SimdInline.h], the namespace that Highway
- * gives it (`none` without Highway), e.g., `abi_s1c1b0_N_AVX2` for the
- * vectors of Highway, the CAS of 16 bytes, no Boost and AVX2. The kernels
- * on arrays [see Simd.h], compiled for the same set or chosen by Highway
- * when the program runs (`ADS_SIMD_DISPATCH`), change nothing here. The
- * defaults of the first two are those of the target, that of
- * `ADS_FLATHASH_BOOST` is 0, and all are defined here, so that every
- * header sees the same.
+ * The options that change the code of the hash tables, and the rules by
+ * which the translation units of one program may differ in them and in the
+ * other macros of ADS. A class keeps one layout and one name whatever the
+ * configuration, so that units built with different flags share it,
+ * unless its layout changes: then the configuration is in its name, so
+ * that two such units get two distinct classes in place of two definitions
+ * of one class, which the linker would merge without a word (a violation of
+ * the one-definition rule, whose outcome is the layout of a unit applied to
+ * the objects of the other), and a function of one unit that takes such a
+ * class from the other fails to link instead of running on the wrong
+ * layout.
  *
- * The names stay those of `ADS`, since the members of an inline namespace
- * are found as members of the namespace around it, while the names that
- * the compiler gives the linker change with the configuration. Two
- * translation units of a program built with different flags, e.g., a hot
- * file with `-march=x86-64-v3` and the rest with the default, then get two
- * distinct classes in place of two definitions of one class, which the
- * linker would merge without a word (a violation of the one-definition
- * rule, whose outcome is the layout of a unit applied to the objects of the
- * other, or the instructions of AVX2 run on a processor without them); a
- * function of one unit that takes such a class from another fails to link
- * instead of running on the wrong layout. The other macros of the
- * configuration (the contracts, the backends) must still be the same in all
- * the units of a program.
+ * The options are the matching of the control bytes of the hash tables
+ * (`ADS_FLAT_SIMD`: 0 broadword, 1 by the vectors of Highway, by default
+ * the second whenever Highway is there), which changes no layout and no
+ * result, the groups, the control bytes and the masks being the same; the
+ * compare-and-swap of 16 bytes of `ConcurrentFlatTable` (`ADS_FLAT_CAS16`,
+ * that of Boost.Atomic, which `-mcx16` and `-march=x86-64-v2` or later make
+ * free of locks on x86-64), which changes the places of its pairs, so that
+ * the class is in the inline namespace `cfg_flat_cas16< c >` [see
+ * `Namespace.h`]; and the pairs of `boost::unordered_flat_map` in
+ * `FlatHashTable` (`ADS_FLATHASH_BOOST`, 0 by default), which make it the
+ * table of the policy `BoostPlaces`, whose name carries it. The other
+ * backends that change a layout are in the names in the same way
+ * (`PointerTable`, `Xoshiro256T` and the public `SmallVector` on Boost),
+ * while a class of ADS holds only members of one layout, e.g.,
+ * `detail::InlineVector` and `detail::NativeFlatHashTable`, so that its
+ * own layout and name never change.
+ *
+ * Three other differences change code and no layout, and the units of a
+ * program may have them, each call running the code of one of the units:
+ * the set of vector instructions at which a unit is compiled (a unit built
+ * for a wider set than the machine is the responsibility of the program,
+ * as with `-march` in any C++ program); the kernels of `Simd.h` compiled
+ * for that set or for all of them and chosen when the program runs
+ * (`ADS_SIMD_DISPATCH`), with the same results; and the level of the
+ * contracts (`ADS_CONTRACTS`, and `ADS_RUN_WITNESS_MS`), as with the modes
+ * of hardening of libc++. Where the compiler has `gnu::abi_tag` (GCC and
+ * Clang), each inline function whose body makes a check of a contract
+ * carries the level in its name, `ADS_LEVEL_TAG` [see `Contract.h`], so
+ * that each unit links its own checks; elsewhere (MSVC) a call makes the
+ * checks of the level of one of the units, the one whose copy the linker
+ * kept. The witness of the runs [see `Executor.h`] takes the level as a
+ * template argument of its arrival, so that it is its own on every
+ * compiler.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -53,6 +65,9 @@
 // ADS_SIMD, 1 when the vector branches are compiled, and with them the
 // dispatch of the kernels, before hwy/highway.h, which it includes
 #include "ADS/Simd.h"
+
+// the inline namespaces of the configurations
+#include "ADS/Namespace.h"
 
 /// the matching of the 15 control bytes of a group of the hash tables: 1
 /// by the vectors of Highway [see SimdInline.h], 0 by broadword
@@ -85,31 +100,6 @@
 #ifndef ADS_FLATHASH_BOOST
  #define ADS_FLATHASH_BOOST 0
 #endif
-
-// the set of vector instructions of the kernels inlined by Highway, its
-// namespace (e.g., N_SSE2, N_AVX2), which the flags of the compiler choose
-// [see SimdInline.h], none without the vector branches
-#if ADS_SIMD
- #define ADS_ABI_VECTOR HWY_NAMESPACE
-#else
- #define ADS_ABI_VECTOR none
-#endif
-
-#define ADS_ABI_PASTE( S, C, B, V ) abi_s##S##c##C##b##B##_##V
-#define ADS_ABI_SPELL( S, C, B, V ) ADS_ABI_PASTE( S, C, B, V )
-
-/// the inline namespace of the configuration, e.g., `abi_s1c1b0_N_AVX2`
-#define ADS_ABI_NAME                                                          \
- ADS_ABI_SPELL( ADS_FLAT_SIMD, ADS_FLAT_CAS16, ADS_FLATHASH_BOOST,            \
-		ADS_ABI_VECTOR )
-
-/// opens the inline namespace of the configuration
-#define ADS_ABI_BEGIN                                                         \
- inline namespace ADS_ABI_NAME                                                \
- {
-
-/// closes the inline namespace of the configuration
-#define ADS_ABI_END }
 
 /*--------------------------------------------------------------------------*/
 

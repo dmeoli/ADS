@@ -33,7 +33,31 @@ SkipList< K , V >::SkipList( SkipList && other ) noexcept
  }
 
 template< std::totally_ordered K , class V >
+SkipList< K , V > & SkipList< K , V >::operator=( SkipList && other ) noexcept
+{
+ if( this != &other ) {
+  release();
+  f_levels = other.f_levels;
+  f_size = other.f_size;
+  f_g = other.f_g;
+  std::copy( other.f_head , other.f_head + kMax , f_head );
+  std::fill( f_finger , f_finger + kMax , nullptr );
+  std::fill( other.f_head , other.f_head + kMax , nullptr );
+  std::fill( other.f_finger , other.f_finger + kMax , nullptr );
+  other.f_levels = 0;
+  other.f_size = 0;
+  }
+ return( *this );
+ }
+
+template< std::totally_ordered K , class V >
 SkipList< K , V >::~SkipList()
+{
+ release();
+ }
+
+template< std::totally_ordered K , class V >
+void SkipList< K , V >::release( void ) noexcept
 {
  for( Node * x = f_head[ 0 ] ; x ; ) {
   Node * n = tower( x )[ 0 ];
@@ -160,15 +184,18 @@ void SkipList< K , V >::insert( const K & k , const V & v )
    link = x;
    }
   ++f_size;
-  std::fill( f_finger , f_finger + kMax , nullptr );
+  // the finger is read only below f_levels, and refilled here whenever
+  // the levels grow
+  std::fill( f_finger , f_finger + f_levels , nullptr );
   }
  ADS_POST( contains( k ) );
- ADS_INVARIANT( sorted() );
+ ADS_INVARIANT( ( f_size > detail::auditFull ) || sorted() );
  }
 
 template< std::totally_ordered K , class V >
 void SkipList< K , V >::remove( const K & k )
 {
+ const detail::Kept k0( k );  // k may be the key removed
  Node * update[ kMax ];
  if( Node * n = before( k , update ) ) {
   Node ** t = tower( n );
@@ -178,10 +205,10 @@ void SkipList< K , V >::remove( const K & k )
   --f_size;
   while( ( f_levels > 0 ) && ! f_head[ f_levels - 1 ] )
    --f_levels;
-  std::fill( f_finger , f_finger + kMax , nullptr );
+  std::fill( f_finger , f_finger + f_levels , nullptr );
   }
- ADS_POST( ! contains( k ) );
- ADS_INVARIANT( sorted() );
+ ADS_POST( ! contains( *k0 ) );
+ ADS_INVARIANT( ( f_size > detail::auditFull ) || sorted() );
  }
 
 template< std::totally_ordered K , class V >

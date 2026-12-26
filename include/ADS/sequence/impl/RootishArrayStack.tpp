@@ -20,6 +20,7 @@ namespace ADS
 
 template< class T , class A >
 RootishArrayStack< T , A >::RootishArrayStack( std::initializer_list< T > l )
+    : RootishArrayStack()
 {
  for( const T & x : l )
   emplace_back( x );
@@ -27,7 +28,7 @@ RootishArrayStack< T , A >::RootishArrayStack( std::initializer_list< T > l )
 
 template< class T , class A >
 RootishArrayStack< T , A >::RootishArrayStack( const RootishArrayStack & o )
-    : f_blocks( detail::emptyCopy( o.f_blocks ) )
+    : RootishArrayStack( detail::copyAlloc( o.get_allocator() ) )
 {
  for( const T & x : o )
   emplace_back( x );
@@ -36,7 +37,7 @@ RootishArrayStack< T , A >::RootishArrayStack( const RootishArrayStack & o )
 template< class T , class A >
 RootishArrayStack< T , A >::RootishArrayStack( const RootishArrayStack & o ,
 					      const A & alloc )
-    : f_blocks( alloc )
+    : RootishArrayStack( alloc )
 {
  for( const T & x : o )
   emplace_back( x );
@@ -53,7 +54,7 @@ RootishArrayStack< T ,
 template< class T , class A >
 RootishArrayStack< T , A >::RootishArrayStack( RootishArrayStack && o ,
 					      const A & alloc )
-    : f_blocks( alloc )
+    : RootishArrayStack( alloc )
 {
  if( f_blocks.get_allocator() == o.f_blocks.get_allocator() )
   swap( o );
@@ -183,7 +184,9 @@ void RootishArrayStack< T , A >::insert( std::size_t i , const T & x )
   return;
   }
  [[maybe_unused]] const std::size_t n = f_n;
- T y = x;  // x may be an item
+ T y = x;                 // x may be an item
+ if( capacity() == f_n )  // the block made before the last item moves,
+  grow();                 // so that a throw leaves it as it was
  emplace_back( std::move( ( *this )[ f_n - 1 ] ) );
  for( std::size_t k = f_n - 2 ; k > i ; --k )
   *place( k ) = std::move( *place( k - 1 ) );

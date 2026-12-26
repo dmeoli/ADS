@@ -53,6 +53,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/memory/Prefetch.h"
 
 #include <atomic>
 #include <concepts>
@@ -87,12 +88,13 @@ class MinBoard
  using Key = K;  ///< the type of the keys
 
  /// the bytes of a slot, a line of cache
- static constexpr std::size_t kLine = 64;
+ static constexpr std::size_t kLine = kCacheLine;
 
  /// the board of \f$ p \f$ slots, each holding \f$ k \f$ (by default the
  /// largest key, which no published key is above)
  /// \pre \f$ p \ge 1 \f$
- explicit MinBoard( std::size_t p , K k = std::numeric_limits< K >::max() )
+ ADS_LEVEL_TAG explicit MinBoard( std::size_t p ,
+				  K k = std::numeric_limits< K >::max() )
      : f_p( p ) , f_s( new Slot[ p ] ) {
   ADS_PRE( p >= 1 );
   for( std::size_t i = 0 ; i < p ; ++i )
@@ -114,7 +116,7 @@ class MinBoard
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < p \f$; the caller is the only writer of the slot
- void publish( std::size_t i , K k ) {
+ ADS_LEVEL_TAG void publish( std::size_t i , K k ) {
   ADS_PRE( i < f_p );
   std::atomic< K > & s = f_s[ i ].k;
   if( s.load( std::memory_order_relaxed ) != k )
@@ -123,7 +125,7 @@ class MinBoard
 
  /// the key of the slot \f$ i \f$, by a relaxed load
  /// \pre \f$ i < p \f$
- [[nodiscard]] K at( std::size_t i ) const {
+ ADS_LEVEL_TAG [[nodiscard]] K at( std::size_t i ) const {
   ADS_PRE( i < f_p );
   return( f_s[ i ].k.load( std::memory_order_relaxed ) );
   }

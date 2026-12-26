@@ -143,6 +143,24 @@ void BoolSet::forEach( F && f ) const
    f( long( k * 64 + std::size_t( std::countr_zero( w ) ) ) );
  }
 
+inline bool BoolSet::intersects( const BoolSet & B ) const
+{
+ const std::size_t n = std::min( f_W.size() , B.f_W.size() );
+ for( std::size_t k = 0 ; k < n ; ++k )
+  if( f_W[ k ] & B.f_W[ k ] )
+   return( true );
+ return( false );
+ }
+
+inline std::size_t BoolSet::intersectionSize( const BoolSet & B ) const
+{
+ const std::size_t n = std::min( f_W.size() , B.f_W.size() );
+ std::size_t c = 0;
+ for( std::size_t k = 0 ; k < n ; ++k )
+  c += std::size_t( std::popcount( f_W[ k ] & B.f_W[ k ] ) );
+ return( c );
+ }
+
 template< class Op >
 inline void BoolSet::combine( BoolSet & C , const BoolSet & A ,
 			      const BoolSet & B , Op op )

@@ -121,8 +121,8 @@ struct OptimalSearchTree
 /// \post a tree whose symmetric visit is \f$ 0 , \ldots , n - 1 \f$, of the
 ///       cost found (audit)
 template< class T >
-OptimalSearchTree< T > optimalSearchTree( const std::vector< T > & p ,
-					  const std::vector< T > & q );
+ADS_LEVEL_TAG OptimalSearchTree< T >
+optimalSearchTree( const std::vector< T > & p , const std::vector< T > & q );
 
 /// the tree of `optimalSearchTree()` above, with the gaps of weight 0
 /// \f[

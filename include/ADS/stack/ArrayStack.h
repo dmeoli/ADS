@@ -4,8 +4,10 @@
 /** @file
  * The STACK of the book [see `ADT.h`] realized with a vector of a given
  * capacity \f$ c \f$: the \f$ n \f$ items are in the first \f$ n \f$
- * places, the top in the place \f$ n - 1 \f$, so that every operation takes
- * \f$ O( 1 ) \f$ time.
+ * places, the top in the place \f$ n - 1 \f$, so that `push()`, `pop()`,
+ * `top()`, `size()` and `empty()` take \f$ O( 1 ) \f$ time, while the
+ * construction default-constructs the \f$ c \f$ places, in
+ * \f$ O( c ) \f$.
  *
  * The contracts [see `Contract.h`] are the preconditions of the book:
  * `top()` and `pop()` need a stack that is not empty (\f$ n > 0 \f$),
@@ -18,6 +20,10 @@
  * moved in \f$ O( 1 ) \f$ time, and two stacks are equal if they hold the
  * same items in the same order, whatever their capacities. The operations
  * are defined in `ArrayStack.tpp`.
+ *
+ * The guarantees when a copy or an assignment throws (since 0.2.0):
+ * `push()` gives the strong guarantee, the item counted only after it is
+ * stored.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 4.3.2,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap04.pdf
@@ -86,7 +92,7 @@ class ArrayStack
 
  /// the item on top, \f$ A[ n - 1 ] \f$
  /// \pre the stack is not empty
- [[nodiscard]] const T & top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( void ) const;
 
  /// removes the item on top and returns it
  ///
@@ -100,7 +106,7 @@ class ArrayStack
  /// \f]
  /// \pre the stack is not empty
  /// \post one item less, the old top returned
- T pop( void );
+ ADS_LEVEL_TAG T pop( void );
 
  /// puts \f$ v \f$ on top
  ///
@@ -113,7 +119,7 @@ class ArrayStack
  /// \f]
  /// \pre the stack is not full
  /// \post one item more, \f$ v \f$ on top
- void push( const T & v );
+ ADS_LEVEL_TAG void push( const T & v );
 
  /// the number of items, \f$ n \f$
  [[nodiscard]] std::size_t size( void ) const;

@@ -91,6 +91,18 @@
  * constructible, the places of a node being built with the node, and a tree
  * that shrinks keeps the memory of its pools until it is cleared.
  *
+ * The guarantees when a copy, a comparison or the allocator throws, the
+ * moves and the default constructors of the keys and of the values
+ * throwing nothing (as those of the strings; since 0.2.0): an insertion
+ * gives the strong guarantee, since it copies the key and the value, and
+ * takes all the nodes of a split (a leaf and one for each full parent on
+ * the way, up to a new root), before it changes anything, and copies first
+ * a key or a value that lives in the leaf where it goes; a removal and
+ * `erase()` give the strong guarantee, their comparisons coming before any
+ * change; `build()` leaves the tree empty, and a copy constructor leaks
+ * nothing; the searches change nothing; `clear()`, `swap()` and the moves
+ * throw nothing.
+ *
  * The nodes come from two pools [see `ObjectPool.h`] whose blocks come from
  * the allocator `A`, `HugePageAllocator` by default, with the rules of the
  * standard [see `AllocatorAware.h`]; a swap and a move exchange the pools
@@ -353,7 +365,7 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
  /// \f]
  /// and with `R` the counts along \f$ \pi \f$ grow by 1, and those of the
  /// nodes that split are counted again.
- bool insert( const K & k , const V & v );
+ ADS_LEVEL_TAG bool insert( const K & k , const V & v );
 
  /// removes \f$ k \f$; true if it was there
  ///
@@ -390,7 +402,7 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
  /// \f]
  /// and with `R` the counts along \f$ \pi \f$ fall by 1, and those of the
  /// nodes that change are counted again.
- bool remove( const K & k );
+ ADS_LEVEL_TAG bool remove( const K & k );
 
  /// whether \f$ k \f$ is there, by the descent of `lookup()`
  [[nodiscard]] bool contains( const K & k ) const;
@@ -436,7 +448,7 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
  /// \f]
  /// \pre the keys are strictly increasing (an audit)
  template< std::input_iterator It >
- void build( It first , It last );
+ ADS_LEVEL_TAG void build( It first , It last );
 
  /// `f( key , value )` on each pair, by increasing keys, along the
  /// iterators
@@ -511,12 +523,12 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
  /// the address of the key \f$ k \f$, nil if absent, in
  /// \f$ O( ( L + I ) \log n ) \f$ time: the `find( x )` of a USet of Morin
  /// [see `DictionarySet`]; valid until the key is removed
- [[nodiscard]] const K * findKey( const K & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const K * findKey( const K & k ) const;
 
  /// the address of the smallest key not smaller than \f$ k \f$, nil if none,
  /// in \f$ O( ( L + I ) \log n ) \f$ time: the `find( x )` of an SSet of
  /// Morin [see `DictionarySet`]; valid until the next change
- [[nodiscard]] const K * lowerBoundKey( const K & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const K * lowerBoundKey( const K & k ) const;
 
  /// the first pair whose key is larger than \f$ k \f$, the place after the
  /// keys not larger than \f$ k \f$ in the leaf reached by the descent of
@@ -525,7 +537,7 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
 
  /// removes the pair of `it`, and gives the one after it:
  /// `remove( k )` and then `lowerBound( k )`, \f$ k \f$ the key of `it`
- const_iterator erase( const_iterator it );
+ ADS_LEVEL_TAG const_iterator erase( const_iterator it );
 
  /// the pairs whose key is smaller than \f$ k \f$,
  /// \f$ O( ( L + I ) \log n ) \f$ time
@@ -542,7 +554,7 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
  /// 5 & \quad \textbf{return}\ r + \mathrm{place}( u , k )
  /// \end{array}}
  /// \f]
- [[nodiscard]] std::size_t rank( const K & k ) const
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t rank( const K & k ) const
   requires R;
 
  /// the pair of rank \f$ i \f$ (from 0), `end()` if \f$ i \ge n \f$
@@ -563,7 +575,7 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
  /// 8 & \quad \textbf{return}\ \text{the place } i \text{ of the leaf } u
  /// \end{array}}
  /// \f]
- [[nodiscard]] const_iterator select( std::size_t i ) const
+ ADS_LEVEL_TAG [[nodiscard]] const_iterator select( std::size_t i ) const
   requires R;
 
 /*--------------------------------------------------------------------------*/
@@ -627,6 +639,30 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
 
  static constexpr int DEPTH = 64;  ///< the largest height
 
+ /// the internal nodes made before a split, so that it allocates nothing
+ /// once it begins to change the tree
+ struct Spare
+ {
+  Inner * u[ DEPTH + 1 ];  ///< the nodes
+  int n = 0;               ///< how many
+  /// the last node, taken
+  Inner * take( void ) { return( u[ --n ] ); }
+  };
+
+ /// keys and values copied by `insert()` before anything, which costs
+ /// less than the test of `inside()`
+ static constexpr bool SMALL =
+   std::is_trivially_copyable_v< K > && std::is_trivially_copyable_v< V > &&
+   ( sizeof( K ) + sizeof( V ) <= 4 * sizeof( void * ) );
+
+ /// `insert( k , v )`, \f$ k \f$ and \f$ v \f$ copied first unless
+ /// `SMALL` if they live in the leaf where they go
+ ADS_LEVEL_TAG bool add( const K & k , const V & v );
+
+ /// whether the address \f$ a \f$ lies in the leaf \f$ x \f$
+ ADS_LEVEL_TAG [[nodiscard]] static bool inside( const Leaf * x ,
+						 const void * a );
+
 
  /// a new node of the type `N`, from its pool, its places padded
  template< class N >
@@ -670,37 +706,41 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
  [[nodiscard]] bool equal( const K & a , const K & b ) const;
 
  /// \f$ ( k , v ) \f$ at the place \f$ p \f$ of the full leaf \f$ x \f$,
- /// which splits, the parents along `path` from the depth \f$ d \f$ up
- void split( Leaf * x , std::uint32_t p , const K & k , const V & v ,
-	     Step * path ,
-	     int d );
+ /// which splits, the parents along `path` from the depth \f$ d \f$ up;
+ /// the copies and the nodes taken before any change, so that a throw
+ /// leaves the tree as it was
+ ADS_LEVEL_TAG void split( Leaf * x , std::uint32_t p , const K & k ,
+			   const V & v ,
+			   Step * path , int d );
 
  /// the bound \f$ s \f$ and the new node \f$ r \f$ into the parent at the
  /// depth \f$ d \f$ of `path`, splitting it if full, on the right edge
- /// of the tree if `edge` is positive and on the left one if negative
- void climb( K s , void * r , Step * path , int d , int edge );
+ /// of the tree if `edge` is positive and on the left one if negative,
+ /// the new internal nodes from `spare`
+ ADS_LEVEL_TAG void climb( K s , void * r , Step * path , int d , int edge ,
+			   Spare & spare );
 
  /// the leaf \f$ x \f$, less than half full, merged with a sibling or
  /// balanced with it
- void shrink( Leaf * x , Step * path , int d );
+ ADS_LEVEL_TAG void shrink( Leaf * x , Step * path , int d );
 
  /// the internal node \f$ x \f$, less than half full, merged with a
  /// sibling or balanced with it
- void shrink( Inner * x , Step * path , int d );
+ ADS_LEVEL_TAG void shrink( Inner * x , Step * path , int d );
 
  /// frees the nodes of the subtree of \f$ x \f$, of height \f$ h \f$
  void destroy( void * x , int h ) noexcept;
 
  /// the invariant of the tree, \f$ O( n ) \f$
- [[nodiscard]] bool valid( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool valid( void ) const;
 
  /// the invariant of the subtree of \f$ x \f$, of height \f$ h \f$, its
  /// keys in \f$ ( \mathit{lo} , \mathit{hi} ] \f$
- [[nodiscard]] bool valid( const void * x , int h , const K * lo ,
-			   const K * hi ,
-			   const Leaf *& last ,
-			   std::vector< const Inner * > & left ,
-			   std::size_t & count ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool valid( const void * x , int h ,
+					 const K * lo ,
+					 const K * hi , const Leaf *& last ,
+					 std::vector< const Inner * > & left ,
+					 std::size_t & count ) const;
 
  void * f_root = nullptr;            ///< the root, a leaf if f_height is 1
  Leaf * f_first = nullptr;           ///< the leftmost leaf

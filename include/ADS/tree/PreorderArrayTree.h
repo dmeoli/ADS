@@ -143,14 +143,14 @@ class PreorderArrayTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \f$ is a node
- void insertChild( int i , const PreorderArrayTree & t );
+ ADS_LEVEL_TAG void insertChild( int i , const PreorderArrayTree & t );
 
  /// a copy of \f$ t \f$ as the next sibling of \f$ i \f$, not the root;
  /// \f$ t \f$ may be this tree, copied as it was before the call: the splice
  /// of `insertChild()` at the end of the subtree of \f$ i \f$, under the
  /// parent of \f$ i \f$
  /// \pre \f$ i \f$ is a node other than the root
- void insertSibling( int i , const PreorderArrayTree & t );
+ ADS_LEVEL_TAG void insertSibling( int i , const PreorderArrayTree & t );
 
  /// removes the subtree of \f$ i \f$, the places after it shifted back and
  /// their parents renumbered
@@ -166,7 +166,7 @@ class PreorderArrayTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \f$ is a node
- void remove( int i );
+ ADS_LEVEL_TAG void remove( int i );
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -183,7 +183,7 @@ class PreorderArrayTree
   T value;     ///< the value
   };
 
- const Cell & cell( int i ) const;
+ ADS_LEVEL_TAG const Cell & cell( int i ) const;
 
  /// the root first, and each other node after its parent, \f$ O( n ) \f$
  [[nodiscard]] bool preordered( void ) const;

@@ -20,6 +20,7 @@ namespace ADS
 
 template< class T >
 ContiguousDeque< T >::ContiguousDeque( std::initializer_list< T > l )
+    : ContiguousDeque()
 {
  for( const T & x : l )
   push_back( x );
@@ -27,6 +28,7 @@ ContiguousDeque< T >::ContiguousDeque( std::initializer_list< T > l )
 
 template< class T >
 ContiguousDeque< T >::ContiguousDeque( const ContiguousDeque & o )
+    : ContiguousDeque()
 {
  for( const T & x : o )
   push_back( x );
@@ -79,10 +81,22 @@ void ContiguousDeque< T >::rebuild( void )
    return;
    }
  T * B = std::allocator< T >().allocate( c );
- for( std::size_t i = 0 ; i < f_n ; ++i ) {
-  T & x = f_A[ f_h + i ];
-  ::new( static_cast< void * >( B + h + i ) ) T( std::move_if_noexcept( x ) );
-  x.~T();
+ if constexpr( std::is_nothrow_move_constructible_v< T > ||
+	       ! std::is_copy_constructible_v< T > )
+  for( std::size_t i = 0 ; i < f_n ; ++i ) {  // moved and destroyed at once
+   T & x = f_A[ f_h + i ];
+   ::new( static_cast< void * >( B + h + i ) ) T( std::move( x ) );
+   x.~T();
+   }
+ else {  // copied, the items destroyed only when all are copied
+  try {
+   std::uninitialized_copy( f_A + f_h , f_A + f_h + f_n , B + h );
+   }
+  catch( ... ) {
+   std::allocator< T >().deallocate( B , c );
+   throw;
+   }
+  std::destroy( f_A + f_h , f_A + f_h + f_n );
   }
  if( f_A )
   std::allocator< T >().deallocate( f_A , f_c );

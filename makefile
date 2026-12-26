@@ -30,6 +30,9 @@
 #     make sets        writes the entry points of the sets of the headers     #
 #                      [see cmake/ads_sets.txt], as each make does            #
 #     make test-sets   compiles each alone, which make test also does         #
+#     make test-exhaustive                                                    #
+#                      the exhaustive tests, minutes long, not in make test   #
+#                      [see test/exhaustive.cpp]                              #
 #     make backends    tells whether GMP, a CBLAS, Boost, Highway, abLEMON,   #
 #                      MPI and the runtimes of a program were found           #
 #     make bench       builds the benchmarks in $(BUILD)                      #
@@ -100,7 +103,8 @@ INC      = $(ADSINC) $(ADSLEMONINC) -Itest \
            -DADS_ASSIGNMENT_LEMON=1) \
            -DADS_CONTRACTS=$(ADS_TEST_CONTRACTS)
 LIBS     = $(ADSLIB) $(STACK)
-HEADERS  = $(ADSH) $(ADSLEMONH) test/ADSTest.h test/RoaringChecks.h
+HEADERS  = $(ADSH) $(ADSLEMONH) test/ADSTest.h test/RoaringChecks.h \
+           test/CountedNew.h test/ThrowingTypes.h
 PROGRAMS = $(shell awk '/^[a-z]/{print $$1}' test/tests.txt | sort -u)
 BINS     = $(addprefix $(BUILD)/,$(addsuffix $(ADSEXE),$(PROGRAMS)))
 
@@ -166,6 +170,9 @@ CXX23 = $(shell $(CXX) -std=c++23 -x c++ -fsyntax-only /dev/null \
         2>/dev/null && echo -std=c++23)
 $(BUILD)/interop_examples$(ADSEXE): CXXFLAGS += $(CXX23)
 
+# fastmath with no sign of the zeros, which the keys must not need
+$(BUILD)/fastmath$(ADSEXE): CXXFLAGS += -fno-signed-zeros
+
 # the archives of cereal under the persistence, where they are found
 $(BUILD)/engineered_persistence$(ADSEXE): INC += $(ADSCEREALINC) \
 	$(if $(ADSCEREALINC),$(ADSSDSLINC))
@@ -202,9 +209,75 @@ test-abi: | $(BUILD)
 	 -DADS_FLAT_CAS16=0 -c -o $(BUILD)/abi_unit_a.o test/abi_unit.cpp
 	$(CXX) $(CXXFLAGS) $(INC) -DADS_ABI_UNIT=B $(ABIMCX16) \
 	 -c -o $(BUILD)/abi_unit_b.o test/abi_unit.cpp
-	$(CXX) $(CXXFLAGS) -o $(BUILD)/abi_units$(ADSEXE) test/abi_units.cpp \
+	$(CXX) $(CXXFLAGS) $(INC) -o $(BUILD)/abi_units$(ADSEXE) test/abi_units.cpp \
 	 $(BUILD)/abi_unit_a.o $(BUILD)/abi_unit_b.o $(LIBS)
 	$(BUILD)/abi_units$(ADSEXE)
+
+# the units of one program on ADS::core and on ADS::ADS, not in tests.txt
+# [see ADS/Namespace.h and test/config_units.cpp]: test/config_unit.cpp
+# compiled with the headers alone at the level 0 of the contracts and with
+# the backends found at the level 3 (with Boost, also the SmallVector and
+# the FlatHashTable of Boost), out of line, the classes shared, those of a
+# backend distinct, the same hashes and the same files, and no weak symbol
+# of a class of a backend outside its namespace [see
+# test/config_symbols.py]
+CONFIGBOOST = $(if $(filter 1,$(ADSBOOSTON)),-DADS_SMALLVECTOR_BOOST=1 \
+              -DADS_FLATHASH_BOOST=1)
+test-config: | $(BUILD)
+	$(CXX) $(CXXFLAGS) -O0 -I$(ADSSDR)/include -DADS_CORE_ONLY \
+	 -DADS_CONTRACTS=0 -DADS_CONFIG_UNIT=Core \
+	 -c -o $(BUILD)/config_unit_core.o test/config_unit.cpp
+	$(CXX) $(CXXFLAGS) -O0 $(INC) -DADS_CONTRACTS=3 $(CONFIGBOOST) \
+	 -DADS_CONFIG_UNIT=Full -c -o $(BUILD)/config_unit_full.o \
+	 test/config_unit.cpp
+	$(CXX) $(CXXFLAGS) $(INC) -o $(BUILD)/config_units$(ADSEXE) \
+	 test/config_units.cpp $(BUILD)/config_unit_core.o \
+	 $(BUILD)/config_unit_full.o $(LIBS)
+	$(BUILD)/config_units$(ADSEXE)
+	python3 test/config_symbols.py nm $(BUILD)/config_unit_core.o \
+	 $(BUILD)/config_unit_full.o
+
+# the exhaustive tests, not in tests.txt [see test/exhaustive.cpp]: minutes
+# on a runner, so not in make test
+test-exhaustive: | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(INC) -o $(BUILD)/exhaustive$(ADSEXE) \
+	 test/exhaustive.cpp $(LIBS)
+	for t in miller-rabin-32 miller-rabin-64; do \
+	  $(BUILD)/exhaustive$(ADSEXE) $$t || exit 1; \
+	done
+
+# the dispatch of the vector kernels mixed in a program, not in tests.txt
+# [see ADS/Simd.h and test/dispatch_units.cpp]: one program from two units
+# of test/dispatch_unit.cpp, A with the kernels chosen when the program runs
+# and B with those of the flags of the compiler, with Highway alone
+test-dispatch: | $(BUILD)
+ifeq ($(ADSHWYON),1)
+	$(CXX) $(CXXFLAGS) $(INC) -DADS_DISPATCH_UNIT=A -DADS_DISPATCH_VALUE=1 \
+	 -c -o $(BUILD)/dispatch_unit_a.o test/dispatch_unit.cpp
+	$(CXX) $(CXXFLAGS) $(INC) -DADS_DISPATCH_UNIT=B -DADS_DISPATCH_VALUE=0 \
+	 -c -o $(BUILD)/dispatch_unit_b.o test/dispatch_unit.cpp
+	$(CXX) $(CXXFLAGS) $(INC) -o $(BUILD)/dispatch_units$(ADSEXE) \
+	 test/dispatch_units.cpp $(BUILD)/dispatch_unit_a.o \
+	 $(BUILD)/dispatch_unit_b.o $(LIBS)
+	$(BUILD)/dispatch_units$(ADSEXE)
+else
+	@echo "test-dispatch: skipped, no Highway"
+endif
+
+# the levels of the contracts mixed in a program, not in tests.txt [see
+# test/contract_units.cpp]: one program from two units of
+# test/contract_unit.cpp, B at the level 0 linked before A at the level 3,
+# whose witness of the runs waits 2 s
+test-contracts: | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(ADSINC) -DADS_CONTRACT_UNIT=A -DADS_CONTRACTS=3 \
+	 -DADS_RUN_WITNESS_MS=2000 -c -o $(BUILD)/contract_unit_a.o \
+	 test/contract_unit.cpp
+	$(CXX) $(CXXFLAGS) $(ADSINC) -DADS_CONTRACT_UNIT=B -DADS_CONTRACTS=0 \
+	 -c -o $(BUILD)/contract_unit_b.o test/contract_unit.cpp
+	$(CXX) $(CXXFLAGS) $(ADSINC) -o $(BUILD)/contract_units$(ADSEXE) \
+	 test/contract_units.cpp $(BUILD)/contract_unit_b.o \
+	 $(BUILD)/contract_unit_a.o $(LIBS)
+	$(BUILD)/contract_units$(ADSEXE)
 
 # the sort and the runtime over the processes of MPI, and the examples of
 # MPI of appendix C of the manual [see test/interop_examples_mpi.cpp], not in
@@ -312,7 +385,8 @@ test-modification-attach: | $(BUILD)
 	@echo "PASSED modification-attach"
 
 test: $(addprefix test-,$(PROGRAMS)) $(MODBIN) test-fastflow-order \
-      test-highway-pedantic test-modification-attach test-abi \
+      test-highway-pedantic test-modification-attach test-abi test-config \
+      test-dispatch test-contracts \
       $(if $(HASPY),test-sets)
 	@failed=$$(cat $(addprefix $(BUILD)/,$(addsuffix .failed,$(PROGRAMS))) \
 	| awk '{s += $$1} END {print s + 0}'); \
@@ -905,7 +979,8 @@ install:
 clean::
 	rm -rf $(BUILD)
 
-.PHONY: all test test-mpi test-boost-mpi test-abi bench install clean \
-        backends sets test-sets
+.PHONY: all test test-mpi test-boost-mpi test-abi test-config test-dispatch \
+        test-contracts bench install clean backends sets test-sets \
+        test-exhaustive
 
 ############################### End of makefile ###############################

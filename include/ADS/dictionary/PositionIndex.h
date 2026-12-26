@@ -42,13 +42,16 @@
  * value before an `Assigned` the removal of the pointer if it is still at
  * \f$ h \f$ (so that the net events of a batch, whose handles come in the
  * order of their first event, give the same index), and `Cleared` `clear()`.
- * `Rebuilt` carries no position, so that after the `assign()` of the vector
- * the index is built again by its own `assign()`. A `PositionIndex` that is
- * not attached runs no code of the observer.
+ * `Rebuilt` carries no position: it empties the index and marks it
+ * `stale()`, the events after it are ignored, and the index is built
+ * again by its own `assign()`, after which it follows the vector again. A
+ * `PositionIndex` that is not attached runs no code of the observer.
  *
  * The contracts [see `Contract.h`]: no key is nil, the positions are below
  * \f$ 2^{32} - 1 \f$, and the positions given to `renumber()` are strictly
- * increasing. The operations are defined in `PositionIndex.tpp`.
+ * increasing. `renumber()` gives the strong guarantee: what may throw (the
+ * bits and the room of the keys to drop) comes before any position changes.
+ * The operations are defined in `PositionIndex.tpp`.
  *
  * \see G. Jacobson, Space-efficient static trees and graphs, 30th Annual
  *      Symposium on Foundations of Computer Science (FOCS 1989), 549-554,
@@ -121,7 +124,7 @@ class PositionIndex
 /*--------------------------------------------------------------------------*/
 
  /// the position of \f$ p \f$, `NONE` if absent
- [[nodiscard]] Position find( const T * p ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Position find( const T * p ) const;
 
  /// true if \f$ p \f$ is in the index
  [[nodiscard]] bool contains( const T * p ) const;
@@ -129,17 +132,17 @@ class PositionIndex
  /// gives \f$ p \f$ the position \f$ i \f$; true if \f$ p \f$ was absent,
  /// false if its position was replaced
  /// \pre \f$ p \f$ is not nil and \f$ i < \f$ `NONE`
- bool insert( const T * p , Position i );
+ ADS_LEVEL_TAG bool insert( const T * p , Position i );
 
  /// removes \f$ p \f$; false if it was absent
- bool erase( const T * p );
+ ADS_LEVEL_TAG bool erase( const T * p );
 
  /// the index of the vector \f$ v \f$ of pointers (any range with
  /// \f$ v[ i ] \f$): \f$ v[ i ] \f$ at the position \f$ i \f$, all the other
  /// keys gone
  /// \pre no \f$ v[ i ] \f$ is nil, and \f$ v \f$ has fewer than `NONE` items
  template< std::ranges::random_access_range R >
- void assign( const R & v );
+ ADS_LEVEL_TAG void assign( const R & v );
 
  /// the erasure of the positions \f$ E \f$ from the vector: the keys at a
  /// position in \f$ E \f$ go away, and each other position \f$ p \f$ becomes
@@ -168,7 +171,7 @@ class PositionIndex
  /// \end{array}}
  /// \f]
  /// \pre \f$ E \f$ is strictly increasing
- void renumber( std::span< const Position > E );
+ ADS_LEVEL_TAG void renumber( std::span< const Position > E );
 
  /// the number of keys
  [[nodiscard]] std::size_t size( void ) const { return( f_table.size() ); }
@@ -194,8 +197,13 @@ class PositionIndex
   f_table.forEach( f );
   }
 
+ /// whether `Rebuilt` came after the last `assign()`: the index is empty,
+ /// and follows the vector again once built by `assign()`
+ [[nodiscard]] bool stale( void ) const { return( f_stale ); }
+
  /// exchanges the contents with `o` in \f$ O( 1 ) \f$
  void swap( PositionIndex & o ) noexcept {
+  std::swap( f_stale , o.f_stale );
   f_table.swap( o.f_table );
   f_words.swap( o.f_words );
   f_drop.swap( o.f_drop );
@@ -216,7 +224,8 @@ class PositionIndex
  template< std::integral P , class K , class V >
   requires std::convertible_to< V , const T * >
  void on( const mod::Inserted< P , K , V > & e ) {
-  insert( e.value , Position( e.h ) );
+  if( ! f_stale )
+   insert( e.value , Position( e.h ) );
   }
 
  /// the pointer `e.value` erased from the position `e.h`: removed if it
@@ -224,7 +233,8 @@ class PositionIndex
  template< std::integral P , class K , class V >
   requires std::convertible_to< V , const T * >
  void on( const mod::Erased< P , K , V > & e ) noexcept {
-  dropAt( e.value , e.h );
+  if( ! f_stale )
+   dropAt( e.value , e.h );
   }
 
  /// the pointer at the position `e.h` replaced: `e.from` removed if it is
@@ -232,12 +242,23 @@ class PositionIndex
  template< std::integral P , class V >
   requires std::convertible_to< V , const T * >
  void on( const mod::Assigned< P , V > & e ) {
+  if( f_stale )
+   return;
   dropAt( e.from , e.h );
   insert( e.to , Position( e.h ) );
   }
 
- /// the vector emptied
- void on( const mod::Cleared & ) noexcept { clear(); }
+ /// the vector emptied: so is the index, which follows it again
+ void on( const mod::Cleared & ) noexcept {
+  clear();
+  f_stale = false;
+  }
+
+ /// anything changed: the index emptied and `stale()`, until `assign()`
+ void on( const mod::Rebuilt & ) noexcept {
+  clear();
+  f_stale = true;
+  }
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -256,11 +277,13 @@ class PositionIndex
   Position rank;       ///< the positions erased before it
   };
 
- FlatHashTable< const T * , Position , H > f_table;  ///< the positions
- std::vector< Word > f_words;                      ///< the positions erased
+ /// the positions
+ ADS::detail::NativeFlatHashTable< const T * , Position , H > f_table;
+ std::vector< Word > f_words;       ///< the positions erased
  std::vector< const T * > f_drop;   ///< the keys of the positions erased
  std::vector< Position > f_sorted;  ///< the positions of `BulkErased`,
 				    ///< sorted when they are not
+ bool f_stale = false;              ///< whether `Rebuilt` came
 
  };  // end( class PositionIndex )
 

@@ -64,12 +64,14 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/RankSelect.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -131,7 +133,8 @@ class K2Tree
  /// \f]
  /// \pre \f$ k \ge 2 \f$ and the nodes of the edges in \f$ [ 0 , n ) \f$
  /// \post the cells marked are the distinct edges
- K2Tree( std::size_t n , const std::vector< Edge > & e , std::size_t k = 2 );
+ ADS_LEVEL_TAG K2Tree( std::size_t n , const std::vector< Edge > & e ,
+		       std::size_t k = 2 );
 
  /// the number of nodes, \f$ n \f$
  [[nodiscard]] std::size_t order( void ) const;
@@ -164,13 +167,14 @@ class K2Tree
  /// \end{array}}
  /// \f]
  /// \pre \f$ u < \mathrm{order}() \f$
- [[nodiscard]] std::vector< std::size_t > neighbors( std::size_t u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
+ neighbors( std::size_t u ) const;
 
  /// the predecessors of \f$ v \f$, in increasing order: the walk of
  /// `neighbors()` on the children that cross the column \f$ v \f$, the
  /// place \f$ \mathit{base} + j k + \lfloor r / c \rfloor \f$ in its line 6
  /// \pre \f$ v < \mathrm{order}() \f$
- [[nodiscard]] std::vector< std::size_t >
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
  reverseNeighbors( std::size_t v ) const;
 
  /// whether \f$ ( u , v ) \f$ is an edge
@@ -192,7 +196,8 @@ class K2Tree
  /// \end{array}}
  /// \f]
  /// \pre \f$ u , v < \mathrm{order}() \f$
- [[nodiscard]] bool hasEdge( std::size_t u , std::size_t v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool hasEdge( std::size_t u ,
+					   std::size_t v ) const;
 
  /// \f$ T \f$, the marks of the levels but the last
  [[nodiscard]] const BitVector & levels( void ) const;
@@ -212,6 +217,11 @@ class K2Tree
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// leaves holding the \f$ m \f$ edges, in \f$ O( n ) \f$ time, the
+ /// audit of a file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

@@ -71,7 +71,9 @@ using Grid = std::vector< std::vector< int > >;  ///< the squares, 0 empty
 /// \end{array}}
 /// \f]
 /// \pre \f$ ( x , y ) \f$ is a square and \f$ c \in [ 1 , n^2 ] \f$
-inline bool check( const Grid & S , std::size_t x , std::size_t y , int c );
+ADS_LEVEL_TAG inline bool check( const Grid & S , std::size_t x ,
+				 std::size_t y ,
+				 int c );
 
 /// fills the empty squares of \f$ S \f$ from the square number \f$ i \f$ on,
 /// in the order of the rows; true if it can
@@ -99,7 +101,7 @@ inline bool check( const Grid & S , std::size_t x , std::size_t y , int c );
 /// \pre a grid of \f$ n^2 \times n^2 \f$ squares, the values given
 ///      consistent, \f$ i \le n^4 \f$
 /// \post if true, a solution (audit)
-inline bool sudoku( Grid & S , std::size_t i = 0 );
+ADS_LEVEL_TAG inline bool sudoku( Grid & S , std::size_t i = 0 );
 
 /*--------------------------------------------------------------------------*/
 

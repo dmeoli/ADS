@@ -115,24 +115,25 @@ class RecordFile
  /// the scans do not count, are dropped)
  /// \pre `src` is not null unless \f$ n = 0 \f$
  /// \post `size()` grows by \f$ n \f$
- void append( const T * src , std::size_t n );
+ ADS_LEVEL_TAG void append( const T * src , std::size_t n );
 
  /// \f$ f( x ) \f$ for each record \f$ x \f$ of the file, in order, read
  /// through a buffer of `buffer` records
  /// \pre `buffer` \f$ \ge 1 \f$
  template< class F >
- void forEach( F && f , std::size_t buffer = defaultBuffer ) const;
+ ADS_LEVEL_TAG void forEach( F && f ,
+			     std::size_t buffer = defaultBuffer ) const;
 
  /// all the records of the file, in order
  [[nodiscard]] std::vector< T > readAll( void ) const;
 
  /// the file emptied, and made if it does not exist
  /// \post `empty()`
- void clear( void );
+ ADS_LEVEL_TAG void clear( void );
 
  /// the file deleted from the disk, if it is there
  /// \post `empty()`
- void remove( void );
+ ADS_LEVEL_TAG void remove( void );
 
 /*--------------------------------------------------------------------------*/
 
@@ -159,8 +160,9 @@ class RecordWriter
  /// the writer at the end of `file` (which must outlive it), with a buffer
  /// of `buffer` records
  /// \pre `buffer` \f$ \ge 1 \f$
- explicit RecordWriter( RecordFile< T > & file ,
-			std::size_t buffer = RecordFile< T >::defaultBuffer );
+ ADS_LEVEL_TAG explicit RecordWriter(
+   RecordFile< T > & file ,
+   std::size_t buffer = RecordFile< T >::defaultBuffer );
 
  /// the writer moved, its buffer with it
  RecordWriter( RecordWriter && ) noexcept = default;
@@ -210,12 +212,12 @@ class RecordWriter
  /// \end{array}}
  /// \f]
  /// \post `pending()` \f$ \ge 1 \f$
- [[nodiscard]] T & emplace( void )
+ ADS_LEVEL_TAG [[nodiscard]] T & emplace( void )
   requires std::is_default_constructible_v< T >;
 
  /// the records of the buffer written to the file
  /// \post `pending()` is 0
- void flush( void );
+ ADS_LEVEL_TAG void flush( void );
 
  /// the records in the buffer, not yet in the file
  [[nodiscard]] std::size_t pending( void ) const;

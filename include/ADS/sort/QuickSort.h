@@ -108,8 +108,8 @@ namespace ADS
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-std::size_t partition( Store && A , std::size_t start , std::size_t end ,
-		       C less = C() );
+ADS_LEVEL_TAG std::size_t partition( Store && A , std::size_t start ,
+				     std::size_t end , C less = C() );
 
 /// `partition()` above on a vector
 template< class T , class C = std::less<> >
@@ -148,9 +148,9 @@ std::size_t partition( std::vector< T > & A , std::size_t start ,
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-std::size_t partitionByValue( Store && A , std::size_t start ,
-			      std::size_t end ,
-			      const T & x , C less = C() );
+ADS_LEVEL_TAG std::size_t partitionByValue( Store && A , std::size_t start ,
+					    std::size_t end , const T & x ,
+					    C less = C() );
 
 /// `partitionByValue()` above on a vector
 template< class T , class C = std::less<> >
@@ -178,8 +178,9 @@ std::size_t partitionByValue( std::vector< T > & A , std::size_t start ,
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void quickSort( Store && A , std::size_t start , std::size_t end ,
-		C less = C() );
+ADS_LEVEL_TAG void quickSort( Store && A , std::size_t start ,
+			      std::size_t end ,
+			      C less = C() );
 
 /// `quickSort()` above on a vector
 template< class T , class C = std::less<> >
@@ -198,7 +199,7 @@ void quickSort( std::vector< T > & A , std::size_t start , std::size_t end ,
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void quickSort( Store && A , C less = C() );
+ADS_LEVEL_TAG void quickSort( Store && A , C less = C() );
 
 /// `quickSort()` above on a vector
 template< class T , class C = std::less<> >
@@ -249,8 +250,9 @@ void quickSort( std::vector< T > & A , C less = C() );
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void quickSortTuned( Store && A , std::size_t cutoff = 16 , C less = C() ,
-		     std::size_t * depth = nullptr );
+ADS_LEVEL_TAG void quickSortTuned( Store && A , std::size_t cutoff = 16 ,
+				   C less = C() ,
+				   std::size_t * depth = nullptr );
 
 /// `quickSortTuned()` above on a vector
 template< class T , class C = std::less<> >
@@ -281,7 +283,7 @@ void quickSortTuned( std::vector< T > & A , std::size_t cutoff = 16 ,
 /// \f]
 /// \post \f$ L \f$ is sorted (audit)
 template< class T , class C = std::less<> >
-void quickSort( List< T > & L , C less = C() );
+ADS_LEVEL_TAG void quickSort( List< T > & L , C less = C() );
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- THE SORTS OF A RANGE ---------------------------*/

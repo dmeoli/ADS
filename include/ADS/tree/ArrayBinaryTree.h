@@ -92,19 +92,19 @@ class ArrayBinaryTree
  /// the parent \f$ \lfloor ( i - 1 ) / 2 \rfloor \f$ of \f$ i \f$, `NIL` for
  /// the root
  /// \pre \f$ i \f$ is a node
- [[nodiscard]] long parent( long i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] long parent( long i ) const;
 
  /// the left child \f$ 2 i + 1 \f$ of \f$ i \f$, `NIL` if there is none
  /// \pre \f$ i \f$ is a node
- [[nodiscard]] long left( long i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] long left( long i ) const;
 
  /// the right child \f$ 2 i + 2 \f$ of \f$ i \f$, `NIL` if there is none
  /// \pre \f$ i \f$ is a node
- [[nodiscard]] long right( long i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] long right( long i ) const;
 
  /// true if \f$ i \f$ has no child
  /// \pre \f$ i \f$ is a node
- [[nodiscard]] bool isLeaf( long i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool isLeaf( long i ) const;
 
  /// the value of \f$ i \f$
  /// \pre \f$ i \f$ is a node
@@ -116,7 +116,7 @@ class ArrayBinaryTree
 
  /// the root of value \f$ v \f$ of the empty tree
  /// \pre the tree is empty
- void setRoot( const T & v );
+ ADS_LEVEL_TAG void setRoot( const T & v );
 
  /// a copy of \f$ t \f$ as the left subtree of \f$ i \f$, which must be
  /// missing; \f$ t \f$ may be this tree, copied as it was before the call
@@ -135,17 +135,17 @@ class ArrayBinaryTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \f$ is a node with no left child
- void insertLeft( long i , const ArrayBinaryTree & t );
+ ADS_LEVEL_TAG void insertLeft( long i , const ArrayBinaryTree & t );
 
  /// a copy of \f$ t \f$ as the right subtree of \f$ i \f$, which must be
  /// missing; \f$ t \f$ may be this tree, copied as it was before the call:
  /// the copy of `insertLeft()` from \f$ k = 2 i + 2 \f$
  /// \pre \f$ i \f$ is a node with no right child
- void insertRight( long i , const ArrayBinaryTree & t );
+ ADS_LEVEL_TAG void insertRight( long i , const ArrayBinaryTree & t );
 
  /// empties the subtree of \f$ i \f$, a previsit of its places
  /// \pre \f$ i \f$ is a node
- void remove( long i );
+ ADS_LEVEL_TAG void remove( long i );
 
  /// the places of the nodes in preorder
  [[nodiscard]] std::vector< long > preorder( void ) const;
@@ -177,9 +177,9 @@ class ArrayBinaryTree
 
  std::optional< T > & place( long i );
 
- const std::optional< T > & at( long i ) const;
+ ADS_LEVEL_TAG const std::optional< T > & at( long i ) const;
 
- std::optional< T > & at( long i );
+ ADS_LEVEL_TAG std::optional< T > & at( long i );
 
  /// empties the places of the subtree of \f$ i \f$
  void clear( long i );
@@ -192,7 +192,7 @@ class ArrayBinaryTree
  /// and so on down
  void copy( long k , const ArrayBinaryTree & t , long j );
 
- void graft( long i , long c , const ArrayBinaryTree & t );
+ ADS_LEVEL_TAG void graft( long i , long c , const ArrayBinaryTree & t );
 
  std::vector< std::optional< T > > f_A;  ///< the places
 

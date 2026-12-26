@@ -294,8 +294,13 @@ inline void RibbonFilter< T , F , H >::persist( A & a )
   }
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
- a.require( f_Z.empty() || ( f_Z.size() == ( f_m / 64 + 1 ) * kR / 8 ) ,
-	    "the lines of a RibbonFilter" );
+ // no row, or rows in blocks of 64 with kR / 8 lines each, plus the
+ // block after the last that a start in it reads
+ a.require( ( f_m == 0 ) || ( ( f_m >= 64 ) && ( f_m % 64 == 0 ) ) ,
+	    "the rows of a RibbonFilter" );
+ a.requireSize( f_Z.size() ,
+		persistCount( f_m == 0 ? 0 : f_m / 64 + 1 , kR / 8 ) ,
+		"the lines of a RibbonFilter" );
  }
 
 /*--------------------------------------------------------------------------*/

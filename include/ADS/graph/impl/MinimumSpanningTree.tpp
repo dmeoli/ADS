@@ -79,6 +79,9 @@ std::vector< WeightedEdge< W > > kruskal( int n ,
   return( ( e.u >= 0 ) && ( e.u < n ) && ( e.v >= 0 ) && ( e.v < n ) &&
 	   ( ( k <= 0 ) || ( ( e.w >= W( 0 ) ) && ( e.w < W( k ) ) ) ) );
   } ) );
+ ADS_AUDIT( std::all_of( A.begin() , A.end() , []( const auto & e ) {
+  return( detail::ordered( e.w ) );  // no NaN
+  } ) );
  [[maybe_unused]] const auto all =
    ADS_CONTRACTS >= 3 ? A : std::vector< WeightedEdge< W > >();
  if( k > 0 ) {  // Counting Sort, stable
@@ -91,6 +94,16 @@ std::vector< WeightedEdge< W > > kruskal( int n ,
   for( const auto & e : A )
    B[ cnt[ std::size_t( e.w ) ]++ ] = e;
   A = std::move( B );
+  // a bucket holds the weights in [ i , i + 1 ), equal only if they are
+  // integral: the others sorted within it, stably
+  if constexpr( ! std::is_integral_v< W > )
+   for( long i = 0 ; i < k ; ++i ) {
+    const auto lo = A.begin() + std::ptrdiff_t( i ? cnt[ i - 1 ] : 0 );
+    const auto hi = A.begin() + std::ptrdiff_t( cnt[ i ] );
+    auto less = []( const auto & a , const auto & b ) { return( a.w < b.w ); };
+    if( ! std::is_sorted( lo , hi , less ) )
+     std::stable_sort( lo , hi , less );
+    }
   }
  else
   std::stable_sort( A.begin() , A.end() ,
@@ -143,6 +156,7 @@ template< Graph G , FrontierQueue Q , FrontierCounters K >
 std::vector< int > prim( const G & g , int r , Q & q , K & counts )
 {
  ADS_PRE( ! g.directed() && g.hasNode( r ) && q.empty() );
+ ADS_AUDIT( detail::orderedWeights( g ) );  // no NaN
  using W = typename G::Weight;
  const int n = g.bound();
  std::vector< int > p( n , NIL );

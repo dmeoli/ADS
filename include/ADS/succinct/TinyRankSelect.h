@@ -86,7 +86,7 @@
  *
  * \see F. Kurpicz, N. Rigi-Luperti, P. Sanders, Theory meets practice for
  *      bit vectors supporting rank and select, arXiv:2509.17819, 2025,
- *      doi:10.48550/arXiv.2509.17819
+ *      doi:10.48550/arXiv.2509.17819 (the preprint of the next one)
  * \see F. Kurpicz, N. Rigi-Luperti, P. Sanders, Practical bit vectors
  *      supporting constant time rank and select in optimal space, Proc.
  *      34th ESA, LIPIcs 388, 8, 2026, doi:10.4230/LIPIcs.ESA.2026.8
@@ -124,6 +124,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/parallel/Executor.h"
 #include "ADS/succinct/BitVector.h"
 
@@ -242,7 +243,7 @@ class BasicTinyRankSelect
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le \f$ `size()`
- [[nodiscard]] std::size_t rank1( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t rank1( std::size_t i ) const;
 
  /// the number of 0s in the places \f$ [ 0 , i ) \f$, i.e.,
  /// \f$ i - \mathrm{rank}_1( i ) \f$
@@ -285,13 +286,13 @@ class BasicTinyRankSelect
  /// \f]
  /// \pre \f$ 1 \le k \le \f$ `ones()`
  /// \post the bit there is 1 and `rank1()` of it is \f$ k - 1 \f$
- [[nodiscard]] std::size_t select1( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select1( std::size_t k ) const;
 
  /// the place of the \f$ k \f$-th 0, by the select of `select1()` above on
  /// the complemented counts and words
  /// \pre \f$ 1 \le k \le \f$ `zeros()`
  /// \post the bit there is 0 and `rank0()` of it is \f$ k - 1 \f$
- [[nodiscard]] std::size_t select0( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select0( std::size_t k ) const;
 
  /// the bits of the directory, beyond those of the vector: the entries and
  /// the trees of both values
@@ -341,6 +342,12 @@ class BasicTinyRankSelect
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the items meet the invariants that the queries need, the
+ /// trees of samples those of the constructor and the entries those of a
+ /// scan of the words, in \f$ O( n ) \f$ time, the audit of a file not
+ /// trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -392,10 +399,10 @@ class BasicTinyRankSelect
   }
 
  /// the entry of the superblock s and its 1s, from its words
- std::size_t fill( std::size_t s );
+ ADS_LEVEL_TAG std::size_t fill( std::size_t s );
 
  /// the counts of the entries summed, the 1s and the trees
- void finish( void );
+ ADS_LEVEL_TAG void finish( void );
 
  /// the bits b before the superblock s
  [[nodiscard]] std::size_t before( std::size_t s , bool b ) const {
@@ -415,6 +422,10 @@ class BasicTinyRankSelect
  /// the entries agree with a scan of the words, and the trees with a scan
  /// of the entries at every rank below 2^20 and at the multiples of b'
  [[nodiscard]] bool consistent( void ) const;
+
+ /// the tree of the bits b is the one that `tree()` makes from the
+ /// entries, in \f$ O( n ) \f$ time and \f$ O( 1 ) \f$ memory
+ [[nodiscard]] bool shaped( bool b ) const;
 
  BitVector f_b;
  /// 8 words for each superblock and one more

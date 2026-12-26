@@ -182,7 +182,7 @@ class RealTimeMinQueue
  /// \f$ x \f$ at the back, on the stack \f$ R \f$, and three moves of a
  /// rotation if one is going on
  /// \post one item more
- void enqueue( const T & x );
+ ADS_LEVEL_TAG void enqueue( const T & x );
 
  /// removes the item at the front, the top of \f$ F \f$, and returns it,
  /// with three moves of a rotation if one is going on
@@ -213,11 +213,11 @@ class RealTimeMinQueue
  /// (`enqueue()` runs the lines 3 and 4 after its push on \f$ R \f$).
  /// \pre the queue is not empty
  /// \post one item less
- T dequeue( void );
+ ADS_LEVEL_TAG T dequeue( void );
 
  /// the item at the front, the top of \f$ F \f$
  /// \pre the queue is not empty
- [[nodiscard]] const T & top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( void ) const;
 
  /// the least item, the least of the minima of the parts
  ///
@@ -239,7 +239,7 @@ class RealTimeMinQueue
  /// \end{array}}
  /// \f]
  /// \pre the queue is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// `f( x )` on the items from the front to the back, \f$ O( n ) \f$
  template< class F >

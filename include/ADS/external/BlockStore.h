@@ -82,11 +82,11 @@ class BlockStore
 
  /// a copy of the block \f$ i \f$, one read
  /// \pre the block \f$ i \f$ is in use
- [[nodiscard]] T readBlock( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] T readBlock( std::size_t i ) const;
 
  /// \f$ b \f$ written in the block \f$ i \f$, one write
  /// \pre the block \f$ i \f$ is in use
- void writeBlock( std::size_t i , const T & b );
+ ADS_LEVEL_TAG void writeBlock( std::size_t i , const T & b );
 
  /// \f$ b \f$ written in a free block, one write; its index
  ///
@@ -106,11 +106,11 @@ class BlockStore
 
  /// the block \f$ i \f$ given back
  /// \pre the block \f$ i \f$ is in use
- void freeBlock( std::size_t i );
+ ADS_LEVEL_TAG void freeBlock( std::size_t i );
 
  /// the block \f$ i \f$, with no I/O, for the checks
  /// \pre the block \f$ i \f$ is in use
- [[nodiscard]] const T & peek( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & peek( std::size_t i ) const;
 
  /// the number of blocks in use
  [[nodiscard]] std::size_t blocks( void ) const {

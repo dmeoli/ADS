@@ -96,6 +96,7 @@
 #include "ADS/Contract.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 
 #include <algorithm>
 #include <bit>
@@ -153,14 +154,16 @@ class MinimalPerfectHash
  /// \f]
  /// A seed is drawn again if two keys of a bucket have the same hashes or a
  /// bucket tries \f$ 2^{24} \f$ pilots.
- /// \pre the keys are distinct (an audit) and fewer than \f$ 2^{32} \f$,
- ///      \f$ \lambda \ge 1 \f$ and \f$ 0.5 \le \alpha \le 1 \f$
+ /// \pre the keys are distinct (an audit), \f$ \lambda \ge 1 \f$ and
+ ///      \f$ 0.5 \le \alpha \le 1 \f$
+ /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more
  /// \post the keys are mapped onto \f$ \{ 0 , \ldots , n - 1 \} \f$ (an
  ///       audit)
- explicit MinimalPerfectHash( const std::vector< T > & keys ,
-			      double lambda = 5 ,
-			      double alpha = 0.99 , std::uint64_t seed = 1 ,
-			      H h = H() );
+ ADS_LEVEL_TAG explicit MinimalPerfectHash( const std::vector< T > & keys ,
+					    double lambda = 5 ,
+					    double alpha = 0.99 ,
+					    std::uint64_t seed = 1 ,
+					    H h = H() );
 
  /// the value of \f$ k \f$, in \f$ [ 0 , n ) \f$; some value in it for a key
  /// out of \f$ S \f$
@@ -178,7 +181,7 @@ class MinimalPerfectHash
  /// \end{array}}
  /// \f]
  /// \pre `size()` \f$ \ge 1 \f$
- [[nodiscard]] std::size_t operator()( const T & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t operator()( const T & k ) const;
 
  /// the number \f$ n \f$ of keys
  [[nodiscard]] std::size_t size( void ) const;
@@ -209,6 +212,11 @@ class MinimalPerfectHash
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the free places are below \f$ n \f$, in \f$ O( m - n ) \f$
+ /// time, the audit of a file not trusted [see `persistAudit()` of
+ /// `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

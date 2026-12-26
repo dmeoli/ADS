@@ -14,8 +14,15 @@
  * whose priorities are their keys); the order of the stored keys is the order
  * of the keys, since the comparisons of a queue are invariant under a common
  * translation of the keys (\f$ a < b \f$ if and only if \f$ a - o < b - o
- * \f$), which holds for the integers within their range and, up to the
- * rounding of the two additions, for the floating point numbers. This is
+ * \f$), which holds for the signed integers while \f$ k - o \f$ and
+ * \f$ k \f$ stay within their range and, up to the rounding of the two
+ * additions, for the floating point numbers. On the unsigned keys the
+ * subtraction wraps: the order holds only while every stored key
+ * \f$ k - o \f$ is not below 0, i.e., while no key pushed is below the
+ * offset, which every queue with `ShiftKeys` requires of a push (as
+ * `BucketQueue::shift_all()` states); a key given back,
+ * \f$ ( k - o ) + o \f$, wraps as well when a shift carries it past the
+ * largest value of the type. This is
  * the \f$ k_m \f$ of D* Lite (Koenig and Likhachev), taken by the queue
  * instead of by each key that its client computes.
  *

@@ -84,6 +84,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/numeric/DenseMatrix.h"
 #include "ADS/numeric/SparseMatrix.h"
 
@@ -161,11 +162,12 @@ class BasicCsrMatrix
  /// \f]
  /// \pre \f$ i < m \f$ and \f$ j < n \f$ for each triplet, the columns
  ///      fit I and the number of the triplets fits P
- BasicCsrMatrix( std::size_t m , std::size_t n , std::vector< Triplet > E );
+ ADS_LEVEL_TAG BasicCsrMatrix( std::size_t m , std::size_t n ,
+			       std::vector< Triplet > E );
 
  /// the matrix of the orthogonal lists of the book, row by row
  /// \pre the columns fit I and the nonzeros P
- explicit BasicCsrMatrix( const SparseMatrix & S );
+ ADS_LEVEL_TAG explicit BasicCsrMatrix( const SparseMatrix & S );
 
  /// the number \f$ m \f$ of rows
  [[nodiscard]] std::size_t rows( void ) const { return( f_m ); }
@@ -176,11 +178,12 @@ class BasicCsrMatrix
 
  /// the entry \f$ ( i , j ) \f$, by a binary search in the row
  /// \pre \f$ i < m \f$ and \f$ j < n \f$
- [[nodiscard]] T get( std::size_t i , std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] T get( std::size_t i , std::size_t j ) const;
 
  /// the product \f$ y = A x \f$, a new vector
  /// \pre \f$ x \f$ has \f$ n \f$ entries
- [[nodiscard]] std::vector< T > multiply( const std::vector< T > & x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< T >
+ multiply( const std::vector< T > & x ) const;
 
  /// the product \f$ y = A x \f$ into \f$ y \f$, which must have \f$ m \f$
  /// entries
@@ -222,7 +225,7 @@ class BasicCsrMatrix
  /// \end{array}}
  /// \f]
  /// \pre the rows fit I
- [[nodiscard]] BasicCsrMatrix transpose( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] BasicCsrMatrix transpose( void ) const;
 
  /// the \f$ m + 1 \f$ offsets of the rows
  [[nodiscard]] const P * rowStart( void ) const { return( f_row.data() ); }
@@ -250,6 +253,11 @@ class BasicCsrMatrix
  /// `Persistence.h`]
  template< class A >
  void persist( A & a );
+
+ /// whether the offsets do not decrease and the columns of each row
+ /// increase below \f$ n \f$, in \f$ O( m + \mathit{nnz} ) \f$ time, the
+ /// audit of a file not trusted [see `persistAudit()` of `Persistence.h`]
+ [[nodiscard]] bool persistAudit( void ) const;
 
  private:
  /// the offsets not decreasing, the columns of each row increasing

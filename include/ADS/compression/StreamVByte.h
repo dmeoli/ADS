@@ -124,7 +124,9 @@ streamVByteEncode( std::span< const std::uint32_t > x );
 /// \f]
 /// Near the end of the data, where 16 bytes are not left, the integers are
 /// gathered one at a time from their lengths.
-/// \pre `code` is the code of \f$ n \f$ integers
+/// \throws malformed_input if `code` is not the code of \f$ n \f$
+///         integers: shorter than its control bytes, or than the
+///         bytes that they give, or longer (since 0.2.0)
 [[nodiscard]] inline std::vector< std::uint32_t >
 streamVByteDecode( std::span< const std::uint8_t > code , std::size_t n );
 

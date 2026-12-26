@@ -83,7 +83,7 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// \pre `open` differs from `close`
-[[nodiscard]] inline std::size_t
+ADS_LEVEL_TAG [[nodiscard]] inline std::size_t
 longestBalancedSubsequence( std::string_view s , char open = '(' ,
 			    char close = ')' );
 
@@ -121,7 +121,7 @@ longestBalancedSubsequence( std::string_view s , char open = '(' ,
 /// \pre `open` differs from `close`
 /// \post \f$ s[ \mathit{start} .. \mathit{start} + \mathit{length} ) \f$
 ///       is balanced
-[[nodiscard]] inline std::pair< std::size_t , std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::pair< std::size_t , std::size_t >
 longestBalancedSubstring( std::string_view s , char open = '(' ,
 			  char close = ')' );
 

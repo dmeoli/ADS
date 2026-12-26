@@ -25,8 +25,10 @@
  * item, against \f$ 0.82 \% \f$ of the standard filter with 7 hashes, and
  * \f$ 0.31 \% \f$ at 13.5 bits against \f$ 0.15 \% \f$ (Putze, Sanders and
  * Singler). The split of the 8 bits into 8 words is that of the filters of
- * Impala and of the format Parquet; the number of blocks is any, not a power
- * of 2, so that the bits per item are those asked.
+ * Impala and of the format Parquet; the number of blocks is any up to
+ * \f$ 2^{32} \f$ (128 GB of blocks of 32 bytes), not a power of 2, so that
+ * the bits per item are those asked: the block of a hash is taken from its
+ * high 32 bits, which reach no block beyond the first \f$ 2^{32} \f$.
  *
  * The hash of an item is `h( x )`, taken as it is if `H` declares
  * `is_avalanching` [see `FastHash.h`], and mixed by `hashWord()` otherwise
@@ -104,12 +106,13 @@ class BlockedBloomFilter
  ///
  /// The hash is by default `fixed()` [see `FastHash`], the same in every
  /// process, since two filters unite only under the same hash.
- explicit BlockedBloomFilter( std::size_t n , double bitsPerItem = 10 ,
-			      H h = detail::fixedHash< H >() );
+ ADS_LEVEL_TAG explicit BlockedBloomFilter( std::size_t n ,
+					    double bitsPerItem = 10 ,
+					    H h = detail::fixedHash< H >() );
 
  /// \f$ x \f$ into the filter, by `insertHash()` of its hash
  /// \post `maybe( x )`
- void insert( const T & x );
+ ADS_LEVEL_TAG void insert( const T & x );
 
  /// whether \f$ x \f$ may be in the set, by `maybeHash()` of its hash:
  /// false only if \f$ x \f$ was never inserted
@@ -151,7 +154,7 @@ class BlockedBloomFilter
  /// the items of `o` added, as if they had been inserted here, by the OR of
  /// the blocks
  /// \pre `o` has the blocks of this filter
- void unite( const BlockedBloomFilter & o );
+ ADS_LEVEL_TAG void unite( const BlockedBloomFilter & o );
 
  /// removes all the items
  void clear( void );

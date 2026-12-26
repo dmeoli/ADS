@@ -320,7 +320,7 @@ class ConcurrentPoolResource
  void * refill( Heap & h , std::size_t c );
 
  /// frees a slot of the class c
- void give( void * p , std::size_t c );
+ ADS_LEVEL_TAG void give( void * p , std::size_t c );
 
  inline static thread_local Cache s_cache;
  inline static std::atomic< std::uint64_t > s_ids{ 0 };

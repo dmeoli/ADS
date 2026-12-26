@@ -234,8 +234,11 @@ ADS_TEST( "tiny-rank-select" )
 // samples of the 1s far apart
 ADS_TEST( "tiny-rank-select-large" )
 {
- const std::size_t n = test::scaled( std::size_t( 1 ) << 32 , std::size_t( 1 )
-							       << 22 ) +
+ const std::size_t n = test::scaled(
+			 std::size_t( std::min< std::uint64_t >(
+			   std::uint64_t( 1 ) << 32 ,
+			   std::numeric_limits< std::size_t >::max() / 2 ) ) ,
+			 std::size_t( 1 ) << 22 ) +
 		       70 ,
 		   nw = n / 64 + 1;
  std::mt19937_64 g( 32 );
@@ -1813,7 +1816,8 @@ ADS_TEST( "stream-vbyte" )
 // noisy lines, runs of equal items, clusters, random gaps and random 64-bit
 // items; one segment and at most a bit per item for the line, fewer bits
 // than Elias-Fano on the line and on the clusters, the decoding and the
-// iterators; an unsorted sequence and a width of 64 break the contracts
+// iterators; random items of the whole range at the widths 62 and 63; an
+// unsorted sequence and a width of 64 break the contracts
 ADS_TEST( "la-vector" )
 {
  std::mt19937_64 g( 61 );
@@ -1878,6 +1882,31 @@ ADS_TEST( "la-vector" )
    check( x , LAVector( x , c ) );
   check( x , LAVector( x , 63 ) );
   check( x , LAVector::tuned( x ) );
+  }
+ // the widest corrections, 62 and 63 bits, on random items of the whole
+ // [ 0 , 2^64 ), packed near both ends too, where a correction against the
+ // first item of a segment may pass 2^63 - 1 as a signed integer
+ for( int t = 0 ; t < 24 ; ++t ) {
+  std::vector< U > x( 1 + g() % 5000 );
+  for( auto & a : x )
+   switch( t % 3 ) {
+    case 0:
+     a = g();
+     break;
+    case 1:
+     a = g() % 2 ? ~U( 0 ) - g() % 4096 : g() % 4096;
+     break;
+    default:
+     a = g() >> ( g() % 64 );
+     break;
+    }
+  std::sort( x.begin() , x.end() );
+  for( const int c : { 62 , 63 } ) {
+   const LAVector v( x , c );
+   CHECK( v.decode() == x );
+   for( std::size_t i = 0 ; i < x.size() ; i += 1 + x.size() / 64 )
+    CHECK( v.access( i ) == x[ i ] );
+   }
   }
  {  // a line: one segment
   const LAVector v( cases[ 5 ] , 2 );

@@ -10,20 +10,29 @@
  * holds them, at the price of \f$ N \f$ items of room in every vector. Past
  * \f$ N \f$ items the vector moves to the allocator and doubles there, as
  * `std::vector` does: \f$ n \f$ pushes cost fewer than \f$ 2 n \f$ moves of
- * items, and the space is at most \f$ 2 n + N \f$ items.
+ * items, and the space is at most \f$ 2 n_{\max} + N \f$ items,
+ * \f$ n_{\max} \f$ the most items held so far, since the vector never
+ * shrinks its memory, which goes back to the allocator with the vector or
+ * by a `swap()` with a vector that holds less.
  *
  * A move takes the memory of the other vector in \f$ O( 1 ) \f$ time when its
  * items are on the allocator, and moves the items one by one, at most
  * \f$ N \f$, when they are inside it; the vector moved from is left empty.
  *
- * With `ADS_WITH_BOOST` defined (by the option of CMake of the same name,
- * which defines it whenever the headers of Boost 1.83 or later are found, by
- * the makefile, which does the same, or by hand), the items are those of
+ * With `ADS_SMALLVECTOR_BOOST` defined to 1 (and the headers of Boost 1.83
+ * or later, e.g., by `ADS_WITH_BOOST`), the items are those of
  * `boost::container::small_vector` with the growth factor 2 of its options,
- * the same vector with the same doubling, and `ADS_SMALLVECTOR_BOOST`
- * defined to 0 keeps the code of ADS; the interface, the iterators (the
+ * the same vector with the same doubling; the interface, the iterators (the
  * pointers to the items), the costs and the contracts stay those above,
- * `small()` telling whether the room is still the inner one of Boost.
+ * `small()` telling whether the room is still the inner one of Boost. By
+ * default the code of ADS runs also with `ADS_WITH_BOOST`. The vector of
+ * Boost is declared in the inline namespace `cfg_smallvector_boost1`, and
+ * that of ADS in `cfg_smallvector_boost0`, so that units built with and
+ * without the option get two classes of distinct names [see `Abi.h`]; the
+ * structures of ADS (e.g., the chains of the events of `Modification.h`,
+ * which each observed structure holds) hold `detail::InlineVector`, the
+ * vector of ADS whatever the option, so that their own layout is the same
+ * in every unit, e.g., in one on `ADS::core` and in one on `ADS::ADS`.
  *
  * The items beyond the inner room come from the allocator `A`,
  * `std::allocator` by default, with the rules of the standard [see
@@ -72,10 +81,8 @@
 #include <type_traits>
 #include <utility>
 
-// the items of boost::container::small_vector, with ADS_WITH_BOOST
-#if defined( ADS_WITH_BOOST ) && ! defined( ADS_SMALLVECTOR_BOOST )
- #define ADS_SMALLVECTOR_BOOST 1
-#endif
+// the items of boost::container::small_vector, only when asked, so that
+// the layout does not change with ADS_WITH_BOOST [see the file]
 #ifndef ADS_SMALLVECTOR_BOOST
  #define ADS_SMALLVECTOR_BOOST 0
 #endif
@@ -95,19 +102,20 @@ namespace ADS
 /*-------------------------- CLASS SmallVector -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
+/// the vectors on the code of ADS, whatever `ADS_SMALLVECTOR_BOOST`, which
+/// the structures of ADS hold, so that their layout does not change with
+/// the option [see `Abi.h`]
+namespace cfg_smallvector_boost0
+{
+
 /// a vector with room for \f$ N \f$ items inside itself
 template< class T , std::size_t N = 8 , class A = std::allocator< T > >
-class SmallVector
-#if ! ADS_SMALLVECTOR_BOOST
-    : private detail::AllocHolder< detail::RebindAlloc< A , T > >
-#endif
+class SmallVector : private detail::AllocHolder< detail::RebindAlloc< A , T > >
 {
-#if ! ADS_SMALLVECTOR_BOOST
  /// the allocator of the items, held as a base
  using Holder = detail::AllocHolder< detail::RebindAlloc< A , T > >;
  /// its traits
  using Traits = std::allocator_traits< detail::RebindAlloc< A , T > >;
-#endif
 
  /// whether the allocators are all equal and need not be copied, as
  /// `std::allocator`
@@ -142,20 +150,11 @@ class SmallVector
  using const_reverse_iterator = std::reverse_iterator< const_iterator >;
 
  /// the empty vector, its items inside it
-#if ! ADS_SMALLVECTOR_BOOST
  SmallVector( void ) noexcept : f_A( inner() ) { }
-#else
- SmallVector( void ) noexcept { }
-#endif
 
  /// the empty vector, its items inside it, the allocator `alloc`
-#if ! ADS_SMALLVECTOR_BOOST
  explicit SmallVector( const A & alloc ) noexcept
      : Holder( alloc ) , f_A( inner() ) { }
-#else
- explicit SmallVector( const A & alloc ) noexcept
-     : f_v( typename Vector::allocator_type( alloc ) ) { }
-#endif
 
  /// \f$ n \f$ items made from \f$ x \f$
  explicit SmallVector( std::size_t n , const T & x = T() );
@@ -217,11 +216,7 @@ class SmallVector
 
  /// the allocator of the items
  [[nodiscard]] allocator_type get_allocator( void ) const {
-#if ! ADS_SMALLVECTOR_BOOST
   return( allocator_type( this->alloc() ) );
-#else
-  return( allocator_type( f_v.get_allocator() ) );
-#endif
   }
 
  /// destroys the items, and frees the memory of the allocator if any
@@ -233,7 +228,6 @@ class SmallVector
  /// true if there is no item
  [[nodiscard]] bool empty( void ) const { return( size() == 0 ); }
 
-#if ! ADS_SMALLVECTOR_BOOST
  /// the number of items, \f$ n \f$
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
 
@@ -247,26 +241,6 @@ class SmallVector
  [[nodiscard]] T * data( void ) { return( f_A ); }
  /// the vector of the items, constant
  [[nodiscard]] const T * data( void ) const { return( f_A ); }
-#else
- /// the number of items, \f$ n \f$
- [[nodiscard]] std::size_t size( void ) const { return( f_v.size() ); }
-
- /// the room, \f$ c \f$ items, at least \f$ N \f$
- [[nodiscard]] std::size_t capacity( void ) const {
-  return( f_v.capacity() );
-  }
-
- /// the items are inside the vector: the room is still the inner one,
- /// which Boost leaves only for a larger one
- [[nodiscard]] bool small( void ) const {
-  return( f_v.capacity() == Vector::internal_capacity() );
-  }
-
- /// the vector of the items
- [[nodiscard]] T * data( void ) { return( f_v.data() ); }
- /// the vector of the items, constant
- [[nodiscard]] const T * data( void ) const { return( f_v.data() ); }
-#endif
 
  /// the iterator on the first item
  [[nodiscard]] iterator begin( void ) { return( data() ); }
@@ -299,38 +273,38 @@ class SmallVector
 
  /// the item at the index \f$ i \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] T & operator[]( std::size_t i ) {
+ ADS_LEVEL_TAG [[nodiscard]] T & operator[]( std::size_t i ) {
   ADS_PRE( i < size() );
   return( data()[ i ] );
   }
  /// the item at the index \f$ i \f$, constant
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const {
   ADS_PRE( i < size() );
   return( data()[ i ] );
   }
 
  /// the first item
  /// \pre the vector is not empty
- [[nodiscard]] T & front( void ) {
+ ADS_LEVEL_TAG [[nodiscard]] T & front( void ) {
   ADS_PRE( ! empty() );
   return( data()[ 0 ] );
   }
  /// the first item, constant
  /// \pre the vector is not empty
- [[nodiscard]] const T & front( void ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const T & front( void ) const {
   ADS_PRE( ! empty() );
   return( data()[ 0 ] );
   }
  /// the last item
  /// \pre the vector is not empty
- [[nodiscard]] T & back( void ) {
+ ADS_LEVEL_TAG [[nodiscard]] T & back( void ) {
   ADS_PRE( ! empty() );
   return( data()[ size() - 1 ] );
   }
  /// the last item, constant
  /// \pre the vector is not empty
- [[nodiscard]] const T & back( void ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const T & back( void ) const {
   ADS_PRE( ! empty() );
   return( data()[ size() - 1 ] );
   }
@@ -363,11 +337,11 @@ class SmallVector
  /// \end{array}}
  /// \f]
  template< class... Args >
- T & emplace_back( Args &&... args );
+ ADS_LEVEL_TAG T & emplace_back( Args &&... args );
 
  /// removes the last item
  /// \pre the vector is not empty
- void pop_back( void );
+ ADS_LEVEL_TAG void pop_back( void );
 
  /// room for \f$ n \f$ items
  void reserve( std::size_t n );
@@ -385,7 +359,6 @@ class SmallVector
 
 /*--------------------------------------------------------------------------*/
  private:
-#if ! ADS_SMALLVECTOR_BOOST
  T * inner( void ) { return( reinterpret_cast< T * >( f_room ) ); }
  const T * inner( void ) const {
   return( reinterpret_cast< const T * >( f_room ) );
@@ -393,7 +366,7 @@ class SmallVector
 
  /// the capacity \f$ c \f$, larger than `f_cap`, on the allocator, the
  /// items moved there
- void grow( std::size_t c );
+ ADS_LEVEL_TAG void grow( std::size_t c );
 
  /// the items of `o` moved here, `o` emptied; this is empty and small
  void take( SmallVector & o );
@@ -403,24 +376,163 @@ class SmallVector
  std::size_t f_cap = N;  ///< the room
  /// the room for \f$ N \f$ items inside
  alignas( T ) unsigned char f_room[ N * sizeof( T ) ];
+
+ };  // end( class SmallVector )
+
+}  // end( namespace cfg_smallvector_boost0 )
+
+namespace detail
+{
+/// the vector on the code of ADS whatever `ADS_SMALLVECTOR_BOOST`, the one
+/// that the structures of ADS hold
+template< class T , std::size_t N = 8 , class A = std::allocator< T > >
+using InlineVector = cfg_smallvector_boost0::SmallVector< T , N , A >;
+}  // end( namespace detail )
+
+#if ! ADS_SMALLVECTOR_BOOST
+using cfg_smallvector_boost0::SmallVector;
 #else
- /// the growth factor 2 of the options of Boost
+/// the vectors on `boost::container::small_vector`, whose name differs
+/// from that of the vectors of ADS
+inline namespace cfg_smallvector_boost1
+{
+
+/// a vector with room for \f$ N \f$ items inside itself
+template< class T , std::size_t N = 8 , class A = std::allocator< T > >
+class SmallVector
+{
+ static constexpr bool PLAIN =
+   detail::alwaysEqualAlloc< A > && std::is_default_constructible_v< A >;
+ static_assert( N >= 1 , "room for one item at least" );
+
+/*--------------------------------------------------------------------------*/
+ public:
+ // the members of the vector of ADS [see above]
+ using value_type = T;
+ using size_type = std::size_t;
+ using difference_type = std::ptrdiff_t;
+ using reference = T &;
+ using const_reference = const T &;
+ using pointer = T *;
+ using const_pointer = const T *;
+ using iterator = T *;
+ using const_iterator = const T *;
+ using reverse_iterator = std::reverse_iterator< iterator >;
+ using const_reverse_iterator = std::reverse_iterator< const_iterator >;
+ SmallVector( void ) noexcept { }
+ explicit SmallVector( const A & alloc ) noexcept
+     : f_v( typename Vector::allocator_type( alloc ) ) { }
+ explicit SmallVector( std::size_t n , const T & x = T() );
+ SmallVector( std::initializer_list< T > items );
+ template< std::input_iterator I , std::sentinel_for< I > S >
+ SmallVector( I first , S last );
+ SmallVector( const SmallVector & other )
+  requires( PLAIN );
+ SmallVector( const SmallVector & other )
+  requires( ! PLAIN )
+     : SmallVector( other , detail::copyAlloc( other.get_allocator() ) ) { }
+ SmallVector( const SmallVector & other , const A & alloc );
+ SmallVector( SmallVector && other ) noexcept(
+   std::is_nothrow_move_constructible_v< T > );
+ SmallVector( SmallVector && other , const A & alloc );
+ SmallVector & operator=( const SmallVector & other )
+  requires( PLAIN );
+ SmallVector & operator=( const SmallVector & other )
+  requires( ! PLAIN )
+ {
+  return( detail::copyAssign( *this , other ) );
+  }
+ SmallVector & operator=( SmallVector && other ) noexcept(
+   std::is_nothrow_move_constructible_v< T > )
+  requires( PLAIN );
+ SmallVector & operator=( SmallVector && other )
+  requires( ! PLAIN )
+ {
+  return( detail::moveAssign( *this , std::move( other ) ) );
+  }
+ using allocator_type = A;
+ [[nodiscard]] allocator_type get_allocator( void ) const {
+  return( allocator_type( f_v.get_allocator() ) );
+  }
+ ~SmallVector();
+ void swap( SmallVector & other );
+ [[nodiscard]] bool empty( void ) const { return( size() == 0 ); }
+ [[nodiscard]] std::size_t size( void ) const { return( f_v.size() ); }
+ [[nodiscard]] std::size_t capacity( void ) const {
+  return( f_v.capacity() );
+  }
+ [[nodiscard]] bool small( void ) const {
+  return( f_v.capacity() == Vector::internal_capacity() );
+  }
+ [[nodiscard]] T * data( void ) { return( f_v.data() ); }
+ [[nodiscard]] const T * data( void ) const { return( f_v.data() ); }
+ [[nodiscard]] iterator begin( void ) { return( data() ); }
+ [[nodiscard]] iterator end( void ) { return( data() + size() ); }
+ [[nodiscard]] const_iterator begin( void ) const { return( data() ); }
+ [[nodiscard]] const_iterator end( void ) const { return( data() + size() ); }
+ [[nodiscard]] const_iterator cbegin( void ) const { return( begin() ); }
+ [[nodiscard]] const_iterator cend( void ) const { return( end() ); }
+ [[nodiscard]] reverse_iterator rbegin( void ) {
+  return( reverse_iterator( end() ) );
+  }
+ [[nodiscard]] reverse_iterator rend( void ) {
+  return( reverse_iterator( begin() ) );
+  }
+ [[nodiscard]] const_reverse_iterator rbegin( void ) const {
+  return( const_reverse_iterator( end() ) );
+  }
+ [[nodiscard]] const_reverse_iterator rend( void ) const {
+  return( const_reverse_iterator( begin() ) );
+  }
+ ADS_LEVEL_TAG [[nodiscard]] T & operator[]( std::size_t i ) {
+  ADS_PRE( i < size() );
+  return( data()[ i ] );
+  }
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const {
+  ADS_PRE( i < size() );
+  return( data()[ i ] );
+  }
+ ADS_LEVEL_TAG [[nodiscard]] T & front( void ) {
+  ADS_PRE( ! empty() );
+  return( data()[ 0 ] );
+  }
+ ADS_LEVEL_TAG [[nodiscard]] const T & front( void ) const {
+  ADS_PRE( ! empty() );
+  return( data()[ 0 ] );
+  }
+ ADS_LEVEL_TAG [[nodiscard]] T & back( void ) {
+  ADS_PRE( ! empty() );
+  return( data()[ size() - 1 ] );
+  }
+ ADS_LEVEL_TAG [[nodiscard]] const T & back( void ) const {
+  ADS_PRE( ! empty() );
+  return( data()[ size() - 1 ] );
+  }
+ void push_back( const T & x ) { emplace_back( x ); }
+ void push_back( T && x ) { emplace_back( std::move( x ) ); }
+ template< class... Args >
+ ADS_LEVEL_TAG T & emplace_back( Args &&... args );
+ ADS_LEVEL_TAG void pop_back( void );
+ void reserve( std::size_t n );
+ ADS_LEVEL_TAG void resize( std::size_t n , const T & x = T() );
+ void clear( void );
+ [[nodiscard]] bool operator==( const SmallVector & o ) const {
+  return( std::equal( begin() , end() , o.begin() , o.end() ) );
+  }
+
+/*--------------------------------------------------------------------------*/
+ private:
  using Doubling =
    boost::container::growth_factor< boost::container::growth_factor_100 >;
-
- /// the small vector of Boost, which doubles its room as this one does, on
- /// std::allocator, which aligns any T as the code of ADS does
  using Vector = boost::container::small_vector<
    T , N , detail::RebindAlloc< A , T > ,
    typename boost::container::small_vector_options< Doubling >::type >;
-
- /// empty, the items inside, as a vector moved from is left
  void renew( void ) noexcept;
-
  Vector f_v;  ///< the items
-#endif
-
  };  // end( class SmallVector )
+
+}  // end( namespace cfg_smallvector_boost1 )
+#endif
 
 /*--------------------------------------------------------------------------*/
 
