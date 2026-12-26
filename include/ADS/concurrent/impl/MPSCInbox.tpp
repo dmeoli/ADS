@@ -38,7 +38,7 @@ inline InboxIndices & inboxIndices( void )
 
 /// a new index, the smallest given back if any; the lock orders the pushes
 /// of the thread that gave it back before those of the thread that takes it
-inline std::size_t inboxTakeIndex( void )
+ADS_LEVEL_TAG inline std::size_t inboxTakeIndex( void )
 {
  InboxIndices & r = inboxIndices();
  std::lock_guard< std::mutex > g( r.m );

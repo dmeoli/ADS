@@ -171,19 +171,20 @@ class CarterWegmanHash
  /// a function drawn from \f$ H_{p,m} \f$ with \f$ p = 2^{61} - 1 \f$, from
  /// the seed
  /// \pre \f$ m \ge 1 \f$
- explicit CarterWegmanHash( std::uint64_t m , std::uint64_t seed = 1 );
+ ADS_LEVEL_TAG explicit CarterWegmanHash( std::uint64_t m ,
+					  std::uint64_t seed = 1 );
 
  /// the function of the given parameters
  /// \pre \f$ 2 \le p < 2^{63} \f$, \f$ 1 \le a < p \f$, \f$ b < p \f$ and
  ///      \f$ m \ge 1 \f$
- CarterWegmanHash( std::uint64_t p , std::uint64_t a , std::uint64_t b ,
-		   std::uint64_t m );
+ ADS_LEVEL_TAG CarterWegmanHash( std::uint64_t p , std::uint64_t a ,
+				 std::uint64_t b , std::uint64_t m );
 
  /// \f$ h( k ) \f$, the product \f$ a k \bmod p \f$ computed with no
  /// overflow [see `mulMod()`]
  /// \pre \f$ k < p \f$
  /// \post the result is below \f$ m \f$
- [[nodiscard]] std::uint64_t operator()( std::uint64_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t operator()( std::uint64_t k ) const;
 
  /// the prime \f$ p \f$
  [[nodiscard]] std::uint64_t p( void ) const { return( f_p ); }
@@ -224,13 +225,15 @@ class DotProductHash
  /// a function with \f$ r \f$ random digits \f$ a_i \f$, from the seed
  /// \pre \f$ m \ge 2 \f$ and \f$ r \ge 1 \f$
  /// \throw std::length_error if \f$ m > 2^{32} \f$
- DotProductHash( std::uint64_t m , int r , std::uint64_t seed = 1 );
+ ADS_LEVEL_TAG DotProductHash( std::uint64_t m , int r ,
+			       std::uint64_t seed = 1 );
 
  /// the function of the digits \f$ a \f$
  /// \throw std::length_error if \f$ m > 2^{32} \f$
  /// \pre \f$ m \ge 2 \f$, \f$ a \f$ not empty, each digit below
  ///      \f$ m \f$
- DotProductHash( std::uint64_t m , std::vector< std::uint64_t > a );
+ ADS_LEVEL_TAG DotProductHash( std::uint64_t m ,
+			       std::vector< std::uint64_t > a );
 
  /// \f$ h( k ) \f$
  ///
@@ -247,7 +250,7 @@ class DotProductHash
  /// \f]
  /// \pre \f$ k < m^r \f$
  /// \post the result is below \f$ m \f$
- [[nodiscard]] std::uint64_t operator()( std::uint64_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t operator()( std::uint64_t k ) const;
 
  /// the size \f$ m^r \f$ of the universe, or 0 if it exceeds
  /// \f$ 2^{64} - 1 \f$
@@ -269,17 +272,17 @@ class MultiplyShiftHash
  public:
  /// a function with a random odd \f$ a \f$, from the seed
  /// \pre \f$ 1 \le l < h \le 64 \f$
- MultiplyShiftHash( int h , int l , std::uint64_t seed = 1 );
+ ADS_LEVEL_TAG MultiplyShiftHash( int h , int l , std::uint64_t seed = 1 );
 
  /// the function of the multiplier \f$ a \f$
  /// \pre \f$ 1 \le l < h \le 64 \f$, \f$ a \f$ odd and below \f$ 2^h \f$
- [[nodiscard]] static MultiplyShiftHash ofMultiplier( int h , int l ,
-						      std::uint64_t a );
+ ADS_LEVEL_TAG [[nodiscard]] static MultiplyShiftHash
+ ofMultiplier( int h , int l , std::uint64_t a );
 
  /// \f$ h( k ) \f$, a product and a shift
  /// \pre \f$ k < 2^h \f$
  /// \post the result is below \f$ 2^l \f$
- [[nodiscard]] std::uint64_t operator()( std::uint64_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t operator()( std::uint64_t k ) const;
 
  private:
  int f_h , f_l;          ///< \f$ h \f$ and \f$ l \f$
@@ -314,7 +317,8 @@ class StringHash
  /// \end{array}}
  /// \f]
  /// \post the result is below \f$ 2^{61} - 1 \f$
- [[nodiscard]] std::uint64_t operator()( std::string_view s ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t
+ operator()( std::string_view s ) const;
 
  private:
  std::uint64_t f_x;  ///< the point, in \f$ [ 1 , p ) \f$
@@ -337,8 +341,8 @@ class MultiplicativeHash
 
  /// the function of the multiplier \f$ z \f$
  /// \pre \f$ z \f$ odd
- [[nodiscard]] static MultiplicativeHash ofMultiplier( std::uint64_t z ,
-						       Code code = Code() );
+ ADS_LEVEL_TAG [[nodiscard]] static MultiplicativeHash
+ ofMultiplier( std::uint64_t z , Code code = Code() );
 
  /// the product \f$ z x \bmod 2^{64} \f$, whose high bits are the hash
  [[nodiscard]] std::uint64_t operator()( const K & k ) const;
@@ -358,7 +362,8 @@ class MultiplicativeHash
  /// \f]
  /// \pre \f$ m \f$ is a power of two
  /// \post the result is below \f$ m \f$
- [[nodiscard]] std::size_t place( const K & k , std::size_t m ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t place( const K & k ,
+						std::size_t m ) const;
 
  /// the multiplier \f$ z \f$
  [[nodiscard]] std::uint64_t multiplier( void ) const { return( f_z ); }
@@ -384,7 +389,7 @@ class CompoundHash
  public:
  /// a function of tuples of \f$ r \f$ words, its multipliers from the seed
  /// \pre \f$ r \ge 1 \f$
- explicit CompoundHash( std::size_t r , std::uint64_t seed = 1 );
+ ADS_LEVEL_TAG explicit CompoundHash( std::size_t r , std::uint64_t seed = 1 );
 
  /// \f$ h( x_0 , \ldots , x_{r-1} ) \f$, in \f$ O( r ) \f$ time
  ///
@@ -400,7 +405,7 @@ class CompoundHash
  /// \end{array}}
  /// \f]
  /// \pre \f$ x \f$ has \f$ r \f$ words
- [[nodiscard]] std::uint64_t
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t
  operator()( std::span< const std::uint64_t > x ) const;
 
  /// the number \f$ r \f$ of parts
@@ -478,7 +483,8 @@ class DLeftHashTable
  /// \f$ d \f$ tables of \f$ w \f$ lists each,
  /// \f$ w = \max\{ 1 , \lfloor m / d \rfloor \} \f$
  /// \pre \f$ m \ge 1 \f$ and \f$ d \ge 1 \f$
- DLeftHashTable( std::size_t m , int d , std::uint64_t seed = 1 , H h = H() );
+ ADS_LEVEL_TAG DLeftHashTable( std::size_t m , int d , std::uint64_t seed = 1 ,
+			       H h = H() );
 
  /// the value of the key \f$ k \f$, or nothing, from its \f$ d \f$ lists
  [[nodiscard]] std::optional< V > lookup( const K & k ) const;
@@ -500,11 +506,11 @@ class DLeftHashTable
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes the key \f$ k \f$, if it is there, from its list
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;

@@ -66,7 +66,7 @@ namespace ADS
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void selectionSort( Store && A , C less = C() );
+ADS_LEVEL_TAG void selectionSort( Store && A , C less = C() );
 
 /// `selectionSort()` above on a vector
 template< class T , class C = std::less<> >

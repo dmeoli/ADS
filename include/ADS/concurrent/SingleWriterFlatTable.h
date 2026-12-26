@@ -193,8 +193,9 @@ class SingleWriterFlatTable
  /// \end{array}}
  /// \f]
  /// \pre the caller is the writer; `hash( k )` is \f$ h \f$ (audit)
- std::pair< V , bool > findOrInsert( const K & k , std::uint64_t h ,
-				    const V & v );
+ ADS_LEVEL_TAG std::pair< V , bool > findOrInsert( const K & k ,
+						   std::uint64_t h ,
+						  const V & v );
 
  /// `findOrInsert()` above, with the hash computed
  std::pair< V , bool > findOrInsert( const K & k , const V & v );
@@ -356,7 +357,7 @@ class SingleWriterFlatTable
  [[nodiscard]] std::uint64_t wordAt( const Table & T , std::size_t i ) const;
 
  // the place of the key k in the vector in use, or nullptr; by any thread
- [[nodiscard]] const std::atomic< std::uint64_t > *
+ ADS_LEVEL_TAG [[nodiscard]] const std::atomic< std::uint64_t > *
  locate( const K & k , std::uint64_t h ) const;
 
  // the place of the key k in the vector in use for the writer, its key

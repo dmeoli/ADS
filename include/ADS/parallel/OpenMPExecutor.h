@@ -148,7 +148,7 @@ class OpenMPExecutor
  /// the executor of \f$ p \f$ threads of OpenMP (`omp_get_max_threads()`
  /// if \f$ p = 0 \f$, or the team of the caller inside a region)
  /// \pre \f$ p \ge 1 \f$
- explicit OpenMPExecutor( std::size_t p = 0 ) : f_p( p ) {
+ ADS_LEVEL_TAG explicit OpenMPExecutor( std::size_t p = 0 ) : f_p( p ) {
   ADS_PRE( concurrency() >= 1 );
   }
 
@@ -256,7 +256,7 @@ class OpenMPExecutor
  /// \f]
  /// \pre \f$ p \le \f$ `concurrency()`
  template< class F >
- void run( std::size_t p , F && f ) {
+ ADS_LEVEL_TAG void run( std::size_t p , F && f ) {
   ADS_PRE( p <= concurrency() );
   detail::RunCaller caller;
   if( p <= 1 ) {
@@ -265,7 +265,7 @@ class OpenMPExecutor
    return;
    }
   detail::FirstError error;
-  detail::RunWitness witness( p );
+  detail::RunWitness< ADS_CONTRACTS > witness( p );
   bool smaller = false;
   #pragma omp parallel num_threads( int( p ) )
   {

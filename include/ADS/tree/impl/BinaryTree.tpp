@@ -288,7 +288,7 @@ namespace detail
 
 /// the value written in the atom a, all of it
 template< class T >
-T fromAtom( const std::string & a )
+ADS_LEVEL_TAG T fromAtom( const std::string & a )
 {
  std::istringstream in( a );
  T v{};
@@ -300,8 +300,8 @@ T fromAtom( const std::string & a )
 
 /// the binary tree of the list from L[ i ] on, i moved past it
 template< class T >
-BinaryTree< T > * readBinary( const std::vector< std::string > & L ,
-			      std::size_t & i )
+ADS_LEVEL_TAG BinaryTree< T > *
+readBinary( const std::vector< std::string > & L , std::size_t & i )
 {
  // the descent by the grammar with a stack of its own, as the height may
  // be n: each node open with the number of its subtrees begun, hung under

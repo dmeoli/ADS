@@ -118,7 +118,8 @@ struct WeightedEdge
 /// \f]
 /// \pre the graph is unoriented
 template< Graph G >
-std::vector< WeightedEdge< typename G::Weight > > edges( const G & g );
+ADS_LEVEL_TAG std::vector< WeightedEdge< typename G::Weight > >
+edges( const G & g );
 
 /// the edges of a minimum spanning forest of the nodes
 /// \f$ [ 0 , n ) \f$; with \f$ k > 0 \f$ the weights are in
@@ -150,7 +151,7 @@ std::vector< WeightedEdge< typename G::Weight > > edges( const G & g );
 ///      (audit)
 /// \post a minimum spanning forest (audit)
 template< class W >
-std::vector< WeightedEdge< W > >
+ADS_LEVEL_TAG std::vector< WeightedEdge< W > >
 kruskal( int n , std::vector< WeightedEdge< W > > A , long k = 0 );
 
 /// a union of disjoint sets as `kruskal()` needs it: merge( u , v ) joins
@@ -186,7 +187,7 @@ struct MergeCounts
 ///      \f$ \{ 0 \} , \ldots , \{ n - 1 \} \f$
 /// \post a minimum spanning forest (audit)
 template< class W , Mergeable M >
-std::vector< WeightedEdge< W > >
+ADS_LEVEL_TAG std::vector< WeightedEdge< W > >
 kruskal( int n , std::vector< WeightedEdge< W > > A , M & sets , long k = 0 ,
 	 MergeCounts * c = nullptr );
 
@@ -218,7 +219,8 @@ auto kruskal( const G & g , long k = 0 );
 ///      queue, no weight is a NaN (audit)
 /// \post a minimum spanning tree of the component of \f$ r \f$ (audit)
 template< Graph G >
-std::vector< int > prim( const G & g , int r , Frontier how = Frontier::HEAP );
+ADS_LEVEL_TAG std::vector< int > prim( const G & g , int r ,
+				       Frontier how = Frontier::HEAP );
 
 /// the tree of `prim()` above, on the priority queue \f$ q \f$ given [see
 /// `PriorityQueue.h`], whose priority is the weight or the pair
@@ -274,7 +276,7 @@ std::vector< int > prim( const G & g , int r , Q & q ,
 /// \pre as `prim()` above
 /// \post as `prim()` above
 template< Graph G , FrontierQueue Q , FrontierCounters K >
-std::vector< int > prim( const G & g , int r , Q & q , K & k );
+ADS_LEVEL_TAG std::vector< int > prim( const G & g , int r , Q & q , K & k );
 
 /// whether \f$ T \f$ is a minimum spanning forest of the edges \f$ A \f$ on
 /// the nodes \f$ [ 0 , n ) \f$: its edges are in A, it has no cycle, as many

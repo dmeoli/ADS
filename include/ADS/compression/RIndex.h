@@ -164,7 +164,7 @@ class RIndex
  ///     \mathit{key}[ k ] \text{, for each } k
  /// \end{array}}
  /// \f]
- explicit RIndex( std::string_view s );
+ ADS_LEVEL_TAG explicit RIndex( std::string_view s );
 
  /// the length \f$ n \f$ of the text
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -198,7 +198,7 @@ class RIndex
  /// \end{array}}
  /// \f]
  /// \pre \f$ P \f$ is not empty
- [[nodiscard]] std::pair< std::size_t , std::size_t >
+ ADS_LEVEL_TAG [[nodiscard]] std::pair< std::size_t , std::size_t >
  range( std::string_view P ) const;
 
  /// the number of the occurrences of \f$ P \f$
@@ -246,7 +246,8 @@ class RIndex
  /// \end{array}}
  /// \f]
  /// \pre \f$ P \f$ is not empty
- [[nodiscard]] std::vector< std::size_t > locate( std::string_view P ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
+ locate( std::string_view P ) const;
 
  /// the bits of the index: the runs, their heads, the sums of their
  /// lengths, the samples and the function \f$ \phi \f$
@@ -304,9 +305,7 @@ class RIndex
  EliasFano f_key;                       ///< \f$ \mathit{SA} \f$ at the starts
  BitVector f_phi;                       ///< the run of each of them
  int f_wr = 1;                          ///< the bits of a run
-#if ADS_CONTRACTS >= 3
- std::string f_text;  ///< the text, for the audits
-#endif
+ std::string f_text;                    ///< the text, for the audits
 
  };  // end( class RIndex )
 

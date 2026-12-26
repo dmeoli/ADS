@@ -227,12 +227,12 @@ class AdaptiveRadixTree
  /// 8 & \quad \textbf{return}\ \text{whether } k \text{ is new}
  /// \end{array}}
  /// \f]
- bool insert( std::string_view k , const V & v );
+ ADS_LEVEL_TAG bool insert( std::string_view k , const V & v );
 
  /// removes \f$ k \f$, shrinking its node to the previous layout when that
  /// keeps about a quarter of its places free and merging a node left with a
  /// single child into its prefix; true if it was there
- bool remove( std::string_view k );
+ ADS_LEVEL_TAG bool remove( std::string_view k );
 
  /// true if \f$ k \f$ is there
  [[nodiscard]] bool contains( std::string_view k ) const;

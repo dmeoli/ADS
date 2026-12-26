@@ -96,12 +96,12 @@ class ListSet
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is in the set
- void insert( const T & x );
+ ADS_LEVEL_TAG void insert( const T & x );
 
  /// \f$ x \f$, which must not be there, at the head of the list,
  /// \f$ O( 1 ) \f$ time
  /// \pre \f$ x \f$ is not in the set (an audit, \f$ O( n ) \f$)
- void insertNew( const T & x );
+ ADS_LEVEL_TAG void insertNew( const T & x );
 
  /// \f$ x \f$ out of the set, \f$ O( n ) \f$ time
  ///
@@ -116,7 +116,7 @@ class ListSet
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is not in the set
- void remove( const T & x );
+ ADS_LEVEL_TAG void remove( const T & x );
 
  /// the smallest item, none if the set is empty, by a scan, \f$ O( n ) \f$
  /// time
@@ -179,7 +179,8 @@ class ListSet
 /// \end{array}}
 /// \f]
 template< class T >
-ListSet< T > setUnion( const ListSet< T > & A , const ListSet< T > & B );
+ADS_LEVEL_TAG ListSet< T > setUnion( const ListSet< T > & A ,
+				     const ListSet< T > & B );
 
 /// the intersection, \f$ O( n m ) \f$ time (exercise 8.1)
 ///
@@ -195,8 +196,8 @@ ListSet< T > setUnion( const ListSet< T > & A , const ListSet< T > & B );
 /// \end{array}}
 /// \f]
 template< class T >
-ListSet< T > setIntersection( const ListSet< T > & A ,
-			      const ListSet< T > & B );
+ADS_LEVEL_TAG ListSet< T > setIntersection( const ListSet< T > & A ,
+					    const ListSet< T > & B );
 
 /// the difference, \f$ O( n m ) \f$ time (the procedure of section 8.2)
 ///
@@ -212,7 +213,8 @@ ListSet< T > setIntersection( const ListSet< T > & A ,
 /// \end{array}}
 /// \f]
 template< class T >
-ListSet< T > setDifference( const ListSet< T > & A , const ListSet< T > & B );
+ADS_LEVEL_TAG ListSet< T > setDifference( const ListSet< T > & A ,
+					  const ListSet< T > & B );
 
 /// the symmetric difference, \f$ O( n m ) \f$ time (exercise 8.5)
 ///
@@ -229,8 +231,8 @@ ListSet< T > setDifference( const ListSet< T > & A , const ListSet< T > & B );
 /// \end{array}}
 /// \f]
 template< class T >
-ListSet< T > setSymmetricDifference( const ListSet< T > & A ,
-				     const ListSet< T > & B );
+ADS_LEVEL_TAG ListSet< T > setSymmetricDifference( const ListSet< T > & A ,
+						   const ListSet< T > & B );
 
 }  // end( namespace ADS )
 

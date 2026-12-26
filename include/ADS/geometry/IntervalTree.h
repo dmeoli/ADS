@@ -154,7 +154,7 @@ class IntervalTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ a \le b \f$
- void insert( const T & a , const T & b );
+ ADS_LEVEL_TAG void insert( const T & a , const T & b );
 
  /// one copy less of \f$ [ a , b ] \f$, if there, \f$ O( \log n ) \f$
  ///
@@ -236,7 +236,7 @@ class IntervalTree
  using Map = JoinTree< Interval , std::size_t , WeightBalance , MaxEnd >;
 
  /// the sorted intervals with their multiplicities
- static std::vector< std::pair< Interval , std::size_t > >
+ ADS_LEVEL_TAG static std::vector< std::pair< Interval , std::size_t > >
  counted( std::vector< Interval > & I );
 
  Map f_map;            ///< \f$ ( a , b ) \mapsto \f$ its copies

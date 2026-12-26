@@ -277,12 +277,12 @@ class Trie
  /// associates the value \f$ v \f$ to the key \f$ k \f$, the path of
  /// \f$ k \f$ made by the nodes missing, in \f$ O( |k| \log \sigma ) \f$ time
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( std::string_view k , const V & v );
+ ADS_LEVEL_TAG void insert( std::string_view k , const V & v );
 
  /// removes the key \f$ k \f$, if it is there, and the nodes of its path
  /// left with no value and no child, bottom up
  /// \post \f$ k \f$ is not there
- void remove( std::string_view k );
+ ADS_LEVEL_TAG void remove( std::string_view k );
 
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( std::string_view k ) const;
@@ -438,12 +438,12 @@ class RadixTree
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$
- void insert( std::string_view k , const V & v );
+ ADS_LEVEL_TAG void insert( std::string_view k , const V & v );
 
  /// removes the key \f$ k \f$, if it is there, merging back a node left with
  /// a single child and no value
  /// \post \f$ k \f$ is not there
- void remove( std::string_view k );
+ ADS_LEVEL_TAG void remove( std::string_view k );
 
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( std::string_view k ) const;

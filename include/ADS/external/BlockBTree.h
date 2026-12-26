@@ -163,8 +163,9 @@ class BlockBTree
  /// the empty tree of the parameter \f$ B \f$ and of the policy `p`, whose
  /// I/Os are also counted by `mem`, if given
  /// \pre \f$ B \ge 2 \f$
- explicit BlockBTree( int B , BTreePolicy p = BTreePolicy::STANDARD ,
-		      TwoLevelMemory * mem = nullptr );
+ ADS_LEVEL_TAG explicit BlockBTree( int B ,
+				    BTreePolicy p = BTreePolicy::STANDARD ,
+				    TwoLevelMemory * mem = nullptr );
 
 /*--------------------------------------------------------------------------*/
 
@@ -215,7 +216,7 @@ class BlockBTree
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is there
- bool insert( const K & x );
+ ADS_LEVEL_TAG bool insert( const K & x );
 
  /// removes \f$ x \f$; true if it was there, in \f$ O( \log_B n ) \f$ I/Os
  ///
@@ -247,7 +248,7 @@ class BlockBTree
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is not there
- bool remove( const K & x );
+ ADS_LEVEL_TAG bool remove( const K & x );
 
  /// the number \f$ n \f$ of keys
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -304,7 +305,8 @@ class BlockBTree
  /// the tree of the levels \f$ L \f$, as `levels()` gives them, in place of
  /// this one (the trees of the figures of the book)
  /// \pre \f$ L \f$ is a B-tree of the bounds of the policy
- void assign( const std::vector< std::vector< std::vector< K > > > & L );
+ ADS_LEVEL_TAG void
+ assign( const std::vector< std::vector< std::vector< K > > > & L );
 
  /// `f( x )` on the keys in increasing order, with no I/O
  template< class F >

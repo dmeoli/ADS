@@ -243,7 +243,7 @@ class RoaringContainers
  /// the set of the \f$ n \f$ strictly increasing items of
  /// \f$ a[ 0 .. n ) \f$, a container per chunk in one scan
  /// \pre \f$ a \f$ strictly increasing (an audit)
- RoaringContainers( const std::uint32_t * a , std::size_t n );
+ ADS_LEVEL_TAG RoaringContainers( const std::uint32_t * a , std::size_t n );
 
  /// whether \f$ x \f$ is in the set
  ///
@@ -283,7 +283,7 @@ class RoaringContainers
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is in the set
- bool insert( std::uint32_t x );
+ ADS_LEVEL_TAG bool insert( std::uint32_t x );
 
  /// \f$ x \f$ out of the set; true if it was there
  ///
@@ -303,7 +303,7 @@ class RoaringContainers
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is not in the set
- bool remove( std::uint32_t x );
+ ADS_LEVEL_TAG bool remove( std::uint32_t x );
 
  /// the number of items
  [[nodiscard]] std::size_t size( void ) const;
@@ -350,7 +350,7 @@ class RoaringContainers
  /// 5 & \quad \textbf{return}\ \rho
  /// \end{array}}
  /// \f]
- [[nodiscard]] std::size_t rank( std::uint32_t x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t rank( std::uint32_t x ) const;
 
 /*-------------------------- THE PORTABLE FORMAT ---------------------------*/
 
@@ -361,7 +361,7 @@ class RoaringContainers
  /// the set written at the start of \f$ \mathit{out} \f$ in the portable
  /// format of Roaring, with no container of runs; the bytes written
  /// \pre \f$ | \mathit{out} | \ge \f$ `portableSizeInBytes()`
- std::size_t writePortable( std::span< std::byte > out ) const;
+ ADS_LEVEL_TAG std::size_t writePortable( std::span< std::byte > out ) const;
 
  /// the set in the portable format of Roaring, in an array of its own
  [[nodiscard]] std::vector< std::byte > writePortable( void ) const;
@@ -372,14 +372,14 @@ class RoaringContainers
  /// \throws PersistError if \f$ \mathit{in} \f$ does not start with a set
  ///         in that format: a cookie unknown, a field past the end, chunks
  ///         or items not increasing, a count unlike the items
- [[nodiscard]] static RoaringContainers
+ ADS_LEVEL_TAG [[nodiscard]] static RoaringContainers
  readPortable( std::span< const std::byte > in ,
 	       std::size_t * used = nullptr );
 
  /// the operation `O` of two sets, by the merge of their containers
  template< Op O >
- [[nodiscard]] static RoaringContainers combine( const RoaringContainers & A ,
-						 const RoaringContainers & B );
+ ADS_LEVEL_TAG [[nodiscard]] static RoaringContainers
+ combine( const RoaringContainers & A , const RoaringContainers & B );
 
  /// the operation `O` of this set and `o`, in place
  template< Op O >

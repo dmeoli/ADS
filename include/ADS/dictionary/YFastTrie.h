@@ -136,7 +136,7 @@ class YFastTrie
  /// \end{array}}
  /// \f]
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] const U * lowerBound( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const U * lowerBound( U x ) const;
 
  /// the key \f$ x \f$, nil if it is not there, in \f$ O( \log w ) \f$
  /// expected time
@@ -145,11 +145,11 @@ class YFastTrie
 
  /// the value of \f$ x \f$, or nothing
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] std::optional< V > lookup( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< V > lookup( U x ) const;
 
  /// true if \f$ x \f$ is there
  /// \pre \f$ x < 2^w \f$
- [[nodiscard]] bool contains( U x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool contains( U x ) const;
 
  /// associates \f$ v \f$ to \f$ x \f$; true if \f$ x \f$ was not there, in
  /// \f$ O( \log w ) \f$ expected amortized time
@@ -173,7 +173,7 @@ class YFastTrie
  /// \f]
  /// \pre \f$ x < 2^w \f$
  /// \post \f$ x \f$ is there
- bool insert( U x , const V & v = V() );
+ ADS_LEVEL_TAG bool insert( U x , const V & v = V() );
 
  /// removes \f$ x \f$; true if it was there, in \f$ O( \log w ) \f$
  /// expected amortized time
@@ -195,7 +195,7 @@ class YFastTrie
  /// \f]
  /// \pre \f$ x < 2^w \f$
  /// \post \f$ x \f$ is not there
- bool remove( U x );
+ ADS_LEVEL_TAG bool remove( U x );
 
  /// the number \f$ n \f$ of keys
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }

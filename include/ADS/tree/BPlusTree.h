@@ -118,7 +118,7 @@ class BPlusTree
 
  /// an empty B+-tree of order \f$ m > 2 \f$, the root a leaf
  /// \pre \f$ m > 2 \f$
- explicit BPlusTree( int m );
+ ADS_LEVEL_TAG explicit BPlusTree( int m );
 
  /// no copy, since the nodes are linked by pointers
  BPlusTree( const BPlusTree & ) = delete;
@@ -191,7 +191,7 @@ class BPlusTree
  ///     \text{ that separated } c \text{ from the rest} )
  /// \end{array}}
  /// \f]
- void insert( const K & x , const V & v );
+ ADS_LEVEL_TAG void insert( const K & x , const V & v );
 
  /// removes the key \f$ x \f$, if it is there, in
  /// \f$ O( m \log_m n ) \f$ time
@@ -219,7 +219,7 @@ class BPlusTree
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is not there
- void remove( const K & x );
+ ADS_LEVEL_TAG void remove( const K & x );
 
  /// true if the key \f$ x \f$ is there
  [[nodiscard]] bool contains( const K & x ) const;

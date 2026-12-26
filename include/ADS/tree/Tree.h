@@ -139,7 +139,7 @@ class Tree
  /// \pre \f$ t \f$ is a root, not this node nor the root of its tree (which
  ///      would make a cycle)
  /// \post \f$ t \f$ is the first child
- void insertChild( Tree * t );
+ ADS_LEVEL_TAG void insertChild( Tree * t );
 
  /// inserts the tree \f$ t \f$ as the next sibling of this node, which must
  /// not be a root; the parent of this node then owns \f$ t \f$
@@ -155,7 +155,7 @@ class Tree
  /// \pre \f$ t \f$ is a root, and this node is not; \f$ t \f$ is not the
  ///      root of the tree of this node (which would make a cycle)
  /// \post \f$ t \f$ is the next sibling
- void insertSibling( Tree * t );
+ ADS_LEVEL_TAG void insertSibling( Tree * t );
 
  /// true if the node has no child, i.e., it is a leaf
  [[nodiscard]] bool isLeaf( void ) const;
@@ -165,11 +165,11 @@ class Tree
 
  /// destroys the subtree rooted in the first child, whose next sibling
  /// becomes the first child
- void deleteChild( void );
+ ADS_LEVEL_TAG void deleteChild( void );
 
  /// destroys the subtree rooted in the next sibling, whose next sibling
  /// takes its place
- void deleteSibling( void );
+ ADS_LEVEL_TAG void deleteSibling( void );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -211,7 +211,7 @@ class Tree
 /// \f]
 /// \pre \f$ t \f$ is a node
 template< class T , class Pre , class Post >
-void dfs( Tree< T > * t , Pre && pre , Post && post );
+ADS_LEVEL_TAG void dfs( Tree< T > * t , Pre && pre , Post && post );
 
 /// the previsit: `f( u )` on the root, then on the subtrees in order
 ///
@@ -258,7 +258,7 @@ void post_visit( Tree< T > * t , F && f );
 /// \f]
 /// \pre \f$ t \f$ is a node and \f$ i \ge 0 \f$
 template< class T , class F >
-void in_visit( Tree< T > * t , int i , F && f );
+ADS_LEVEL_TAG void in_visit( Tree< T > * t , int i , F && f );
 
 /// a deep copy of the subtree \f$ t \f$ and of its children, not of its
 /// siblings; the caller owns it
@@ -284,7 +284,7 @@ void in_visit( Tree< T > * t , int i , F && f );
 /// \pre \f$ t \f$ is a node
 /// \post the copy is a root
 template< class T >
-Tree< T > * copy( const Tree< T > * t );
+ADS_LEVEL_TAG Tree< T > * copy( const Tree< T > * t );
 
 /// the visit by levels, with a queue of the nodes to examine
 ///
@@ -301,7 +301,7 @@ Tree< T > * copy( const Tree< T > * t );
 /// \f]
 /// \pre \f$ t \f$ is a node
 template< class T , class F >
-void bfs( Tree< T > * t , F && f );
+ADS_LEVEL_TAG void bfs( Tree< T > * t , F && f );
 
 /// the first level of largest weight, the weight of a level being the sum
 /// of the values of its nodes (the root at level 0), by a visit by levels
@@ -324,7 +324,7 @@ void bfs( Tree< T > * t , F && f );
 /// \f]
 /// \pre \f$ t \f$ is a node
 template< class T >
-int maxWeightLevel( Tree< T > * t );
+ADS_LEVEL_TAG int maxWeightLevel( Tree< T > * t );
 
 /// the parenthesized list of \f$ t \f$, \f$ ( r \, T_1 \cdots T_k ) \f$ for
 /// the root \f$ r \f$ with the subtrees \f$ T_1 , \ldots , T_k \f$, e.g.,
@@ -342,7 +342,7 @@ int maxWeightLevel( Tree< T > * t );
 /// \f]
 /// \pre \f$ t \f$ is a node
 template< class T >
-std::string to_list( const Tree< T > * t );
+ADS_LEVEL_TAG std::string to_list( const Tree< T > * t );
 
 /// the tree of the parenthesized list \f$ s \f$, its values read with
 /// `>>`; the caller owns it
@@ -363,7 +363,7 @@ std::string to_list( const Tree< T > * t );
 /// \pre \f$ s \f$ is the list of a tree, and `>>` reads each atom whole
 ///      (e.g., `8x` is not an `int`)
 template< class T >
-Tree< T > * tree_from_list( std::string_view s );
+ADS_LEVEL_TAG Tree< T > * tree_from_list( std::string_view s );
 
 /*--------------------------------------------------------------------------*/
 

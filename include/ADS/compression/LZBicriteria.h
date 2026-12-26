@@ -293,7 +293,7 @@ struct LZBicriteriaParse
 ///       `result.feasible`, the bounded quantity is at most
 ///       `bound + slack` and the minimized one at most
 ///       `result.lowerBound + result.gapBound`
-[[nodiscard]] inline LZBicriteriaParse
+ADS_LEVEL_TAG [[nodiscard]] inline LZBicriteriaParse
 lzBicriteriaParse( std::string_view s , LZBicriteriaGoal goal ,
 		   std::uint64_t bound , const LZBicriteriaModel & m = {} ,
 		   std::uint64_t slack = 0 );
@@ -324,7 +324,7 @@ lzBicriteriaTime( const std::vector< LZBicriteriaPhrase > & P ,
 /// \pre the phrases cover \f$ s \f$, each of positive length and each copy
 ///      within the symbols before it
 /// \post `lzBicriteriaDecode( result ) == s` (an audit)
-[[nodiscard]] inline std::vector< std::uint8_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint8_t >
 lzBicriteriaEncode( std::string_view s ,
 		    const std::vector< LZBicriteriaPhrase > & P );
 
@@ -367,8 +367,9 @@ lzBicriteriaSize( const std::vector< std::uint8_t > & C );
 ///         `lzBicriteriaEncode()`: a phrase longer than the text left or
 ///         than the code, a distance beyond the bytes written, or bytes
 ///         past the last phrase (since 0.2.0)
-inline std::size_t lzBicriteriaDecode( const std::vector< std::uint8_t > & C ,
-				       std::span< char > out );
+ADS_LEVEL_TAG inline std::size_t
+lzBicriteriaDecode( const std::vector< std::uint8_t > & C ,
+		    std::span< char > out );
 
 /// the text of the code \f$ C \f$, by the decoder above
 /// \throws malformed_input if \f$ C \f$ is not a code of

@@ -145,7 +145,7 @@ template< class S >
 /// \post \f$ n + m - | \mathrm{lcs}( X , Y ) | \f$ (an audit)
 template< class S >
  requires std::is_class_v< S >
-[[nodiscard]] std::size_t scsLength( const S & X , const S & Y );
+ADS_LEVEL_TAG [[nodiscard]] std::size_t scsLength( const S & X , const S & Y );
 
 /// `scsLength()` above on `std::string` (or literals)
 [[nodiscard]] inline std::size_t scsLength( const std::string & X ,
@@ -176,7 +176,8 @@ template< class S >
 ///       `scsLength()`
 template< class S >
  requires std::is_class_v< S >
-[[nodiscard]] S shortestCommonSupersequence( const S & X , const S & Y );
+ADS_LEVEL_TAG [[nodiscard]] S shortestCommonSupersequence( const S & X ,
+							   const S & Y );
 
 /// `shortestCommonSupersequence()` above on `std::string` (or literals)
 [[nodiscard]] inline std::string
@@ -231,7 +232,7 @@ subsequenceOccurrences( const std::string & P , const std::string & T );
 /// \post a subsequence of the three (an audit)
 template< class S >
  requires std::is_class_v< S >
-[[nodiscard]] S lcs3( const S & X , const S & Y , const S & Z );
+ADS_LEVEL_TAG [[nodiscard]] S lcs3( const S & X , const S & Y , const S & Z );
 
 /// `lcs3()` above on `std::string` (or literals)
 [[nodiscard]] inline std::string

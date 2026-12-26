@@ -73,7 +73,7 @@ class Backoff
  public:
  /// the backoff that spins on the first \f$ S + 1 \f$ calls
  /// \pre \f$ 0 \le S \le 16 \f$
- explicit Backoff( int S = 6 ) : f_limit( S ) {
+ ADS_LEVEL_TAG explicit Backoff( int S = 6 ) : f_limit( S ) {
   ADS_PRE( ( S >= 0 ) && ( S <= 16 ) );
   }
 

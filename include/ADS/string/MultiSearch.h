@@ -198,7 +198,7 @@ class MultiSearcher
  /// \end{array}}
  /// \f]
  /// \pre no pattern is empty
- explicit MultiSearcher( const std::vector< std::string > & P );
+ ADS_LEVEL_TAG explicit MultiSearcher( const std::vector< std::string > & P );
 
  /// the occurrences \f$ ( \mathit{start} , \mathit{number} ) \f$ of the
  /// patterns in \f$ T \f$, by increasing start and number
@@ -231,6 +231,7 @@ class MultiSearcher
  /// \end{array}}
  /// \f]
  /// \post the occurrences of `naiveMatching()` for each pattern (audit)
+ ADS_LEVEL_TAG
  [[nodiscard]] std::vector< std::pair< std::size_t , std::size_t > >
  findAll( std::string_view T ) const;
 

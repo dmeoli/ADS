@@ -179,8 +179,9 @@ concept SpeculativeStep = requires( S & s , std::size_t i )
 /// \pre \f$ s \le e \f$, \f$ g \ge 1 \f$, the least iteration of a round
 ///      commits
 template< Executor E , SpeculativeStep S >
-void speculativeFor( E & ex , S & step , std::size_t s , std::size_t e ,
-		     std::size_t g = 50 , SpeculativeCounts * c = nullptr );
+ADS_LEVEL_TAG void speculativeFor( E & ex , S & step , std::size_t s ,
+				   std::size_t e , std::size_t g = 50 ,
+				   SpeculativeCounts * c = nullptr );
 
 /*--------------------------------------------------------------------------*/
 

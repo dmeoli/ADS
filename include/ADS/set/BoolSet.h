@@ -111,6 +111,18 @@ struct UninitAllocator : std::allocator< T >
 
 }  // end( namespace detail )
 
+class BoolSet;
+
+// the operations on two sets, friends of `BoolSet` [see below], declared
+// first here, where they can carry the level of their contracts
+ADS_LEVEL_TAG inline BoolSet setUnion( const BoolSet & A , const BoolSet & B );
+ADS_LEVEL_TAG inline BoolSet setIntersection( const BoolSet & A ,
+					      const BoolSet & B );
+ADS_LEVEL_TAG inline BoolSet setDifference( const BoolSet & A ,
+					    const BoolSet & B );
+ADS_LEVEL_TAG inline BoolSet setSymmetricDifference( const BoolSet & A ,
+						     const BoolSet & B );
+
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS BoolSet ------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -126,7 +138,7 @@ class BoolSet
  /// the empty set of the integers in \f$ [ 0 , N ) \f$, the `Set( N )` of
  /// the book
  /// \pre \f$ N \ge 0 \f$
- explicit BoolSet( long N );
+ ADS_LEVEL_TAG explicit BoolSet( long N );
 
  /// the number of items, kept by the operations, \f$ O( 1 ) \f$
  [[nodiscard]] std::size_t size( void ) const;
@@ -144,11 +156,11 @@ class BoolSet
  /// \f$ x \f$ into the set, by setting its bit
  /// \pre \f$ x \in [ 0 , N ) \f$
  /// \post \f$ x \f$ is in the set
- void insert( long x );
+ ADS_LEVEL_TAG void insert( long x );
 
  /// \f$ x \f$ out of the set, by clearing its bit
  /// \post \f$ x \f$ is not in the set
- void remove( long x );
+ ADS_LEVEL_TAG void remove( long x );
 
  /// the smallest item, none if the set is empty, \f$ O( N ) \f$ time
  ///
@@ -332,7 +344,7 @@ class FixedBoolSet
 
  /// \f$ x \f$ into the set
  /// \pre \f$ x \in [ 0 , N ) \f$
- constexpr void insert( long x ) {
+ ADS_LEVEL_TAG constexpr void insert( long x ) {
   ADS_PRE( ( x >= 0 ) && ( x < N ) );
   f_W[ std::size_t( x ) / 64 ] |= std::uint64_t( 1 ) << ( x % 64 );
   }

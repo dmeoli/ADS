@@ -151,7 +151,8 @@ namespace ADS::distributed
 ///      every process, which all call `sort()`
 /// \post \f$ A \f$ is sorted (an audit)
 template< Executor E , class T , class C = std::less<> >
-void sort( E & ex , MPI_Comm comm , std::vector< T > & A , C less = C() );
+ADS_LEVEL_TAG void sort( E & ex , MPI_Comm comm , std::vector< T > & A ,
+			 C less = C() );
 
 /// the items of \f$ A \f$ of all the processes of `comm` sorted by `less`
 /// as `sort()` above, each process on one thread

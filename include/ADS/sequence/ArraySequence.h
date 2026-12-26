@@ -151,11 +151,11 @@ class ArraySequence
 
  /// the position \f$ p + 1 \f$
  /// \pre \f$ -1 \le p < n \f$
- [[nodiscard]] Pos next( Pos p ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Pos next( Pos p ) const;
 
  /// the position \f$ p - 1 \f$
  /// \pre \f$ 0 \le p \le n \f$
- [[nodiscard]] Pos prev( Pos p ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Pos prev( Pos p ) const;
 
  /// puts \f$ v \f$ at the index \f$ p \f$, the items from the index
  /// \f$ p \f$ moving one place on, which takes \f$ O( n - p ) \f$ time,
@@ -177,7 +177,7 @@ class ArraySequence
  /// \post one item more, \f$ v \f$ at the index \f$ p \f$, the others where
  ///       they were before \f$ p \f$ and one place on from \f$ p \f$ (an
  ///       audit)
- Pos insert( Pos p , const T & v );
+ ADS_LEVEL_TAG Pos insert( Pos p , const T & v );
 
  /// puts the \f$ k \f$ items of [ `first` , `last` ) at the indices
  /// \f$ p , \ldots , p + k - 1 \f$, in their order, the items from the
@@ -201,7 +201,7 @@ class ArraySequence
  /// \post \f$ k \f$ items more, those before \f$ p \f$ where they were and
  ///       those from \f$ p \f$ \f$ k \f$ places on (an audit)
  template< std::input_iterator I , std::sentinel_for< I > S >
- Pos insert( Pos p , I first , S last );
+ ADS_LEVEL_TAG Pos insert( Pos p , I first , S last );
 
  /// removes the item at the index \f$ p \f$, the following ones moving one
  /// place back; a vector left a quarter full is halved
@@ -222,16 +222,16 @@ class ArraySequence
  /// \pre \f$ 0 \le p < n \f$
  /// \post one item less, the others where they were before \f$ p \f$ and one
  ///       place back after it (an audit)
- Pos remove( Pos p );
+ ADS_LEVEL_TAG Pos remove( Pos p );
 
  /// the item at the index \f$ p \f$
  /// \pre \f$ 0 \le p < n \f$
- [[nodiscard]] const T & read( Pos p ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & read( Pos p ) const;
 
  /// writes \f$ v \f$ at the index \f$ p \f$
  /// \pre \f$ 0 \le p < n \f$
  /// \post `read( p )` is \f$ v \f$, the other items unchanged (an audit)
- void write( Pos p , const T & v );
+ ADS_LEVEL_TAG void write( Pos p , const T & v );
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- BEYOND THE BOOK -----------------------------*/
@@ -314,11 +314,11 @@ class ArraySequence
 
  /// the item at the index \f$ i \f$
  /// \pre \f$ 0 \le i < n \f$
- [[nodiscard]] T & operator[]( Pos i );
+ ADS_LEVEL_TAG [[nodiscard]] T & operator[]( Pos i );
 
  /// the item at the index \f$ i \f$, constant
  /// \pre \f$ 0 \le i < n \f$
- [[nodiscard]] const T & operator[]( Pos i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( Pos i ) const;
 
  /// \f$ v \f$ at the end, for `std::back_inserter`
  void push_back( const T & v );

@@ -199,7 +199,8 @@ class LceIndex
  /// \f]
  /// \pre \f$ i \f$ and \f$ j \f$ are at most `size()`
  /// \post the lcp of the two suffixes (audit)
- [[nodiscard]] std::size_t lce( std::size_t i , std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t lce( std::size_t i ,
+					      std::size_t j ) const;
 
  /// the length \f$ n \f$ of the text
  [[nodiscard]] std::size_t size( void ) const { return( f_T.size() ); }
@@ -210,8 +211,8 @@ class LceIndex
 
  private:
  /// lce( i , j ) past the first chunk of symbols, which match
- ADS_NOINLINE [[nodiscard]] std::size_t longer( std::size_t i , std::size_t j ,
-						std::size_t far ) const;
+ ADS_LEVEL_TAG ADS_NOINLINE [[nodiscard]] std::size_t
+ longer( std::size_t i , std::size_t j , std::size_t far ) const;
 
  /// the minimum of LCP[ a .. c ], a <= c
  [[nodiscard]] I minimum( std::size_t a , std::size_t c ) const;

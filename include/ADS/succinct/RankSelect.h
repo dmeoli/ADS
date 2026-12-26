@@ -231,8 +231,8 @@ class BasicRankSelect : public RankSelectOptions
  /// the directory of the \f$ n \f$ bits of the words \f$ w \f$, copied as
  /// they are counted, with the selects \f$ s \f$
  /// \pre `w.size()` \f$ \ge \lceil n / 64 \rceil \f$
- BasicRankSelect( std::span< const Word > w , std::size_t n ,
-		  Selects s = Selects::BOTH );
+ ADS_LEVEL_TAG BasicRankSelect( std::span< const Word > w , std::size_t n ,
+				Selects s = Selects::BOTH );
 
  /// the directory of `BasicRankSelect( b , s )` above, the same entries
  /// and inventories, built on the threads of the executor `ex` (see
@@ -268,8 +268,8 @@ class BasicRankSelect : public RankSelectOptions
  /// copied by the chunks that count them, on the threads of `ex`
  /// \pre `w.size()` \f$ \ge \lceil n / 64 \rceil \f$
  template< Executor E >
- BasicRankSelect( E & ex , std::span< const Word > w , std::size_t n ,
-		  Selects s = Selects::BOTH );
+ ADS_LEVEL_TAG BasicRankSelect( E & ex , std::span< const Word > w ,
+				std::size_t n , Selects s = Selects::BOTH );
 
  /// a copy, with the inventories that \f$ o \f$ has built
  BasicRankSelect( const BasicRankSelect & o );
@@ -322,7 +322,7 @@ class BasicRankSelect : public RankSelectOptions
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le \f$ `size()`
- [[nodiscard]] std::size_t rank1( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t rank1( std::size_t i ) const;
 
  /// the number of 0s in the places \f$ [ 0 , i ) \f$, i.e.,
  /// \f$ i - \mathrm{rank}_1( i ) \f$
@@ -358,14 +358,14 @@ class BasicRankSelect : public RankSelectOptions
  /// \pre \f$ 1 \le k \le \f$ `ones()`, and the selects of the 1s were asked
  ///      for
  /// \post the bit there is 1 and `rank1()` of it is \f$ k - 1 \f$
- [[nodiscard]] std::size_t select1( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select1( std::size_t k ) const;
 
  /// the place of the \f$ k \f$-th 0, by the select of `select1()` above on
  /// the complemented words
  /// \pre \f$ 1 \le k \le \f$ `zeros()`, and the selects of the 0s were asked
  ///      for
  /// \post the bit there is 0 and `rank0()` of it is \f$ k - 1 \f$
- [[nodiscard]] std::size_t select0( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select0( std::size_t k ) const;
 
  /// the bits of the directory, beyond those of the vector, with those of
  /// the inventories of the selects asked for, built or not
@@ -525,7 +525,7 @@ class BasicRankSelect : public RankSelectOptions
 
  /// the selects s asked for, and the directory of the bits, the words
  /// first copied from w where w is not null
- void directory( Selects s , const Word * w );
+ ADS_LEVEL_TAG void directory( Selects s , const Word * w );
 
  /// the shape of the inventory of the bits b: its l, g and s, and the
  /// number of its groups
@@ -540,7 +540,7 @@ class BasicRankSelect : public RankSelectOptions
  /// the selects s asked for, and the directory of the bits, the words
  /// first copied from w where w is not null, on the threads of ex
  template< Executor E >
- void directory( E & ex , Selects s , const Word * w );
+ ADS_LEVEL_TAG void directory( E & ex , Selects s , const Word * w );
 
  /// the building of the inventory of the bits b on the threads of ex: the
  /// places of the groups, then the offsets from them

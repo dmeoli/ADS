@@ -99,7 +99,8 @@ namespace ADS
 /// \pre \f$ K \ge 0 \f$ and \f$ 2 d \f$ is a `long`, i.e.,
 ///      \f$ d \le \mathrm{LONG\_MAX} / 2 \f$
 template< class F , class R >
-bool zeroPolynomial( F && p , std::size_t n , long d , int K , R & rng );
+ADS_LEVEL_TAG bool zeroPolynomial( F && p , std::size_t n , long d , int K ,
+				   R & rng );
 
 /// whether \f$ A B = C \f$, by \f$ K \f$ runs of \f$ O( n^2 ) \f$
 ///
@@ -120,9 +121,11 @@ bool zeroPolynomial( F && p , std::size_t n , long d , int K , R & rng );
 /// \pre \f$ A \f$, \f$ B \f$ and \f$ C \f$ are \f$ n \times n \f$, and
 ///      \f$ K \ge 0 \f$
 template< class T , class R >
-bool freivalds( const std::vector< std::vector< T > > & A ,
-		const std::vector< std::vector< T > > & B ,
-		const std::vector< std::vector< T > > & C , int K , R & rng );
+ADS_LEVEL_TAG bool freivalds( const std::vector< std::vector< T > > & A ,
+			      const std::vector< std::vector< T > > & B ,
+			      const std::vector< std::vector< T > > & C ,
+			      int K ,
+			      R & rng );
 
 /// whether the formula \f$ f \f$ of \f$ n \f$ variables is true on more than
 /// half of the assignments, from \f$ K \f$ random ones
@@ -138,7 +141,7 @@ bool freivalds( const std::vector< std::vector< T > > & A ,
 /// \f]
 /// \pre \f$ K \ge 0 \f$
 template< class F , class R >
-bool halfSatisfiable( F && f , std::size_t n , int K , R & rng );
+ADS_LEVEL_TAG bool halfSatisfiable( F && f , std::size_t n , int K , R & rng );
 
 /*--------------------------------------------------------------------------*/
 

@@ -76,7 +76,8 @@ std::vector< DiskFile< T > > loadSortRuns( const DiskFile< T > & in , C less )
 
 /// the runs of in by replacement selection, a heap of M - 2 B items
 template< class T , class C >
-std::vector< DiskFile< T > > snowPlowRuns( const DiskFile< T > & in , C less )
+ADS_LEVEL_TAG std::vector< DiskFile< T > >
+snowPlowRuns( const DiskFile< T > & in , C less )
 {
  TwoLevelMemory & mem = in.memory();
  const std::size_t H = mem.memorySize() - 2 * mem.blockSize();

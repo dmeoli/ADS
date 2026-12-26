@@ -134,7 +134,8 @@ struct Growth
 /// \end{array}}
 /// \f]
 /// \pre \f$ a \ge 1 \f$ and \f$ b > 1 \f$
-inline Growth master( double a , double b , double beta , double k = 0 );
+ADS_LEVEL_TAG inline Growth master( double a , double b , double beta ,
+				    double k = 0 );
 
 /// the order of \f$ T( n ) = \sum_i a_i T( n - i ) + \Theta( n^\beta ) \f$,
 /// \f$ a = \sum_i a_i \f$
@@ -151,7 +152,7 @@ inline Growth master( double a , double b , double beta , double k = 0 );
 /// \end{array}}
 /// \f]
 /// \pre \f$ a \ge 1 \f$
-inline Growth linear( double a , double beta );
+ADS_LEVEL_TAG inline Growth linear( double a , double beta );
 
 /*--------------------------------------------------------------------------*/
 

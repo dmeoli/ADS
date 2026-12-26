@@ -136,7 +136,8 @@ class HuffmanFMIndex
  /// \f]
  /// \pre `mu > 0`
  /// \throw std::length_error if \f$ |s| \ge 2^{32} \f$
- explicit HuffmanFMIndex( std::string_view s , std::size_t mu = 32 );
+ ADS_LEVEL_TAG explicit HuffmanFMIndex( std::string_view s ,
+					std::size_t mu = 32 );
 
  /// the length \f$ n \f$ of the text
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -162,7 +163,7 @@ class HuffmanFMIndex
  /// \end{array}}
  /// \f]
  /// \pre \f$ P \f$ is not empty
- [[nodiscard]] std::pair< std::size_t , std::size_t >
+ ADS_LEVEL_TAG [[nodiscard]] std::pair< std::size_t , std::size_t >
  range( std::string_view P ) const;
 
  /// the number of the occurrences of \f$ P \f$
@@ -222,7 +223,8 @@ class HuffmanFMIndex
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le j \le n \f$
- [[nodiscard]] std::string extract( std::size_t i , std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::string extract( std::size_t i ,
+						  std::size_t j ) const;
 
  /// the bits of the index: the tree, the marks with their directory, the
  /// samples and the counts of the symbols

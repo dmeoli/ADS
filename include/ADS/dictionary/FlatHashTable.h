@@ -125,7 +125,12 @@
  * fills all of them up to 29 places; `deleted()` counts the places that Boost
  * no longer offers to the insertions, the difference between its maximum load
  * after a rebuild and its maximum load now, in \f$ O( 1 ) \f$ time; and the
- * iterators are forward, those of Boost.
+ * iterators are forward, those of Boost. That table is
+ * `FlatHashTable< K , V , H , Eq , A , BoostPlaces >`, which the option
+ * makes the default, so that its name differs from that of the table of ADS
+ * and units built with and without the option may be linked together;
+ * the structures of ADS hold `detail::NativeFlatHashTable`, the table of
+ * ADS whatever the option [see `Abi.h`].
  *
  * The places come from the allocator `A`, rebound to lines of `ALIGN`
  * bytes, with the rules of the standard [see `AllocatorAware.h`]; with the
@@ -220,14 +225,12 @@
 #include <utility>
 #include <vector>
 
-
 // the pairs of boost::unordered_flat_map, with ADS_FLATHASH_BOOST [see Abi.h]
 #if ADS_FLATHASH_BOOST
  #include <iterator>
 
  #include <boost/unordered/unordered_flat_map.hpp>
 #endif
-
 
 /// a function inlined even where the compiler would not
 #define ADS_FLAT_INLINE ADS_ALWAYS_INLINE
@@ -244,7 +247,6 @@ namespace ADS
 
 namespace detail
 {
-ADS_ABI_BEGIN
 
 /// the high 64 bits of the product \f$ a b \f$ on 128 bits XOR its low 64
 /// bits
@@ -255,13 +257,24 @@ mulx( std::uint64_t a , std::uint64_t b );
 [[nodiscard]] constexpr std::uint64_t mulxPortable( std::uint64_t a ,
 						    std::uint64_t b );
 
-ADS_ABI_END
 }  // end( namespace detail )
 
 /// nobody listens [see `Modification.h`]
 struct NoObservers;
 
-ADS_ABI_BEGIN
+/// the places of `boost::unordered_flat_map`, the policy of the table that
+/// keeps its pairs in the map of Boost with no observers [see the file]
+struct BoostPlaces;
+
+namespace detail
+{
+/// the policy of `FlatHashTable` by default: `BoostPlaces` with
+/// `ADS_FLATHASH_BOOST`, `NoObservers` otherwise, so that the name of the
+/// table tells which places it has
+using DefaultPlaces =
+  std::conditional_t< ADS_FLATHASH_BOOST , BoostPlaces , NoObservers >;
+}  // end( namespace detail )
+
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS FlatHashTable ---------------------------*/
@@ -270,23 +283,34 @@ ADS_ABI_BEGIN
 /// a hash table with open addressing and control bytes in groups of 15,
 /// whose changes are told through the subject policy `Policy` [see
 /// `Modification.h`]: with `NoObservers`, the default, the table below,
-/// which has no subject; with another policy, the table that tells them,
-/// defined by `Modification.h` [see `impl/ObservedFlatHashTable.tpp`]
+/// which has no subject; with `BoostPlaces`, the default with
+/// `ADS_FLATHASH_BOOST`, the same table on the map of Boost; with another
+/// policy, the table that tells them, defined by `Modification.h` [see
+/// `impl/ObservedFlatHashTable.tpp`]
 template< class K , class V , class H = DefaultHash< K > ,
 	  class Eq = std::equal_to< K > ,
 	  class A = std::allocator< std::pair< const K , V > > ,
-	  class Policy = NoObservers >
+	  class Policy = detail::DefaultPlaces >
 class FlatHashTable;
+
+namespace detail
+{
+/// the table on the places of ADS whatever `ADS_FLATHASH_BOOST`, the one
+/// that the structures of ADS hold, so that their layout does not change
+/// with the option [see `Abi.h`]
+template< class K , class V , class H = DefaultHash< K > ,
+	  class Eq = std::equal_to< K > ,
+	  class A = std::allocator< std::pair< const K , V > > >
+using NativeFlatHashTable = FlatHashTable< K , V , H , Eq , A , NoObservers >;
+}  // end( namespace detail )
 
 /// the hash table with no observers
 template< class K , class V , class H , class Eq , class A >
 class FlatHashTable< K , V , H , Eq , A , NoObservers >
-    : private detail::AllocHolder<
-	std::conditional_t< ADS_FLATHASH_BOOST , std::allocator< char > , A > >
+    : private detail::AllocHolder< A >
 {
  /// the allocator, held as a base, of the places of ADS
- using Holder = detail::AllocHolder<
-   std::conditional_t< ADS_FLATHASH_BOOST , std::allocator< char > , A > >;
+ using Holder = detail::AllocHolder< A >;
 
 /*--------------------------------------------------------------------------*/
  public:
@@ -412,7 +436,7 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
  /// deleted mark, and adding 1 to the bound \f$ d \f$ of the places still
  /// counted; true if it was
  /// \post \f$ k \f$ is not in the table
- bool remove( const K & k );
+ ADS_LEVEL_TAG bool remove( const K & k );
 
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;
@@ -505,9 +529,8 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
 
  /// removes the pair of `it`, and returns the iterator on the next one
  /// \pre `it` is on a pair of the table
- const_iterator erase( const_iterator it );
+ ADS_LEVEL_TAG const_iterator erase( const_iterator it );
 
-#if ! ADS_FLATHASH_BOOST
 /*--------------------------------------------------------------------------*/
  private:
  static constexpr std::uint8_t EMPTY = 0;  ///< a place never used
@@ -628,7 +651,9 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
  /// the place \f$ j \f$ of the lowest bit of a mask
  [[nodiscard]] static std::size_t lowest( Mask m );
 
-#if ADS_FLAT_SIMD == 0
+ // the broadword matching, declared whatever ADS_FLAT_SIMD, so that the
+ // class is the same in every unit [see Abi.h]
+
  /// the 8 bytes from \f$ c \f$, the byte \f$ c[ j ] \f$ in the bits
  /// \f$ 8 j \f$ to \f$ 8 j + 7 \f$
  [[nodiscard]] static std::uint64_t word( const std::uint8_t * c );
@@ -639,7 +664,6 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
 
  /// the bits \f$ 8 j + 7 \f$ of \f$ z \f$ gathered in the bits \f$ j \f$
  [[nodiscard]] static Mask gather( std::uint64_t z );
-#endif
 
  /// the control byte of the place \f$ i \f$, the place \f$ j \f$ of the
  /// group \f$ i / 16 \f$
@@ -680,7 +704,7 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
  /// its value assigned from `a` (a single value) when `Assign`; the value
  /// and true if \f$ k \f$ was not there
  template< bool Assign , class KK , class... Args >
- std::pair< V * , bool > place( KK && k , Args &&... a );
+ ADS_LEVEL_TAG std::pair< V * , bool > place( KK && k , Args &&... a );
 
  /// the table rebuilt for one more pair, the pair of \f$ k \f$ and the
  /// value built from `a`, of mixed hash \f$ x \f$, built in the new
@@ -838,7 +862,87 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
   Mask f_m = FIRST;             ///< the full places from this one on
 
   };  // end( class const_iterator )
-#else
+
+ };  // end( class FlatHashTable )
+
+#if ADS_FLATHASH_BOOST
+/// the hash table with no observers on the places of
+/// `boost::unordered_flat_map`, with the operations of the table above
+template< class K , class V , class H , class Eq , class A >
+class FlatHashTable< K , V , H , Eq , A , BoostPlaces >
+    : private detail::AllocHolder< std::allocator< char > >
+{
+ using Holder = detail::AllocHolder< std::allocator< char > >;
+/*--------------------------------------------------------------------------*/
+ public:
+ // the operations of the table on the places of ADS [see above]
+ using Key = K;    ///< the type of the keys
+ using Value = V;  ///< the type of the values
+ explicit FlatHashTable( std::size_t n = 0 , H h = H() , Eq eq = Eq() );
+ FlatHashTable( std::size_t n , H h , Eq eq , const A & alloc );
+ explicit FlatHashTable( const A & alloc )
+     : FlatHashTable( 0 , H() , Eq() , alloc ) { }
+ FlatHashTable( const FlatHashTable & o );
+ FlatHashTable( const FlatHashTable & o , const A & alloc );
+ FlatHashTable( FlatHashTable && o ) noexcept;
+ FlatHashTable( FlatHashTable && o , const A & alloc );
+ FlatHashTable & operator=( FlatHashTable o ) noexcept
+  requires detail::alwaysEqualAlloc< A >;
+ FlatHashTable & operator=( const FlatHashTable & o )
+  requires( ! detail::alwaysEqualAlloc< A > );
+ FlatHashTable & operator=( FlatHashTable && o )
+  requires( ! detail::alwaysEqualAlloc< A > );
+ ~FlatHashTable();
+
+/*--------------------------------------------------------------------------*/
+ [[nodiscard]] std::optional< V > lookup( const K & k ) const;
+ [[nodiscard]] const V * find( const K & k ) const;
+ [[nodiscard]] V * find( const K & k );
+ ADS_LEVEL_TAG bool insert( const K & k , const V & v );
+ ADS_LEVEL_TAG bool insert( K && k , V && v );
+ template< class... Args >
+ ADS_LEVEL_TAG std::pair< V * , bool > try_emplace( const K & k ,
+						    Args &&... a );
+ template< class... Args >
+ ADS_LEVEL_TAG std::pair< V * , bool > try_emplace( K && k , Args &&... a );
+ ADS_LEVEL_TAG bool remove( const K & k );
+ [[nodiscard]] bool contains( const K & k ) const;
+ [[nodiscard]] std::size_t size( void ) const;
+ [[nodiscard]] bool empty( void ) const;
+ [[nodiscard]] std::size_t capacity( void ) const;
+ [[nodiscard]] double load( void ) const;
+ [[nodiscard]] std::size_t deleted( void ) const;
+ void reserve( std::size_t n );
+ [[nodiscard]] std::size_t max_size( void ) const;
+ void clear( void );
+ template< class F >
+ void forEach( F && f ) const;
+ template< class F >
+ void forEach( F && f );
+ void swap( FlatHashTable & o ) noexcept( detail::swapNoexcept< A > );
+
+/*------------------------- THE STANDARD INTERFACE -------------------------*/
+ // a constant view of the pairs ( key , value ), in the order of the
+ // places, bidirectional (forward with Boost); a removal invalidates only
+ // the iterators on the removed pair, an insertion that rebuilds the table
+ // all of them
+ using value_type = std::pair< K , V >;
+ using key_type = K;
+ using mapped_type = V;
+ using size_type = std::size_t;
+ using difference_type = std::ptrdiff_t;
+ using reference = PairRef< const K & , const V & >;
+ using const_reference = PairRef< const K & , const V & >;
+ class const_iterator;
+ using iterator = const_iterator;
+ using allocator_type = A;
+ [[nodiscard]] allocator_type get_allocator( void ) const;
+ [[nodiscard]] const_iterator begin( void ) const;
+ [[nodiscard]] const_iterator end( void ) const;
+ [[nodiscard]] const_iterator cbegin( void ) const { return( begin() ); }
+ [[nodiscard]] const_iterator cend( void ) const { return( end() ); }
+ ADS_LEVEL_TAG const_iterator erase( const_iterator it );
+
 /*--------------------------------------------------------------------------*/
  private:
  /// the map of Boost
@@ -904,13 +1008,11 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
   typename Map::const_iterator f_i;  ///< the place
 
   };  // end( class const_iterator )
-#endif
 
  };  // end( class FlatHashTable )
+#endif
 
 /*--------------------------------------------------------------------------*/
-
-ADS_ABI_END
 
 }  // end( namespace ADS )
 

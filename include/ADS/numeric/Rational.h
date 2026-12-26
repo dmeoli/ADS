@@ -77,6 +77,13 @@
 namespace ADS
 {
 
+class Rational;
+
+/// the quotient of two fractions, a friend of `Rational` [see below],
+/// declared first here, where it can carry the level of its contracts
+ADS_LEVEL_TAG inline Rational operator/( const Rational & a ,
+					 const Rational & b );
+
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS Rational ------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -90,7 +97,7 @@ class Rational
  /// the fraction \f$ \mathit{num} / \mathit{den} \f$, brought to lowest
  /// terms with a positive denominator by one gcd
  /// \pre \f$ \mathit{den} \ne 0 \f$
- Rational( BigInteger num = 0 , BigInteger den = 1 );
+ ADS_LEVEL_TAG Rational( BigInteger num = 0 , BigInteger den = 1 );
 
  /// the numerator \f$ u \f$
  [[nodiscard]] const BigInteger & num( void ) const { return( f_num ); }
@@ -188,7 +195,7 @@ class Rational
 
  /// the fraction \f$ \mathit{num} / \mathit{den} \f$, already in lowest
  /// terms
- Rational( BigInteger num , BigInteger den , Reduced );
+ ADS_LEVEL_TAG Rational( BigInteger num , BigInteger den , Reduced );
 
  /// the invariant: \f$ u' > 0 \f$ and \f$ \gcd( u , u' ) = 1 \f$
  [[nodiscard]] bool lowest( void ) const;

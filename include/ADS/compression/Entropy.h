@@ -86,7 +86,7 @@ namespace ADS
 /// \f]
 /// \pre no frequency is negative, and not all are 0
 template< class C , class F >
-[[nodiscard]] double entropy( const std::map< C , F > & freq );
+ADS_LEVEL_TAG [[nodiscard]] double entropy( const std::map< C , F > & freq );
 
 /// the empirical entropy of order 0 of \f$ s \f$, in bits per symbol; 0 if
 /// \f$ s \f$ is empty
@@ -122,7 +122,8 @@ template< class C , class F >
 /// \end{array}}
 /// \f]
 /// \post the result is at most `entropy( s )`, up to the rounding
-[[nodiscard]] inline double entropy( std::string_view s , std::size_t k );
+ADS_LEVEL_TAG [[nodiscard]] inline double entropy( std::string_view s ,
+						   std::size_t k );
 
 /*--------------------------------------------------------------------------*/
 

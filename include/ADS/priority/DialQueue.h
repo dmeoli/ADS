@@ -177,7 +177,7 @@ class DialQueue : public mod::Observed< DialQueue< T , K , Policy > >
  /// need only be not smaller than the last one extracted, as if `peekKey()`
  /// were not called
  /// \pre the queue is not empty
- [[nodiscard]] K peekKey( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] K peekKey( void ) const;
 
  /// removes `top()` and returns it, in \f$ O( 1 + W / 64 ) \f$ time if the
  /// overflow is not used
@@ -237,7 +237,7 @@ class DialQueue : public mod::Observed< DialQueue< T , K , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre no key in the queue is below \f$ k \f$
- void rebase( K k );
+ ADS_LEVEL_TAG void rebase( K k );
 
  /// every item of key at most \f$ \theta \f$ appended to `out`, by
  /// increasing keys, each extracted as by `pop()`
@@ -268,7 +268,7 @@ class DialQueue : public mod::Observed< DialQueue< T , K , Policy > >
  void put( const T & x , U u );
 
  /// f_cur on the least key, its bucket not empty
- void pull( void );
+ ADS_LEVEL_TAG void pull( void );
 
  /// the first bucket in use from the one of f_cur around the circle, as
  /// the distance from it, or the window if none
@@ -286,8 +286,8 @@ class DialQueue : public mod::Observed< DialQueue< T , K , Policy > >
  static constexpr bool heard = Subject::template listened< E >;
 
  /// `push()` and `pop()` with no event
- void pushPlain( const T & x , K k );
- T popPlain( void );  ///< as pushPlain()
+ ADS_LEVEL_TAG void pushPlain( const T & x , K k );
+ ADS_LEVEL_TAG T popPlain( void );  ///< as pushPlain()
 
  /// the changes when someone listens, out of the hot code
  ADS_COLD_PATH void pushCold( const T & x , K k );

@@ -73,7 +73,7 @@ namespace ADS
 /// \post \f$ A \f$ is sorted, with the same keys (audit)
 template< RankStore Store , class T = std::ranges::range_value_t<
 			     std::remove_cvref_t< Store > > >
-void countingSort( Store && A , std::size_t k );
+ADS_LEVEL_TAG void countingSort( Store && A , std::size_t k );
 
 /// `countingSort()` above on a vector
 template< class T >

@@ -95,26 +95,27 @@ class PointerGraph
  [[nodiscard]] int n( void ) const { return( int( f_V.size() ) ); }
 
  /// a new isolated node of label \f$ t \f$
- Node * insertNode( const T & t );
+ ADS_LEVEL_TAG Node * insertNode( const T & t );
 
  /// the first node of label \f$ t \f$, nullptr if none
  [[nodiscard]] Node * find( const T & t );
 
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes of the graph
- [[nodiscard]] bool hasEdge( const Node * u , const Node * v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool hasEdge( const Node * u ,
+					   const Node * v ) const;
 
  /// the edge \f$ ( u , v ) \f$ of weight \f$ w \f$, if not there
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes of the graph
  /// \post `hasEdge( u , v )`
- void insertEdge( Node * u , Node * v , const W & w = W() );
+ ADS_LEVEL_TAG void insertEdge( Node * u , Node * v , const W & w = W() );
 
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes of the graph
  /// \post not `hasEdge( u , v )`
- void deleteEdge( Node * u , Node * v );
+ ADS_LEVEL_TAG void deleteEdge( Node * u , Node * v );
 
  /// deletes \f$ u \f$ if isolated; false otherwise
  /// \pre \f$ u \f$ is a node of the graph
- bool deleteNode( Node * u );
+ ADS_LEVEL_TAG bool deleteNode( Node * u );
 
  /// deletes the edges of \f$ u \f$ and then \f$ u \f$
  ///
@@ -128,11 +129,12 @@ class PointerGraph
  /// \end{array}}
  /// \f]
  /// \pre \f$ u \f$ is a node of the graph
- void forceDeleteNode( Node * u );
+ ADS_LEVEL_TAG void forceDeleteNode( Node * u );
 
  /// the nodes adjacent to \f$ u \f$
  /// \pre \f$ u \f$ is a node of the graph
- [[nodiscard]] std::vector< Node * > adjacent( const Node * u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< Node * >
+ adjacent( const Node * u ) const;
 
  /// the depth first visit from \f$ r \f$, \f$ f \f$ on each node reached
  ///
@@ -149,7 +151,7 @@ class PointerGraph
  /// \f]
  /// \pre \f$ r \f$ is a node of the graph
  template< class F >
- void dfs( Node * r , F && f );
+ ADS_LEVEL_TAG void dfs( Node * r , F && f );
 
  /// the breadth first visit from \f$ r \f$
  ///
@@ -168,7 +170,7 @@ class PointerGraph
  /// \f]
  /// \pre \f$ r \f$ is a node of the graph
  template< class F >
- void bfs( Node * r , F && f );
+ ADS_LEVEL_TAG void bfs( Node * r , F && f );
 
 /*--------------------------------------------------------------------------*/
  private:

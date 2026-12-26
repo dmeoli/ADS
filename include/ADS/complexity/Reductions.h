@@ -91,7 +91,7 @@ namespace ADS
 /// \f$ h \f$ in the square \f$ ( i , j ) \f$
 /// \pre \f$ n \ge 1 \f$, \f$ h \ge 0 \f$, and \f$ ( i , j ) \f$ a square of
 ///      the \f$ n \times n \f$ board
-inline int tileVar( int h , int i , int j , int n );
+ADS_LEVEL_TAG inline int tileVar( int h , int i , int j , int n );
 
 /// BOUNDED TILING to CLIQUE: the graph on the \f$ m n^2 \f$ places of
 /// `tileVar()`, the ones of \f$ ( 0 , 0 ) \f$ but \f$ u_{000} \f$ isolated,
@@ -119,7 +119,7 @@ inline int tileVar( int h , int i , int j , int n );
 /// \f]
 /// \pre \f$ n \ge 1 \f$ and \f$ D \f$ is not empty
 /// \post an unoriented graph of \f$ m n^2 \f$ nodes, and \f$ k = n^2 \f$
-inline std::pair< Adjacency , int >
+ADS_LEVEL_TAG inline std::pair< Adjacency , int >
 dominoToClique( const std::vector< Tile > & D , int n );
 
 /// BOUNDED TILING to SATISFIABILITY, on the \f$ m n^2 \f$ variables of
@@ -144,7 +144,7 @@ dominoToClique( const std::vector< Tile > & D , int n );
 /// \f]
 /// \pre \f$ n \ge 1 \f$ and \f$ D \f$ is not empty
 /// \post the literals are variables of \f$ [ 0 , m n^2 ) \f$
-inline Cnf dominoToSat( const std::vector< Tile > & D , int n );
+ADS_LEVEL_TAG inline Cnf dominoToSat( const std::vector< Tile > & D , int n );
 
 /// BOUNDED TILING to 0-1 INTEGER PROGRAMMING: \f$ A x \le b \f$ on the
 /// \f$ m n^2 \f$ variables of `tileVar()`, each equation as two inequalities
@@ -170,7 +170,8 @@ inline Cnf dominoToSat( const std::vector< Tile > & D , int n );
 /// \f]
 /// \pre \f$ n \ge 1 \f$ and \f$ D \f$ is not empty
 /// \post \f$ A \f$ has \f$ m n^2 \f$ columns and as many rows as \f$ b \f$
-inline std::pair< std::vector< std::vector< long > > , std::vector< long > >
+ADS_LEVEL_TAG inline std::pair< std::vector< std::vector< long > > ,
+				std::vector< long > >
 dominoToLp01( const std::vector< Tile > & D , int n );
 
 /// the complement graph: CLIQUE of size \f$ k \f$ to INDEPENDENT SET of size
@@ -187,7 +188,7 @@ dominoToLp01( const std::vector< Tile > & D , int n );
 /// \f]
 /// \pre \f$ G \f$ is square
 /// \post the edges between distinct nodes are those that \f$ G \f$ lacks
-inline Adjacency complement( const Adjacency & G );
+ADS_LEVEL_TAG inline Adjacency complement( const Adjacency & G );
 
 /// HAMILTONIAN CIRCUIT to TRAVELING SALESMAN: the distances, \f$ k = n \f$
 ///
@@ -204,7 +205,8 @@ inline Adjacency complement( const Adjacency & G );
 /// \f]
 /// \pre \f$ G \f$ is unoriented, i.e., square and symmetric
 /// \post a square matrix of the size of \f$ G \f$
-inline std::vector< std::vector< long > > hamiltonToTsp( const Adjacency & G );
+ADS_LEVEL_TAG inline std::vector< std::vector< long > >
+hamiltonToTsp( const Adjacency & G );
 
 /// half the sum, or \f$ -1 \f$ if the sum is odd (then no partition: the
 /// bound \f$ -1 \f$ has no YES in any of the three problems)
@@ -222,7 +224,7 @@ inline std::vector< std::vector< long > > hamiltonToTsp( const Adjacency & G );
 /// \f]
 /// \pre \f$ A \f$ is not negative
 /// \post \f$ -1 \f$ or half the sum
-inline long halfSum( const std::vector< long > & A );
+ADS_LEVEL_TAG inline long halfSum( const std::vector< long > & A );
 
 /// DIRECTED HAMILTONIAN CIRCUIT to DIRECTED HAMILTONIAN PATH from \f$ n \f$
 /// to 0: the node 0 split, a new node \f$ n \f$ with the edges out of 0; the
@@ -244,7 +246,7 @@ inline long halfSum( const std::vector< long > & A );
 /// \f]
 /// \pre \f$ G \f$ is square and not empty (no node 0 to split otherwise)
 /// \post a square graph of \f$ n + 1 \f$ nodes
-inline Adjacency cycleToPath( const Adjacency & G );
+ADS_LEVEL_TAG inline Adjacency cycleToPath( const Adjacency & G );
 
 /// DIRECTED HAMILTONIAN CIRCUIT to HAMILTONIAN PATH: the path of
 /// `cycleToPath()`, each node \f$ v \f$ a chain
@@ -273,7 +275,7 @@ inline Adjacency cycleToPath( const Adjacency & G );
 /// \f]
 /// \pre \f$ G \f$ is square and not empty
 /// \post an unoriented graph of \f$ 3 ( n + 1 ) + 2 \f$ nodes
-inline Adjacency cycleToChain( const Adjacency & G );
+ADS_LEVEL_TAG inline Adjacency cycleToChain( const Adjacency & G );
 
 /// SORTING to CONVEX HULL: the points \f$ ( a , a^2 ) \f$
 ///
@@ -289,7 +291,8 @@ inline Adjacency cycleToChain( const Adjacency & G );
 /// \f]
 /// \pre the squares of \f$ a \f$ fit in a `long`
 /// \post one point per number
-inline std::vector< Point > sortToHull( const std::vector< long > & a );
+ADS_LEVEL_TAG inline std::vector< Point >
+sortToHull( const std::vector< long > & a );
 
 /*--------------------------------------------------------------------------*/
 

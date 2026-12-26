@@ -113,7 +113,7 @@ class LinkedHashSet
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is in the set
- void insert( const T & x );
+ ADS_LEVEL_TAG void insert( const T & x );
 
  /// \f$ x \f$ out of the set, and out of the order
  ///
@@ -128,7 +128,7 @@ class LinkedHashSet
  /// \end{array}}
  /// \f]
  /// \post \f$ x \f$ is not in the set
- void remove( const T & x );
+ ADS_LEVEL_TAG void remove( const T & x );
 
  /// `f( x )` on the items in the order of insertion, \f$ O( n ) \f$ time
  template< class F >

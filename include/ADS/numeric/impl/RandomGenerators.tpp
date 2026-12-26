@@ -18,6 +18,8 @@
 namespace ADS
 {
 
+ADS_CONFIG_BEGIN( random_boost , ADS_RANDOM_BOOST )
+
 #if ! ADS_RANDOM_BOOST
 template< bool StarStar >
 constexpr Xoshiro256T< StarStar >::Xoshiro256T( std::uint64_t seed ) : f_s
@@ -78,6 +80,8 @@ Xoshiro256T< StarStar >::Xoshiro256T( std::uint64_t seed )
  f_g.seed( s.begin() , s.end() );
  }
 #endif
+
+ADS_CONFIG_END
 
 constexpr std::uint64_t WyRand::operator()( void )
 {

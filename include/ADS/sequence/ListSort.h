@@ -105,7 +105,7 @@ namespace ADS
 /// takes the cell of \f$ a \f$ on equal items, which keeps the sort stable.
 /// \post \f$ L \f$ is sorted by `less`, with the same cells (an audit)
 template< class T , bool P , class C = std::less<> >
-void listSort( List< T , P > & L , C less = C() );
+ADS_LEVEL_TAG void listSort( List< T , P > & L , C less = C() );
 
 }  // end( namespace ADS )
 

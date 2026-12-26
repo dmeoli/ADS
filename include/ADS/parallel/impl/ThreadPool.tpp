@@ -102,6 +102,8 @@ struct ThreadPool::BulkJob : Task
  alignas( 64 ) std::atomic< std::size_t > out{ 0 };
  std::atomic< bool > failed{ false };
  std::exception_ptr error;
+ /// the first error: held only to store it, never across a wait or a
+ /// call of the user
  std::mutex lock;
 
  /// claims runs of calls until none is left: of
@@ -487,7 +489,7 @@ void ThreadPool::run( std::size_t p , F && f )
  if( e.none() )
   busy( __FILE__ , __LINE__ );
  detail::FirstError error;
- detail::RunWitness witness( p );
+ detail::RunWitness< ADS_CONTRACTS > witness( p );
  auto call = [ & ]( std::size_t i ) noexcept {
   try {
    if( witness.arrive() )

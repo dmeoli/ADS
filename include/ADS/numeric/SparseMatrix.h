@@ -136,7 +136,7 @@ class SparseMatrix
  /// the entry \f$ ( i , j ) \f$, 0 if it has no node, by a walk of the row
  /// \f$ i \f$
  /// \pre \f$ i < m \f$ and \f$ j < n \f$
- [[nodiscard]] double get( std::size_t i , std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] double get( std::size_t i , std::size_t j ) const;
 
  /// sets the entry \f$ ( i , j ) \f$ to \f$ v \f$, removing its node if
  /// \f$ v \f$ is 0
@@ -161,16 +161,16 @@ class SparseMatrix
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < m \f$ and \f$ j < n \f$
- void set( std::size_t i , std::size_t j , double v );
+ ADS_LEVEL_TAG void set( std::size_t i , std::size_t j , double v );
 
  /// the nonzeros of the row \f$ i \f$, by column
  /// \pre \f$ i < m \f$
- [[nodiscard]] std::vector< std::pair< std::size_t , double > >
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::pair< std::size_t , double > >
  row( std::size_t i ) const;
 
  /// the nonzeros of the column \f$ j \f$, by row
  /// \pre \f$ j < n \f$
- [[nodiscard]] std::vector< std::pair< std::size_t , double > >
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::pair< std::size_t , double > >
  col( std::size_t j ) const;
 
  /// the pivot step on the entry \f$ ( r , c ) \f$; the entries of absolute
@@ -202,7 +202,7 @@ class SparseMatrix
  /// \f]
  /// \pre \f$ r < m \f$, \f$ c < n \f$ and the entry \f$ ( r , c ) \f$ is
  ///      not 0
- void pivot( std::size_t r , std::size_t c , double eps = 0 );
+ ADS_LEVEL_TAG void pivot( std::size_t r , std::size_t c , double eps = 0 );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -226,12 +226,12 @@ class SparseMatrix
 
  /// the nonzeros of the row \f$ i \f$ as (column, value), by column
  /// \pre \f$ i < m \f$
- [[nodiscard]] std::ranges::subrange< const_iterator >
+ ADS_LEVEL_TAG [[nodiscard]] std::ranges::subrange< const_iterator >
  rowEntries( std::size_t i ) const;
 
  /// the nonzeros of the column \f$ j \f$ as (row, value), by row
  /// \pre \f$ j < n \f$
- [[nodiscard]] std::ranges::subrange< const_iterator >
+ ADS_LEVEL_TAG [[nodiscard]] std::ranges::subrange< const_iterator >
  colEntries( std::size_t j ) const;
 
  private:

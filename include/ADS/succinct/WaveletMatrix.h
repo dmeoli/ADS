@@ -235,7 +235,7 @@ class WaveletMatrix
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < \mathrm{size}() \f$
- [[nodiscard]] std::uint64_t access( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t access( std::size_t i ) const;
 
  /// the item \f$ i \f$, by `access()`
  [[nodiscard]] std::uint64_t operator[]( std::size_t i ) const {
@@ -261,7 +261,8 @@ class WaveletMatrix
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le \mathrm{size}() \f$
- [[nodiscard]] std::size_t rank( std::uint64_t c , std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t rank( std::uint64_t c ,
+					       std::size_t i ) const;
 
  /// the place of the \f$ k \f$-th \f$ c \f$
  ///
@@ -285,7 +286,8 @@ class WaveletMatrix
  /// \pre \f$ 1 \le k \le \mathrm{rank}( c , \mathrm{size}() ) \f$
  /// \post the item at the place is \f$ c \f$, with \f$ k - 1 \f$ of them
  ///       before it
- [[nodiscard]] std::size_t select( std::uint64_t c , std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select( std::uint64_t c ,
+						 std::size_t k ) const;
 
  /// the \f$ k \f$-th smallest item of the places \f$ [ i , j ) \f$, from
  /// \f$ k = 0 \f$
@@ -306,8 +308,8 @@ class WaveletMatrix
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le j \le \mathrm{size}() \f$ and \f$ k < j - i \f$
- [[nodiscard]] std::uint64_t quantile( std::size_t i , std::size_t j ,
-				       std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t
+ quantile( std::size_t i , std::size_t j , std::size_t k ) const;
 
  /// the number of the items below \f$ c \f$ in the places \f$ [ i , j ) \f$
  ///
@@ -329,8 +331,8 @@ class WaveletMatrix
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le j \le \mathrm{size}() \f$
- [[nodiscard]] std::size_t countLess( std::size_t i , std::size_t j ,
-				      std::uint64_t c ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t
+ countLess( std::size_t i , std::size_t j , std::uint64_t c ) const;
 
  /// the bits of the levels and of their directories
  [[nodiscard]] std::size_t sizeInBits( void ) const;
@@ -402,7 +404,7 @@ class WaveletMatrix
  /// the width w (0: the bits of the largest item) and the levels of the
  /// items x, on the threads of ex
  template< class U , Executor E >
- void init( E & ex , std::span< const U > x , int w );
+ ADS_LEVEL_TAG void init( E & ex , std::span< const U > x , int w );
 
  /// the levels of the items x of w bits on the threads of ex, the items
  /// moved as T between the passes

@@ -130,8 +130,9 @@ class ChainedHashTable
  /// the empty table of \f$ m \f$ lists, which restructures itself or not,
  /// at the loads 2 and \f$ 1 / 2 \f$
  /// \pre \f$ m > 0 \f$, a power of two if \f$ H \f$ is a `PlaceHash`
- explicit ChainedHashTable( std::size_t m , bool restructure = false ,
-			    H h = H() );
+ ADS_LEVEL_TAG explicit ChainedHashTable( std::size_t m ,
+					  bool restructure = false ,
+					  H h = H() );
 
  /// the empty table of \f$ m \f$ lists, which doubles when its load
  /// exceeds \f$ g \f$ and halves, down to \f$ m \f$, when it falls below
@@ -142,7 +143,8 @@ class ChainedHashTable
  /// \pre \f$ m > 0 \f$, a power of two if \f$ H \f$ is a `PlaceHash`;
  ///      \f$ g > 2 s \ge 0 \f$, so that a table just doubled or halved is
  ///      within the two loads
- ChainedHashTable( std::size_t m , double g , double s , H h = H() );
+ ADS_LEVEL_TAG ChainedHashTable( std::size_t m , double g , double s ,
+				 H h = H() );
 
 /*--------------------------------------------------------------------------*/
 
@@ -163,7 +165,7 @@ class ChainedHashTable
  /// 5 & \quad \textbf{return}\ \text{the value of } c
  /// \end{array}}
  /// \f]
- [[nodiscard]] std::optional< V > lookup( const K & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< V > lookup( const K & k ) const;
 
  /// associates the value \f$ v \f$ to the key \f$ k \f$
  ///
@@ -185,13 +187,13 @@ class ChainedHashTable
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is in the table
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes the key \f$ k \f$, if it is there, from its list; the table, if
  /// it restructures itself, halves below the load \f$ s \f$,
  /// \f$ 1 / 2 \f$ by default, down to its initial size
  /// \post \f$ k \f$ is not in the table
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;
@@ -221,7 +223,7 @@ class ChainedHashTable
 
  /// the keys of the list \f$ i \f$, from its head
  /// \pre \f$ i \f$ is less than `capacity()`
- [[nodiscard]] std::vector< K > chain( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< K > chain( std::size_t i ) const;
 
  /// the cells of the list examined by the last operation, plus one for
  /// the nil that ends an unsuccessful search; none with `NoCount`

@@ -77,7 +77,9 @@ namespace ADS
 /// \f]
 /// \pre \f$ n \ge 1 \f$, and `source`, `dest` and `middle` distinct
 template< class F >
-void hanoi_recursive( int n , int source , int dest , int middle , F && f );
+ADS_LEVEL_TAG void hanoi_recursive( int n , int source , int dest ,
+				    int middle ,
+				    F && f );
 
 /*--------------------------------------------------------------------------*/
 
@@ -111,7 +113,9 @@ void hanoi_recursive( int n , int source , int dest , int middle , F && f );
 /// \f]
 /// \pre \f$ n \ge 1 \f$, and `source`, `dest` and `middle` distinct
 template< class F >
-void hanoi_iterative( int n , int source , int dest , int middle , F && f );
+ADS_LEVEL_TAG void hanoi_iterative( int n , int source , int dest ,
+				    int middle ,
+				    F && f );
 
 /*--------------------------------------------------------------------------*/
 
@@ -153,8 +157,8 @@ void hanoi_iterative( int n , int source , int dest , int middle , F && f );
 /// \f]
 /// \pre \f$ n \ge 1 \f$, and `source`, `dest` and `middle` distinct
 template< class F >
-void hanoi_iterative_labels( int n , int source , int dest , int middle ,
-			     F && f );
+ADS_LEVEL_TAG void hanoi_iterative_labels( int n , int source , int dest ,
+					   int middle , F && f );
 
 /*--------------------------------------------------------------------------*/
 

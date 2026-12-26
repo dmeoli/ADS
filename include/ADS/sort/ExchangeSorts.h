@@ -92,7 +92,7 @@ namespace ADS
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void bubbleSort( Store && A , C less = C() );
+ADS_LEVEL_TAG void bubbleSort( Store && A , C less = C() );
 
 /// `bubbleSort()` above on a vector
 template< class T , class C = std::less<> >
@@ -120,7 +120,7 @@ void bubbleSort( std::vector< T > & A , C less = C() );
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void cocktailShakerSort( Store && A , C less = C() );
+ADS_LEVEL_TAG void cocktailShakerSort( Store && A , C less = C() );
 
 /// `cocktailShakerSort()` above on a vector
 template< class T , class C = std::less<> >
@@ -146,7 +146,8 @@ void cocktailShakerSort( std::vector< T > & A , C less = C() );
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void oddEvenSort( Store && A , C less = C() , std::size_t * rounds = nullptr );
+ADS_LEVEL_TAG void oddEvenSort( Store && A , C less = C() ,
+				std::size_t * rounds = nullptr );
 
 /// `oddEvenSort()` above on a vector
 template< class T , class C = std::less<> >
@@ -173,7 +174,7 @@ void oddEvenSort( std::vector< T > & A , C less = C() ,
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void combSort( Store && A , C less = C() );
+ADS_LEVEL_TAG void combSort( Store && A , C less = C() );
 
 /// `combSort()` above on a vector
 template< class T , class C = std::less<> >
@@ -196,7 +197,7 @@ void combSort( std::vector< T > & A , C less = C() );
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void gnomeSort( Store && A , C less = C() );
+ADS_LEVEL_TAG void gnomeSort( Store && A , C less = C() );
 
 /// `gnomeSort()` above on a vector
 template< class T , class C = std::less<> >

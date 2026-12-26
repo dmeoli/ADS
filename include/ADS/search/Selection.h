@@ -118,7 +118,8 @@ namespace ADS
 /// \pre \f$ 1 \le k \le n \f$
 /// \post the result has rank \f$ k \f$ in \f$ A \f$ (audit)
 template< class T , class R = std::mt19937 >
-T selection( std::vector< T > & A , std::size_t k , R * rng = nullptr );
+ADS_LEVEL_TAG T selection( std::vector< T > & A , std::size_t k ,
+			   R * rng = nullptr );
 
 /// the item of rank \f$ k \f$, \f$ 1 \le k \le n \f$, in linear time in the
 /// worst case
@@ -152,7 +153,7 @@ T selection( std::vector< T > & A , std::size_t k , R * rng = nullptr );
 /// \pre \f$ 1 \le k \le n \f$
 /// \post the result has rank \f$ k \f$ in \f$ A \f$ (audit)
 template< class T >
-T medianOfMedians( std::vector< T > & A , std::size_t k );
+ADS_LEVEL_TAG T medianOfMedians( std::vector< T > & A , std::size_t k );
 
 /*--------------------------------------------------------------------------*/
 

@@ -135,7 +135,7 @@ namespace ADS
 /// \f]
 /// \post a heap: no item is smaller than its parent (audit)
 template< class T , class Compare = std::less< T > >
-[[nodiscard]] std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
 cartesianTree( const std::vector< T > & A , Compare less = {} );
 
 /*--------------------------------------------------------------------------*/
@@ -187,14 +187,15 @@ class SparseTable
  /// \f]
  /// \pre \f$ i \le j < n \f$
  /// \post a leftmost minimum of \f$ A[ i .. j ] \f$ (audit)
- [[nodiscard]] std::size_t query( std::size_t i , std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t query( std::size_t i ,
+						std::size_t j ) const;
 
  /// the number \f$ n \f$ of the items
  [[nodiscard]] std::size_t size( void ) const { return( f_A.size() ); }
 
  /// the item of place \f$ i \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -264,7 +265,7 @@ class PlusMinusOneRangeMinimum
  /// \end{array}}
  /// \f]
  /// \pre \f$ | D[ i + 1 ] - D[ i ] | = 1 \f$ for every \f$ i \f$
- explicit PlusMinusOneRangeMinimum( std::vector< long > D );
+ ADS_LEVEL_TAG explicit PlusMinusOneRangeMinimum( std::vector< long > D );
 
  /// the place of the leftmost minimum of \f$ D[ i .. j ] \f$,
  /// \f$ O( 1 ) \f$
@@ -289,7 +290,8 @@ class PlusMinusOneRangeMinimum
  /// \f]
  /// \pre \f$ i \le j < n \f$
  /// \post a leftmost minimum of \f$ D[ i .. j ] \f$ (audit)
- [[nodiscard]] std::size_t query( std::size_t i , std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t query( std::size_t i ,
+						std::size_t j ) const;
 
  /// the number \f$ n \f$ of the items
  [[nodiscard]] std::size_t size( void ) const { return( f_D.size() ); }
@@ -342,7 +344,7 @@ class RangeMinimum
  /// 5 & \quad \text{build the } \pm 1 \text{ structure on } D
  /// \end{array}}
  /// \f]
- explicit RangeMinimum( std::vector< T > A , Compare less = {} );
+ ADS_LEVEL_TAG explicit RangeMinimum( std::vector< T > A , Compare less = {} );
 
  /// the place of the leftmost minimum of \f$ A[ i .. j ] \f$,
  /// \f$ O( 1 ) \f$
@@ -360,14 +362,15 @@ class RangeMinimum
  /// \f]
  /// \pre \f$ i \le j < n \f$
  /// \post a leftmost minimum of \f$ A[ i .. j ] \f$ (audit)
- [[nodiscard]] std::size_t query( std::size_t i , std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t query( std::size_t i ,
+						std::size_t j ) const;
 
  /// the number \f$ n \f$ of the items
  [[nodiscard]] std::size_t size( void ) const { return( f_A.size() ); }
 
  /// the item of place \f$ i \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const;
 
  /// the nodes of the Euler tour of the Cartesian tree, \f$ 2 n - 1 \f$ of
  /// them

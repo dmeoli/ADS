@@ -116,7 +116,7 @@ class PackedArray
 
  /// \f$ n \f$ fields of the value \f$ v \f$
  /// \pre \f$ v \le 2^B - 1 \f$ unless `Saturate`
- explicit PackedArray( std::size_t n , Word v = 0 );
+ ADS_LEVEL_TAG explicit PackedArray( std::size_t n , Word v = 0 );
 
  /// the fields `f( i )` for \f$ i \in [ 0 , n ) \f$, filled by blocks of
  /// whole words on the threads of `ex`, \f$ O( n / p + \log n ) \f$ time on
@@ -141,14 +141,14 @@ class PackedArray
  /// \pre `f( i )` is at most \f$ 2^B - 1 \f$ unless `Saturate`, and it may
  ///      be called on any thread
  template< Executor E , class F >
- PackedArray( E & ex , std::size_t n , F && f );
+ ADS_LEVEL_TAG PackedArray( E & ex , std::size_t n , F && f );
 
  /// the \f$ n \f$ fields of the words \f$ w \f$, the field \f$ i \f$ in the
  /// bits from \f$ ( i \bmod 64 / B ) B \f$ of the word \f$ \lfloor i B / 64
  /// \rfloor \f$, as in `words()` (and in the `int_vector` of sdsl-lite);
  /// the bits past the last field are cleared
  /// \pre \f$ w \f$ holds \f$ \lceil n B / 64 \rceil \f$ words at least
- PackedArray( std::span< const Word > w , std::size_t n );
+ ADS_LEVEL_TAG PackedArray( std::span< const Word > w , std::size_t n );
 
  /// the number of fields, \f$ n \f$
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -159,7 +159,7 @@ class PackedArray
  /// the value of the field \f$ i \f$, the bits \f$ ( i \bmod 64 / B ) B \f$
  /// on of the word \f$ \lfloor i B / 64 \rfloor \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] Word get( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Word get( std::size_t i ) const;
 
  /// as `get( i )`
  /// \pre \f$ i < n \f$
@@ -180,11 +180,11 @@ class PackedArray
  /// \f]
  /// \pre \f$ i < n \f$, and \f$ v \le 2^B - 1 \f$ unless `Saturate`
  /// \post `get( i )` is \f$ \min\{ v , 2^B - 1 \} \f$
- bool set( std::size_t i , Word v );
+ ADS_LEVEL_TAG bool set( std::size_t i , Word v );
 
  /// appends a field of the value \f$ v \f$, clamped if `Saturate`
  /// \pre \f$ v \le 2^B - 1 \f$ unless `Saturate`
- void push_back( Word v );
+ ADS_LEVEL_TAG void push_back( Word v );
 
  /// the values clamped by the constructors, by `set()` and by
  /// `push_back()`, 0 unless `Saturate`
@@ -247,7 +247,7 @@ class TritArray
 
  /// \f$ n \f$ values \f$ v \f$
  /// \pre \f$ v \le 2 \f$
- explicit TritArray( std::size_t n , unsigned v = 0 );
+ ADS_LEVEL_TAG explicit TritArray( std::size_t n , unsigned v = 0 );
 
  /// the values `f( i )` for \f$ i \in [ 0 , n ) \f$, filled by blocks of
  /// whole bytes on the threads of `ex`
@@ -268,7 +268,7 @@ class TritArray
  /// \f]
  /// \pre `f( i )` is at most 2, and it may be called on any thread
  template< Executor E , class F >
- TritArray( E & ex , std::size_t n , F && f );
+ ADS_LEVEL_TAG TritArray( E & ex , std::size_t n , F && f );
 
  /// the \f$ n \f$ values of the bytes \f$ y \f$, five to a byte as in
  /// `data()`, e.g., read back from a file: the bytes copied and checked,
@@ -277,7 +277,7 @@ class TritArray
  ///         \f$ \lceil n / 5 \rceil \f$ bytes, a byte is not below 243, or
  ///         the digits past the last value of the last byte are not 0; the
  ///         array is then not made
- TritArray( std::span< const std::uint8_t > y , std::size_t n );
+ ADS_LEVEL_TAG TritArray( std::span< const std::uint8_t > y , std::size_t n );
 
  /// the number of values, \f$ n \f$
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -289,7 +289,7 @@ class TritArray
  /// \f$ \lfloor i / 5 \rfloor \f$, from the table of the digits of the 243
  /// bytes
  /// \pre \f$ i < n \f$
- [[nodiscard]] unsigned get( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] unsigned get( std::size_t i ) const;
 
  /// as `get( i )`
  /// \pre \f$ i < n \f$
@@ -310,11 +310,11 @@ class TritArray
  /// \f]
  /// \pre \f$ i < n \f$ and \f$ v \le 2 \f$
  /// \post `get( i )` is \f$ v \f$
- void set( std::size_t i , unsigned v );
+ ADS_LEVEL_TAG void set( std::size_t i , unsigned v );
 
  /// appends the value \f$ v \f$
  /// \pre \f$ v \le 2 \f$
- void push_back( unsigned v );
+ ADS_LEVEL_TAG void push_back( unsigned v );
 
  /// the bytes, five values each, those past the last value 0
  [[nodiscard]] const std::vector< std::uint8_t > & data( void ) const {

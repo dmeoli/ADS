@@ -108,8 +108,9 @@ class MinHashSketch
  ///
  /// The hash is by default `fixed()` [see `FastHash`], the same in every
  /// process, since two sketches merge only under the same hash.
- explicit MinHashSketch( std::size_t K = 256 , std::uint64_t seed = 0 ,
-			 H h = detail::fixedHash< H >() );
+ ADS_LEVEL_TAG explicit MinHashSketch( std::size_t K = 256 ,
+				       std::uint64_t seed = 0 ,
+				       H h = detail::fixedHash< H >() );
 
  /// \f$ x \f$ into the set, by `insertHash()` of its hash
  void insert( const T & x );
@@ -130,7 +131,7 @@ class MinHashSketch
  /// the items of `o` added, as if they had been inserted here, by the
  /// least of the two values of each bin
  /// \pre `o` has the bins and the seed of this sketch
- void merge( const MinHashSketch & o );
+ ADS_LEVEL_TAG void merge( const MinHashSketch & o );
 
  /// the densified signature, \f$ K \f$ words (all \f$ 2^{64} - 1 \f$ for
  /// the empty set)
@@ -156,12 +157,13 @@ class MinHashSketch
  /// fraction of the places where their signatures agree: 1 if both are
  /// empty, 0 if one is
  /// \pre `o` has the bins and the seed of this sketch
- [[nodiscard]] double jaccard( const MinHashSketch & o ) const;
+ ADS_LEVEL_TAG [[nodiscard]] double jaccard( const MinHashSketch & o ) const;
 
  /// the estimate of the similarity of Jaccard of two signatures of the
  /// same length, the fraction of their equal places
- [[nodiscard]] static double jaccard( const std::vector< std::uint64_t > & a ,
-				      const std::vector< std::uint64_t > & b );
+ ADS_LEVEL_TAG [[nodiscard]] static double
+ jaccard( const std::vector< std::uint64_t > & a ,
+	  const std::vector< std::uint64_t > & b );
 
  /// the bins, \f$ K \f$
  [[nodiscard]] std::size_t bins( void ) const;

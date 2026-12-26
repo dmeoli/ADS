@@ -171,8 +171,8 @@ class MementoFilter
  /// `S` and \f$ r < w \f$
  /// \throw std::length_error if \f$ m \ge 2^{40} \f$ or
  ///        \f$ \ell + f > 64 \f$
- explicit MementoFilter( std::size_t n , int r = 8 , int f = 0 ,
-			 std::uint64_t seed = 1 );
+ ADS_LEVEL_TAG explicit MementoFilter( std::size_t n , int r = 8 , int f = 0 ,
+				       std::uint64_t seed = 1 );
 
  /// \f$ x \f$ into the filter: its memento into the box of its prefix,
  /// false (and nothing changed) if the table is full
@@ -195,7 +195,7 @@ class MementoFilter
  /// \end{array}}
  /// \f]
  /// \post `maybe( x )` if true
- bool insert( const T & x );
+ ADS_LEVEL_TAG bool insert( const T & x );
 
  /// one insertion of \f$ x \f$ removed, its memento from the box of its
  /// prefix, false (and nothing changed) if the box has no such memento
@@ -230,7 +230,8 @@ class MementoFilter
  /// \end{array}}
  /// \f]
  /// \pre \f$ a \le b \f$
- [[nodiscard]] bool mayContain( const T & a , const T & b ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool mayContain( const T & a ,
+					      const T & b ) const;
 
  /// `mayContain( x , x )`: true for a key, and with probability at most
  /// `falsePositiveBound() / 2` otherwise
@@ -241,7 +242,7 @@ class MementoFilter
  /// box in order; false (and nothing changed) if they do not fit
  /// \pre \f$ m' \ge m \f$ a power of 2
  /// \throw std::length_error if \f$ f - \log_2( m' / m ) < 2 \f$
- bool resize( std::size_t m );
+ ADS_LEVEL_TAG bool resize( std::size_t m );
 
  /// the bound \f$ 2 n \rho / m \f$ of the false positive probability of an
  /// empty range of at most \f$ 2^r \f$ keys, \f$ n \f$ the keys in

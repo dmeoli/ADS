@@ -74,7 +74,7 @@ class MultiStack
 
  /// \f$ k \f$ empty stacks
  /// \pre \f$ k > 0 \f$
- explicit MultiStack( int k );
+ ADS_LEVEL_TAG explicit MultiStack( int k );
 
  /// a copy of the stacks, cell by cell
  MultiStack( const MultiStack & ) = default;
@@ -96,15 +96,15 @@ class MultiStack
 
  /// true if the stack \f$ i \f$ has no item
  /// \pre \f$ 0 \le i < k \f$
- [[nodiscard]] bool empty( int i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool empty( int i ) const;
 
  /// the number of items of the stack \f$ i \f$
  /// \pre \f$ 0 \le i < k \f$
- [[nodiscard]] int size( int i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int size( int i ) const;
 
  /// the item on top of the stack \f$ i \f$
  /// \pre \f$ 0 \le i < k \f$, the stack \f$ i \f$ is not empty
- [[nodiscard]] const T & top( int i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( int i ) const;
 
  /// \f$ v \f$ on the stack \f$ i \f$; \f$ v \f$ may be an item of the
  /// stacks, e.g., `top( j )`
@@ -126,7 +126,7 @@ class MultiStack
  /// \f]
  /// \pre \f$ 0 \le i < k \f$
  /// \post one item more in the stack \f$ i \f$
- void push( int i , const T & v );
+ ADS_LEVEL_TAG void push( int i , const T & v );
 
  /// removes the item on top of the stack \f$ i \f$ and returns it
  ///
@@ -143,7 +143,7 @@ class MultiStack
  /// \f]
  /// \pre \f$ 0 \le i < k \f$, the stack \f$ i \f$ is not empty
  /// \post one item less in the stack \f$ i \f$
- T pop( int i );
+ ADS_LEVEL_TAG T pop( int i );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -221,7 +221,8 @@ class MultiStack
 
  /// the items of the stack \f$ i \f$, the top first
  /// \pre \f$ 0 \le i < k \f$
- [[nodiscard]] std::ranges::subrange< const_iterator > stack( int i ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::ranges::subrange< const_iterator >
+ stack( int i ) const {
   ADS_PRE( ( i >= 0 ) && ( i < stacks() ) );
   return( std::ranges::subrange( const_iterator( &f_C , f_top[ i ] ) ,
 				  const_iterator( &f_C , -1 ) ) );

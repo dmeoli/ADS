@@ -152,8 +152,9 @@ namespace ADS
 /// \f]
 /// \pre \f$ A \f$ and \f$ B \f$ strictly increasing (an audit)
 template< class T , class C = std::less<> >
-std::vector< T > intersectMerge( const std::vector< T > & A ,
-				 const std::vector< T > & B , C less = C() );
+ADS_LEVEL_TAG std::vector< T > intersectMerge( const std::vector< T > & A ,
+					       const std::vector< T > & B ,
+					       C less = C() );
 
 /// the items common to \f$ A \f$ and \f$ B \f$, by a binary search in
 /// the longer list of each item of the shorter one
@@ -175,9 +176,10 @@ std::vector< T > intersectMerge( const std::vector< T > & A ,
 /// \pre \f$ A \f$ and \f$ B \f$ strictly increasing (an audit)
 /// \post the result of `intersectMerge()` (an audit)
 template< class T , class C = std::less<> >
-std::vector< T > intersectBinarySearch( const std::vector< T > & A ,
-					const std::vector< T > & B ,
-					C less = C() );
+ADS_LEVEL_TAG std::vector< T >
+intersectBinarySearch( const std::vector< T > & A ,
+		       const std::vector< T > & B ,
+		       C less = C() );
 
 /// the items common to \f$ A \f$ and \f$ B \f$, by mutual partitions
 ///
@@ -206,9 +208,9 @@ std::vector< T > intersectBinarySearch( const std::vector< T > & A ,
 /// \pre \f$ A \f$ and \f$ B \f$ strictly increasing (an audit)
 /// \post the result of `intersectMerge()` (an audit)
 template< class T , class C = std::less<> >
-std::vector< T > intersectMutualPartition( const std::vector< T > & A ,
-					   const std::vector< T > & B ,
-					   C less = C() );
+ADS_LEVEL_TAG std::vector< T >
+intersectMutualPartition( const std::vector< T > & A ,
+			  const std::vector< T > & B , C less = C() );
 
 /// the items common to \f$ A \f$ and \f$ B \f$, by doubling searches
 ///
@@ -233,9 +235,9 @@ std::vector< T > intersectMutualPartition( const std::vector< T > & A ,
 /// \pre \f$ A \f$ and \f$ B \f$ strictly increasing (an audit)
 /// \post the result of `intersectMerge()` (an audit)
 template< class T , class C = std::less<> >
-std::vector< T > intersectDoubling( const std::vector< T > & A ,
-				    const std::vector< T > & B ,
-				    C less = C() );
+ADS_LEVEL_TAG std::vector< T > intersectDoubling( const std::vector< T > & A ,
+						  const std::vector< T > & B ,
+						  C less = C() );
 
 /// the items common to \f$ A \f$ and \f$ B \f$, by the first items of
 /// the blocks of \f$ L \f$ items of \f$ A \f$
@@ -264,17 +266,16 @@ std::vector< T > intersectDoubling( const std::vector< T > & A ,
 ///      (an audit)
 /// \post the result of `intersectMerge()` (an audit)
 template< class T , class C = std::less<> >
-std::vector< T > intersectTwoLevel( const std::vector< T > & A ,
-				    const std::vector< T > & B ,
-				    std::size_t L ,
-				    C less = C() );
+ADS_LEVEL_TAG std::vector< T >
+intersectTwoLevel( const std::vector< T > & A , const std::vector< T > & B ,
+		   std::size_t L , C less = C() );
 
 /// the first item of each block of \f$ L \f$ items of \f$ A \f$, into
 /// \f$ H \f$, by one scan
 /// \pre \f$ L \ge 1 \f$, \f$ H \f$ empty, the files on the same memory
 template< class T >
-void twoLevelHeaders( const DiskFile< T > & A , std::size_t L ,
-		      DiskFile< T > & H );
+ADS_LEVEL_TAG void twoLevelHeaders( const DiskFile< T > & A , std::size_t L ,
+				    DiskFile< T > & H );
 
 /// the items common to the sorted files \f$ A \f$ and \f$ B \f$ into
 /// `out`, by merging, \f$ \lceil n / B \rceil + \lceil m / B \rceil \f$
@@ -295,9 +296,10 @@ void twoLevelHeaders( const DiskFile< T > & A , std::size_t L ,
 /// \pre \f$ M \ge 3 B \f$, `out` empty, the files on the same memory,
 ///      \f$ A \f$ and \f$ B \f$ strictly increasing (an audit)
 template< class T , class C = std::less<> >
-void intersectMergeExternal( const DiskFile< T > & A ,
-			     const DiskFile< T > & B ,
-			     DiskFile< T > & out , C less = C() );
+ADS_LEVEL_TAG void intersectMergeExternal( const DiskFile< T > & A ,
+					   const DiskFile< T > & B ,
+					   DiskFile< T > & out ,
+					   C less = C() );
 
 /// the items common to the sorted files \f$ A \f$ and \f$ B \f$ into
 /// `out`, by the headers \f$ H \f$ of the blocks of \f$ L \f$ items of
@@ -324,10 +326,10 @@ void intersectMergeExternal( const DiskFile< T > & A ,
 ///      audit)
 /// \post the result of `intersectMerge()` (an audit)
 template< class T , class C = std::less<> >
-void intersectTwoLevelExternal( const DiskFile< T > & A ,
-				const DiskFile< T > & H , std::size_t L ,
-				const DiskFile< T > & B , DiskFile< T > & out ,
-				C less = C() );
+ADS_LEVEL_TAG void
+intersectTwoLevelExternal( const DiskFile< T > & A , const DiskFile< T > & H ,
+			   std::size_t L , const DiskFile< T > & B ,
+			   DiskFile< T > & out , C less = C() );
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- CLASS PermutedBuckets --------------------------*/
@@ -356,8 +358,9 @@ class PermutedBuckets
  /// \f]
  /// \pre \f$ 1 \le w \le 63 \f$, \f$ a \f$ odd, \f$ L \ge 1 \f$, the
  ///      values of \f$ A \f$ distinct and below \f$ 2^w \f$
- PermutedBuckets( const std::vector< std::uint64_t > & A , unsigned w ,
-		  std::size_t L , std::uint64_t a , std::uint64_t c );
+ ADS_LEVEL_TAG PermutedBuckets( const std::vector< std::uint64_t > & A ,
+				unsigned w , std::size_t L , std::uint64_t a ,
+				std::uint64_t c );
 
  /// the items
  [[nodiscard]] std::size_t size( void ) const;
@@ -391,7 +394,7 @@ class PermutedBuckets
  /// \f]
  /// \pre the same \f$ w \f$, \f$ a \f$ and \f$ c \f$
  /// \post the intersection of the two sets (an audit)
- [[nodiscard]] std::vector< std::uint64_t >
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::uint64_t >
  intersect( const PermutedBuckets & other ,
 	    std::size_t * scanned = nullptr ) const;
 

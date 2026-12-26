@@ -122,7 +122,7 @@ namespace ADS
 /// \f]
 /// \pre each range sorted by `less`, \f$ r \le \sum_i |R_i| \f$
 template< std::random_access_iterator I , class C = std::less<> >
-[[nodiscard]] std::vector< std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
 multisequenceSplit( const std::vector< std::pair< I , I > > & R ,
 		    std::size_t r ,
 		    C less = C() );
@@ -158,8 +158,9 @@ multisequenceSplit( const std::vector< std::pair< I , I > > & R ,
 /// \post the output sorted, with the items of the ranges (an audit)
 template< Executor E , std::random_access_iterator I ,
 	  std::random_access_iterator O , class C = std::less<> >
-O multiwayMerge( E & ex , const std::vector< std::pair< I , I > > & R , O out ,
-		 C less = C() );
+ADS_LEVEL_TAG O multiwayMerge( E & ex ,
+			       const std::vector< std::pair< I , I > > & R ,
+			       O out , C less = C() );
 
 /*--------------------------------------------------------------------------*/
 

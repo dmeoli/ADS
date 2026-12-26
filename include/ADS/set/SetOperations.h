@@ -85,7 +85,7 @@ concept IterableSet =
 /// \end{array}}
 /// \f]
 template< IterableSet S >
-S setUnion( const S & A , const S & B );
+ADS_LEVEL_TAG S setUnion( const S & A , const S & B );
 
 /// the intersection: a copy of the smaller set \f$ X \f$, less its items
 /// not in the other one, \f$ Y \f$
@@ -103,7 +103,7 @@ S setUnion( const S & A , const S & B );
 /// \end{array}}
 /// \f]
 template< IterableSet S >
-S setIntersection( const S & A , const S & B );
+ADS_LEVEL_TAG S setIntersection( const S & A , const S & B );
 
 /// the difference: a copy of \f$ A \f$, less its items in \f$ B \f$
 ///
@@ -118,7 +118,7 @@ S setIntersection( const S & A , const S & B );
 /// \end{array}}
 /// \f]
 template< IterableSet S >
-S setDifference( const S & A , const S & B );
+ADS_LEVEL_TAG S setDifference( const S & A , const S & B );
 
 /// the symmetric difference: \f$ A \setminus B \f$, plus the items of
 /// \f$ B \f$ not in \f$ A \f$
@@ -135,7 +135,7 @@ S setDifference( const S & A , const S & B );
 /// \end{array}}
 /// \f]
 template< IterableSet S >
-S setSymmetricDifference( const S & A , const S & B );
+ADS_LEVEL_TAG S setSymmetricDifference( const S & A , const S & B );
 
 namespace detail
 {

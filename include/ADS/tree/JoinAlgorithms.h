@@ -887,7 +887,7 @@ class Joinable
  /// the keys before \f$ k \f$, the value of \f$ k \f$ (if there), the keys
  /// after \f$ k \f$, by `JoinAlgorithms::split()`; the tree is consumed, in
  /// \f$ O( \log n ) \f$ time
- [[nodiscard]] std::tuple< T , std::optional< Value > , T >
+ ADS_LEVEL_TAG [[nodiscard]] std::tuple< T , std::optional< Value > , T >
  split( const Key & k ) &&;
 
  /// the tree of the keys of \f$ l \f$, the pair \f$ ( k , v ) \f$ and the
@@ -897,18 +897,18 @@ class Joinable
  /// found along the left paths
  /// \pre the keys of \f$ l \f$ are smaller than \f$ k \f$, those of \f$ r \f$
  ///      larger
- [[nodiscard]] static T join( T && l , const Key & k , const Value & v ,
-			      T && r );
+ ADS_LEVEL_TAG [[nodiscard]] static T join( T && l , const Key & k ,
+					    const Value & v , T && r );
 
  /// the tree of the keys of \f$ l \f$ and of \f$ r \f$, which are consumed,
  /// by `JoinAlgorithms::join2()`, in \f$ O( \log n ) \f$ time
  /// \pre the keys of \f$ l \f$ are smaller than those of \f$ r \f$
- [[nodiscard]] static T join2( T && l , T && r );
+ ADS_LEVEL_TAG [[nodiscard]] static T join2( T && l , T && r );
 
  /// the pairs of the keys in \f$ [ \mathit{lo} , \mathit{hi} ] \f$, taken
  /// out of the tree by `JoinAlgorithms::extract()`, in \f$ O( \log n ) \f$
  /// time
- [[nodiscard]] T extractRange( const Key & lo , const Key & hi );
+ ADS_LEVEL_TAG [[nodiscard]] T extractRange( const Key & lo , const Key & hi );
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- BULK OPERATIONS ------------------------------*/
@@ -925,7 +925,7 @@ class Joinable
 
  /// `unionWith( o , f )` on the threads of `ex`
  template< Executor E , class F = TakeSecond >
- void unionWith( E & ex , T && o , F f = F() );
+ ADS_LEVEL_TAG void unionWith( E & ex , T && o , F f = F() );
 
  /// the intersection with `o`, which is consumed, by
  /// `JoinAlgorithms::intersect()`; the value `f( mine , its )`, by default
@@ -939,7 +939,7 @@ class Joinable
 
  /// `intersectWith( o , f )` on the threads of `ex`
  template< Executor E , class F = TakeFirst >
- void intersectWith( E & ex , T && o , F f = F() );
+ ADS_LEVEL_TAG void intersectWith( E & ex , T && o , F f = F() );
 
  /// the keys not in `o`, which is consumed, by
  /// `JoinAlgorithms::subtract()`; the work of `unionWith()`, plus the
@@ -951,7 +951,7 @@ class Joinable
 
  /// `differenceWith( o )` on the threads of `ex`
  template< Executor E >
- void differenceWith( E & ex , T && o );
+ ADS_LEVEL_TAG void differenceWith( E & ex , T && o );
 
  /// the pairs of \f$ B \f$ inserted, by `JoinAlgorithms::multiInsert()`; on
  /// a key already there, the value `f( mine , new )`, by default new;
@@ -968,8 +968,10 @@ class Joinable
 
  /// `multiInsert( B , f )` on the threads of `ex`
  template< Executor E , class F = TakeSecond >
- void multiInsert( E & ex , std::span< const std::pair< Key , Value > > B ,
-		   F f = F() );
+ ADS_LEVEL_TAG void multiInsert( E & ex ,
+				 std::span< const std::pair< Key ,
+							     Value > > B ,
+				 F f = F() );
 
  /// the keys of \f$ B \f$ removed, by `JoinAlgorithms::multiRemove()`, with
  /// its work
@@ -981,7 +983,7 @@ class Joinable
 
  /// `multiRemove( B )` on the threads of `ex`
  template< Executor E >
- void multiRemove( E & ex , std::span< const Key > B );
+ ADS_LEVEL_TAG void multiRemove( E & ex , std::span< const Key > B );
 
  /// only the pairs with `p( k , v )` kept, by `JoinAlgorithms::filter()`,
  /// \f$ O( n ) \f$ work
@@ -993,7 +995,7 @@ class Joinable
 
  /// `filter( p )` on the threads of `ex`
  template< Executor E , class P >
- void filter( E & ex , P p );
+ ADS_LEVEL_TAG void filter( E & ex , P p );
 
  /// \f$ \mathrm{reduce}( \ldots \mathrm{reduce}( \mathit{id} , \mathrm{map}(
  /// k_1 , v_1 ) ) \ldots , \mathrm{map}( k_n , v_n ) ) \f$ by an associative

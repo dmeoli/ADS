@@ -83,9 +83,10 @@ PREDEFINED             = ADS_WITH_FASTFLOW \
                          ADS_WITH_KOKKOS \
                          ADS_WITH_BOOST_MPI \
                          _OPENMP \
-                         ADS_ABI_BEGIN= \
-                         ADS_ABI_END= \
+                         "ADS_CONFIG_BEGIN(t,b)=" \
+                         ADS_CONFIG_END= \
                          ADS_ALWAYS_INLINE= \
+                         ADS_LEVEL_TAG= \
                          ADS_FLAT_INLINE= \
                          ADS_FLAT_NOINLINE= \
                          ADS_RING_INLINE= \

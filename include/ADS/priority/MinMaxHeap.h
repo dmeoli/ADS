@@ -128,15 +128,15 @@ class MinMaxHeap
  /// 9 & \quad \textbf{else}\ \mathrm{up}_{\max}( i )
  /// \end{array}}
  /// \f]
- void push( const T & x );
+ ADS_LEVEL_TAG void push( const T & x );
 
  /// the best item, at the root
  /// \pre the queue is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// the worst item, the worse of the two children of the root
  /// \pre the queue is not empty
- [[nodiscard]] const T & max( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & max( void ) const;
 
  /// removes the best item and returns it, in \f$ O( \log n ) \f$
  /// amortized time
@@ -170,7 +170,7 @@ class MinMaxHeap
  /// \end{array}}
  /// \f]
  /// \pre the queue is not empty
- T popMin( void );
+ ADS_LEVEL_TAG T popMin( void );
 
  /// removes the worst item and returns it, in \f$ O( \log n ) \f$
  /// amortized time
@@ -195,7 +195,7 @@ class MinMaxHeap
  /// \end{array}}
  /// \f]
  /// \pre the queue is not empty
- T popMax( void );
+ ADS_LEVEL_TAG T popMax( void );
 
  /// whether the queue has no item
  [[nodiscard]] bool empty( void ) const { return( size() == 0 ); }
@@ -307,15 +307,15 @@ class IntervalHeap
  ///     \text{ of the ancestors while worse}
  /// \end{array}}
  /// \f]
- void push( const T & x );
+ ADS_LEVEL_TAG void push( const T & x );
 
  /// the best item, the \f$ \mathit{lo} \f$ of the root
  /// \pre the queue is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// the worst item, the \f$ \mathit{hi} \f$ of the root
  /// \pre the queue is not empty
- [[nodiscard]] const T & max( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & max( void ) const;
 
  /// removes the best item and returns it, in \f$ O( \log n ) \f$
  /// amortized time
@@ -348,7 +348,7 @@ class IntervalHeap
  /// \end{array}}
  /// \f]
  /// \pre the queue is not empty
- T popMin( void );
+ ADS_LEVEL_TAG T popMin( void );
 
  /// removes the worst item and returns it, in \f$ O( \log n ) \f$
  /// amortized time
@@ -384,7 +384,7 @@ class IntervalHeap
  /// \end{array}}
  /// \f]
  /// \pre the queue is not empty
- T popMax( void );
+ ADS_LEVEL_TAG T popMax( void );
 
  /// whether the queue has no item
  [[nodiscard]] bool empty( void ) const { return( size() == 0 ); }

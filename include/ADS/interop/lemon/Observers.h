@@ -488,7 +488,7 @@ class LemonMirror
  mutable WeightMap f_w;                   ///< its weights
  mutable std::vector< LG::Node > f_node;  ///< name to node
  /// pair to arc, with no node allocated per arc
- mutable FlatHashTable< std::uint64_t , LG::Arc > f_arc;
+ mutable ADS::detail::NativeFlatHashTable< std::uint64_t , LG::Arc > f_arc;
  Kinds f_kinds;  ///< the changes
 
  };  // end( class LemonMirror )

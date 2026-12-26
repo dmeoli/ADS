@@ -104,7 +104,7 @@ class FastExactCover
  /// the items \f$ 0 , \ldots , \mathit{primary} - 1 \f$ primary, the next
  /// \f$ \mathit{secondary} \f$ ones secondary, and no option
  /// \pre \f$ \mathit{primary} \ge 0 \f$ and \f$ \mathit{secondary} \ge 0 \f$
- FastExactCover( int primary , int secondary = 0 );
+ ADS_LEVEL_TAG FastExactCover( int primary , int secondary = 0 );
 
  /// a new option, made of `items`, and its index; `colors[ k ]` \f$ > 0 \f$
  /// is the color of `items[ k ]`, and 0, or no `colors`, is no color
@@ -112,8 +112,8 @@ class FastExactCover
  ///      \f$ [ 0 , \mathit{primary} + \mathit{secondary} ) \f$, one at least
  ///      primary; `colors` empty or of the size of `items`, not negative, 0 on
  ///      the primary items
- int addOption( const std::vector< int > & items ,
-		const std::vector< int > & colors = {} );
+ ADS_LEVEL_TAG int addOption( const std::vector< int > & items ,
+			      const std::vector< int > & colors = {} );
 
  /// calls `visit( options )` on each solution, the indices of its options in
  /// the order chosen, until it returns true (if it returns `bool`); the
@@ -168,7 +168,7 @@ class FastExactCover
  /// \f]
  /// \post each solution visited is a solution (audit)
  template< class F >
- long solve( F && visit );
+ ADS_LEVEL_TAG long solve( F && visit );
 
  /// the options taken out of a set by the last `solve()`
  [[nodiscard]] long updates( void ) const { return( f_updates ); }

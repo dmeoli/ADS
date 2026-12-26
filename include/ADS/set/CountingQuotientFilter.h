@@ -181,7 +181,7 @@ class QuotientTable
  /// the empty table of \f$ m = 2^\ell \f$ quotients, \f$ \ell \ge 6 \f$,
  /// and the spare blocks past them
  /// \pre \f$ 6 \le \ell < 40 \f$
- explicit QuotientTable( int l );
+ ADS_LEVEL_TAG explicit QuotientTable( int l );
 
  /// \f$ \ell \f$, the bits of a quotient
  [[nodiscard]] int quotientBits( void ) const { return( f_l ); }
@@ -277,8 +277,8 @@ class QuotientTable
  /// \end{array}}
  /// \f]
  /// \pre \f$ q < m \f$, \f$ p + o \le e + 1 \f$ and the slots in the run
- bool replace( std::size_t q , std::size_t p , std::size_t o , const S * v ,
-	       std::size_t k );
+ ADS_LEVEL_TAG bool replace( std::size_t q , std::size_t p , std::size_t o ,
+			     const S * v , std::size_t k );
 
  /// `fn( q , s , e )` for each quotient \f$ q \f$ with a run, from the
  /// smallest, the run in the slots \f$ s , \ldots , e \f$
@@ -412,7 +412,7 @@ class CountingQuotientFilter
  /// \f$ c \f$ copies of \f$ x \f$ into the filter by `insertHash()` of its
  /// hash, false (and nothing changed) if the filter is full
  /// \post `count( x ) >= c` if true
- bool insert( const T & x , std::uint64_t c = 1 );
+ ADS_LEVEL_TAG bool insert( const T & x , std::uint64_t c = 1 );
 
  /// \f$ c \f$ copies of \f$ x \f$ removed by `removeHash()` of its hash,
  /// false (and nothing changed) if fewer are counted
@@ -451,7 +451,7 @@ class CountingQuotientFilter
  /// \end{array}}
  /// \f]
  /// \pre \f$ c \ge 1 \f$
- bool insertHash( std::uint64_t h , std::uint64_t c = 1 );
+ ADS_LEVEL_TAG bool insertHash( std::uint64_t h , std::uint64_t c = 1 );
 
  /// \f$ c \f$ copies of the hash \f$ h \f$ removed, false (and nothing
  /// changed) if fewer are counted
@@ -517,7 +517,7 @@ class CountingQuotientFilter
  /// \f]
  /// \pre the hashes of both are equal, and their fingerprints have the
  /// same bits
- bool merge( const CountingQuotientFilter & o );
+ ADS_LEVEL_TAG bool merge( const CountingQuotientFilter & o );
 
  /// the table taken to \f$ m' \f$ slots, a power of 2, with the same
  /// fingerprints, its remainders of \f$ p - \log_2 m' \f$ bits, by the
@@ -525,7 +525,7 @@ class CountingQuotientFilter
  /// nothing changed) if they do not fit
  /// \pre \f$ m' \ge 64 \f$ a power of 2 with \f$ 1 \le p - \log_2 m' \le
  /// \f$ the bits of `F`
- bool resize( std::size_t m );
+ ADS_LEVEL_TAG bool resize( std::size_t m );
 
  /// removes all the keys
  void clear( void );

@@ -116,15 +116,15 @@ class UniqueQueue
  /// \f]
  /// \f$ O( n ) \f$ time, \f$ O( 1 ) \f$ expected with `Hash`
  /// \post \f$ v \f$ is in the queue, at the back with `FORGET_OLD`
- void enqueue( const T & v );
+ ADS_LEVEL_TAG void enqueue( const T & v );
 
  /// removes the item at the front and returns it
  /// \pre the queue is not empty
- T dequeue( void );
+ ADS_LEVEL_TAG T dequeue( void );
 
  /// the item at the front
  /// \pre the queue is not empty
- [[nodiscard]] const T & top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( void ) const;
 
  /// whether \f$ v \f$ is in the queue, \f$ O( n ) \f$, \f$ O( 1 ) \f$
  /// expected with `Hash`
@@ -181,8 +181,9 @@ class UniqueQueue
  /// the position of each item in the list
  using Index = std::conditional_t<
    hashed ,
-   FlatHashTable< T , typename List< T >::Pos ,
-		  std::conditional_t< hashed , Hash , DefaultHash< T > > > ,
+   ADS::detail::NativeFlatHashTable<
+     T , typename List< T >::Pos ,
+     std::conditional_t< hashed , Hash , DefaultHash< T > > > ,
    NoIndex >;
 
  List< T > f_L;                        ///< the items, the front first

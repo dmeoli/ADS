@@ -86,7 +86,7 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// \pre \f$ e \f$ is a well formed postfix expression
-BinaryTree< std::string > * expressionTree( std::string_view e );
+ADS_LEVEL_TAG BinaryTree< std::string > * expressionTree( std::string_view e );
 
 /// the value of the expression \f$ t \f$, with the variables valued by
 /// `env`; a leaf is a number, possibly signed (e.g., `-3`, `+2.5`, `.5`),
@@ -107,13 +107,14 @@ BinaryTree< std::string > * expressionTree( std::string_view e );
 /// \pre \f$ t \f$ is not nil, `env` values each variable, a leaf that
 ///      starts with a digit or a point (after a sign) is a number whole
 ///      (not "2x" nor "."), no division by 0
-double evaluate( const BinaryTree< std::string > * t ,
-		 const std::map< std::string , double > & env = {} );
+ADS_LEVEL_TAG double
+evaluate( const BinaryTree< std::string > * t ,
+	  const std::map< std::string , double > & env = {} );
 
 /// the prefix form of \f$ t \f$, each subtree in parentheses, by a
 /// previsit (section 5.6)
 /// \pre \f$ t \f$ is not nil
-std::string prefixForm( const BinaryTree< std::string > * t );
+ADS_LEVEL_TAG std::string prefixForm( const BinaryTree< std::string > * t );
 
 /// the infix form of \f$ t \f$, fully parenthesized, by an invisit
 /// (section 5.6)
@@ -130,7 +131,7 @@ std::string prefixForm( const BinaryTree< std::string > * t );
 /// \end{array}}
 /// \f]
 /// \pre \f$ t \f$ is not nil
-std::string infixForm( const BinaryTree< std::string > * t );
+ADS_LEVEL_TAG std::string infixForm( const BinaryTree< std::string > * t );
 
 /*--------------------------------------------------------------------------*/
 

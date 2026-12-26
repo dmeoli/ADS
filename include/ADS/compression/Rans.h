@@ -120,7 +120,7 @@ namespace ADS
 /// with the numerator plus 1 (Robison), exact on the states below
 /// \f$ 2^{32} \f$ for every \f$ f_s \f$ [see `detail::ransSymbol()`].
 /// \post the output decompresses to the input (audit)
-[[nodiscard]] inline std::vector< std::uint8_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint8_t >
 ransCompress( std::span< const std::uint8_t > in );
 
 /// the bytes that `ransCompress()` coded in `in`
@@ -174,7 +174,7 @@ ransDecompress( std::span< const std::uint8_t > in );
 /// \f]
 /// \pre \f$ 1 \le b \le 31 \f$, some frequency is positive, and at most
 ///      \f$ 2^b \f$ are
-[[nodiscard]] inline std::array< std::uint32_t , 256 >
+ADS_LEVEL_TAG [[nodiscard]] inline std::array< std::uint32_t , 256 >
 scaleFrequencies( const std::array< std::uint64_t , 256 > & f , int b );
 
 /*--------------------------------------------------------------------------*/

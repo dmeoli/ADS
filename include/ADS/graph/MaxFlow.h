@@ -140,7 +140,7 @@ class FlowNetwork
  public:
  /// the network of the nodes \f$ 0 , \ldots , n - 1 \f$, with no edge
  /// \pre \f$ n \ge 0 \f$
- explicit FlowNetwork( int n );
+ ADS_LEVEL_TAG explicit FlowNetwork( int n );
 
  /// the number of nodes
  [[nodiscard]] int n( void ) const { return( int( f_adj.size() ) ); }
@@ -149,7 +149,7 @@ class FlowNetwork
  /// \pre \f$ u \f$ and \f$ v \f$ are nodes, \f$ c \ge 0 \f$, at most
  ///      \f$ 2^{30} - 1 \f$ edges in all, since the edges and their twins
  ///      are numbered by `int`
- int addEdge( int u , int v , long long c );
+ ADS_LEVEL_TAG int addEdge( int u , int v , long long c );
 
  /// a new node, with no edge, and its number
  int addNode( void );
@@ -159,15 +159,15 @@ class FlowNetwork
  /// difference left as an excess at the tail and a deficit at the head,
  /// which the next `maxFlow()` routes before it increases the flow
  /// \pre \f$ e \f$ is the number of an edge, \f$ c \ge 0 \f$
- void setCapacity( int e , long long c );
+ ADS_LEVEL_TAG void setCapacity( int e , long long c );
 
  /// the flow on the edge number \f$ e \f$
  /// \pre \f$ e \f$ is the number of an edge
- [[nodiscard]] long long flow( int e ) const;
+ ADS_LEVEL_TAG [[nodiscard]] long long flow( int e ) const;
 
  /// the capacity of the edge number \f$ e \f$
  /// \pre \f$ e \f$ is the number of an edge
- [[nodiscard]] long long capacity( int e ) const;
+ ADS_LEVEL_TAG [[nodiscard]] long long capacity( int e ) const;
 
  /// the number of the places of the edges: the edge \f$ e \f$, an even
  /// number, and its residual twin \f$ e + 1 \f$
@@ -175,14 +175,14 @@ class FlowNetwork
 
  /// the tail of the edge number \f$ e \f$
  /// \pre \f$ e \f$ is the number of an edge or of a twin
- [[nodiscard]] int tail( int e ) const {
+ ADS_LEVEL_TAG [[nodiscard]] int tail( int e ) const {
   ADS_PRE( ( e >= 0 ) && ( e < places() ) );
   return( f_to[ std::size_t( e ^ 1 ) ] );
   }
 
  /// the head of the edge number \f$ e \f$
  /// \pre \f$ e \f$ is the number of an edge or of a twin
- [[nodiscard]] int head( int e ) const {
+ ADS_LEVEL_TAG [[nodiscard]] int head( int e ) const {
   ADS_PRE( ( e >= 0 ) && ( e < places() ) );
   return( f_to[ std::size_t( e ) ] );
   }
@@ -194,12 +194,12 @@ class FlowNetwork
  /// other than its ends
  /// \pre \f$ |F| \f$ is the number of edges, \f$ 0 \le F[ e / 2 ] \le
  ///      c( e ) \f$
- void assignFlow( const std::vector< long long > & F );
+ ADS_LEVEL_TAG void assignFlow( const std::vector< long long > & F );
 
  /// the flow of every edge set to zero, and the excesses and the deficits
  /// left by `setCapacity()` forgotten, in \f$ O( n + m ) \f$ time, as
  /// `assignFlow()` of the zero flow with no vector to give
- void clearFlow( void );
+ ADS_LEVEL_TAG void clearFlow( void );
 
  /// the maximum flow from \f$ s \f$ to \f$ t \f$, starting from the flow
  /// there is, after the excesses and the deficits left by `setCapacity()`
@@ -257,8 +257,9 @@ class FlowNetwork
  /// \f]
  /// \pre \f$ s \f$ and \f$ t \f$ are distinct nodes
  /// \post no augmenting path from \f$ s \f$ to \f$ t \f$ (audit)
- long long maxFlow( int s , int t , Augment how = Augment::DINIC ,
-		    long long * paths = nullptr );
+ ADS_LEVEL_TAG long long maxFlow( int s , int t ,
+				  Augment how = Augment::DINIC ,
+				  long long * paths = nullptr );
 
  /// the visits in breadth made so far by the routings of the excesses and
  /// of the deficits that `setCapacity()` leaves, one per shortest path and
@@ -283,7 +284,7 @@ class FlowNetwork
  /// \end{array}}
  /// \f]
  /// \pre \f$ s \f$ is a node
- [[nodiscard]] std::vector< bool > minCut( int s ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< bool > minCut( int s ) const;
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -374,12 +375,12 @@ class FlowNetwork
  ///     \text{ (} \infty \text{ for } s \text{ and } t \text{)}
  /// \end{array}}
  /// \f]
- void rebalance( int s , int t , bool excesses = true );
+ ADS_LEVEL_TAG void rebalance( int s , int t , bool excesses = true );
 
  /// the maximum flow from \f$ s \f$ to \f$ t \f$ by the push-relabel of
  /// Goldberg and Tarjan, from the flow there is and the excesses left by
  /// `setCapacity()` [see `PushRelabel.h`, which defines it]
- void pushRelabel( int s , int t );
+ ADS_LEVEL_TAG void pushRelabel( int s , int t );
 
  /// whether the excesses of the push-relabel fit a `long long`: their sum
  /// is at most that of the residual capacities out of \f$ s \f$, which it
@@ -538,8 +539,9 @@ struct BoundedEdge
 ///      \f$, in the sums of the lower bounds into and out of each node, and
 ///      in the total of the excesses
 /// \post the flows given are within the bounds and conserved (audit)
-inline bool feasibleCirculation( int n , const std::vector< BoundedEdge > & E ,
-				 std::vector< long long > * flows = nullptr );
+ADS_LEVEL_TAG inline bool
+feasibleCirculation( int n , const std::vector< BoundedEdge > & E ,
+		     std::vector< long long > * flows = nullptr );
 
 /*--------------------------------------------------------------------------*/
 

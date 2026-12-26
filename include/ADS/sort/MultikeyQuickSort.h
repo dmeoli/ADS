@@ -90,7 +90,7 @@ namespace ADS
 /// \f]
 /// \post \f$ A \f$ is sorted, with the same strings (audit)
 template< StringStore Store >
-void multikeyQuickSort( Store && A );
+ADS_LEVEL_TAG void multikeyQuickSort( Store && A );
 
 /// `multikeyQuickSort()` above on a vector
 inline void multikeyQuickSort( std::vector< std::string > & A );

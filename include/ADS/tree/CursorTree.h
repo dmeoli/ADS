@@ -127,13 +127,13 @@ class CursorTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ n \f$ is a node
- int insertChild( int n , const T & v );
+ ADS_LEVEL_TAG int insertChild( int n , const T & v );
 
  /// a new next sibling of \f$ n \f$, not the root, of value \f$ v \f$, in
  /// \f$ O( 1 ) \f$ amortized, as `insertChild()` with the sibling of
  /// \f$ n \f$ in place of its child
  /// \pre \f$ n \f$ is a node other than the root
- int insertSibling( int n , const T & v );
+ ADS_LEVEL_TAG int insertSibling( int n , const T & v );
 
  /// a copy of the subtree of \f$ t \f$ in \f$ s \f$ as the first child of
  /// \f$ n \f$; \f$ t \f$ may be this tree, copied as it was before the call
@@ -157,13 +157,13 @@ class CursorTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ n \f$ is a node, \f$ s \f$ a node of \f$ t \f$
- int insertChildTree( int n , const CursorTree & t , int s );
+ ADS_LEVEL_TAG int insertChildTree( int n , const CursorTree & t , int s );
 
  /// a copy of the subtree of \f$ t \f$ in \f$ s \f$ as the next sibling of
  /// \f$ n \f$; \f$ t \f$ may be this tree, copied as it was before the call
  /// \pre \f$ n \f$ is a node other than the root, \f$ s \f$ a node of
  ///      \f$ t \f$
- int insertSiblingTree( int n , const CursorTree & t , int s );
+ ADS_LEVEL_TAG int insertSiblingTree( int n , const CursorTree & t , int s );
 
  /// removes the subtree of \f$ n \f$, detached from its parent, its places
  /// back to the free list
@@ -183,7 +183,7 @@ class CursorTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ n \f$ is a node
- void remove( int n );
+ ADS_LEVEL_TAG void remove( int n );
 
  /// the nodes in previsit
  [[nodiscard]] std::vector< int > previsit( void ) const;
@@ -209,7 +209,7 @@ class CursorTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \ge 0 \f$, as for `Tree`
- [[nodiscard]] std::vector< int > invisit( int i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< int > invisit( int i ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 
@@ -262,7 +262,7 @@ class CursorTree
   bool used;   ///< false for a free place
   };
 
- const Node & node( int n ) const;
+ ADS_LEVEL_TAG const Node & node( int n ) const;
 
  Node & node( int n );
 

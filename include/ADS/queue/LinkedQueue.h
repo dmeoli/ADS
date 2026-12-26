@@ -102,7 +102,7 @@ class LinkedQueue
  /// \f]
  /// \post the queue is not empty, and \f$ v \f$ is at the front if it was
  ///       empty
- void enqueue( const T & v );
+ ADS_LEVEL_TAG void enqueue( const T & v );
 
  /// removes the item at the front and returns it
  ///
@@ -119,11 +119,11 @@ class LinkedQueue
  /// \end{array}}
  /// \f]
  /// \pre the queue is not empty
- T dequeue( void );
+ ADS_LEVEL_TAG T dequeue( void );
 
  /// the item at the front
  /// \pre the queue is not empty
- [[nodiscard]] const T & top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & top( void ) const;
 
  /// the number of items, \f$ O( 1 ) \f$
  [[nodiscard]] std::size_t size( void ) const;

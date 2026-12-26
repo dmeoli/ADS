@@ -190,14 +190,14 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
  /// `o...`
  /// \pre \f$ n \ge 0 \f$
  template< class... O >
- explicit WorkingSetHeap( int n = 0 , O &... o );
+ ADS_LEVEL_TAG explicit WorkingSetHeap( int n = 0 , O &... o );
 
  /// the empty heap of the ids \f$ [ 0 , n ) \f$, the static observers
  /// `o...`, its vector from `alloc`
  /// \pre \f$ n \ge 0 \f$
  template< class... O >
- WorkingSetHeap( std::allocator_arg_t , const A & alloc , int n = 0 ,
-		 O &... o );
+ ADS_LEVEL_TAG WorkingSetHeap( std::allocator_arg_t , const A & alloc ,
+			       int n = 0 , O &... o );
 
  /// the type of the allocator
  using allocator_type = A;
@@ -208,12 +208,12 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
 
  /// the empty heap of the ids \f$ [ 0 , n ) \f$, the room kept
  /// \pre \f$ n \ge 0 \f$
- void reset( int n );
+ ADS_LEVEL_TAG void reset( int n );
 
  /// the ids raised to \f$ [ 0 , n ) \f$, the new ones not in the heap and
  /// the items kept, in \f$ O( 1 ) \f$ amortized time per new id
  /// \pre \f$ n \ge \f$ `ids()`
- void grow( int n );
+ ADS_LEVEL_TAG void grow( int n );
 
  /// the number of ids, \f$ n \f$
  [[nodiscard]] int ids( void ) const { return( int( f_N.size() ) ); }
@@ -231,11 +231,11 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
 
  /// whether the id is in the heap
  /// \pre \f$ \mathit{id} \in [ 0 , n ) \f$
- [[nodiscard]] bool contains( int id ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool contains( int id ) const;
 
  /// the key of an id in the heap
  /// \pre the id is in the heap
- [[nodiscard]] const K & key( int id ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const K & key( int id ) const;
 
  /// inserts the id with the key \f$ k \f$, in \f$ O( 1 ) \f$ amortized
  /// time
@@ -271,7 +271,7 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
  /// \end{array}}
  /// \f]
  /// \pre \f$ \mathit{id} \in [ 0 , n ) \f$, not in the heap
- void push( int id , const K & k );
+ ADS_LEVEL_TAG void push( int id , const K & k );
 
  /// lowers the key of the id to \f$ k \f$, in \f$ O( 1 ) \f$ amortized
  /// time
@@ -311,34 +311,34 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
  /// \end{array}}
  /// \f]
  /// \pre the id is in the heap, \f$ k \f$ not greater than its key
- void decrease( int id , const K & k );
+ ADS_LEVEL_TAG void decrease( int id , const K & k );
 
  /// raises the key of the id to \f$ k \f$: the id taken out as by
  /// `erase()` and inserted again as by `push()`, a new item, in
  /// \f$ O( \log s ) \f$ amortized time
  /// \pre the id is in the heap, \f$ k \f$ not less than its key
- void increase( int id , const K & k );
+ ADS_LEVEL_TAG void increase( int id , const K & k );
 
  /// sets the key of the id to \f$ k \f$, by `decrease()` or by
  /// `increase()`
  /// \pre the id is in the heap
- void update( int id , const K & k );
+ ADS_LEVEL_TAG void update( int id , const K & k );
 
  /// removes the id from the heap: cut from its half-tree as by
  /// `decrease()`, then taken out of the roots of its heap as by `pop()`,
  /// in \f$ O( \log s ) \f$ amortized time
  /// \pre the id is in the heap
- void erase( int id );
+ ADS_LEVEL_TAG void erase( int id );
 
  /// `push( id , k )` if the id is not in the heap, `decrease( id , k )` if
  /// \f$ k \f$ is less than its key, nothing otherwise; true if the key
  /// changed
  /// \pre \f$ \mathit{id} \in [ 0 , n ) \f$
- bool pushOrDecrease( int id , const K & k );
+ ADS_LEVEL_TAG bool pushOrDecrease( int id , const K & k );
 
  /// the item of least key
  /// \pre the heap is not empty
- [[nodiscard]] Entry top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Entry top( void ) const;
 
  /// removes the item of least key and returns it, in
  /// \f$ O( 1 + \log W ) \f$ amortized time, \f$ W \f$ its working set
@@ -375,10 +375,10 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
  /// \end{array}}
  /// \f]
  /// \pre the heap is not empty
- Entry pop( void );
+ ADS_LEVEL_TAG Entry pop( void );
 
  /// removes all the items, in \f$ O( s ) \f$ time
- void clear( void );
+ ADS_LEVEL_TAG void clear( void );
 
  /// every id of key at most \f$ \theta \f$ appended to `out`, by
  /// increasing keys, each removed as by `pop()`
@@ -497,7 +497,7 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
 
  /// the root x out of H_i, its half-tree undone and the roots linked in
  /// one pass; the size of H_i lowered by one
- void removeRoot( int i , int x );
+ ADS_LEVEL_TAG void removeRoot( int i , int x );
 
  /// the operations, nobody told
  void pushPlain( int id , const K & k );
@@ -506,11 +506,11 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
  Entry popPlain( void );                     ///< as pushPlain()
 
  /// the operations when someone listens, out of the hot code
- ADS_COLD_PATH void pushCold( int id , const K & k );
- ADS_COLD_PATH void decreaseCold( int id , const K & k );
- ADS_COLD_PATH void increaseCold( int id , const K & k );
- ADS_COLD_PATH void eraseCold( int id );
- ADS_COLD_PATH Entry popCold( void );
+ ADS_LEVEL_TAG ADS_COLD_PATH void pushCold( int id , const K & k );
+ ADS_LEVEL_TAG ADS_COLD_PATH void decreaseCold( int id , const K & k );
+ ADS_LEVEL_TAG ADS_COLD_PATH void increaseCold( int id , const K & k );
+ ADS_LEVEL_TAG ADS_COLD_PATH void eraseCold( int id );
+ ADS_LEVEL_TAG ADS_COLD_PATH Entry popCold( void );
 
  /// the half-tree of v under the bound \f$ \beta \f$ of its keys, whose
  /// parent is p, half-ordered with the links back and the ranks of type 1,
@@ -560,7 +560,7 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
 /// \pre \f$ r \f$ is a node, the costs are not negative
 /// \post the conditions of Bellman (audit)
 template< Graph G >
-auto universalDijkstra( const G & g , int r );
+ADS_LEVEL_TAG auto universalDijkstra( const G & g , int r );
 
 /*--------------------------------------------------------------------------*/
 

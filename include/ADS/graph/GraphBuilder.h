@@ -82,7 +82,7 @@ class GraphBuilder
 
  /// the builder of the nodes \f$ 0 , \ldots , n - 1 \f$ and of no edge
  /// \pre \f$ n \ge 0 \f$
- explicit GraphBuilder( int n = 0 , bool directed = true );
+ ADS_LEVEL_TAG explicit GraphBuilder( int n = 0 , bool directed = true );
 
  /// whether the graph is oriented
  [[nodiscard]] bool directed( void ) const { return( f_directed ); }
@@ -108,7 +108,7 @@ class GraphBuilder
  /// \f$ w \f$, after those already there, even if parallel to one of them
  /// \pre \f$ u \f$ and \f$ v \f$ are two distinct nodes
  /// \throw std::length_error if there are \f$ 2^{31} - 1 \f$ edges already
- void addEdge( int u , int v , const W & w = W() );
+ ADS_LEVEL_TAG void addEdge( int u , int v , const W & w = W() );
 
  /// the graph in compressed rows, each row sorted by head
  ///

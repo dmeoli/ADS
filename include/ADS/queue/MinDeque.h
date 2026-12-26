@@ -113,25 +113,25 @@ class MinDeque
  /// \f]
  /// \pre the deque is not empty
  /// \post one item less
- T pop_front( void );
+ ADS_LEVEL_TAG T pop_front( void );
 
  /// removes the item at the back and returns it, the mirror of
  /// `pop_front()`
  /// \pre the deque is not empty
  /// \post one item less
- T pop_back( void );
+ ADS_LEVEL_TAG T pop_back( void );
 
  /// the item at the front
  /// \pre the deque is not empty
- [[nodiscard]] const T & front( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & front( void ) const;
 
  /// the item at the back
  /// \pre the deque is not empty
- [[nodiscard]] const T & back( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & back( void ) const;
 
  /// the least item, the lesser of the minima of the two stacks
  /// \pre the deque is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// removes all the items
  void clear( void ) {

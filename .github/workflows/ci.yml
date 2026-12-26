@@ -147,12 +147,15 @@ jobs:
   # examples with g++ and fails if one of the libraries installed here is
   # not found; the interfaces of the modules written again by
   # cmake/ads_module_exports.py, with clang++ and the flags of every
-  # optional executor, and compared with those of src/; and the code of a
-  # change with no observer (NoObservers, the static observers that exclude
-  # the event, an inner block whose outer structure does not listen, a step
-  # of an algorithm with no monitor) compared byte by byte with that of the
-  # plain structure, and the step told to one static monitor with the call
-  # by hand, by g++ and by clang++ at -O2 [see bench/zerocost.py]
+  # optional executor, and compared with those of src/; the tag of the
+  # level of the contracts on every inline function that checks one, with
+  # the flags of the backends installed here [see cmake/ads_level_tag.py];
+  # and the code of a change with no observer (NoObservers, the static
+  # observers that exclude the event, an inner block whose outer structure
+  # does not listen, a step of an algorithm with no monitor) compared byte
+  # by byte with that of the plain structure, and the step told to one
+  # static monitor with the call by hand, by g++ and by clang++ at -O2 [see
+  # bench/zerocost.py]
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -228,6 +231,14 @@ jobs:
                   -DADS_WITH_FASTFLOW -I"$RUNNER_TEMP/ff" -DADS_WITH_MPI \
                   $(mpicxx --showme:compile) -DADS_WITH_BOOST
           git diff --exit-code -- src
+      - name: the level of the contracts in the names of the checked functions
+        run: |
+          pip install --user --quiet --break-system-packages libclang
+          python3 cmake/ads_level_tag.py -j 4 --with "-DADS_WITH_BOOST \
+                  -DADS_FLATHASH_BOOST=1 -DADS_SMALLVECTOR_BOOST=1 \
+                  -DADS_WITH_TBB -fopenmp -DADS_WITH_FASTFLOW \
+                  -I$RUNNER_TEMP/ff -DADS_WITH_MPI $(mpicxx --showme:compile) \
+                  -DADS_WITH_GMP -DADS_WITH_BLAS"
       - name: the code of the changes with no observer
         run: |
           python3 bench/zerocost.py --cxx g++ clang++ --asm --strict \
@@ -452,7 +463,8 @@ jobs:
             g++ -std=c++20 -O2 -Wall -Wextra -Iinclude -DADS_CONTRACTS=3 \
                 -DADS_ABI_UNIT=$u $flags -c -o abi_$u.o test/abi_unit.cpp
           done
-          g++ -std=c++20 -O2 -o abi test/abi_units.cpp abi_A.o abi_B.o -pthread
+          g++ -std=c++20 -O2 -Iinclude -o abi test/abi_units.cpp abi_A.o \
+              abi_B.o -pthread
           ./abi
       - name: vectorQuickSort() and sort() on AVX2, and on AVX-512 if there
         run: |
@@ -769,11 +781,11 @@ jobs:
           cmake --build build --parallel 2 --target \
                 engineered_speculative interop_parallel interop_examples \
                 interop_graphs interop_columnar engineered_persistence \
-                abi_units engineered_lemon
+                abi_units engineered_lemon config_units
           tests='^(engineered_parallel|engineered_speculative'
           tests="$tests|interop_parallel|interop_examples|interop_graphs"
           tests="$tests|interop_columnar|engineered_persistence)[.]"
-          tests="$tests|^abi-units$"
+          tests="$tests|^abi-units$|^config-(units|symbols)$"
           ctest --test-dir build --output-on-failure -R "$tests"
           grep -q 'its warm start ON' cmake.log
           ctest --test-dir build --output-on-failure -L '^lemon$' \

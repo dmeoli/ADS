@@ -72,7 +72,7 @@ class DirectTable
  /// the empty table of the keys in \f$ [ a , b ] \f$
  /// \pre \f$ a \le b \f$, and \f$ b - a + 1 \f$ places fit in a `std::size_t`
  ///      (not the whole range of `long`)
- DirectTable( long a , long b );
+ ADS_LEVEL_TAG DirectTable( long a , long b );
 
  /// the value of \f$ k \f$, the place \f$ A[ k - a ] \f$, or nothing
  ///
@@ -98,12 +98,12 @@ class DirectTable
  /// associates \f$ v \f$ to \f$ k \f$, writing it in \f$ A[ k - a ] \f$
  /// \pre \f$ k \in [ a , b ] \f$
  /// \post `lookup( k )` is \f$ v \f$
- void insert( long k , const V & v );
+ ADS_LEVEL_TAG void insert( long k , const V & v );
 
  /// removes \f$ k \f$, if it is there, emptying \f$ A[ k - a ] \f$
  /// \pre \f$ k \in [ a , b ] \f$
  /// \post `lookup( k )` is nothing
- void remove( long k );
+ ADS_LEVEL_TAG void remove( long k );
 
  /// the number of keys
  [[nodiscard]] std::size_t size( void ) const;
@@ -166,7 +166,7 @@ class DirectTable
 /*--------------------------------------------------------------------------*/
  private:
  /// \f$ H( k ) = k - a \f$
- [[nodiscard]] std::size_t H( long k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t H( long k ) const;
 
  /// whether \f$ k \f$ is in \f$ [ a , b ] \f$
  [[nodiscard]] bool inRange( long k ) const;

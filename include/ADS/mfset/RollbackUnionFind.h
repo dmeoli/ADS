@@ -103,7 +103,7 @@ class RollbackUnionFind
 
  /// back to the \f$ n \f$ components, no merge done
  /// \pre \f$ n \ge 0 \f$
- void reset( int n );
+ ADS_LEVEL_TAG void reset( int n );
 
  /// the number of elements
  [[nodiscard]] int n( void ) const { return( int( f_p.size() ) ); }
@@ -123,7 +123,7 @@ class RollbackUnionFind
  /// \end{array}}
  /// \f]
  /// \pre \f$ x \in [ 0 , n ) \f$
- [[nodiscard]] int find( int x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int find( int x ) const;
 
  /// joins the components of \f$ x \f$ and \f$ y \f$, the root of lower
  /// rank under the other, and records it; true if they were distinct
@@ -149,7 +149,7 @@ class RollbackUnionFind
  /// \end{array}}
  /// \f]
  /// \pre \f$ x , y \in [ 0 , n ) \f$
- bool merge( int x , int y );
+ ADS_LEVEL_TAG bool merge( int x , int y );
 
  /// whether \f$ x \f$ and \f$ y \f$ are in the same component
  /// \pre \f$ x , y \in [ 0 , n ) \f$
@@ -183,12 +183,12 @@ class RollbackUnionFind
  /// \end{array}}
  /// \f]
  /// \pre \f$ 0 \le k \le \f$ `checkpoint()`
- void undo( int k = 1 );
+ ADS_LEVEL_TAG void undo( int k = 1 );
 
  /// undoes the merges back to the checkpoint \f$ t \f$, i.e.,
  /// `undo( checkpoint() - t )`
  /// \pre \f$ 0 \le t \le \f$ `checkpoint()`
- void rollback( int t );
+ ADS_LEVEL_TAG void rollback( int t );
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -273,7 +273,7 @@ struct ConnectivityOp
 /// \f]
 /// \pre \f$ n \ge 0 \f$, the nodes of every operation but `COMPONENTS` in
 ///      \f$ [ 0 , n ) \f$, each `DELETE` of an edge alive
-[[nodiscard]] inline std::vector< int >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< int >
 offlineConnectivity( int n , const std::vector< ConnectivityOp > & ops );
 
 /*--------------------------------------------------------------------------*/

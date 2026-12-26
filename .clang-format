@@ -66,3 +66,6 @@ BinPackParameters: true
 # messages GREEN( All tests passed!! ) of the testers: a space added among
 # the tokens of the argument would be in the string
 WhitespaceSensitiveMacros: [ GREEN , RED , YELLOW , STRINGIFY , STRINGIZE ]
+# the macros that write an attribute, e.g., the level of the contracts in
+# the name of a function [see Contract.h], laid out as one
+AttributeMacros: [ ADS_LEVEL_TAG ]

@@ -167,7 +167,7 @@ class SinglyList
 
  /// the position that follows \f$ p \f$
  /// \pre \f$ p \f$ is not \f$ \mathit{pos}_n \f$
- [[nodiscard]] Pos next( Pos p ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Pos next( Pos p ) const;
 
  /// the position that precedes \f$ p \f$, \f$ O( n ) \f$
  ///
@@ -204,7 +204,7 @@ class SinglyList
  /// \f]
  /// \pre \f$ p \f$ is not \f$ \mathit{pos}_{-1} \f$
  /// \post `read( p )` is \f$ v \f$
- Pos insert( Pos p , const T & v );
+ ADS_LEVEL_TAG Pos insert( Pos p , const T & v );
 
  /// removes the item in the position \f$ p \f$, whose successor takes the
  /// position \f$ p \f$
@@ -222,16 +222,16 @@ class SinglyList
  /// \end{array}}
  /// \f]
  /// \pre \f$ p \f$ holds an item
- Pos remove( Pos p );
+ ADS_LEVEL_TAG Pos remove( Pos p );
 
  /// the item in the position \f$ p \f$
  /// \pre \f$ p \f$ holds an item
- [[nodiscard]] const T & read( Pos p ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & read( Pos p ) const;
 
  /// writes \f$ v \f$ in the position \f$ p \f$
  /// \pre \f$ p \f$ holds an item
  /// \post `read( p )` is \f$ v \f$
- void write( Pos p , const T & v );
+ ADS_LEVEL_TAG void write( Pos p , const T & v );
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- BEYOND THE BOOK -----------------------------*/
@@ -349,25 +349,25 @@ class SinglyList
  /// removes the first item and returns it (Morin's `pop()` and
  /// `remove()`), \f$ O( 1 ) \f$
  /// \pre the list is not empty
- T pop_front( void );
+ ADS_LEVEL_TAG T pop_front( void );
 
  /// the first item
  /// \pre the list is not empty
- [[nodiscard]] const T & front( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & front( void ) const;
 
  /// the last item, from the last cell, \f$ O( 1 ) \f$
  /// \pre the list is not empty
- [[nodiscard]] const T & back( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & back( void ) const;
 
  /// the item of rank \f$ i \f$, by a walk of \f$ i \f$ cells (exercise 3.3
  /// of Morin's book)
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & get( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & get( std::size_t i ) const;
 
  /// \f$ x \f$ written at the rank \f$ i \f$, \f$ O( 1 + i ) \f$; the old
  /// item returned (exercise 3.3)
  /// \pre \f$ i < n \f$
- T set( std::size_t i , const T & x );
+ ADS_LEVEL_TAG T set( std::size_t i , const T & x );
 
  /// \f$ x \f$ put at the rank \f$ i \f$, after the cell of rank
  /// \f$ i - 1 \f$ reached by a walk, \f$ O( 1 + i ) \f$ (exercise 3.3)
@@ -387,13 +387,13 @@ class SinglyList
  /// \f]
  /// \pre \f$ i \le n \f$
  /// \post one item more, \f$ x \f$ at the rank \f$ i \f$
- void add( std::size_t i , const T & x );
+ ADS_LEVEL_TAG void add( std::size_t i , const T & x );
 
  /// removes the item of rank \f$ i \f$ and returns it, \f$ O( 1 + i ) \f$
  /// (exercise 3.3)
  /// \pre \f$ i < n \f$
  /// \post one item less
- T erase( std::size_t i );
+ ADS_LEVEL_TAG T erase( std::size_t i );
 
  /// the item before the last one, by a walk that reads neither the size
  /// nor the last cell (exercise 3.2 of Morin's book), \f$ O( n ) \f$
@@ -409,7 +409,7 @@ class SinglyList
  /// \end{array}}
  /// \f]
  /// \pre two items at least
- [[nodiscard]] const T & secondLast( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & secondLast( void ) const;
 
  /// the order of the items reversed by relinking the cells, in
  /// \f$ O( n ) \f$ time and \f$ O( 1 ) \f$ space, with no cell made
@@ -428,7 +428,7 @@ class SinglyList
  /// \end{array}}
  /// \f]
  /// \post the items in the reverse order (an audit)
- void reverse( void );
+ ADS_LEVEL_TAG void reverse( void );
 
  /// counts the cells and throws `std::logic_error` if they are not the
  /// size kept (exercise 3.5 of Morin's book), \f$ O( n ) \f$

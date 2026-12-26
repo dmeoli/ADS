@@ -127,7 +127,7 @@ class RRRBitVector
  /// 8 & \quad \mathrm{append}( R , n );\ \mathrm{append}( P , | O | )
  /// \end{array}}
  /// \f]
- explicit RRRBitVector( const BitVector & b );
+ ADS_LEVEL_TAG explicit RRRBitVector( const BitVector & b );
 
  /// the number of bits, \f$ m \f$
  [[nodiscard]] std::size_t size( void ) const { return( f_m ); }
@@ -144,7 +144,7 @@ class RRRBitVector
  /// \f$ q \f$, \f$ \binom{q}{t} \le o \f$ with \f$ t > 0 \f$, one decode of
  /// the offset
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] bool operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool operator[]( std::size_t i ) const;
 
  /// the number of 1s in the places \f$ [ 0 , i ) \f$
  ///
@@ -171,7 +171,7 @@ class RRRBitVector
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le \f$ `size()`
- [[nodiscard]] std::size_t rank1( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t rank1( std::size_t i ) const;
 
  /// the number of 0s in the places \f$ [ 0 , i ) \f$, i.e.,
  /// \f$ i - \mathrm{rank}_1( i ) \f$
@@ -203,14 +203,14 @@ class RRRBitVector
  /// \f]
  /// \pre \f$ 1 \le k \le \f$ `ones()`
  /// \post the bit there is 1 and `rank1()` of it is \f$ k - 1 \f$
- [[nodiscard]] std::size_t select1( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select1( std::size_t k ) const;
 
  /// the place of the \f$ k \f$-th 0, as `select1()` above with the 0s of
  /// each block counted as its length less its class, and the block rebuilt
  /// whole when it is sparse in 0s
  /// \pre \f$ 1 \le k \le \f$ `zeros()`
  /// \post the bit there is 0 and `rank0()` of it is \f$ k - 1 \f$
- [[nodiscard]] std::size_t select0( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select0( std::size_t k ) const;
 
  /// the bits of the classes, of the offsets and of the superblocks
  [[nodiscard]] std::size_t sizeInBits( void ) const;

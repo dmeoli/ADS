@@ -138,7 +138,8 @@ namespace ADS
 template< SortStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void powerSort( Store && A , C less = C() , std::size_t * runs = nullptr );
+ADS_LEVEL_TAG void powerSort( Store && A , C less = C() ,
+			      std::size_t * runs = nullptr );
 
 /// `powerSort()` above on a vector
 template< class T , class C = std::less<> >

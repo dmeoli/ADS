@@ -132,7 +132,7 @@ class CompactRankSelect
  /// the directory of the \f$ n \f$ bits of the words \f$ w \f$, copied as
  /// they are counted
  /// \pre `w.size()` \f$ \ge \lceil n / 64 \rceil \f$
- CompactRankSelect( std::span< const Word > w , std::size_t n );
+ ADS_LEVEL_TAG CompactRankSelect( std::span< const Word > w , std::size_t n );
 
  /// the directory of `CompactRankSelect( b )` above, the same entries and
  /// samples, built on the threads of the executor `ex` (see
@@ -164,7 +164,8 @@ class CompactRankSelect
  /// by the chunks that count them, on the threads of `ex`
  /// \pre `w.size()` \f$ \ge \lceil n / 64 \rceil \f$
  template< Executor E >
- CompactRankSelect( E & ex , std::span< const Word > w , std::size_t n );
+ ADS_LEVEL_TAG CompactRankSelect( E & ex , std::span< const Word > w ,
+				  std::size_t n );
 
  /// the bits
  [[nodiscard]] const BitVector & bits( void ) const { return( f_b ); }
@@ -203,7 +204,7 @@ class CompactRankSelect
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le \f$ `size()`
- [[nodiscard]] std::size_t rank1( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t rank1( std::size_t i ) const;
 
  /// the number of 0s in the places \f$ [ 0 , i ) \f$, i.e.,
  /// \f$ i - \mathrm{rank}_1( i ) \f$
@@ -236,13 +237,13 @@ class CompactRankSelect
  /// \f]
  /// \pre \f$ 1 \le k \le \f$ `ones()`
  /// \post the bit there is 1 and `rank1()` of it is \f$ k - 1 \f$
- [[nodiscard]] std::size_t select1( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select1( std::size_t k ) const;
 
  /// the place of the \f$ k \f$-th 0, by the select of `select1()` above on
  /// the complemented words
  /// \pre \f$ 1 \le k \le \f$ `zeros()`
  /// \post the bit there is 0 and `rank0()` of it is \f$ k - 1 \f$
- [[nodiscard]] std::size_t select0( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t select0( std::size_t k ) const;
 
  /// the bits of the directory, beyond those of the vector
  [[nodiscard]] std::size_t directoryBits( void ) const;
@@ -351,7 +352,7 @@ class CompactRankSelect
 
  /// the directory of the bits, the words first copied from w where w is
  /// not null
- void directory( const Word * w );
+ ADS_LEVEL_TAG void directory( const Word * w );
 
  /// the fewest superblocks of a chunk of the parallel construction
 #ifndef ADS_COMPACT_CHUNK
@@ -363,7 +364,7 @@ class CompactRankSelect
  /// the directory of the bits on the threads of ex, the words first copied
  /// from w where w is not null
  template< Executor E >
- void directory( E & ex , const Word * w );
+ ADS_LEVEL_TAG void directory( E & ex , const Word * w );
 
  /// the samples closed by the superblock of the last bit b of each value
  void closeSamples( void );

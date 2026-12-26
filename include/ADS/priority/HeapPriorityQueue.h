@@ -104,7 +104,7 @@ class HeapPriorityQueue
  /// book); the capacity and the size are `int`, so that the queue holds at
  /// most \f$ 2^{31} - 1 \f$ items
  /// \pre \f$ n \ge 0 \f$
- explicit HeapPriorityQueue( int n );
+ ADS_LEVEL_TAG explicit HeapPriorityQueue( int n );
 
  /// no copy: the handles point into the queue
  HeapPriorityQueue( const HeapPriorityQueue & ) = delete;
@@ -133,11 +133,11 @@ class HeapPriorityQueue
 
  /// the item of smallest priority, the root \f$ H[ 0 ] \f$
  /// \pre the queue is not empty
- [[nodiscard]] const T & min( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & min( void ) const;
 
  /// the smallest priority
  /// \pre the queue is not empty
- [[nodiscard]] const P & minPriority( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const P & minPriority( void ) const;
 
  /// removes the item of smallest priority and returns it, the last leaf
  /// moved to the root and down, in \f$ O( d \log_d n ) \f$ time; the handle
@@ -166,7 +166,7 @@ class HeapPriorityQueue
  /// \f]
  /// \pre the queue is not empty
  /// \post one item less, and none of smaller priority than the one removed
- T deleteMin( void );
+ ADS_LEVEL_TAG T deleteMin( void );
 
  /// inserts \f$ x \f$ with the priority \f$ p \f$ and gives its handle, a
  /// new leaf moved up, in \f$ O( \log_d n ) \f$ time
@@ -191,7 +191,7 @@ class HeapPriorityQueue
  /// \f]
  /// \pre the queue is not full
  /// \post one item more, the handle at its place
- Handle insert( const T & x , const P & p );
+ ADS_LEVEL_TAG Handle insert( const T & x , const P & p );
 
  /// lowers to \f$ p \f$ the priority of the item of the handle \f$ y \f$,
  /// which moves up, in \f$ O( \log_d n ) \f$ time
@@ -208,7 +208,7 @@ class HeapPriorityQueue
  /// \pre \f$ y \f$ is an item of this queue and \f$ p \f$ is not larger
  ///      than its priority
  /// \post \f$ y \f$ has the priority \f$ p \f$, at its place
- void decrease( Handle y , const P & p );
+ ADS_LEVEL_TAG void decrease( Handle y , const P & p );
 
  /// the heap: the priorities, by their place
  [[nodiscard]] std::vector< P > priorities( void ) const;

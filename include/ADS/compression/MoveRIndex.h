@@ -139,7 +139,7 @@ class MoveRIndex
  ///     \text{ of } x - 1
  /// \end{array}}
  /// \f]
- explicit MoveRIndex( std::string_view s );
+ ADS_LEVEL_TAG explicit MoveRIndex( std::string_view s );
 
  /// the length \f$ n \f$ of the text
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -209,7 +209,8 @@ class MoveRIndex
  /// \end{array}}
  /// \f]
  /// \pre \f$ P \f$ is not empty
- [[nodiscard]] std::vector< std::size_t > locate( std::string_view P ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
+ locate( std::string_view P ) const;
 
  /// the bits of the index: the two move structures, the ranks of the tags
  /// and the samples
@@ -239,10 +240,10 @@ class MoveRIndex
  /// intervals, and the place of the suffix of \f$ e \f$ with its interval
  /// of \f$ \phi \f$ if `Toehold`; false if \f$ P \f$ does not occur
  template< bool Toehold >
- [[nodiscard]] bool search( std::string_view P , std::uint64_t & s ,
-			    std::size_t & is , std::uint64_t & e ,
-			    std::size_t & ie , std::uint64_t & v ,
-			    std::size_t & iv ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool
+ search( std::string_view P , std::uint64_t & s , std::size_t & is ,
+	 std::uint64_t & e , std::size_t & ie , std::uint64_t & v ,
+	 std::size_t & iv ) const;
 
  std::size_t f_n = 0;
  int f_w = 1 , f_wi = 1;                   ///< the widths of the samples
@@ -252,9 +253,7 @@ class MoveRIndex
  MoveStructure f_phi;                     ///< \f$ \phi \f$ on the places
  BitVector f_end;                         ///< the samples at the interval ends
  BitVector f_endPhi;                      ///< the interval of each sample - 1
-#if ADS_CONTRACTS >= 3
- std::string f_text;  ///< the text, for the audits
-#endif
+ std::string f_text;                      ///< the text, for the audits
 
  };  // end( class MoveRIndex )
 

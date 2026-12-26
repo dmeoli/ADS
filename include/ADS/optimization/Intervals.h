@@ -80,7 +80,7 @@ namespace ADS
 /// \f]
 /// \pre \f$ a < b \f$ for each interval
 /// \post the intervals chosen are disjoint (audit)
-inline std::vector< std::size_t >
+ADS_LEVEL_TAG inline std::vector< std::size_t >
 independentSet( const std::vector< std::pair< long , long > > & I );
 
 /// the colors, from 0, of the intervals \f$ [ a , b ) \f$, the fewest
@@ -109,7 +109,7 @@ independentSet( const std::vector< std::pair< long , long > > & I );
 /// \f]
 /// \pre \f$ a < b \f$ for each interval
 /// \post intersecting intervals have different colors (audit)
-inline std::vector< int >
+ADS_LEVEL_TAG inline std::vector< int >
 intervalColoring( const std::vector< std::pair< long , long > > & I );
 
 /// the fewest towers such that each house is within \f$ d \f$ of one (the
@@ -131,7 +131,8 @@ intervalColoring( const std::vector< std::pair< long , long > > & I );
 /// \f]
 /// \pre \f$ d \ge 0 \f$
 /// \post each house within \f$ d \f$ of a tower (audit)
-inline std::vector< double > towers( std::vector< double > k , double d );
+ADS_LEVEL_TAG inline std::vector< double > towers( std::vector< double > k ,
+						   double d );
 
 /*--------------------------------------------------------------------------*/
 

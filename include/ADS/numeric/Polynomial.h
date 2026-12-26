@@ -95,9 +95,9 @@ void addShifted( std::vector< T > & r , const std::vector< T > & a ,
 /// the product of two polynomials of \f$ n \f$ coefficients, by three or
 /// four recursive products
 template< class T >
-std::vector< T > multiplyRec( const std::vector< T > & p ,
-			      const std::vector< T > & q , bool three ,
-			      long * mults );
+ADS_LEVEL_TAG std::vector< T > multiplyRec( const std::vector< T > & p ,
+					    const std::vector< T > & q ,
+					    bool three , long * mults );
 
 /// the product of \f$ p \f$ and \f$ q \f$ padded with zeros to the same
 /// length
@@ -129,9 +129,9 @@ std::vector< T > multiplySame( std::vector< T > p , std::vector< T > q ,
 /// \f]
 /// \post the result is \f$ p q \f$ (audit)
 template< class T >
-std::vector< T > multiplyFour( const std::vector< T > & p ,
-			       const std::vector< T > & q ,
-			       long * mults = nullptr );
+ADS_LEVEL_TAG std::vector< T > multiplyFour( const std::vector< T > & p ,
+					     const std::vector< T > & q ,
+					     long * mults = nullptr );
 
 /// the product \f$ p q \f$ by the three recursive products of Karatsuba,
 /// \f$ O( n^{1.59} ) \f$ (the moltiplicaPolinomiD&I() of the book); the
@@ -154,9 +154,9 @@ std::vector< T > multiplyFour( const std::vector< T > & p ,
 /// \f]
 /// \post the result is \f$ p q \f$ (audit)
 template< class T >
-std::vector< T > multiplyKaratsuba( const std::vector< T > & p ,
-				    const std::vector< T > & q ,
-				    long * mults = nullptr );
+ADS_LEVEL_TAG std::vector< T > multiplyKaratsuba( const std::vector< T > & p ,
+						  const std::vector< T > & q ,
+						  long * mults = nullptr );
 
 /*--------------------------------------------------------------------------*/
 

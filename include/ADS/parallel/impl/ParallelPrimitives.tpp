@@ -80,8 +80,9 @@ std::vector< T > packBy( E & ex , std::size_t n , Keep && keep , Emit && emit )
 /// buckets \f$ \mathit{digit}( i ) < m \f$ of the places \f$ i \f$ of
 /// \f$ X \f$, and the \f$ m + 1 \f$ starts of the buckets
 template< class E , class T , class D >
-std::vector< std::size_t > distribute( E & ex , T * X , T * Y , std::size_t n ,
-				       D && digit , std::size_t m )
+ADS_LEVEL_TAG std::vector< std::size_t >
+distribute( E & ex , T * X , T * Y , std::size_t n , D && digit ,
+	    std::size_t m )
 {
  const auto cut = blocksOf( 0 , n ,
 			    std::max< std::size_t >( kGrain , 2 * m ) );

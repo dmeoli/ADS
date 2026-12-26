@@ -95,7 +95,8 @@ namespace ADS
 ///      audit)
 /// \post \f$ A[ 0 .. i ] \f$ is a max-heap (an audit)
 template< class T , class C = std::less<> >
-void maxHeapSiftUp( std::vector< T > & A , std::size_t i , C less = C() );
+ADS_LEVEL_TAG void maxHeapSiftUp( std::vector< T > & A , std::size_t i ,
+				  C less = C() );
 
 /// \f$ A \f$ made a max-heap by inserting its items one at a time;
 /// \f$ O( n \log n ) \f$ time
@@ -110,7 +111,7 @@ void maxHeapSiftUp( std::vector< T > & A , std::size_t i , C less = C() );
 /// \f]
 /// \post \f$ A \f$ is a max-heap
 template< class T , class C = std::less<> >
-void heapBuildByInsertion( std::vector< T > & A , C less = C() );
+ADS_LEVEL_TAG void heapBuildByInsertion( std::vector< T > & A , C less = C() );
 
 /*--------------------------------------------------------------------------*/
 

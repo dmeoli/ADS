@@ -118,7 +118,7 @@ class RemUnionFind
  /// \end{array}}
  /// \f]
  /// \pre \f$ x < n \f$
- std::uint32_t find( std::uint32_t x );
+ ADS_LEVEL_TAG std::uint32_t find( std::uint32_t x );
 
  /// joins the sets of \f$ x \f$ and \f$ y \f$; true if they were distinct
  ///
@@ -140,14 +140,14 @@ class RemUnionFind
  /// \end{array}}
  /// \f]
  /// \pre \f$ x < n \f$ and \f$ y < n \f$
- bool merge( std::uint32_t x , std::uint32_t y );
+ ADS_LEVEL_TAG bool merge( std::uint32_t x , std::uint32_t y );
 
  /// whether \f$ x \f$ and \f$ y \f$ are in the same set
  /// \pre \f$ x < n \f$ and \f$ y < n \f$
- bool same( std::uint32_t x , std::uint32_t y );
+ ADS_LEVEL_TAG bool same( std::uint32_t x , std::uint32_t y );
 
  /// the parent of \f$ x \f$, \f$ x \f$ itself if a root
- [[nodiscard]] std::uint32_t parent( std::uint32_t x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint32_t parent( std::uint32_t x ) const;
 
 /*--------------------------------------------------------------------------*/
  private:

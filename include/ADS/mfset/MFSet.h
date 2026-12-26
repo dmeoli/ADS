@@ -116,7 +116,8 @@ class MFSet
  /// of the paths or not; the elements and the sizes are `int`, so that
  /// there are at most \f$ 2^{31} - 1 \f$ elements, the bound of the graphs
  /// \pre \f$ n \ge 0 \f$
- explicit MFSet( int n , Union u = Union::RANK , bool compress = true );
+ ADS_LEVEL_TAG explicit MFSet( int n , Union u = Union::RANK ,
+			       bool compress = true );
 
  /// the number \f$ n \f$ of elements
  [[nodiscard]] int n( void ) const;
@@ -142,7 +143,7 @@ class MFSet
  /// \f]
  /// \pre \f$ x \in [ 0 , n ) \f$
  /// \post the result is a root
- int find( int x );
+ ADS_LEVEL_TAG int find( int x );
 
  /// joins the components of \f$ x \f$ and \f$ y \f$; true if they were
  /// distinct
@@ -169,7 +170,7 @@ class MFSet
  /// \f$ y \f$ under that of \f$ x \f$ on a tie).
  /// \pre \f$ x , y \in [ 0 , n ) \f$
  /// \post \f$ x \f$ and \f$ y \f$ are in the same component
- bool merge( int x , int y );
+ ADS_LEVEL_TAG bool merge( int x , int y );
 
  /// true if \f$ x \f$ and \f$ y \f$ are in the same component,
  /// `find( x ) == find( y )`
@@ -178,16 +179,16 @@ class MFSet
 
  /// the parent of \f$ x \f$, \f$ x \f$ itself if a root
  /// \pre \f$ x \in [ 0 , n ) \f$
- [[nodiscard]] int parent( int x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int parent( int x ) const;
 
  /// the rank of \f$ x \f$
  /// \pre \f$ x \in [ 0 , n ) \f$
- [[nodiscard]] int rank( int x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int rank( int x ) const;
 
  /// the number of nodes of the tree of \f$ x \f$, if \f$ x \f$ is a root
  /// and the union is by size
  /// \pre \f$ x \in [ 0 , n ) \f$
- [[nodiscard]] int size( int x ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int size( int x ) const;
 
  /// the steps up the trees made by `find()` so far
  [[nodiscard]] long steps( void ) const;

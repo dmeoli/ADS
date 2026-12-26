@@ -954,7 +954,7 @@ concept directed = requires( const E & x )
 /// its static mask `effects_of< E >` otherwise; the direction is checked to
 /// be a subset of the static mask at the level of the audits
 template< class E >
-[[nodiscard]] constexpr unsigned effects( const E & e )
+ADS_LEVEL_TAG [[nodiscard]] constexpr unsigned effects( const E & e )
 {
  if constexpr( directed< E > ) {
   const unsigned d = unsigned( e.direction() );
@@ -1917,7 +1917,7 @@ concept commute_policy =
 /// the chain of the net events of one key under a composition that keeps
 /// several of them [see `chain_composition`], up to two inside itself
 template< class L >
-using Chain = SmallVector< variant_t< L > , 2 >;
+using Chain = ADS::detail::InlineVector< variant_t< L > , 2 >;
 
 /// \cond
 namespace detail
@@ -2220,7 +2220,7 @@ struct ClassSummary : EffectSummary
  /// the event \f$ e \f$ pushed
  /// \pre `classify( e )` has no bit from the bit `B` on
  template< class E >
- void add( const E & e ) {
+ ADS_LEVEL_TAG void add( const E & e ) {
   EffectSummary::add( e );
   const auto c = static_cast< unsigned >( classify( e ) );
   if constexpr( B < 32 )
@@ -2391,7 +2391,7 @@ class Pending
  /// 8, so that a run of one event after a large one costs \f$ O( 1 ) \f$
  /// expected, not the places the large one left (since 0.2.0)
  /// \pre with `Order::Keys`, the keys are totally ordered
- void take( std::vector< Var > & out , Order o = Order::First );
+ ADS_LEVEL_TAG void take( std::vector< Var > & out , Order o = Order::First );
 
  /// room for the net events of \f$ n \f$ events with no allocation
  void reserve( std::size_t n ) {
@@ -2402,10 +2402,10 @@ class Pending
  /// the memory that the holder keeps for the next events (its slots, its
  /// table and the events of the last `take()`) given back
  /// \pre no event was pushed since the last `take()`
- void shrink( void ) {
+ ADS_LEVEL_TAG void shrink( void ) {
   ADS_PRE( f_slots.empty() );
   f_slots = std::vector< Slot >();
-  f_at = FlatHashTable< std::uint64_t , std::size_t >();
+  f_at = ADS::detail::NativeFlatHashTable< std::uint64_t , std::size_t >();
   f_out = std::vector< Var >();
   }
 
@@ -2446,14 +2446,14 @@ class Pending
  /// hash
  void open( KeyHeld && k , bool keyed , std::size_t next , const Var & x );
 
- KeyOf f_key;                                       ///< the key
- Compose f_compose;                                 ///< the composition
- Hash f_hash;                                       ///< the hash of the keys
- std::vector< Slot > f_slots;                       ///< the net events
- FlatHashTable< std::uint64_t , std::size_t > f_at;  ///< the last slot of
-						    ///< each hash
- std::vector< Var > f_out;                          ///< the events taken
- std::size_t f_live = 0;                            ///< the net events kept
+ KeyOf f_key;                  ///< the key
+ Compose f_compose;            ///< the composition
+ Hash f_hash;                  ///< the hash of the keys
+ std::vector< Slot > f_slots;  ///< the net events
+ /// the last slot of each hash
+ ADS::detail::NativeFlatHashTable< std::uint64_t , std::size_t > f_at;
+ std::vector< Var > f_out;  ///< the events taken
+ std::size_t f_live = 0;    ///< the net events kept
  ADS_NO_UNIQUE_ADDRESS detail::Barriers< L , Commute > f_bar;  ///< the
 							      ///< barriers
  ADS_NO_UNIQUE_ADDRESS Summary f_sum;  ///< the summary since the last take()
@@ -2723,25 +2723,26 @@ struct OffBits< true >
  [[nodiscard]] std::uint64_t word( void ) const { return( bits ); }
  };
 
-/// the counts of the static observers, kept only at the level of the
-/// audits
-template< std::size_t N , bool B = ( ADS_CONTRACTS >= 3 ) >
-struct StaticCounts
-{
- [[nodiscard]] static Counts at( std::size_t ) { return( Counts() ); }
- static void event( std::size_t ) { }
- static void group( std::size_t ) { }
- static void rebuild( std::size_t ) { }
- };
-
+/// the counts of the static observers, counted only at the level of the
+/// audits but there at every level, so that the layout of a subject does
+/// not change with the level [see `Abi.h`]
 template< std::size_t N >
-struct StaticCounts< N , true >
+struct StaticCounts
 {
  std::array< Counts , N > c{};
  [[nodiscard]] Counts at( std::size_t i ) const { return( c[ i ] ); }
- void event( std::size_t i ) { ++c[ i ].events; }
- void group( std::size_t i ) { ++c[ i ].groups; }
- void rebuild( std::size_t i ) { ++c[ i ].rebuilds; }
+ ADS_LEVEL_TAG void event( std::size_t i ) {
+  if constexpr( ADS_CONTRACTS >= 3 )
+   ++c[ i ].events;
+  }
+ ADS_LEVEL_TAG void group( std::size_t i ) {
+  if constexpr( ADS_CONTRACTS >= 3 )
+   ++c[ i ].groups;
+  }
+ ADS_LEVEL_TAG void rebuild( std::size_t i ) {
+  if constexpr( ADS_CONTRACTS >= 3 )
+   ++c[ i ].rebuilds;
+  }
  };
 
 /// where a batch opens in the events that its subject collects: the spoils
@@ -2797,7 +2798,7 @@ struct ChannelHooks
 
  /// the observers begun, inside the channel up to 8, so that a channel
  /// over a few observers allocates nothing at its close
- SmallVector< Open , 8 > open;
+ ADS::detail::InlineVector< Open , 8 > open;
 
  /// whether the observer \f$ o \f$ was begun
  [[nodiscard]] bool begun( const void * o ) const {
@@ -3403,7 +3404,7 @@ class StaticSet
 
  Objects f_o;
  ADS_NO_UNIQUE_ADDRESS OffBits< may_leave > f_off;
- ADS_NO_UNIQUE_ADDRESS StaticCounts< N > f_counts;
+ StaticCounts< N > f_counts;
  /// the observers kept from hearing, kept only if one may be
  ADS_NO_UNIQUE_ADDRESS OffBits< may_inhibit > f_as;
  /// the observers that missed events by an exception of their own, with
@@ -3532,7 +3533,7 @@ class Slots
   }
 
  template< class E , bool T >
- void deliver( const E & e , Trail & t );
+ ADS_LEVEL_TAG void deliver( const E & e , Trail & t );
 
  template< class E , class Inv >
  void undo( const Inv & inv , const Trail & t ) noexcept;
@@ -3554,7 +3555,7 @@ class Slots
  /// `Rebuilt` to each observer marked as missed that hears it, which is
  /// then no longer missed; one that throws again stays missed; whether
  /// one left, its slot left to `tidy()`
- bool heal( void ) noexcept;
+ ADS_LEVEL_TAG bool heal( void ) noexcept;
 
  /// the first exception of an observer since the last call, if any
  [[nodiscard]] std::exception_ptr fault( void ) noexcept {
@@ -3578,7 +3579,7 @@ class Slots
  /// the observer number \f$ \mathit{id} \f$ kept from hearing
  /// (\f$ \mathit{on} \f$), its mask set aside, or a guard of it
  /// released, its mask given back when none is left
- void inhibit( int id , bool on );
+ ADS_LEVEL_TAG void inhibit( int id , bool on );
 
  /// the numbers of the observers kept from hearing, in \f$ \mathit{out}
  /// \f$
@@ -3606,10 +3607,10 @@ class Slots
  /// with its mask \f$ m \f$ (\f$ \mathit{ord} \f$ the erasures first,
  /// made once if asked), the slot read again after each call of the
  /// observer, which may attach another one; whether it left
- bool groupSlot( std::uint32_t id , std::uint64_t m ,
-		 std::span< const Var > C0 ,
-		 std::vector< Var > & ord , std::uint64_t kinds ,
-		 const Group & g , std::vector< Var > & tmp );
+ ADS_LEVEL_TAG bool groupSlot( std::uint32_t id , std::uint64_t m ,
+			       std::span< const Var > C0 ,
+			       std::vector< Var > & ord , std::uint64_t kinds ,
+			       const Group & g , std::vector< Var > & tmp );
 
  /// the functions of the kind I of the observer D called through A
  template< class A , class D , std::size_t I >
@@ -3759,7 +3760,7 @@ class BlockSlots
  /// `T` and index \f$ \mathit{at} \f$, its slot made free at once with
  /// \f$ \mathit{now} \f$ [see `Slots::detach()`]
  template< class T >
- void detach( std::size_t at , int id , bool now = true ) {
+ ADS_LEVEL_TAG void detach( std::size_t at , int id , bool now = true ) {
   auto & t = std::get< index_v< T , Tags > >( f_t );
   const auto it = t.find( at );
   ADS_PRE( ( it != t.end() ) && it->second.attached( id ) );
@@ -4373,7 +4374,7 @@ class Subject
  /// `audit( s )` of every observer that has it, at the level of the
  /// audits, outside batches and mutes
  template< class S >
- void audit( [[maybe_unused]] const S & s ) const {
+ ADS_LEVEL_TAG void audit( [[maybe_unused]] const S & s ) const {
   if constexpr( ADS_CONTRACTS >= 3 ) {
    if( ( f_hold | f_quiet ) != 0 )
     return;
@@ -4393,7 +4394,7 @@ class Subject
  /// closes a batch: the outermost one sends the events, coalesced, and
  /// audits the observers against \f$ s \f$
  template< class S >
- void close( const S & s );
+ ADS_LEVEL_TAG void close( const S & s );
 
  /// the events collected so far
  [[nodiscard]] std::size_t buffered( void ) const { return( f_buf.size() ); }
@@ -4405,13 +4406,13 @@ class Subject
 
  /// closes a batch, dropping the events collected after the first
  /// \f$ m \f$
- void discard( std::size_t m );
+ ADS_LEVEL_TAG void discard( std::size_t m );
 
  /// closes a batch, dropping the events \f$ e \f$ collected after the first
  /// \f$ m \f$ for which \f$ \mathit{drop}( e ) \f$ holds (called on each
  /// event as its own type), those of one inner block [see `Relay`]
  template< class P >
- void discard( std::size_t m , P && drop );
+ ADS_LEVEL_TAG void discard( std::size_t m , P && drop );
 
  /// drops the events collected, and collects `Rebuilt` in their place,
  /// which goes to every observer (also to one kept from hearing, since the
@@ -4453,7 +4454,7 @@ class Subject
  /// of the delivery, the copies of the handles of the bulk events and the
  /// engine of the coalescing; the next batch allocates them again
  /// \pre no batch is open
- void shrink( void ) {
+ ADS_LEVEL_TAG void shrink( void ) {
   ADS_PRE( f_hold == 0 );
   f_buf = std::vector< Event >();
   f_keep = std::vector< std::shared_ptr< const void > >();
@@ -4474,7 +4475,7 @@ class Subject
  /// one opened after the mute began), the audit against \f$ s \f$
  /// otherwise
  template< class S >
- void unmute( const S & s );
+ ADS_LEVEL_TAG void unmute( const S & s );
 
  /// whether the events are suspended
  [[nodiscard]] bool muted( void ) const { return( f_quiet > 0 ); }
@@ -4487,7 +4488,7 @@ class Subject
  /// \pre \f$ o \f$ is a static observer of the subject that models
  ///      `mod::inhibitable`
  template< class O >
- bool inhibit( O & o )
+ ADS_LEVEL_TAG bool inhibit( O & o )
   requires( St::may_inhibit )
  {
   static_assert( inhibitable< O > ,
@@ -4528,7 +4529,7 @@ class Subject
  /// keeps the observer number \f$ \mathit{id} \f$ from hearing the
  /// changes from now on (the guards of one observer nest)
  /// \pre it is attached, no observer is being told
- void inhibitAt( int id )
+ ADS_LEVEL_TAG void inhibitAt( int id )
   requires dynamic
  {
   ADS_PRE( f_dy.attached( id ) && ! telling() );
@@ -4547,7 +4548,7 @@ class Subject
  /// detached (its slot, kept while a guard holds it, is then made free);
  /// if it throws (`std::bad_alloc`), nothing changed
  /// \pre no observer is being told
- void releaseAt( int id )
+ ADS_LEVEL_TAG void releaseAt( int id )
   requires dynamic
  {
   ADS_PRE( ! telling() );
@@ -4636,7 +4637,7 @@ class Subject
 
  /// the observer number \f$ \mathit{id} \f$ no longer missed
  /// \pre it is attached
- void clearMissed( int id )
+ ADS_LEVEL_TAG void clearMissed( int id )
   requires dynamic
  {
   ADS_PRE( f_dy.attached( id ) );
@@ -4648,7 +4649,7 @@ class Subject
  /// attaches the observer \f$ o \f$ and gives its number
  /// \pre no batch is open, no observer is being told
  template< class D >
- int attach( D & o )
+ ADS_LEVEL_TAG int attach( D & o )
   requires dynamic
  {
   ADS_PRE( f_hold == 0 );
@@ -4659,7 +4660,7 @@ class Subject
 
  /// attaches the observer \f$ o \f$ called through the adapter `A`
  template< class A , class D >
- int attachVia( D & o )
+ ADS_LEVEL_TAG int attachVia( D & o )
   requires dynamic
  {
   ADS_PRE( f_hold == 0 );
@@ -4670,7 +4671,7 @@ class Subject
 
  /// detaches the observer number \f$ \mathit{id} \f$
  /// \pre it is attached, no batch is open, no observer is being told
- void detach( int id )
+ ADS_LEVEL_TAG void detach( int id )
   requires dynamic
  {
   ADS_PRE( ( f_hold == 0 ) && f_dy.attached( id ) );
@@ -4696,7 +4697,7 @@ class Subject
  /// attaches the observer \f$ o \f$, called through the adapter `A`, to
  /// the inner block of tag `T` and index \f$ \mathit{at} \f$
  template< class T , class A , class D >
- int attachAtVia( std::size_t at , D & o )
+ ADS_LEVEL_TAG int attachAtVia( std::size_t at , D & o )
   requires( dynamic && blocks )
  {
   static_assert( ! contains_v< Rebuilt , L > ||
@@ -4713,7 +4714,7 @@ class Subject
  /// of tag `T` and index \f$ \mathit{at} \f$
  /// \pre it is attached, no batch is open, no observer is being told
  template< class T >
- void detachAt( std::size_t at , int id )
+ ADS_LEVEL_TAG void detachAt( std::size_t at , int id )
   requires( dynamic && blocks )
  {
   ADS_PRE( f_hold == 0 );
@@ -5003,7 +5004,7 @@ class RelaySubject
  /// observers `a...` of the block
  /// \pre \f$ l \f$ links an outer subject
  template< class... A >
- explicit RelaySubject( const Link< Out > & l , A &... a )
+ ADS_LEVEL_TAG explicit RelaySubject( const Link< Out > & l , A &... a )
      : f_st( a... ) , f_out( l.out ) {
   ADS_PRE( l.out != nullptr );
   setAt( l.at );
@@ -5167,7 +5168,7 @@ class RelaySubject
  /// `audit( s )` of the static observers of the block, at the level of the
  /// audits, outside batches and mutes
  template< class S >
- void audit( [[maybe_unused]] const S & s ) const {
+ ADS_LEVEL_TAG void audit( [[maybe_unused]] const S & s ) const {
   if constexpr( ADS_CONTRACTS >= 3 ) {
    if( ( f_out->depth() != 0 ) || ( f_quiet != 0 ) )
     return;
@@ -5255,7 +5256,7 @@ class RelaySubject
  /// nested (collected by the root, if a batch is open there), then the
  /// audit against \f$ s \f$
  template< class S >
- void unmute( const S & s ) {
+ ADS_LEVEL_TAG void unmute( const S & s ) {
   ADS_PRE( f_quiet > 0 );
   if( --f_quiet > 0 )
    return;
@@ -5924,7 +5925,7 @@ class Batch
  /// drops its events: the observers see nothing
  /// \pre the structure can go back to the checkpoint (`revertible()`,
  ///      when it has it)
- void rollback( void )
+ ADS_LEVEL_TAG void rollback( void )
   requires undoable< S >
  {
   if( f_s ) {
@@ -6408,7 +6409,7 @@ class UndoLog
  /// \pre \f$ t \f$ is a checkpoint of this log, not older than its last
  ///      `Cleared`, `Rebuilt` or `Replaced`
  template< class S >
- void rollback( S & s , std::size_t t );
+ ADS_LEVEL_TAG void rollback( S & s , std::size_t t );
 
  private:
  /// the events after the first \f$ k \f$, undone, out of the log
@@ -6507,7 +6508,7 @@ class Shadow
  /// differ)
  template< class F >
   requires( ! forwarding_query_tag< std::remove_cvref_t< F > > )
- auto query( F && f ) {
+ ADS_LEVEL_TAG auto query( F && f ) {
   auto a = f( f_inc );
   const bool same = agreeOn( a , f( f_scr ) );
   ADS_AUDIT( same );

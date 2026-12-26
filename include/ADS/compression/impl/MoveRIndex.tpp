@@ -19,9 +19,8 @@ namespace ADS
 
 inline MoveRIndex::MoveRIndex( std::string_view s ) : f_n( s.size() )
 {
-#if ADS_CONTRACTS >= 3
- f_text.assign( s );
-#endif
+ if constexpr( ADS_CONTRACTS >= 3 )
+  f_text.assign( s );
  const detail::SentinelSuffixArray sa( s );
  const std::size_t rows = f_n + 1;
  f_w = std::max( 1 , int( std::bit_width( rows ) ) );
@@ -154,11 +153,9 @@ MoveRIndex::locate( std::string_view P ) const
   R.push_back( std::size_t( v ) );
   }
  std::sort( R.begin() , R.end() );
-#if ADS_CONTRACTS >= 3
  ADS_AUDIT( std::all_of( R.begin() , R.end() , [ & ]( std::size_t x ) {
   return( f_text.empty() || ( f_text.compare( x , P.size() , P ) == 0 ) );
   } ) );
-#endif
  return( R );
  }
 
@@ -190,10 +187,8 @@ inline void MoveRIndex::persist( A & a )
 		"the samples of a MoveRIndex" );
  a.requireSize( f_endPhi.size() , persistCount( m , std::uint64_t( f_wi ) ) ,
 		"the intervals of the samples of a MoveRIndex" );
-#if ADS_CONTRACTS >= 3
  if constexpr( A::loading )
   f_text.clear();  // no audit of the text
-#endif
  }
 
 /*--------------------------------------------------------------------------*/

@@ -102,7 +102,7 @@ namespace ADS
 /// \pre no loop if the graph is unoriented
 /// \post the cycle is Eulerian (audit)
 template< Graph G >
-std::optional< std::vector< int > > eulerianCycle( const G & g );
+ADS_LEVEL_TAG std::optional< std::vector< int > > eulerianCycle( const G & g );
 
 /// the nodes of an Eulerian trail of the graph, closed (the first node
 /// repeated at the end) if there is an Eulerian cycle and open otherwise, or
@@ -137,7 +137,7 @@ std::optional< std::vector< int > > eulerianCycle( const G & g );
 /// \pre no loop if the graph is unoriented
 /// \post the trail is Eulerian (audit)
 template< Graph G >
-std::optional< std::vector< int > > eulerianTrail( const G & g );
+ADS_LEVEL_TAG std::optional< std::vector< int > > eulerianTrail( const G & g );
 
 /// the Eulerian trail of `eulerianTrail()` above from the node \f$ s \f$,
 /// or nothing if no Eulerian trail starts from it; empty with no edge
@@ -158,7 +158,8 @@ std::optional< std::vector< int > > eulerianTrail( const G & g );
 /// \pre \f$ s \f$ is a node, and no loop if the graph is unoriented
 /// \post the trail is Eulerian and starts from \f$ s \f$ (audit)
 template< Graph G >
-std::optional< std::vector< int > > eulerianTrail( const G & g , int s );
+ADS_LEVEL_TAG std::optional< std::vector< int > > eulerianTrail( const G & g ,
+								 int s );
 
 /// whether the nodes \f$ c \f$, the first repeated at the end, are a closed
 /// path that uses each edge of \f$ g \f$ exactly once; empty if g has no edge

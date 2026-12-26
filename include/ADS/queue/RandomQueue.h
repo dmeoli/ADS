@@ -108,11 +108,11 @@ class RandomQueue
  /// \f]
  /// \pre the queue is not empty
  /// \post one item less
- T pop( void );
+ ADS_LEVEL_TAG T pop( void );
 
  /// an item chosen uniformly at random, left in
  /// \pre the queue is not empty
- [[nodiscard]] const T & sample( void );
+ ADS_LEVEL_TAG [[nodiscard]] const T & sample( void );
 
  /// a place uniform in \f$ [ 0 , n ) \f$, by the multiplication of Lemire
  ///
@@ -130,7 +130,7 @@ class RandomQueue
  /// \end{array}}
  /// \f]
  /// \pre \f$ n > 0 \f$
- [[nodiscard]] std::size_t uniform( std::size_t n );
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t uniform( std::size_t n );
 
  /// removes all the items
  void clear( void ) { f_A.clear(); }

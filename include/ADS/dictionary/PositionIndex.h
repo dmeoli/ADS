@@ -124,7 +124,7 @@ class PositionIndex
 /*--------------------------------------------------------------------------*/
 
  /// the position of \f$ p \f$, `NONE` if absent
- [[nodiscard]] Position find( const T * p ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Position find( const T * p ) const;
 
  /// true if \f$ p \f$ is in the index
  [[nodiscard]] bool contains( const T * p ) const;
@@ -132,17 +132,17 @@ class PositionIndex
  /// gives \f$ p \f$ the position \f$ i \f$; true if \f$ p \f$ was absent,
  /// false if its position was replaced
  /// \pre \f$ p \f$ is not nil and \f$ i < \f$ `NONE`
- bool insert( const T * p , Position i );
+ ADS_LEVEL_TAG bool insert( const T * p , Position i );
 
  /// removes \f$ p \f$; false if it was absent
- bool erase( const T * p );
+ ADS_LEVEL_TAG bool erase( const T * p );
 
  /// the index of the vector \f$ v \f$ of pointers (any range with
  /// \f$ v[ i ] \f$): \f$ v[ i ] \f$ at the position \f$ i \f$, all the other
  /// keys gone
  /// \pre no \f$ v[ i ] \f$ is nil, and \f$ v \f$ has fewer than `NONE` items
  template< std::ranges::random_access_range R >
- void assign( const R & v );
+ ADS_LEVEL_TAG void assign( const R & v );
 
  /// the erasure of the positions \f$ E \f$ from the vector: the keys at a
  /// position in \f$ E \f$ go away, and each other position \f$ p \f$ becomes
@@ -171,7 +171,7 @@ class PositionIndex
  /// \end{array}}
  /// \f]
  /// \pre \f$ E \f$ is strictly increasing
- void renumber( std::span< const Position > E );
+ ADS_LEVEL_TAG void renumber( std::span< const Position > E );
 
  /// the number of keys
  [[nodiscard]] std::size_t size( void ) const { return( f_table.size() ); }
@@ -277,8 +277,9 @@ class PositionIndex
   Position rank;       ///< the positions erased before it
   };
 
- FlatHashTable< const T * , Position , H > f_table;  ///< the positions
- std::vector< Word > f_words;                      ///< the positions erased
+ /// the positions
+ ADS::detail::NativeFlatHashTable< const T * , Position , H > f_table;
+ std::vector< Word > f_words;       ///< the positions erased
  std::vector< const T * > f_drop;   ///< the keys of the positions erased
  std::vector< Position > f_sorted;  ///< the positions of `BulkErased`,
 				    ///< sorted when they are not

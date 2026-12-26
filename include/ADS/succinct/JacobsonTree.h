@@ -114,12 +114,12 @@ class JacobsonTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ c \f$ describes a binary tree rooted at 0
- explicit JacobsonTree(
+ ADS_LEVEL_TAG explicit JacobsonTree(
    const std::vector< std::pair< std::size_t , std::size_t > > & c );
 
  /// the tree whose code by levels is \f$ b \f$
  /// \pre \f$ b \f$ is the code of a binary tree (an audit)
- explicit JacobsonTree( BitVector b );
+ ADS_LEVEL_TAG explicit JacobsonTree( BitVector b );
 
  /// the number of nodes
  [[nodiscard]] std::size_t size( void ) const;
@@ -140,12 +140,12 @@ class JacobsonTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ v < \mathrm{size}() \f$
- [[nodiscard]] std::size_t left( std::size_t v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t left( std::size_t v ) const;
 
  /// the right child of \f$ v \f$, `nil` if missing: `left()` with the place
  /// \f$ 2 v + 2 \f$
  /// \pre \f$ v < \mathrm{size}() \f$
- [[nodiscard]] std::size_t right( std::size_t v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t right( std::size_t v ) const;
 
  /// the parent of \f$ v \f$, `nil` for the root
  ///
@@ -161,7 +161,7 @@ class JacobsonTree
  /// \f]
  /// \pre \f$ v < \mathrm{size}() \f$
  /// \post \f$ v \f$ is the left or the right child of the node returned
- [[nodiscard]] std::size_t parent( std::size_t v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t parent( std::size_t v ) const;
 
  /// whether \f$ v \f$ has no children
  /// \pre \f$ v < \mathrm{size}() \f$

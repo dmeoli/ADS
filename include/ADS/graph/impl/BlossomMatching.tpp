@@ -218,6 +218,7 @@ struct WeightedBlossom
  std::vector< int > bestto;
  std::vector< std::pair< int , int > > tasks;
 
+ ADS_LEVEL_TAG
  WeightedBlossom( int nn ,
 		  const std::vector< std::tuple< int , int , W > > & F ,
 		  bool mc )
@@ -899,8 +900,8 @@ bool disjointEnds( int n ,
 /// the largest weight in a `long long` and \f$ \max( 4 , 2 n ) \f$ times
 /// it in `W`, each edge checked against those of `maxWeightMatching()`
 template< class W >
-bool fitsBlossomV( int n ,
-		   const std::vector< std::tuple< int , int , W > > & E )
+ADS_LEVEL_TAG bool
+fitsBlossomV( int n , const std::vector< std::tuple< int , int , W > > & E )
 {
  for( const auto & [ u , v , w ] : E )
   ADS_PRE( ( u >= 0 ) && ( u < n ) && ( v >= 0 ) && ( v < n ) && ( u != v ) );

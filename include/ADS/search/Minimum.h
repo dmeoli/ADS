@@ -85,8 +85,9 @@ namespace ADS
 /// \post no item of \f$ A[ \mathit{start} .. \mathit{end} ] \f$ is smaller
 ///       than \f$ A[ \mathit{pos} ] \f$ (audit)
 template< class T , class C = std::less<> >
-std::size_t argmin( const std::vector< T > & A , std::size_t start ,
-		    std::size_t end , C less = C() );
+ADS_LEVEL_TAG std::size_t argmin( const std::vector< T > & A ,
+				  std::size_t start , std::size_t end ,
+				  C less = C() );
 
 /// `argmin()` above on any random-access range \f$ A \f$ other than a vector
 /// (a span, the view of a deque), the ranks of the selection sort on it
@@ -94,8 +95,8 @@ std::size_t argmin( const std::vector< T > & A , std::size_t start ,
 template< std::ranges::random_access_range R , class C = std::less<> >
  requires( ! std::is_same_v< std::remove_cvref_t< R > ,
 			     std::vector< std::ranges::range_value_t< R > > > )
-std::size_t argmin( const R & A , std::size_t start , std::size_t end ,
-		    C less = C() );
+ADS_LEVEL_TAG std::size_t argmin( const R & A , std::size_t start ,
+				  std::size_t end , C less = C() );
 
 /// the minimum of a vector that is not empty, \f$ n - 1 \f$ comparisons
 ///
@@ -108,7 +109,7 @@ std::size_t argmin( const R & A , std::size_t start , std::size_t end ,
 /// \f]
 /// \pre \f$ A \f$ is not empty
 template< class T , class C = std::less<> >
-const T & min( const std::vector< T > & A , C less = C() );
+ADS_LEVEL_TAG const T & min( const std::vector< T > & A , C less = C() );
 
 /// the minimum and the maximum together, by pairs: the two items of a pair
 /// are compared, the smaller with the minimum and the larger with the
@@ -139,7 +140,8 @@ const T & min( const std::vector< T > & A , C less = C() );
 /// \pre \f$ A \f$ is not empty
 /// \post the minimum and the maximum of \f$ A \f$ (audit)
 template< class T , class C = std::less<> >
-std::pair< T , T > minMax( const std::vector< T > & A , C less = C() );
+ADS_LEVEL_TAG std::pair< T , T > minMax( const std::vector< T > & A ,
+					C less = C() );
 
 /// the pair of `minMax()` by divide et impera: the halves solved recursively
 /// and their minima and maxima compared, \f$ T( 2 ) = 1 \f$,
@@ -164,7 +166,8 @@ std::pair< T , T > minMax( const std::vector< T > & A , C less = C() );
 /// \pre \f$ A \f$ is not empty
 /// \post the minimum and the maximum of \f$ A \f$ (audit)
 template< class T , class C = std::less<> >
-std::pair< T , T > minMaxDivide( const std::vector< T > & A , C less = C() );
+ADS_LEVEL_TAG std::pair< T , T > minMaxDivide( const std::vector< T > & A ,
+					      C less = C() );
 
 /*--------------------------------------------------------------------------*/
 

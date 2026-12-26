@@ -100,8 +100,9 @@ using Input = CsrInput< idx_t , idx_t >;
 /// the copies of `CsrInput`)
 /// \pre \f$ g \f$ unoriented, without loops, \f$ 1 \le k \le n \f$
 template< class G >
-[[nodiscard]] Partition partition( const G & g , const Input & I , int k ,
-				   const Options & o = Options() )
+ADS_LEVEL_TAG [[nodiscard]] Partition
+partition( const G & g , const Input & I , int k ,
+	   const Options & o = Options() )
 {
  ADS_PRE( ( ! g.directed() ) && ( k >= 1 ) && ( k <= g.n() ) );
  Partition P;

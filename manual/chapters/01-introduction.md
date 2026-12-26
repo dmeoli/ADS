@@ -1239,6 +1239,23 @@ of the sets (by `find()`), of the containers with iterators (by their first
 item) and of the heaps (by `min()`, `max()` and `key()`) with an item of the
 structure, under the sanitizer of addresses.
 
+The level changes no layout, no base and no virtual function of a class, only
+the checks that its inline code makes (a member kept for the audits, e.g., the
+counts of the static observers or the text of `RIndex`, is there at every
+level, and filled only at the level 3). The units of a program may therefore
+have different levels, e.g., a library built with `NDEBUG` and a module of it
+built without, sharing a `ThreadPool` and its containers. As with the modes of
+hardening of libc++, each inline function whose body checks a contract carries
+the level in the name that the linker sees (`ADS_LEVEL_TAG`, the `abi_tag` of
+GCC and Clang, since 0.2.0), so that each unit keeps its own checks; a script
+of the CI, `cmake/ads_level_tag.py`, checks that every such function carries
+it. With MSVC, which has no such attribute, a call makes the checks of the
+level of one of the units, the one whose copy the linker kept. The witness of
+the runs of the executors takes the level as an argument of its template
+([§25.5](25-parallel.md#sec-25-5)), so that a run is checked at the level of
+the unit that made it on every compiler. The test `contract-units` (since
+0.2.0) links a unit at the level 0 with one at the level 3 and checks both.
+
 ### 1.7.2 Running times {#sec-1-7-2}
 
 We meet three kinds of bounds on the running time ([Morin 2013,
@@ -1674,56 +1691,75 @@ library is also available as a module of C++20, `ads`, which exports all
 the names that the headers declare in the namespace `ADS`, and as one
 module for each of the sets that we describe next.
 
-The flags of the compiler change some of the inline code of the library,
-and in a few classes the layout, through four options: the matching of the
-control bytes of the hash tables (`ADS_FLAT_SIMD`), the compare-and-swap of
-16 bytes of `ConcurrentFlatTable` (`ADS_FLAT_CAS16`, that of Boost.Atomic,
-free of locks on x86-64 under `-mcx16` and `-march=x86-64-v2`), the
-delegation of `FlatHashTable` to Boost, and the set of vector instructions
-at which Google Highway compiles the kernels inlined in the searches. A
-program often compiles a hot file with `-march=x86-64-v3` and the rest with
-the default, and its two translation units then hold two definitions of one
-class, which the linker merges silently; an object of one unit may then run
-the code of the other. For this reason `ADS/Abi.h` spells the four options
-in the name of an inline namespace, e.g., `abi_s1c1b0_N_AVX2`, the last
-part being the namespace that Highway gives to the set (`none` without
-Highway), in which `FlatHashTable`, `DenseHashMap`, `ConcurrentFlatTable`
-and `FastHash` are declared; their names in `ADS` stay the same, while the
-names that the linker sees change with the options, as the following lemma
-states.
+The flags of the compiler change some of the inline code of the library, and
+in two classes the layout, through four options: the matching of the control
+bytes of the hash tables (`ADS_FLAT_SIMD`), the set of vector instructions at
+which Google Highway compiles the kernels inlined in the searches, the
+compare-and-swap of 16 bytes of `ConcurrentFlatTable` (`ADS_FLAT_CAS16`, that
+of Boost.Atomic, free of locks on x86-64 under `-mcx16` and
+`-march=x86-64-v2`), and the pairs of `boost::unordered_flat_map` in
+`FlatHashTable` (`ADS_FLATHASH_BOOST`). A program often compiles a hot file
+with `-march=x86-64-v3` and the rest with the default, and the linker merges
+the inline code of the two translation units without a word; if a class had
+two layouts in them, an object of one unit could run the code of the other on
+the wrong layout. For this reason (since 0.2.0) a class keeps one layout and
+one name whatever the first two options, and takes the other two into its name
+where they change its layout: `ConcurrentFlatTable` is declared in the inline
+namespace `cfg_flat_cas16`$c$ of `ADS` ($c$ the value of `ADS_FLAT_CAS16`),
+and `ADS_FLATHASH_BOOST` makes the default policy of `FlatHashTable` the
+places of Boost (`BoostPlaces`), a distinct argument of the template, as the
+following lemma states.
 
 <span id="lem-1-14"></span>**Lemma 1.14.** *Let two translation units of a
-program include the headers of ADS with values of `ADS_FLAT_SIMD`,
-`ADS_FLAT_CAS16`, `ADS_FLATHASH_BOOST` and of the set of vector
-instructions of `ADS/SimdInline.h` that differ in at least one. Then
-`FlatHashTable`, `DenseHashMap`, `ConcurrentFlatTable` and `FastHash`
-(with their members and the functions declared with them) are, in the two
-units, classes of two distinct namespaces, and therefore distinct types
-with distinct names for the linker, while in each unit they are found by
-their names in `ADS`. Hence the two definitions do not violate the
-one-definition rule, and a function defined in one unit on one of these
-classes, called from the other unit on the class of its own configuration,
-fails to link.*
+program include the headers of ADS with values of `ADS_FLAT_SIMD`, of the set
+of vector instructions of `ADS/SimdInline.h`, of `ADS_FLAT_CAS16` and of
+`ADS_FLATHASH_BOOST` that may differ. Then (i) `FlatHashTable` on the places
+of ADS, `DenseHashMap` and `FastHash` are the same class in the two units,
+with the same layout, and each of their operations gives the same result
+whichever unit's copy the linker keeps; (ii) `ConcurrentFlatTable` is the same
+class exactly when the two values of `ADS_FLAT_CAS16` are equal, and
+`FlatHashTable< K , V >` exactly when the two values of `ADS_FLATHASH_BOOST`
+are; otherwise they are distinct types with distinct names for the linker,
+while in each unit they are found by their names in `ADS`. Hence a function
+defined in one unit on a class of (ii), called from the other unit on the
+class of its own configuration, fails to link instead of running on the wrong
+layout.*
 
-*Proof.* These classes are declared between `ADS_ABI_BEGIN` and
-`ADS_ABI_END`, i.e., in the inline namespace `ADS_ABI_NAME` of `ADS/Abi.h`,
-whose name `abi_s`$S$`c`$C$`b`$B$`_`$V$ pastes the three options, each a
-digit, and the namespace $V$ that Highway gives to the set
-of instructions (`none` without the vector branches); the letters and the
-first underscore after $B$ separate the four parts, and the name thus
-determines them. Two units that differ in one option therefore declare the
-classes in namespaces of different names, and the names of the linker,
-which include the namespaces, differ too. The members of an inline
-namespace are found by the lookup of the namespace around it (C++20,
-[namespace.def]), and the classes keep their names in `ADS`. $\square$
+*Proof.* (i) The members of the three classes do not depend on the two
+options: a group of `FlatHashTable` is 16 control bytes, the places of a group
+are the bits of a mask of 32 bits, the bit $j$ for the place $j$, and the
+broadword matching declared in every unit; the two matchings give the same
+mask, the bit $j$ set exactly when the control byte $j$ is equal to the
+fingerprint, by the comparison of 16 bytes of Highway on one side and by the
+carry of `zeros()` (which sets the bit 7 of a byte exactly when the byte is
+0) on the other, and the stripes of `FastHash` give the same hash on the
+vectors and without them. The inline functions of the two units therefore
+compute the same function of the same bytes, and the copy of either may run
+on the objects of the other. (ii) `ConcurrentFlatTable` is declared between
+`ADS_CONFIG_BEGIN( flat_cas16 , ADS_FLAT_CAS16 )` and `ADS_CONFIG_END`, i.e.,
+in the inline namespace `cfg_flat_cas16`$c$, whose name differs with $c$, and
+`FlatHashTable< K , V >` is `FlatHashTable< K , V , H , Eq , A , P >` with $P$
+the default policy, `NoObservers` or `BoostPlaces` by `ADS_FLATHASH_BOOST`;
+the names of the linker include the namespaces and the arguments of the
+templates, and differ too. The members of an inline namespace are found by the
+lookup of the namespace around it (C++20, [namespace.def]), and a default
+argument is supplied by the declaration, so that the names in `ADS` stay the
+same. $\square$
 
-The lemma covers only the four options of `Abi.h`; it is fair to remark,
-however, that the other macros of the configuration (e.g., the level of
-the contracts) must still be the same in all the units of a program. We
-check the lemma by the test `abi-units`, which links two units that differ
-in `ADS_FLAT_SIMD` and `ADS_FLAT_CAS16` into one program and checks that
-the tables of each hold what it put in them (without the namespace, the
-same program fails).
+The structures of ADS that hold a hash table hold
+`detail::NativeFlatHashTable`, the table on the places of ADS whatever
+`ADS_FLATHASH_BOOST`, so that by (i) their own layout does not change with any
+of the four options. We remark that the copy of an inline function compiled
+for a set of instructions wider than the processor's may then run in a unit
+compiled for a narrower one, as in any C++ program whose units are compiled
+with different values of `-march`; a program that mixes them must run where
+the widest set is available. The level of the contracts, the other macro that
+changes inline code, is treated in [§1.7.1](01-introduction.md#sec-1-7-1). We
+check the lemma by the test `abi-units`, which links two units that differ in
+`ADS_FLAT_SIMD` and `ADS_FLAT_CAS16` into one program and checks that the
+tables of each hold what it put in them, that the tables filled by one unit
+are read by the other, and that the names of `ConcurrentFlatTable` differ
+exactly when the compare-and-swap does.
 
 The vector kernels of ADS are written once on the portable operations of
 Highway, with `ADS_WITH_HIGHWAY`, and the code of ADS has no branch on the
@@ -1985,6 +2021,70 @@ the backends requested on its command line
 [appendix E](E-building.md#app-E), and the errors of the build, with their
 cures, in [appendix F](F-troubleshooting.md#app-F).
 
+The package also defines `ADS::core` (since 0.2.0), with the same headers, the
+threads, libatomic (where the compiler needs it for the wide atomics) and
+Highway, linked as by `ADS::ADS` whenever it is on, but none of the optional
+backends of [§1.10.4](01-introduction.md#sec-1-10-4) that `ADS::ADS` links
+whenever they are found (GMP, the CBLAS, Boost, Hurchalla, hwloc and libsais),
+so that a program that needs only the executors
+and the containers does not take their libraries, e.g., the threads of the
+server of OpenBLAS. Such a program writes
+
+```cmake
+find_package(ADS REQUIRED COMPONENTS core)
+target_link_libraries(<target> PRIVATE ADS::core)
+```
+
+where the component `core`, asked alone, looks for none of the backends but
+Highway, and the package is thus found also where they are missing;
+`ads-core.pc` gives the same flags to pkg-config, `@ads//:core` to Bazel and
+`dependency('ads-core')` to Meson. The name is that of the link, not of the
+set core of [§1.9](01-introduction.md#sec-1-9), since `ADS::core` has all the
+headers.
+Through it, each header that `ADS::ADS` would delegate to a backend runs the
+code of ADS, with the same results (e.g., `BigInteger` without GMP, and
+`pinThread()` of `parallel/Affinity.h`, which without hwloc pins nothing),
+whereas the headers of `ADS/interop/boost/`, which have no code without Boost,
+stop with an error that names `ADS::ADS` (both checked by the tests
+`core-target` and `core-boost`). A program may hold units of both, e.g., a
+library on `ADS::core` that hands a `ThreadPool` and its containers to modules
+on `ADS::ADS`: a class keeps one layout whatever the backends, and is the same
+class in both, but for those whose layout a backend changes, which are declared
+in an inline namespace named after it (cf. `Namespace.h`), i.e., `PointerTable`
+on the places of Boost (`cfg_pointertable_boost1`), `Xoshiro256` and
+`Xoshiro256StarStar` on Boost.Random (`cfg_random_boost1`), `SmallVector` on
+Boost (`cfg_smallvector_boost1`, with `ADS_SMALLVECTOR_BOOST`), and the
+functions of `parallel/Affinity.h` on hwloc (`cfg_affinity_hwloc1`), while
+`FlatHashTable` on Boost is the table of the policy `BoostPlaces`
+([Lemma 1.14](01-introduction.md#lem-1-14)); a class whose code alone changes
+keeps its layout and the same results, and where that code holds a function of
+its own, as the mapping of `MappedFile` on Boost, only that code is in such a
+namespace (`cfg_mappedfile_boost1`). These are then distinct classes in the two
+units, and a function of one unit that takes one from the other fails to link
+instead of running on the wrong layout. The structures of ADS hold
+`detail::InlineVector` and `detail::NativeFlatHashTable`, the vector and the
+table of ADS whatever the backends, so that a structure (e.g., the subject of
+an observed structure, with its chains of events) has the same layout and the
+same name in every unit. The hashes of `FastHash` and the files of `store()`
+are the same on both, the vectors of Highway and the level of the contracts
+may also differ between the units ([§1.7.1](01-introduction.md#sec-1-7-1)),
+and the tests `config-units`, `config-symbols` and `config-link` check all of
+this on a unit of each linked into one program, the first without the vectors
+at the level 0 of the contracts, the second at the level 3 with the vector and
+the table of Boost. The modules of
+[§1.10.5](01-introduction.md#sec-1-10-5) are compiled on `ADS::ADS` only.
+
+The packages of vcpkg (`ads`), conda-forge (`cpp-ads`), Homebrew, Debian and
+Ubuntu (`libads-dev`), Conan, Spack, Nix, the AUR, MSYS2 and xmake install the
+same files, from the recipes of `packaging/`. Without installing anything, a
+CMake project can also take ADS at configure time, with FetchContent (CMake
+3.24 or later) or with CPM.cmake, as the README of the repository shows; as a
+subproject, ADS builds neither its tests nor its benchmarks. With Bazel,
+`bazel_dep(name = "ads", version = ...)` in `MODULE.bazel` and `deps =
+["@ads"]` take it from the Bazel Central Registry, and with Meson `meson wrap
+install ads` and `dependency('ads')` from WrapDB; in both, the targets compile
+in C++20.
+
 ### 1.10.4 The optional backends {#sec-1-10-4}
 
 `BigInteger` and `Rational` run on the backend of GMP, and `gemm()` of `double`
@@ -2019,16 +2119,20 @@ Mozilla Public License 2.0), with the same results as the code of ADS, which
 remains the default ([chapter 17](17-numeric.md#ch-17)).
 
 With the headers of Boost 1.83 or later, `PointerTable` runs on
-`boost::unordered_flat_set` and `SmallVector` on
-`boost::container::small_vector`, and from Boost 1.86 `Xoshiro256` and
+`boost::unordered_flat_set`, and from Boost 1.86 `Xoshiro256` and
 `Xoshiro256StarStar` run on Boost.Random; `FlatHashTable` runs on
 `boost::unordered_flat_map` only with `ADS_FLATHASH_BOOST` defined to 1, since
-its own code is on a par with it. They keep the same names and members (the
-differences, e.g., the forward iterators of the tables, are in the comments of
-the headers), and without Boost each runs the code of ADS. `ADS_WITH_BOOST`
+its own code is on a par with it, and `SmallVector` on
+`boost::container::small_vector` only with `ADS_SMALLVECTOR_BOOST` defined to
+1 (since 0.2.0); the structures of ADS hold the vector and the table of ADS
+whatever the two macros, and keep their layout with and without Boost
+([§1.10.3](01-introduction.md#sec-1-10-3)). They keep
+the same names and members (the differences, e.g., the forward iterators of the
+tables, are in the comments of the headers), and without Boost each runs the
+code of ADS. `ADS_WITH_BOOST`
 (with `BOOST=<prefix>` for the makefile) links no library, and
-`ADS_POINTERTABLE_BOOST`, `ADS_SMALLVECTOR_BOOST` or `ADS_RANDOM_BOOST` defined
-to 0 keeps the code of ADS for one structure (the benchmarks do so for all of
+`ADS_POINTERTABLE_BOOST` or `ADS_RANDOM_BOOST` defined to 0 keeps the code of
+ADS for one structure (the benchmarks do so for all of
 them, since they compare it with Boost). The headers of `include/ADS/interop/`
 that join ADS to Boost, to abLEMON and to the other libraries are found as
 components of the package, e.g., `find_package(ADS REQUIRED COMPONENTS Boost)`
@@ -2046,8 +2150,11 @@ the set of instructions that the flags of the compiler give, each translation
 unit at the cost of one with no vectors, and `ON` compiles them for every set
 that Highway knows, of which Highway chooses the best one of the processor when
 the program starts, for one binary shipped to many machines. The targets of ADS
-carry the option to every unit of a client, which must not mix the two, and the
-results (the hashes, the files written) are the same either way; ADS tests no
+carry the option to every unit of a client, and the results (the hashes, the
+files written) are the same either way; the units of a program may also mix
+the two, each call running the kernels of one of them (the test
+`simd-dispatch-units` links a unit of each, which share a `FastHash` and a
+`FlatHashTable< std::string , int >`); ADS tests no
 processor, compiler or system. Without Highway, each structure runs its scalar
 code, with the same results, and `ADS::prefetch( p )` does nothing. With CMake,
 Highway is required (since 0.2.0; before, it was used where it was found):
@@ -2065,14 +2172,14 @@ tables, the nodes of `AdaptiveRadixTree`, the bins of the filters, the searches
 in the nodes of the B-trees) are inlined. These vector paths follow the flags
 of the compilation of the program, with no dispatch at run time: a program
 built for the baseline of x86-64 gets SSE2, and `-march=x86-64-v3` turns the
-paths of AVX2 on. The classes whose layout or inline code changes with these
-flags (`FlatHashTable`, `DenseHashMap`, `ConcurrentFlatTable`, `FastHash`) are
-declared in an inline namespace named after them (cf. `Abi.h`), e.g.,
-`ADS::abi_s1c1b0v3`. Hence, two translation units built with different flags
-(e.g., a "hot" file with `-march=x86-64-v3` and the rest with the default) get
-two classes with the same name in `ADS`, in place of two definitions of one
-class that the linker would merge; the test `abi-units` links two such units
-into one program.
+paths of AVX2 on. These flags change the inline code of the hash tables and of
+`FastHash`, but neither their layout nor their results, and the classes are the
+same in the two units of a program built with different flags (e.g., a "hot"
+file with `-march=x86-64-v3` and the rest with the default); only the
+compare-and-swap of 16 bytes changes the layout of `ConcurrentFlatTable`,
+which is then declared in an inline namespace named after it
+([Lemma 1.14](01-introduction.md#lem-1-14)). The test `abi-units` links two
+such units into one program.
 
 With hwloc (2.0 or later), `affinityCpus()`, `pinThread()` and `currentCpu()`
 of `parallel/Affinity.h` and the count of the physical cores of the executor on

@@ -92,7 +92,8 @@ using Comparator = std::pair< std::size_t , std::size_t >;
 /// \end{array}}
 /// \f]
 /// \post each comparator \f$ ( i , j ) \f$ has \f$ i < j < n \f$
-inline std::vector< Comparator > mergeExchangeNetwork( std::size_t n );
+ADS_LEVEL_TAG inline std::vector< Comparator >
+mergeExchangeNetwork( std::size_t n );
 
 /// the bitonic sorter for \f$ n \f$ items
 ///
@@ -116,7 +117,7 @@ inline std::vector< Comparator > mergeExchangeNetwork( std::size_t n );
 /// \f]
 /// \pre \f$ n \f$ is a power of 2, or 0
 /// \post each comparator joins two distinct places below \f$ n \f$
-inline std::vector< Comparator > bitonicNetwork( std::size_t n );
+ADS_LEVEL_TAG inline std::vector< Comparator > bitonicNetwork( std::size_t n );
 
 /// the comparators of \f$ N \f$ applied to \f$ A \f$ in their order
 /// \f[
@@ -132,8 +133,9 @@ inline std::vector< Comparator > bitonicNetwork( std::size_t n );
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void applyNetwork( Store && A , const std::vector< Comparator > & N ,
-		   C less = C() );
+ADS_LEVEL_TAG void
+applyNetwork( Store && A , const std::vector< Comparator > & N ,
+	      C less = C() );
 
 /// `applyNetwork()` above on a vector
 template< class T , class C = std::less<> >

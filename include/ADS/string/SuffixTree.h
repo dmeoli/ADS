@@ -223,7 +223,8 @@ class SuffixTree
 
  /// the suffix tree of an integer text, built as the one of the bytes above
  /// \pre every symbol of \f$ T \f$ is less than \f$ K \f$
- SuffixTree( const Symbols & T , std::size_t K , Build b = Build::mcCreight );
+ ADS_LEVEL_TAG SuffixTree( const Symbols & T , std::size_t K ,
+			   Build b = Build::mcCreight );
 
  /// the length \f$ n \f$ of \f$ T \f$, without the terminator
  [[nodiscard]] std::size_t textSize( void ) const;
@@ -233,17 +234,17 @@ class SuffixTree
 
  /// the node \f$ u \f$
  /// \pre \f$ u \f$ is less than `size()`
- [[nodiscard]] const Node & node( std::size_t u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const Node & node( std::size_t u ) const;
 
  /// the leaf of the suffix \f$ i \f$, the terminator being the suffix
  /// \f$ n \f$
  /// \pre \f$ i \le n \f$
- [[nodiscard]] std::size_t leaf( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t leaf( std::size_t i ) const;
 
  /// the symbol at the place \f$ i \f$ of \f$ T \$ \f$ as stored: the
  /// symbols of \f$ T \f$ plus 1, and 0 for the terminator at \f$ n \f$
  /// \pre \f$ i \le n \f$
- [[nodiscard]] std::size_t symbol( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t symbol( std::size_t i ) const;
 
  /// the extended locus of \f$ P \f$, or `npos` if \f$ P \f$ does not occur
  ///
@@ -307,7 +308,8 @@ class SuffixTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ u \f$ and \f$ v \f$ are less than `size()`
- [[nodiscard]] std::size_t lca( std::size_t u , std::size_t v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t lca( std::size_t u ,
+					      std::size_t v ) const;
 
  /// the length of the longest common prefix of the suffixes \f$ i \f$ and
  /// \f$ j \f$ of \f$ T \f$
@@ -325,7 +327,8 @@ class SuffixTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le n \f$ and \f$ j \le n \f$
- [[nodiscard]] std::size_t lce( std::size_t i , std::size_t j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t lce( std::size_t i ,
+					      std::size_t j ) const;
 
  /// \f$ \mathit{SA} \f$ and \f$ \mathit{LCP} \f$ of \f$ T \f$, by a visit in
  /// order
@@ -386,7 +389,7 @@ class SuffixTree
  private:
  /// \f$ T \$ \f$ stored, the constructions, and the leaves, the counts and
  /// the Euler tour at the end
- void construct( const Symbols & T , std::size_t K , Build b );
+ ADS_LEVEL_TAG void construct( const Symbols & T , std::size_t K , Build b );
  void buildNaive( void );
  void buildMcCreight( void );
  void buildFromSuffixArray( const Symbols & T , std::size_t K );

@@ -110,7 +110,7 @@ class SPSCQueue
 
  /// the empty queue of capacity \f$ c \f$
  /// \pre \f$ c \ge 2 \f$ is a power of 2
- explicit SPSCQueue( std::size_t capacity );
+ ADS_LEVEL_TAG explicit SPSCQueue( std::size_t capacity );
 
  /// no copy, since the two threads share it by its address
  SPSCQueue( const SPSCQueue & ) = delete;

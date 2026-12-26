@@ -96,7 +96,7 @@ namespace ADS
 /// \f]
 /// \pre \f$ e \f$ is a well formed postfix expression with no division by
 ///      0 and no operation whose result is out of a `long`
-long evalPostfix( std::string_view e );
+ADS_LEVEL_TAG long evalPostfix( std::string_view e );
 
 /// the postfix form of the fully parenthesized infix expression \f$ e \f$,
 /// its tokens separated by one space
@@ -120,7 +120,7 @@ long evalPostfix( std::string_view e );
 /// \end{array}}
 /// \f]
 /// \pre \f$ e \f$ is fully parenthesized
-std::string toPostfixParenthesized( std::string_view e );
+ADS_LEVEL_TAG std::string toPostfixParenthesized( std::string_view e );
 
 /// the postfix form of the infix expression \f$ e \f$, with the usual
 /// precedences and the associativity to the left, its tokens separated by
@@ -158,7 +158,7 @@ std::string toPostfixParenthesized( std::string_view e );
 /// \end{array}}
 /// \f]
 /// \pre the parentheses of \f$ e \f$ are balanced
-std::string toPostfix( std::string_view e );
+ADS_LEVEL_TAG std::string toPostfix( std::string_view e );
 
 /*--------------------------------------------------------------------------*/
 

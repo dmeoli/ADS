@@ -75,7 +75,7 @@ struct LZBGraph
 
  /// the phrase of the copy of l symbols from the place i, from the
  /// closest source that has them
- LZBicriteriaPhrase copy( std::size_t i , std::size_t l ) const {
+ ADS_LEVEL_TAG LZBicriteriaPhrase copy( std::size_t i , std::size_t l ) const {
   std::uint64_t k = first[ i ];
   while( ( k < first[ i + 1 ] ) && ( sources[ k ].length < l ) )
    ++k;

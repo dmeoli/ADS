@@ -76,6 +76,12 @@ path of the headers and C++20. The C++20 module `ads` is not in the packages,
 since its interface is compiled by the compiler of the program; it is built
 from the sources ([§1.10.5](01-introduction.md#sec-1-10-5)).
 
+A program that needs only the executors and the containers links `ADS::core`
+(since 0.2.0), found by `find_package(ADS REQUIRED COMPONENTS core)`, which
+looks for none of the optional backends but Highway; it has the same headers
+with the threads and Highway alone, and `pkg-config --cflags --libs ads-core`
+gives the same flags ([§1.10.3](01-introduction.md#sec-1-10-3)).
+
 ## D.2 vcpkg {#sec-D-2}
 
 In vcpkg the port is `ads`. In the classic mode of vcpkg, with `VCPKG_ROOT`

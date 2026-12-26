@@ -176,7 +176,8 @@ class UltraLogLog
  ///
  /// The hash is by default `fixed()` [see `FastHash`], the same in every
  /// process, since two sketches merge only under the same hash.
- explicit UltraLogLog( unsigned p = 12 , H h = detail::fixedHash< H >() );
+ ADS_LEVEL_TAG explicit UltraLogLog( unsigned p = 12 ,
+				     H h = detail::fixedHash< H >() );
 
  /// \f$ x \f$ into the sketch, by `insertHash()` of its hash
  void insert( const T & x );
@@ -235,7 +236,7 @@ class UltraLogLog
  /// \end{array}}
  /// \f]
  /// \pre `o.precision() >= precision()`
- void merge( const UltraLogLog & o );
+ ADS_LEVEL_TAG void merge( const UltraLogLog & o );
 
  /// the sketch of precision \f$ q \f$ of the same items, equal to the one
  /// that their insertions at precision \f$ q \f$ would have made
@@ -259,7 +260,7 @@ class UltraLogLog
  /// \end{array}}
  /// \f]
  /// \pre \f$ 3 \le q \le p \f$
- [[nodiscard]] UltraLogLog downsize( unsigned q ) const;
+ ADS_LEVEL_TAG [[nodiscard]] UltraLogLog downsize( unsigned q ) const;
 
  /// the martingale estimate of the distinct items, kept by the insertions
  /// [see `insertHash()`], in \f$ O( 1 ) \f$ time: unbiased on a sketch

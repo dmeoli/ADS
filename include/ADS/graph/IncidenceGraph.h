@@ -88,7 +88,7 @@ class IncidenceGraph
  public:
  /// the graph of \f$ n \f$ nodes and no edge
  /// \pre \f$ n \ge 0 \f$
- explicit IncidenceGraph( int n = 0 );
+ ADS_LEVEL_TAG explicit IncidenceGraph( int n = 0 );
 
  /// the number of nodes
  [[nodiscard]] int n( void ) const { return( f_n ); }
@@ -113,7 +113,7 @@ class IncidenceGraph
  /// adds the edge \f$ ( i , j ) \f$ as a new column, \f$ O( n ) \f$
  /// amortized time
  /// \pre \f$ i \f$ and \f$ j \f$ are distinct nodes
- void insertEdge( int i , int j );
+ ADS_LEVEL_TAG void insertEdge( int i , int j );
 
  /// removes the edge \f$ ( i , j ) \f$, if it is there, the last column
  /// copied in its place, \f$ O( m + n ) \f$ time
@@ -130,7 +130,7 @@ class IncidenceGraph
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \f$ and \f$ j \f$ are distinct nodes
- void deleteEdge( int i , int j );
+ ADS_LEVEL_TAG void deleteEdge( int i , int j );
 
  /// whether \f$ ( i , j ) \f$ is an edge, \f$ O( m ) \f$ time
  ///
@@ -145,7 +145,7 @@ class IncidenceGraph
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \f$ and \f$ j \f$ are nodes
- [[nodiscard]] bool hasEdge( int i , int j ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool hasEdge( int i , int j ) const;
 
  /// the targets of the edges out of \f$ i \f$, in the order of the
  /// columns, \f$ O( m + n \deg^+( i ) ) \f$ time
@@ -168,16 +168,16 @@ class IncidenceGraph
  /// the sources of the edges into \f$ i \f$, in the order of the columns,
  /// \f$ O( m + n \deg^-( i ) ) \f$ time
  /// \pre \f$ i \f$ is a node
- [[nodiscard]] std::vector< int > inAdj( int i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< int > inAdj( int i ) const;
 
  /// \f$ f( j ) \f$ on the targets of the edges out of \f$ i \f$
  /// \pre \f$ i \f$ is a node
  template< class F >
- void forEachAdj( int i , F && f ) const;
+ ADS_LEVEL_TAG void forEachAdj( int i , F && f ) const;
 
  /// the entry \f$ A_{i,e} \f$
  /// \pre \f$ i \f$ is a node, \f$ 0 \le e < m \f$
- [[nodiscard]] int entry( int i , int e ) const;
+ ADS_LEVEL_TAG [[nodiscard]] int entry( int i , int e ) const;
 
  /// the bytes of the matrix, \f$ n m \f$
  [[nodiscard]] std::size_t bytes( void ) const { return( f_A.size() ); }

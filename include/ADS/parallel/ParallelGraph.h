@@ -185,7 +185,7 @@ namespace ADS
 /// \f]
 /// \pre \f$ s \f$ is a node of \f$ g \f$, `gt` has as many nodes if given
 template< Executor E , class W , ArcLayout AL >
-[[nodiscard]] std::vector< int >
+ADS_LEVEL_TAG [[nodiscard]] std::vector< int >
 bfsDistances( E & ex , const StaticGraph< W , AL > & g , int s ,
 	      const StaticGraph< W , AL > * gt = nullptr );
 
@@ -225,9 +225,10 @@ bfsDistances( E & ex , const StaticGraph< W , AL > & g , int s ,
 /// \pre the arcs of `added` are arcs of \f$ g \f$ between its nodes, and
 /// \f$ d \f$ holds the distances from one node in \f$ g \f$ without them
 template< Executor E , class W , ArcLayout AL >
-std::size_t bfsInsertArcs( E & ex , const StaticGraph< W , AL > & g ,
-			   std::span< const std::pair< int , int > > added ,
-			   std::vector< int > & d );
+ADS_LEVEL_TAG std::size_t
+bfsInsertArcs( E & ex , const StaticGraph< W , AL > & g ,
+	       std::span< const std::pair< int , int > > added ,
+	       std::vector< int > & d );
 
 /// the least node of the component of each node, an oriented graph taken
 /// as unoriented

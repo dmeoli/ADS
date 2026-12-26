@@ -91,7 +91,7 @@ namespace ADS
 /// \pre \f$ |p| = |v| \f$, \f$ p_i , v_i \ge 0 \f$, \f$ C \ge 0 \f$, the
 ///      \f$ C + 1 \f$ capacities within the largest vector
 /// \post the objects fit and give the profit
-inline std::pair< long , std::vector< std::size_t > >
+ADS_LEVEL_TAG inline std::pair< long , std::vector< std::size_t > >
 knapsack( const std::vector< long > & p , const std::vector< long > & v ,
 	  long C );
 
@@ -117,9 +117,10 @@ knapsack( const std::vector< long > & p , const std::vector< long > & v ,
 /// \f]
 /// called as \f$ \mathrm{knapsackMemo}( n , C ) \f$.
 /// \pre \f$ |p| = |v| \f$, \f$ p_i , v_i \ge 0 \f$, \f$ C \ge 0 \f$
-inline long knapsackMemo( const std::vector< long > & p ,
-			  const std::vector< long > & v , long C ,
-			  long * solved = nullptr );
+ADS_LEVEL_TAG inline long knapsackMemo( const std::vector< long > & p ,
+					const std::vector< long > & v ,
+					long C ,
+					long * solved = nullptr );
 
 /// knapsackMemo() under the name of the book
 inline long zaino( const std::vector< long > & p ,

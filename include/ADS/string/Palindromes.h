@@ -168,7 +168,7 @@ namespace ADS
 ///       is a palindrome
 template< class S >
  requires std::is_class_v< S >
-[[nodiscard]] std::pair< std::size_t , std::size_t >
+ADS_LEVEL_TAG [[nodiscard]] std::pair< std::size_t , std::size_t >
 longestPalindrome( const S & s );
 
 /// the leftmost of the longest palindromic substrings of \f$ s \f$
@@ -225,7 +225,7 @@ longestPalindromicSubstring( const std::string & s );
 ///       \f$ s \f$ and its reverse (audit)
 template< class S >
  requires std::is_class_v< S >
-[[nodiscard]] S longestPalindromicSubsequence( const S & s );
+ADS_LEVEL_TAG [[nodiscard]] S longestPalindromicSubsequence( const S & s );
 
 /// the subsequence of `longestPalindromicSubsequence()` above, on a
 /// `std::string` (or a literal)
@@ -265,12 +265,19 @@ longestPalindromicSubsequence( const std::string & s );
 ///       (audit)
 template< class S >
  requires std::is_class_v< S >
-[[nodiscard]] std::vector< S > palindromicPartition( const S & s );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< S >
+palindromicPartition( const S & s );
 
 /// the pieces of `palindromicPartition()` above, on a `std::string` (or a
 /// literal)
 [[nodiscard]] inline std::vector< std::string >
 palindromicPartition( const std::string & s );
+
+/// the fewest palindromes into which \f$ s \f$ can be cut, a friend of
+/// `Eertree` [see below], declared first here, where it can carry the
+/// level of its contracts
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::string >
+palindromicFactorization( std::string_view s );
 
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS Eertree ------------------------------*/

@@ -263,13 +263,14 @@ class StringSearcher
  /// \end{array}}
  /// \f]
  /// \post `npos`, or an occurrence at or after `from`
- [[nodiscard]] std::size_t find( std::string_view T ,
-				 std::size_t from = 0 ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t find( std::string_view T ,
+					       std::size_t from = 0 ) const;
 
  /// all the occurrences of \f$ P \f$ in \f$ T \f$, in increasing order: the
  /// search of `find()`, which goes on after each occurrence
  /// \post the occurrences of `naiveMatching( T , P )` (audit)
- [[nodiscard]] std::vector< std::size_t > findAll( std::string_view T ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::vector< std::size_t >
+ findAll( std::string_view T ) const;
 
  /// the number of occurrences of \f$ P \f$ in \f$ T \f$, by the search of
  /// `findAll()`

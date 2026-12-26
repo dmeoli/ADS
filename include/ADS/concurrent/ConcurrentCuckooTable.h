@@ -450,7 +450,7 @@ class ConcurrentCuckooTable
  /// 6 & \quad \text{unlock};\ \textbf{return true}
  /// \end{array}}
  /// \f]
- bool erase( const K & k );
+ ADS_LEVEL_TAG bool erase( const K & k );
 
  /// the number of the pairs, the sum of the counters of the regions and of
  /// the stash, exact when no operation runs
@@ -762,7 +762,7 @@ class ConcurrentCuckooTable
 
  /// the insertion of k with the value v, assigning it if k is there and
  /// assign; true if k was not there
- bool add( const K & k , const V & v , bool assign );
+ ADS_LEVEL_TAG bool add( const K & k , const V & v , bool assign );
 
  /// the table of 2^lg buckets, larger if needed, every pair placed again,
  /// under the locks g, extended to the new regions

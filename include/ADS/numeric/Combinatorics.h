@@ -81,7 +81,8 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// \pre \f$ 0 \le k \le n \le 67 \f$
-inline std::uint64_t binomial( int n , int k , long * calls = nullptr );
+ADS_LEVEL_TAG inline std::uint64_t binomial( int n , int k ,
+					     long * calls = nullptr );
 
 /// the triangle of Tartaglia, the table of the \f$ \binom{m}{k} \f$,
 /// \f$ 0 \le k \le m \le n \f$
@@ -100,7 +101,8 @@ inline std::uint64_t binomial( int n , int k , long * calls = nullptr );
 /// \end{array}}
 /// \f]
 /// \pre \f$ 0 \le n \le 67 \f$
-inline std::vector< std::vector< std::uint64_t > > tartaglia( int n );
+ADS_LEVEL_TAG inline std::vector< std::vector< std::uint64_t > >
+tartaglia( int n );
 
 /// the number \f$ F_n \f$ of Fibonacci, \f$ F_0 = F_1 = 1 \f$, with a vector
 ///
@@ -115,7 +117,7 @@ inline std::vector< std::vector< std::uint64_t > > tartaglia( int n );
 /// \end{array}}
 /// \f]
 /// \pre \f$ 0 \le n \le 92 \f$
-inline std::uint64_t fibonacciTable( int n );
+ADS_LEVEL_TAG inline std::uint64_t fibonacciTable( int n );
 
 /// the number \f$ F_n \f$ of Fibonacci, \f$ F_0 = F_1 = 1 \f$, in
 /// \f$ O( 1 ) \f$ space
@@ -132,7 +134,7 @@ inline std::uint64_t fibonacciTable( int n );
 /// \end{array}}
 /// \f]
 /// \pre \f$ 0 \le n \le 92 \f$
-inline std::uint64_t fibonacci( int n );
+ADS_LEVEL_TAG inline std::uint64_t fibonacci( int n );
 
 /// the numbers of Fibonacci, those computed kept between the calls
 class FibonacciCache
@@ -152,7 +154,7 @@ class FibonacciCache
  /// \f]
  /// \pre \f$ 0 \le n \le 92 \f$
  /// \post the numbers up to \f$ F_n \f$ are kept
- [[nodiscard]] std::uint64_t value( int n ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t value( int n ) const;
 
  /// how many numbers are kept, \f$ F_0 , \ldots , F_{\mathrm{size}() - 1} \f$
  [[nodiscard]] int size( void ) const;
@@ -174,7 +176,7 @@ class FibonacciCache
 /// \end{array}}
 /// \f]
 /// \pre \f$ 0 \le n \le 20 \f$
-inline std::uint64_t factorial( int n );
+ADS_LEVEL_TAG inline std::uint64_t factorial( int n );
 
 /// the factorial \f$ n! \f$ by the recursion \f$ n! = n ( n - 1 )! \f$,
 /// \f$ 0! = 1 \f$
@@ -188,7 +190,7 @@ inline std::uint64_t factorial( int n );
 /// \end{array}}
 /// \f]
 /// \pre \f$ 0 \le n \le 20 \f$
-inline std::uint64_t factorialRec( int n );
+ADS_LEVEL_TAG inline std::uint64_t factorialRec( int n );
 
 /// the binomial coefficient \f$ \binom{n}{k} \f$ as
 /// \f$ n! / ( k! ( n - k )! ) \f$
@@ -202,7 +204,7 @@ inline std::uint64_t factorialRec( int n );
 /// \end{array}}
 /// \f]
 /// \pre \f$ 0 \le k \le n \le 20 \f$
-inline std::uint64_t binomialByFactorials( int n , int k );
+ADS_LEVEL_TAG inline std::uint64_t binomialByFactorials( int n , int k );
 
 /*--------------------------------------------------------------------------*/
 

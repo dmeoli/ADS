@@ -176,17 +176,17 @@ class DaryHeap
  /// The heap is unchanged if a copy of \f$ x \f$ or the growth of its
  /// vector throws: the parent that opens the place moves into the new
  /// leaf only once the vector has room for it.
- void push( const T & x );
+ ADS_LEVEL_TAG void push( const T & x );
 
  /// `push( x )` with \f$ x \f$ moved into the heap rather than copied;
  /// with no change if the growth of the vector throws, and no throw at all
  /// when the vector has room for one more item (cf. `reserve()`) and the
  /// moves and the order of the items do not throw
- void push( T && x );
+ ADS_LEVEL_TAG void push( T && x );
 
  /// the best item
  /// \pre the heap is not empty
- [[nodiscard]] Read top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Read top( void ) const;
 
  /// removes the best item and returns it, the last item moved down from
  /// the root, in \f$ O( D \log_D n ) \f$ time
@@ -214,7 +214,7 @@ class DaryHeap
  /// \end{array}}
  /// \f]
  /// \pre the heap is not empty
- T pop( void );
+ ADS_LEVEL_TAG T pop( void );
 
  /// removes the item in the place \f$ i \f$ of the view and returns it, in
  /// \f$ O( D \log_D n ) \f$ time: the last item takes its place and moves
@@ -238,7 +238,7 @@ class DaryHeap
  /// \f$ O( n ) \f$ time: this is why the exercise calls it of little use
  /// [see `IndexedDaryHeap.h` for the heap whose items know their place].
  /// \pre \f$ i < n \f$
- T erase( std::size_t i );
+ ADS_LEVEL_TAG T erase( std::size_t i );
 
  /// the second best item, the best of the children of the root, or nil if
  /// there are fewer than two items, in \f$ O( D ) \f$ time (exercise 10.9
@@ -342,7 +342,7 @@ class DaryHeap
  /// \f]
  /// \pre \f$ \mathit{pred} \f$ and the moves of the items do not throw
  template< class P >
- std::size_t drop_if( P pred );
+ ADS_LEVEL_TAG std::size_t drop_if( P pred );
 
  /// the items of \f$ [ \mathit{first} , \mathit{last} ) \f$ in place of
  /// those of the heap, arranged by the construction of Floyd in
@@ -362,7 +362,7 @@ class DaryHeap
  /// \end{array}}
  /// \f]
  template< std::input_iterator I , std::sentinel_for< I > S >
- void assign( I first , S last );
+ ADS_LEVEL_TAG void assign( I first , S last );
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

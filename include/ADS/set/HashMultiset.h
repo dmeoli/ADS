@@ -97,7 +97,7 @@ class HashMultiset
  /// \end{array}}
  /// \f]
  /// \post one occurrence of \f$ x \f$ more
- void insert( const T & x );
+ ADS_LEVEL_TAG void insert( const T & x );
 
  /// one occurrence of \f$ x \f$ less, if there is one
  ///
@@ -113,7 +113,7 @@ class HashMultiset
  /// \end{array}}
  /// \f]
  /// \post one occurrence of \f$ x \f$ less, or none
- void remove( const T & x );
+ ADS_LEVEL_TAG void remove( const T & x );
 
  /// `f( x , c )` on the distinct items and their occurrences
  template< class F >

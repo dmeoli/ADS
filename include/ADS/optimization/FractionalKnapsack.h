@@ -72,7 +72,7 @@ namespace ADS
 /// \f]
 /// \pre \f$ |p| = |v| \f$, \f$ v_i > 0 \f$, \f$ p_i \ge 0 \f$, \f$ C \ge 0 \f$
 /// \post fractions in \f$ [ 0 , 1 ] \f$ of volume at most \f$ C \f$
-inline std::vector< double >
+ADS_LEVEL_TAG inline std::vector< double >
 fractionalKnapsack( const std::vector< double > & p ,
 		    const std::vector< double > & v , double C );
 

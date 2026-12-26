@@ -82,7 +82,7 @@ namespace ADS
 /// \f]
 /// \pre \f$ n \ge 0 \f$ and \f$ k \ge 0 \f$
 template< class F >
-long subsets( int n , int k , F && f );
+ADS_LEVEL_TAG long subsets( int n , int k , F && f );
 
 namespace detail
 {
@@ -168,7 +168,7 @@ long derangements( const std::vector< T > & A , F && f );
 /// \f]
 /// \pre the items of \f$ A \f$ are positive
 template< class T , class F >
-long subsetSum( const std::vector< T > & A , T k , F && f );
+ADS_LEVEL_TAG long subsetSum( const std::vector< T > & A , T k , F && f );
 
 /*--------------------------------------------------------------------------*/
 

@@ -161,11 +161,11 @@ struct AssemblyWorkspace
 /// \throw std::length_error if \f$ z \f$ or \f$ \mathit{nminor} \f$ does not
 ///        fit `I`
 template< class I , class V , class J >
-std::size_t compressTriplets( std::size_t nmajor , std::size_t nminor ,
-			      std::size_t z , const J * major ,
-			      const J * minor ,
-			      const V * value , I * beg , I * ind , V * val ,
-			      AssemblyWorkspace< I , V > & work );
+ADS_LEVEL_TAG std::size_t
+compressTriplets( std::size_t nmajor , std::size_t nminor , std::size_t z ,
+		  const J * major , const J * minor , const V * value ,
+		  I * beg ,
+		  I * ind , V * val , AssemblyWorkspace< I , V > & work );
 
 /// the form of `compressTriplets()` above, with a workspace of its own
 template< class I , class V , class J >

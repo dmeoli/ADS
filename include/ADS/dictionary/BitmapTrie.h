@@ -183,7 +183,7 @@ class BitmapTrie
  /// \end{array}}
  /// \f]
  /// \post \f$ s \f$ is there
- bool insert( std::string_view s , const V & v = V() );
+ ADS_LEVEL_TAG bool insert( std::string_view s , const V & v = V() );
 
  /// removes \f$ s \f$; true if it was there, in \f$ O( |s| ) \f$ time
  ///
@@ -206,7 +206,7 @@ class BitmapTrie
  /// \end{array}}
  /// \f]
  /// \post \f$ s \f$ is not there
- bool remove( std::string_view s );
+ ADS_LEVEL_TAG bool remove( std::string_view s );
 
  /// the number of strings
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }

@@ -157,7 +157,7 @@ class TieredVector
  /// \f$ \lfloor ( g + i ) / b \rfloor \f$, \f$ \mathit{off} \f$ the offset
  /// of the block
  /// \pre \f$ i < n \f$
- [[nodiscard]] T & operator[]( std::size_t i ) {
+ ADS_LEVEL_TAG [[nodiscard]] T & operator[]( std::size_t i ) {
   ADS_PRE( i < f_n );
   const std::size_t j = f_g + i;
   Block & k = f_blocks[ j >> f_lg ];
@@ -165,7 +165,7 @@ class TieredVector
   }
  /// the item at the index \f$ i \f$, constant
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const {
   ADS_PRE( i < f_n );
   const std::size_t j = f_g + i;
   const Block & k = f_blocks[ j >> f_lg ];
@@ -213,7 +213,7 @@ class TieredVector
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le n \f$
- void insert( std::size_t i , const T & x );
+ ADS_LEVEL_TAG void insert( std::size_t i , const T & x );
 
  /// removes the item at the index \f$ i \f$, the items after it one place
  /// back, or those before it one place on if \f$ i < n / 2 \f$, in
@@ -241,7 +241,7 @@ class TieredVector
  /// \end{array}}
  /// \f]
  /// \pre \f$ i < n \f$
- void erase( std::size_t i );
+ ADS_LEVEL_TAG void erase( std::size_t i );
 
  /// \f$ x \f$ at the end, `insert( n , x )`
  void push_back( const T & x ) { insert( f_n , x ); }

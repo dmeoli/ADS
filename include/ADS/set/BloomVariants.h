@@ -126,7 +126,8 @@ namespace ADS
 /// positive of a filter of \f$ m \f$ bits and \f$ r \f$ hashes after
 /// \f$ n \f$ insertions, 0 for \f$ n = 0 \f$
 /// \pre \f$ m \ge 1 \f$, \f$ n \ge 0 \f$ and \f$ r \ge 1 \f$
-[[nodiscard]] inline double bloomFalsePositive( double m , double n , int r );
+ADS_LEVEL_TAG [[nodiscard]] inline double
+bloomFalsePositive( double m , double n , int r );
 
 /// the number of hashes, the floor or the ceiling of
 /// \f$ ( m / n ) \ln 2 \f$, of the least false positives; past the
@@ -146,12 +147,13 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// \pre \f$ m \ge 1 \f$ and \f$ n \ge 1 \f$
-[[nodiscard]] inline int bloomBestHashes( double m , double n );
+ADS_LEVEL_TAG [[nodiscard]] inline int bloomBestHashes( double m , double n );
 
 /// \f$ n \log_2( 1 / \epsilon ) \f$, the bits that any filter of
 /// \f$ n \f$ keys with false positives \f$ \epsilon \f$ needs
 /// \pre \f$ n \ge 0 \f$ and \f$ 0 < \epsilon < 1 \f$
-[[nodiscard]] inline double bloomLowerBound( double n , double epsilon );
+ADS_LEVEL_TAG [[nodiscard]] inline double bloomLowerBound( double n ,
+							   double epsilon );
 
 /// \f$ n \log_2( 1 / \epsilon ) / \ln 2 \f$, the bits of a filter of
 /// Bloom with the best number of hashes and false positives
@@ -175,7 +177,7 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// \pre \f$ \mathit{bitsPerKey} > 0 \f$ and \f$ r \ge 1 \f$
-[[nodiscard]] inline std::pair< double , double >
+ADS_LEVEL_TAG [[nodiscard]] inline std::pair< double , double >
 compressedBloom( double bitsPerKey , int r );
 
 /// the intersection of \f$ A \f$ and \f$ B \f$ by a filter of \f$ A \f$
@@ -201,7 +203,7 @@ compressedBloom( double bitsPerKey , int r );
 /// \pre \f$ m_A \ge 1 \f$ and \f$ A \f$ not empty
 /// \post the second is the exact intersection, within the first
 template< class T , class H = std::hash< T > >
-[[nodiscard]] std::pair< std::vector< T > , std::vector< T > >
+ADS_LEVEL_TAG [[nodiscard]] std::pair< std::vector< T > , std::vector< T > >
 bloomIntersection( const std::vector< T > & A , const std::vector< T > & B ,
 		   std::size_t mA );
 
@@ -222,7 +224,7 @@ class SpectralBloomFilter
 
  /// the empty filter of \f$ m \f$ counters and \f$ r \f$ hashes
  /// \pre \f$ m \ge 1 \f$ and \f$ r \ge 1 \f$
- SpectralBloomFilter( std::size_t m , int r , H h = H() );
+ ADS_LEVEL_TAG SpectralBloomFilter( std::size_t m , int r , H h = H() );
 
  /// \f$ f \f$ added to the multiplicity of \f$ x \f$
  ///
@@ -238,7 +240,7 @@ class SpectralBloomFilter
  /// \end{array}}
  /// \f]
  /// \post `count( x )` \f$ \ge f \f$, and `maybe( x )` if \f$ f > 0 \f$
- void insert( const T & x , C f = 1 );
+ ADS_LEVEL_TAG void insert( const T & x , C f = 1 );
 
  /// \f$ f \f$ subtracted from the multiplicity of \f$ x \f$; a stuck
  /// counter stays
@@ -255,7 +257,7 @@ class SpectralBloomFilter
  /// \pre `count( x )` \f$ \ge f \f$, and \f$ x \f$ inserted with at least
  ///      that multiplicity: a false positive passes the check, and its
  ///      removal may make false negatives of the keys sharing its counters
- void remove( const T & x , C f = 1 );
+ ADS_LEVEL_TAG void remove( const T & x , C f = 1 );
 
  /// the least counter of \f$ x \f$ (the minimum selection), never below
  /// its multiplicity
@@ -327,7 +329,7 @@ class PartitionedBloomFilter
 
  /// the empty filter of about \f$ m \f$ bits in \f$ r \f$ parts
  /// \pre \f$ r \ge 1 \f$ and \f$ m \ge r \f$
- PartitionedBloomFilter( std::size_t m , int r , H h = H() );
+ ADS_LEVEL_TAG PartitionedBloomFilter( std::size_t m , int r , H h = H() );
 
  /// \f$ x \f$ into the filter, one bit in each part
  ///
@@ -341,7 +343,7 @@ class PartitionedBloomFilter
  /// \end{array}}
  /// \f]
  /// \post `maybe( x )`
- void insert( const T & x );
+ ADS_LEVEL_TAG void insert( const T & x );
 
  /// whether \f$ x \f$ may be in the set, its bit of each part read: false
  /// only if \f$ x \f$ was never inserted

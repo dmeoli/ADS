@@ -136,28 +136,28 @@ class ContiguousDeque
 
  /// the item of rank \f$ i \f$, \f$ A[ h + i ] \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] T & operator[]( std::size_t i ) {
+ ADS_LEVEL_TAG [[nodiscard]] T & operator[]( std::size_t i ) {
   ADS_PRE( i < f_n );
   return( f_A[ f_h + i ] );
   }
 
  /// the item of rank \f$ i \f$, constant
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const {
   ADS_PRE( i < f_n );
   return( f_A[ f_h + i ] );
   }
 
  /// the first item
  /// \pre the deque is not empty
- [[nodiscard]] T & front( void ) {
+ ADS_LEVEL_TAG [[nodiscard]] T & front( void ) {
   ADS_PRE( f_n > 0 );
   return( f_A[ f_h ] );
   }
 
  /// the last item
  /// \pre the deque is not empty
- [[nodiscard]] T & back( void ) {
+ ADS_LEVEL_TAG [[nodiscard]] T & back( void ) {
   ADS_PRE( f_n > 0 );
   return( f_A[ f_h + f_n - 1 ] );
   }
@@ -188,7 +188,7 @@ class ContiguousDeque
  /// \f]
  /// \pre \f$ i \le n \f$
  /// \post one item more, \f$ x \f$ at the rank \f$ i \f$
- void insert( std::size_t i , const T & x );
+ ADS_LEVEL_TAG void insert( std::size_t i , const T & x );
 
  /// removes the item of rank \f$ i \f$, moving the items of the shorter
  /// side by one place, in \f$ O( 1 + \min\{ i , n - i \} ) \f$ amortized
@@ -208,7 +208,7 @@ class ContiguousDeque
  /// \f]
  /// \pre \f$ i < n \f$
  /// \post one item less
- void erase( std::size_t i );
+ ADS_LEVEL_TAG void erase( std::size_t i );
 
  /// \f$ x \f$ at the front, \f$ O( 1 ) \f$ amortized
  void push_front( const T & x );
@@ -263,7 +263,7 @@ class ContiguousDeque
  /// 4 & \quad A \gets B;\ c \gets c';\ h \gets h'
  /// \end{array}}
  /// \f]
- void rebuild( void );
+ ADS_LEVEL_TAG void rebuild( void );
 
  /// \f$ h + n \le c \f$
  [[nodiscard]] bool fits( void ) const { return( f_h + f_n <= f_c ); }

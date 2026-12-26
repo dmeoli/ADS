@@ -267,7 +267,7 @@ class SearchTree
  ///     \ \textbf{return}\ y
  /// \end{array}}
  /// \f]
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes the key \f$ k \f$, if present, in \f$ O( h ) \f$ time
  ///
@@ -323,7 +323,7 @@ class SearchTree
  ///     \ t.\mathit{color} \gets \text{black}
  /// \end{array}}
  /// \f]
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if the key \f$ k \f$ is present
  [[nodiscard]] bool contains( const K & k ) const;
@@ -370,11 +370,11 @@ class SearchTree
  /// \pre \f$ u \f$ is a node, not the sentinel leaf, which has no key
  ///      (only nil is checked, as a static function cannot know the
  ///      sentinel)
- [[nodiscard]] static const K & key( const Link * u );
+ ADS_LEVEL_TAG [[nodiscard]] static const K & key( const Link * u );
 
  /// the value of the node \f$ u \f$
  /// \pre \f$ u \f$ is a node, not the sentinel leaf
- [[nodiscard]] static const V & value( const Link * u );
+ ADS_LEVEL_TAG [[nodiscard]] static const V & value( const Link * u );
 
  /// the node of the key \f$ x \f$, nil if absent, in \f$ O( h ) \f$ time
  ///
@@ -440,7 +440,7 @@ class SearchTree
  /// \end{array}}
  /// \f]
  /// \pre \f$ t \f$ is not a null pointer
- [[nodiscard]] Link * successorNode( Link * t ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Link * successorNode( Link * t ) const;
 
  /// the foreach of the book: `f( k , v )` on the pairs in increasing order
  /// of the keys, \f$ O( n ) \f$ time, by the visit in symmetric order
@@ -450,7 +450,7 @@ class SearchTree
  /// the node of the previous key, nil before the first one and from nil,
  /// `successorNode()` with left and right swapped
  /// \pre \f$ t \f$ is not a null pointer
- [[nodiscard]] Link * predecessorNode( Link * t ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Link * predecessorNode( Link * t ) const;
 
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
 

@@ -265,7 +265,7 @@ namespace ADS
 template< class I = std::uint32_t >
  requires( std::same_as< I , std::uint32_t > ||
 	   std::same_as< I , std::uint64_t > )
-[[nodiscard]] std::vector< I > suffixArray( std::string_view T );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< I > suffixArray( std::string_view T );
 
 /// the suffix array of an integer text, by SA-IS
 ///
@@ -287,8 +287,8 @@ template< class I = std::uint32_t >
 template< class I >
  requires( std::same_as< I , std::uint32_t > ||
 	   std::same_as< I , std::uint64_t > )
-[[nodiscard]] std::vector< I > suffixArray( const std::vector< I > & T ,
-					    std::size_t K );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< I >
+suffixArray( const std::vector< I > & T , std::size_t K );
 
 /// the length of the text from which `withSuffixArray()` builds the suffix
 /// array in entries of 64 bits, \f$ 2^{31} - 1 \f$, below which those of 32
@@ -314,8 +314,9 @@ inline constexpr std::size_t suffixArrayWideFrom =
 /// \pre `wideFrom` \f$ \le \f$ `suffixArrayWideFrom`; \f$ f \f$ takes both
 ///      vectors, and gives the same type on both
 template< class F >
-decltype( auto ) withSuffixArray( std::string_view T , F && f ,
-				  std::size_t wideFrom = suffixArrayWideFrom );
+ADS_LEVEL_TAG decltype( auto )
+withSuffixArray( std::string_view T , F && f ,
+		 std::size_t wideFrom = suffixArrayWideFrom );
 
 /// the permuted LCP array: \f$ \mathit{PLCP}[ i ] \f$ is the lcp of the
 /// suffix \f$ i \f$ and the one before it in \f$ \mathit{SA} \f$ (0 for the
@@ -343,8 +344,8 @@ decltype( auto ) withSuffixArray( std::string_view T , F && f ,
 /// \f]
 /// \pre \f$ \mathit{SA} \f$ is a suffix array of \f$ T \f$ (an audit)
 template< class I >
-[[nodiscard]] std::vector< I > plcpArray( std::string_view T ,
-					  const std::vector< I > & SA );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< I >
+plcpArray( std::string_view T , const std::vector< I > & SA );
 
 /// the LCP array by the permuted LCP array, \f$ n - 1 \f$ entries (none if
 /// \f$ n < 2 \f$)
@@ -366,8 +367,8 @@ template< class I >
 ///       \f$ \mathit{SA}[ r ] \f$ and \f$ \mathit{SA}[ r + 1 ] \f$ (an
 ///       audit)
 template< class I >
-[[nodiscard]] std::vector< I > lcpArrayPhi( std::string_view T ,
-					    const std::vector< I > & SA );
+ADS_LEVEL_TAG [[nodiscard]] std::vector< I >
+lcpArrayPhi( std::string_view T , const std::vector< I > & SA );
 
 /*--------------------------------------------------------------------------*/
 

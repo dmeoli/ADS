@@ -159,10 +159,11 @@ class MinimalPerfectHash
  /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more
  /// \post the keys are mapped onto \f$ \{ 0 , \ldots , n - 1 \} \f$ (an
  ///       audit)
- explicit MinimalPerfectHash( const std::vector< T > & keys ,
-			      double lambda = 5 ,
-			      double alpha = 0.99 , std::uint64_t seed = 1 ,
-			      H h = H() );
+ ADS_LEVEL_TAG explicit MinimalPerfectHash( const std::vector< T > & keys ,
+					    double lambda = 5 ,
+					    double alpha = 0.99 ,
+					    std::uint64_t seed = 1 ,
+					    H h = H() );
 
  /// the value of \f$ k \f$, in \f$ [ 0 , n ) \f$; some value in it for a key
  /// out of \f$ S \f$
@@ -180,7 +181,7 @@ class MinimalPerfectHash
  /// \end{array}}
  /// \f]
  /// \pre `size()` \f$ \ge 1 \f$
- [[nodiscard]] std::size_t operator()( const T & k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t operator()( const T & k ) const;
 
  /// the number \f$ n \f$ of keys
  [[nodiscard]] std::size_t size( void ) const;

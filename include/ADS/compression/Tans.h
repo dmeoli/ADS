@@ -124,7 +124,7 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// \post the output decompresses to the input (audit)
-[[nodiscard]] inline std::vector< std::uint8_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint8_t >
 tansCompress( std::span< const std::uint8_t > in );
 
 /// the bytes that `tansCompress()` coded in `in`

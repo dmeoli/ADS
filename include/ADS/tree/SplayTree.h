@@ -141,7 +141,7 @@ class SplayTree
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ has the value \f$ v \f$, at the root
- void insert( const K & k , const V & v );
+ ADS_LEVEL_TAG void insert( const K & k , const V & v );
 
  /// removes \f$ k \f$, if it is there, in \f$ O( \log n ) \f$ amortized
  /// time
@@ -162,7 +162,7 @@ class SplayTree
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is not there
- void remove( const K & k );
+ ADS_LEVEL_TAG void remove( const K & k );
 
  /// true if \f$ k \f$ is there; \f$ k \f$, or the last node on its path,
  /// goes to the root, in \f$ O( \log n ) \f$ amortized time

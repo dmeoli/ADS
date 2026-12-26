@@ -270,28 +270,28 @@ class RingDeque
 
  /// the item at the front
  /// \pre the deque is not empty
- [[nodiscard]] T & front( void );
+ ADS_LEVEL_TAG [[nodiscard]] T & front( void );
 
  /// the item at the front, constant
  /// \pre the deque is not empty
- [[nodiscard]] const T & front( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & front( void ) const;
 
  /// the item at the back
  /// \pre the deque is not empty
- [[nodiscard]] T & back( void );
+ ADS_LEVEL_TAG [[nodiscard]] T & back( void );
 
  /// the item at the back, constant
  /// \pre the deque is not empty
- [[nodiscard]] const T & back( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & back( void ) const;
 
  /// the item of rank \f$ i \f$ from the front, at the place
  /// \f$ ( h + i ) \mathbin{\&} ( m - 1 ) \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] T & operator[]( std::size_t i );
+ ADS_LEVEL_TAG [[nodiscard]] T & operator[]( std::size_t i );
 
  /// the item of rank \f$ i \f$ from the front, constant
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const;
 
  /// \f$ v \f$ at the back, `emplace_back( v )`
  ADS_RING_INLINE void push_back( const T & v ) { emplace_back( v ); }
@@ -327,7 +327,7 @@ class RingDeque
  /// \f]
  /// \post one item more, the new one at the back
  template< class... Args >
- T & emplace_back( Args &&... args );
+ ADS_LEVEL_TAG T & emplace_back( Args &&... args );
 
  /// the item built from `args` at the front, \f$ O( 1 ) \f$ amortized
  ///
@@ -345,17 +345,17 @@ class RingDeque
  /// \f]
  /// \post one item more, the new one at the front
  template< class... Args >
- T & emplace_front( Args &&... args );
+ ADS_LEVEL_TAG T & emplace_front( Args &&... args );
 
  /// removes the item at the front, advancing \f$ h \f$
  /// \pre the deque is not empty
  /// \post one item less
- void pop_front( void );
+ ADS_LEVEL_TAG void pop_front( void );
 
  /// removes the item at the back, moving \f$ t \f$ back
  /// \pre the deque is not empty
  /// \post one item less
- void pop_back( void );
+ ADS_LEVEL_TAG void pop_back( void );
 
  /// removes all the items, the places kept
  void clear( void );
@@ -382,7 +382,7 @@ class RingDeque
  /// \f]
  /// \pre \f$ i \le n \f$
  /// \post one item more, \f$ v \f$ at the rank \f$ i \f$
- void insert( std::size_t i , const T & v );
+ ADS_LEVEL_TAG void insert( std::size_t i , const T & v );
 
  /// removes the item of rank \f$ i \f$, moving by one place the items on
  /// the shorter side, in \f$ O( 1 + \min\{ i , n - i \} ) \f$ time (the
@@ -404,7 +404,7 @@ class RingDeque
  /// \f]
  /// \pre \f$ i < n \f$
  /// \post one item less
- void erase( std::size_t i );
+ ADS_LEVEL_TAG void erase( std::size_t i );
 
  /// the item of rank \f$ i \f$ moved to the rank \f$ ( i + r ) \bmod n \f$,
  /// for every \f$ i \f$: \f$ O( 1 ) \f$ time when the vector is full, the
@@ -425,14 +425,14 @@ class RingDeque
  ///     \mathrm{pushBack}( \mathrm{popFront}() )
  /// \end{array}}
  /// \f]
- void rotate( std::size_t r );
+ ADS_LEVEL_TAG void rotate( std::size_t r );
 
  /// the least number of places, a power of 2 and 8 at least, that holds the
  /// \f$ n \f$ items, the items moved there in order; the deque never
  /// shrinks by itself (Morin's `ArrayDeque` shrinks when
  /// \f$ 3 n < m \f$), so that its space is that of its largest size until
  /// this call
- void shrink_to_fit( void );
+ ADS_LEVEL_TAG void shrink_to_fit( void );
 
  /// the same items in the same order
  [[nodiscard]] bool operator==( const RingDeque & o ) const;
@@ -495,7 +495,7 @@ class RingDeque
 		       T * B , std::size_t M );
 
  /// the vector of twice the places, the items moved to its front in order
- void grow( void );
+ ADS_LEVEL_TAG void grow( void );
 
  /// \f$ v \f$, which may have been an item, at the back or at the front of a
  /// deque that grows first: the slow path, which only calls `relocate()`, kept

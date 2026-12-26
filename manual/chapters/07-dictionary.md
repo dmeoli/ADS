@@ -1994,12 +1994,11 @@ We declare `FlatHashTable` as follows, with an example of use.
 template< class K , class V , class H = DefaultHash< K > ,
           class Eq = std::equal_to< K > ,
           class A = std::allocator< std::pair< const K , V > > ,
-          class Policy = NoObservers >
+          class Policy = detail::DefaultPlaces >
 class FlatHashTable;
 template< class K , class V , class H , class Eq , class A >
 class FlatHashTable< K , V , H , Eq , A , NoObservers >
-    : private detail::AllocHolder<
-        std::conditional_t< ADS_FLATHASH_BOOST , std::allocator< char > , A > >
+    : private detail::AllocHolder< A >
 {
  public:
  using Key = K;
@@ -2079,6 +2078,13 @@ of them up to 29 places. Also, `deleted()` counts the places that Boost no
 longer offers to the insertions (the difference between its maximum load after
 a rebuild and its maximum load now, in $O( 1 )$ time). Finally, the iterators
 are those of Boost, which are forward, and hence a visit cannot go backwards.
+The table on Boost is `FlatHashTable< K , V , H , Eq , A , BoostPlaces >`,
+which the option makes the default (since 0.2.0), so that its name differs from
+that of the table of ADS and the units of a program built with and without the
+option may be linked together; the structures of ADS hold
+`detail::NativeFlatHashTable`, the table of ADS whatever the option, so that
+their own layout does not change with it
+([§1.10.3](01-introduction.md#sec-1-10-3)).
 
 `DenseHashMap` separates the pairs from the index ([Hettinger
 2012](Z-bibliography.md#ref-hettinger2012) describes the same layout of the

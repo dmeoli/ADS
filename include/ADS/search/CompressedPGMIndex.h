@@ -156,7 +156,7 @@ class CompressedPGMIndex
  /// \f]
  /// \pre \f$ A \f$ is sorted (audit)
  /// \throw std::length_error if \f$ n \ge 2^{32} \f$
- explicit CompressedPGMIndex( std::vector< K > A );
+ ADS_LEVEL_TAG explicit CompressedPGMIndex( std::vector< K > A );
 
  /// the first place of an item not smaller than \f$ v \f$, `size()` if
  /// none
@@ -179,29 +179,29 @@ class CompressedPGMIndex
  /// \end{array}}
  /// \f]
  /// \post \f$ A[ r - 1 ] < v \le A[ r ] \f$
- [[nodiscard]] std::size_t lowerBound( const K & v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t lowerBound( const K & v ) const;
 
  /// true if \f$ v \f$ is an item, by `lowerBound( v )`
- [[nodiscard]] bool contains( const K & v ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool contains( const K & v ) const;
 
  /// the item of place \f$ i \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] const K & operator[]( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const K & operator[]( std::size_t i ) const;
 
  /// the number \f$ n \f$ of the items
- [[nodiscard]] std::size_t size( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t size( void ) const;
 
  /// true if there are no items
- [[nodiscard]] bool empty( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool empty( void ) const;
 
  /// the segments, \f$ m \f$
- [[nodiscard]] std::size_t segments( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t segments( void ) const;
 
  /// the distinct slopes, \f$ \sigma \f$
- [[nodiscard]] std::size_t slopes( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t slopes( void ) const;
 
  /// the bytes of the index, the items aside
- [[nodiscard]] std::size_t bytes( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t bytes( void ) const;
 
 /*----------------------------- THE PERSISTENCE ----------------------------*/
 

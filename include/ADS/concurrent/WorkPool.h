@@ -204,7 +204,7 @@ class SharedWorkPool
  /// the pool of \f$ p \f$ workers on the queue q, which must outlive it,
  /// with the handle of `seed()`
  /// \pre \f$ p \ge 1 \f$
- SharedWorkPool( Q & q , std::size_t p ) : f_q( &q ) {
+ ADS_LEVEL_TAG SharedWorkPool( Q & q , std::size_t p ) : f_q( &q ) {
   ADS_PRE( p >= 1 );
   take( p , HandleOrder::WORKERS_FIRST );
   }
@@ -212,7 +212,8 @@ class SharedWorkPool
  /// the pool of \f$ p \f$ workers on the queue q, which must outlive it,
  /// with the handles taken in the order o
  /// \pre \f$ p \ge 1 \f$
- SharedWorkPool( Q & q , std::size_t p , HandleOrder o ) : f_q( &q ) {
+ ADS_LEVEL_TAG SharedWorkPool( Q & q , std::size_t p , HandleOrder o )
+     : f_q( &q ) {
   ADS_PRE( p >= 1 );
   take( p , o );
   }
@@ -223,8 +224,9 @@ class SharedWorkPool
  /// the order o
  /// \pre \f$ p \ge 1 \f$
  template< class... Args >
- SharedWorkPool( std::in_place_t , std::size_t p , HandleOrder o ,
-		 Args &&... args )
+ ADS_LEVEL_TAG SharedWorkPool( std::in_place_t , std::size_t p ,
+			       HandleOrder o ,
+			       Args &&... args )
      : f_own( std::make_unique< Q >( std::forward< Args >( args )... ) ) ,
        f_q( f_own.get() ) {
   ADS_PRE( p >= 1 );
@@ -248,7 +250,7 @@ class SharedWorkPool
  /// pushes \f$ ( k , x ) \f$ by the handle of the worker \f$ w \f$, or by
  /// that of `seed()` if \f$ w = p \f$
  /// \pre \f$ w \le p \f$
- void push( std::size_t w , Key k , Item x ) {
+ ADS_LEVEL_TAG void push( std::size_t w , Key k , Item x ) {
   ADS_PRE( w <= workers() );
   Worker & h = f_w[ w ];
   // counted before the push, so that `size()` never counts less than the
@@ -269,7 +271,7 @@ class SharedWorkPool
  /// `LockFreePriorityQueue`, which has no push of a batch
  /// \pre \f$ w \le p \f$
  template< std::forward_iterator It >
- void pushAll( std::size_t w , It first , It last ) {
+ ADS_LEVEL_TAG void pushAll( std::size_t w , It first , It last ) {
   ADS_PRE( w <= workers() );
   Worker & h = f_w[ w ];
   const auto n = std::uint64_t( std::distance( first , last ) );
@@ -301,7 +303,7 @@ class SharedWorkPool
  /// queue, or about it in a relaxed queue), nothing if the queue looked
  /// empty
  /// \pre \f$ w < p \f$
- std::optional< Entry > pop( std::size_t w ) {
+ ADS_LEVEL_TAG std::optional< Entry > pop( std::size_t w ) {
   ADS_PRE( w < workers() );
   Worker & h = f_w[ w ];
   std::optional< Entry > e;
@@ -318,7 +320,7 @@ class SharedWorkPool
  /// pairs having no bound): the `minKey()` of a `MultiQueue`, or the
  /// `tryMinKey()` of a `LockFreePriorityQueue` by the handle of \f$ w \f$
  /// \pre \f$ w < p \f$
- [[nodiscard]] std::optional< Key > minBound( std::size_t w ) {
+ ADS_LEVEL_TAG [[nodiscard]] std::optional< Key > minBound( std::size_t w ) {
   ADS_PRE( w < workers() );
   if constexpr( c_multi )
    return( f_q->minKey() );
@@ -332,7 +334,7 @@ class SharedWorkPool
  /// less than the pairs in the queue when the counts of the operations
  /// that ended are all seen (e.g., after a barrier)
  /// \pre \f$ w < p \f$
- [[nodiscard]] std::size_t size( std::size_t w ) const {
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t size( std::size_t w ) const {
   ADS_PRE( w < workers() );
   std::int64_t n = 0;
   for( const Worker & h : f_w )
@@ -350,7 +352,7 @@ class SharedWorkPool
  /// when its `minBound()` cannot improve the incumbent); their number
  /// \pre \f$ w < p \f$
  template< class F >
- std::size_t drain( std::size_t w , F && f ) {
+ ADS_LEVEL_TAG std::size_t drain( std::size_t w , F && f ) {
   ADS_PRE( w < workers() );
   std::size_t n = 0;
   while( std::optional< Entry > e = pop( w ) ) {

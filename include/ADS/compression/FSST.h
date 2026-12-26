@@ -149,7 +149,7 @@ class FSSTTable
 
  /// the symbol of the code \f$ c \f$
  /// \pre \f$ c < \f$ `symbols()`
- [[nodiscard]] std::string symbol( std::size_t c ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::string symbol( std::size_t c ) const;
 
  /// the codes of \f$ s \f$ appended to `out`
  ///
@@ -172,7 +172,8 @@ class FSSTTable
  /// \end{array}}
  /// \f]
  /// \post `decode()` of the codes appended is \f$ s \f$ (audit)
- void encode( std::string_view s , std::vector< std::uint8_t > & out ) const;
+ ADS_LEVEL_TAG void encode( std::string_view s ,
+			    std::vector< std::uint8_t > & out ) const;
 
  /// the codes of \f$ s \f$, by `encode()` above
  [[nodiscard]] std::vector< std::uint8_t > encode( std::string_view s ) const;
@@ -293,7 +294,7 @@ class FSSTColumn
  template< std::ranges::forward_range R >
   requires std::convertible_to< std::ranges::range_reference_t< R > ,
 				std::string_view >
- explicit FSSTColumn( const R & S );
+ ADS_LEVEL_TAG explicit FSSTColumn( const R & S );
 
  /// the column of the strings of \f$ S \f$ in place of the strings it
  /// held, in the room that it already has when it suffices (that of the
@@ -303,7 +304,7 @@ class FSSTColumn
  template< std::ranges::forward_range R >
   requires std::convertible_to< std::ranges::range_reference_t< R > ,
 				std::string_view >
- void assign( const R & S );
+ ADS_LEVEL_TAG void assign( const R & S );
 
  /// the number of the strings
  [[nodiscard]] std::size_t size( void ) const {
@@ -315,7 +316,8 @@ class FSSTColumn
 
  /// the codes of the string \f$ i \f$
  /// \pre \f$ i < \f$ `size()`
- [[nodiscard]] std::span< const std::uint8_t > code( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::span< const std::uint8_t >
+ code( std::size_t i ) const;
 
  /// the string \f$ i \f$ written at `out`, which has room for
  /// `bound( i )` bytes; its length

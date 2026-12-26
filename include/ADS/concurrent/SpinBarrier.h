@@ -91,7 +91,7 @@ class SpinBarrier
  public:
  /// the barrier of \f$ n \f$ threads with the completion f
  /// \pre \f$ n \ge 1 \f$
- explicit SpinBarrier( std::size_t n , F f = F() )
+ ADS_LEVEL_TAG explicit SpinBarrier( std::size_t n , F f = F() )
      : f_n( n ) , f_f( std::move( f ) ) {
   ADS_PRE( n >= 1 );
   }

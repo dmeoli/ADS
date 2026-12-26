@@ -92,7 +92,7 @@ namespace ADS
 /// \f]
 /// \post the result is not negative
 template< class T >
-T maxProfit( const std::vector< T > & prices , std::size_t k );
+ADS_LEVEL_TAG T maxProfit( const std::vector< T > & prices , std::size_t k );
 
 /// the largest gain of exactly \f$ k \f$ transactions on the prices, nothing
 /// if there are fewer than \f$ 2 k \f$ days

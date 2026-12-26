@@ -138,7 +138,7 @@ using FrontPair = std::pair< std::size_t , std::string >;
 /// \end{array}}
 /// \f]
 /// \post `frontDecode()` of the result is \f$ D \f$ (audit)
-[[nodiscard]] inline std::vector< FrontPair >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< FrontPair >
 frontCode( const std::vector< std::string > & D );
 
 /// the strings of the front coding \f$ F \f$
@@ -157,7 +157,7 @@ frontCode( const std::vector< std::string > & D );
 /// \f]
 /// \pre the first pair has \f$ \ell = 0 \f$, and each \f$ \ell \f$ is at
 ///      most the length of the string before
-[[nodiscard]] inline std::vector< std::string >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::string >
 frontDecode( const std::vector< FrontPair > & F );
 
 /// appends to `out` the code of \f$ \ell \f$ in 1 to 4 bytes, the first two
@@ -179,7 +179,7 @@ frontDecode( const std::vector< FrontPair > & F );
 /// \f]
 /// \pre \f$ \ell < 2^{30} \f$
 /// \post `decodeLength()` reads \f$ \ell \f$ back (audit)
-inline void encodeLength( std::uint32_t l , std::string & out );
+ADS_LEVEL_TAG inline void encodeLength( std::uint32_t l , std::string & out );
 
 /// the length coded at `in[ pos ]`, with `pos` moved past its code
 ///
@@ -197,8 +197,8 @@ inline void encodeLength( std::uint32_t l , std::string & out );
 /// \end{array}}
 /// \f]
 /// \pre a code begins at `pos` and is within `in`
-[[nodiscard]] inline std::uint32_t decodeLength( std::string_view in ,
-						 std::size_t & pos );
+ADS_LEVEL_TAG [[nodiscard]] inline std::uint32_t
+decodeLength( std::string_view in , std::size_t & pos );
 
 /*--------------------------------------------------------------------------*/
 /*---------------------- CLASS FrontCodedDictionary ------------------------*/
@@ -229,7 +229,7 @@ class FrontCodedDictionary
  /// \end{array}}
  /// \f]
  /// \pre \f$ D \f$ is sorted (audit) and \f$ b \ge 1 \f$
- [[nodiscard]] static FrontCodedDictionary
+ ADS_LEVEL_TAG [[nodiscard]] static FrontCodedDictionary
  bucketed( const std::vector< std::string > & D , std::size_t b );
 
  /// the locality-preserving front coding of \f$ D \f$, of parameter
@@ -258,7 +258,7 @@ class FrontCodedDictionary
  /// \post for \f$ c > 2 \f$, `characters()` is at most
  ///       \f$ ( 1 + 2 / ( c - 2 ) ) \, \mathit{FC}( D ) \f$ and
  ///       `decodeCost( i )` at most \f$ ( c + 1 ) | s_i | \f$
- [[nodiscard]] static FrontCodedDictionary
+ ADS_LEVEL_TAG [[nodiscard]] static FrontCodedDictionary
  localityPreserving( const std::vector< std::string > & D , double c );
 
  /// the string \f$ i \f$, decoded from the anchor before it
@@ -276,12 +276,12 @@ class FrontCodedDictionary
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \f$ is less than `size()`
- [[nodiscard]] std::string access( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::string access( std::size_t i ) const;
 
  /// the characters that `access( i )` reads, those of the rests from the
  /// anchor before \f$ i \f$ to \f$ i \f$
  /// \pre \f$ i \f$ is less than `size()`
- [[nodiscard]] std::size_t decodeCost( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t decodeCost( std::size_t i ) const;
 
  /// the number of strings smaller than \f$ Q \f$
  ///
@@ -296,7 +296,8 @@ class FrontCodedDictionary
  ///     \textbf{false} )
  /// \end{array}}
  /// \f]
- [[nodiscard]] std::size_t lexicographicPosition( std::string_view Q ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t
+ lexicographicPosition( std::string_view Q ) const;
 
  /// the number of strings smaller than \f$ P\# \f$
  ///
@@ -311,7 +312,7 @@ class FrontCodedDictionary
  ///     )
  /// \end{array}}
  /// \f]
- [[nodiscard]] std::size_t prefixEnd( std::string_view P ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t prefixEnd( std::string_view P ) const;
 
  /// the range \f$ [ l , r ) \f$ of the strings prefixed by \f$ P \f$, by
  /// `lexicographicPosition()` and `prefixEnd()`
@@ -341,8 +342,8 @@ class FrontCodedDictionary
  /// \f]
  /// \pre \f$ k \f$ is at most `anchors()`, and it is the number of anchors
  ///      that precede the pattern
- [[nodiscard]] std::size_t rankInBucket( std::size_t k , std::string_view P ,
-					 bool upper ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t
+ rankInBucket( std::size_t k , std::string_view P , bool upper ) const;
 
  /// the number \f$ n \f$ of strings
  [[nodiscard]] std::size_t size( void ) const;
@@ -352,11 +353,12 @@ class FrontCodedDictionary
 
  /// the place in the dictionary of the anchor \f$ k \f$
  /// \pre \f$ k \f$ is less than `anchors()`
- [[nodiscard]] std::size_t anchor( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::size_t anchor( std::size_t k ) const;
 
  /// the string of the anchor \f$ k \f$
  /// \pre \f$ k \f$ is less than `anchors()`
- [[nodiscard]] std::string_view anchorString( std::size_t k ) const;
+ ADS_LEVEL_TAG [[nodiscard]] std::string_view
+ anchorString( std::size_t k ) const;
 
  /// the characters of the coding, those of the rests and of the anchors
  [[nodiscard]] std::size_t characters( void ) const;
@@ -458,8 +460,8 @@ class FrontCodedDictionary
  /// so, l being its prefix shared with s_{i-1} and chars the characters of
  /// the coding since the last anchor
  template< class A >
- static FrontCodedDictionary build( const std::vector< std::string > & D ,
-				    A anchor );
+ ADS_LEVEL_TAG static FrontCodedDictionary
+ build( const std::vector< std::string > & D , A anchor );
 
  /// the rest of the string i
  [[nodiscard]] std::string_view rest( std::size_t i ) const;

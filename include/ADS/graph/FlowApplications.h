@@ -129,7 +129,7 @@ enum class CapacityDecrease {
 /// \post at most \f$ k \f$ simple paths from \f$ s \f$ to \f$ t \f$ along the
 ///       edges of the graph, no edge used twice (audit)
 template< Graph G >
-std::vector< std::vector< int > >
+ADS_LEVEL_TAG std::vector< std::vector< int > >
 edgeDisjointPaths( const G & g , int s , int t ,
 		   long long k = std::numeric_limits< long long >::max() );
 
@@ -164,10 +164,9 @@ edgeDisjointPaths( const G & g , int s , int t ,
 ///      and integral, since a unit is moved along each path (audit)
 /// \post \f$ f \f$ a maximum flow within the new \f$ c \f$ (audit)
 template< class T >
-CapacityDecrease decreaseCapacity( std::vector< std::vector< T > > & c ,
-				   std::vector< std::vector< T > > & f ,
-				   int s ,
-				   int t , int u , int v );
+ADS_LEVEL_TAG CapacityDecrease decreaseCapacity(
+  std::vector< std::vector< T > > & c , std::vector< std::vector< T > > & f ,
+  int s , int t , int u , int v );
 
 /*--------------------------------------------------------------------------*/
 

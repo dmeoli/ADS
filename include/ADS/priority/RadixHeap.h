@@ -201,7 +201,7 @@ class RadixHeap : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
  /// \pre \f$ k \f$ is not smaller than any key extracted, by `pop()` or
  ///      `extractBelow()`, or read by `top()` and `topKey()` (any key
  ///      before the first of them and after `clear()`)
- void push( const T & x , K k );
+ ADS_LEVEL_TAG void push( const T & x , K k );
 
  /// an item of least key, the last pushed among those
  /// \pre the queue is not empty
@@ -215,7 +215,7 @@ class RadixHeap : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
  /// which does not move the buckets: the keys pushed next need only be not
  /// smaller than the last one extracted, as if `topKey()` were not called
  /// \pre the queue is not empty
- [[nodiscard]] K peekKey( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] K peekKey( void ) const;
 
  /// removes `top()` and returns it, in
  /// \f$ O( W / B + 2^B W / ( 64 B ) ) \f$ amortized time
@@ -308,7 +308,7 @@ class RadixHeap : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
  /// \end{array}}
  /// \f]
  /// \pre no key in the heap is below \f$ k \f$
- void rebase( K k );
+ ADS_LEVEL_TAG void rebase( K k );
 
  /// every item of key at most \f$ \theta \f$ appended to `out`, by
  /// increasing keys, each extracted as by `pop()`
@@ -329,14 +329,14 @@ class RadixHeap : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
  static constexpr bool heard = Subject::template listened< E >;
 
  /// `pop()` with no event
- T popPlain( void );
+ ADS_LEVEL_TAG T popPlain( void );
 
  /// `extractBelow()` with no event
  template< class F >
- void extractPlain( K limit , F && f );
+ ADS_LEVEL_TAG void extractPlain( K limit , F && f );
 
  /// the change of an operation when someone listens
- void pushTold( const T & x , K k );
+ ADS_LEVEL_TAG void pushTold( const T & x , K k );
  T popTold( void );  ///< as pushTold()
 
  /// the changes when someone listens, out of the hot code
@@ -404,7 +404,7 @@ class RadixHeap : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
  /// f_cur on a bucket of the row 0 holding the least key, f_last that key;
  /// a change of f_last or of the row 0 other than by pull() and pop() sets
  /// f_cur to R
- void pull( void );
+ ADS_LEVEL_TAG void pull( void );
 
  /// every item in its bucket, the mask and the least keys right
  [[nodiscard]] bool bucketed( void ) const;

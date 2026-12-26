@@ -205,11 +205,11 @@ class List
 
  /// the position of the item that follows \f$ p \f$
  /// \pre \f$ p \f$ is a position of this list
- [[nodiscard]] Pos next( Pos p ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Pos next( Pos p ) const;
 
  /// the position of the item that precedes \f$ p \f$
  /// \pre \f$ p \f$ is a position of this list
- [[nodiscard]] Pos prev( Pos p ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Pos prev( Pos p ) const;
 
  /// puts \f$ v \f$ in the position \f$ p \f$, i.e., before the item in
  /// \f$ p \f$, and returns its position
@@ -232,7 +232,7 @@ class List
  /// \pre \f$ p \f$ is a position of this list (an audit)
  /// \post the list is not empty, the result precedes \f$ p \f$ and holds
  ///       \f$ v \f$
- Pos insert( Pos p , const T & v );
+ ADS_LEVEL_TAG Pos insert( Pos p , const T & v );
 
  /// removes the item in the position \f$ p \f$, returning the position of
  /// its successor, which is now in its place
@@ -249,16 +249,16 @@ class List
  /// \f]
  /// \pre \f$ p \f$ holds an item of this list (an audit)
  /// \post the result follows the old predecessor of \f$ p \f$
- Pos remove( Pos p );
+ ADS_LEVEL_TAG Pos remove( Pos p );
 
  /// the item in the position \f$ p \f$
  /// \pre \f$ p \f$ holds an item of this list
- [[nodiscard]] const T & read( Pos p ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & read( Pos p ) const;
 
  /// writes \f$ v \f$ in the position \f$ p \f$
  /// \pre \f$ p \f$ holds an item of this list (an audit)
  /// \post `read( p )` is \f$ v \f$
- void write( Pos p , const T & v );
+ ADS_LEVEL_TAG void write( Pos p , const T & v );
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- BEYOND THE BOOK -----------------------------*/
@@ -415,28 +415,28 @@ class List
  /// \end{array}}
  /// \f]
  /// \pre \f$ i \le n \f$
- [[nodiscard]] Pos position( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Pos position( std::size_t i ) const;
 
  /// the item of rank \f$ i \f$, \f$ O( 1 + \min\{ i , n - i \} ) \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & get( std::size_t i ) const;
+ ADS_LEVEL_TAG [[nodiscard]] const T & get( std::size_t i ) const;
 
  /// \f$ x \f$ written at the rank \f$ i \f$, the old item returned,
  /// \f$ O( 1 + \min\{ i , n - i \} ) \f$
  /// \pre \f$ i < n \f$
- T set( std::size_t i , const T & x );
+ ADS_LEVEL_TAG T set( std::size_t i , const T & x );
 
  /// \f$ x \f$ put at the rank \f$ i \f$, before the cell of rank \f$ i \f$,
  /// \f$ O( 1 + \min\{ i , n - i \} ) \f$
  /// \pre \f$ i \le n \f$
  /// \post one item more, \f$ x \f$ at the rank \f$ i \f$
- void add( std::size_t i , const T & x );
+ ADS_LEVEL_TAG void add( std::size_t i , const T & x );
 
  /// removes the item of rank \f$ i \f$ and returns it,
  /// \f$ O( 1 + \min\{ i , n - i \} ) \f$
  /// \pre \f$ i < n \f$
  /// \post one item less
- T erase( std::size_t i );
+ ADS_LEVEL_TAG T erase( std::size_t i );
 
  /// counts the cells and throws `std::logic_error` if they are not the
  /// size kept (exercise 3.5 of Morin's book), \f$ O( n ) \f$
@@ -478,7 +478,7 @@ class List
  ///     u.\mathit{pred} \text{ and } u
  /// \end{array}}
  /// \f]
- void rotate( std::size_t r );
+ ADS_LEVEL_TAG void rotate( std::size_t r );
 
  /// the items of ranks \f$ i , \ldots , n - 1 \f$ cut off into the list
  /// returned, in \f$ O( 1 + \min\{ i , n - i \} ) \f$ by relinking
@@ -499,13 +499,13 @@ class List
  /// \f]
  /// \pre \f$ i \le n \f$
  /// \post \f$ i \f$ items left
- [[nodiscard]] List truncate( std::size_t i );
+ ADS_LEVEL_TAG [[nodiscard]] List truncate( std::size_t i );
 
  /// the items of `l2` appended to this list in their order, `l2` left
  /// empty, in \f$ O( 1 ) \f$ by relinking (exercise 3.10 of Morin's book;
  /// in \f$ O( \log n ) \f$ if `Pooled`, the pool of `l2` taken)
  /// \pre `l2` is not this list
- void absorb( List & l2 );
+ ADS_LEVEL_TAG void absorb( List & l2 );
 
  /// the items of odd rank moved, in their order, to the list returned
  /// (exercise 3.11 of Morin's book), \f$ O( n ) \f$
@@ -523,19 +523,19 @@ class List
  /// \end{array}}
  /// \f]
  /// \post \f$ \lceil n / 2 \rceil \f$ items left
- [[nodiscard]] List deal( void );
+ ADS_LEVEL_TAG [[nodiscard]] List deal( void );
 
  /// the order of the items reversed, by exchanging the two links of each
  /// cell and of the sentinel, \f$ O( n ) \f$ (exercise 3.12 of Morin's
  /// book)
  /// \post the items in the reverse order (an audit)
- void reverse( void );
+ ADS_LEVEL_TAG void reverse( void );
 
  /// the first cell of `l2` moved to the end of this list, by relinking (a
  /// new cell with the item moved if `Pooled`), \f$ O( 1 ) \f$ (exercise
  /// 3.13 of Morin's book)
  /// \pre `l2` is not empty and is not this list
- void takeFirst( List & l2 );
+ ADS_LEVEL_TAG void takeFirst( List & l2 );
 
  /// the merge of the two sorted lists `l1` and `l2`, which are left empty,
  /// stable (the items of `l1` first among equal ones), in
@@ -558,7 +558,8 @@ class List
  /// \pre `l1` and `l2` sorted by `less`
  /// \post the result sorted (an audit)
  template< class C = std::less<> >
- [[nodiscard]] static List merge( List & l1 , List & l2 , C less = C() );
+ ADS_LEVEL_TAG [[nodiscard]] static List merge( List & l1 , List & l2 ,
+						C less = C() );
 
  /// sorts the list, stable, by the merge sort of exercise 3.13 of Morin's
  /// book: the list cut in two halves by a walk to its middle, each sorted
@@ -579,7 +580,7 @@ class List
  /// \f]
  /// \post the list sorted (an audit)
  template< class C = std::less<> >
- void mergeSort( C less = C() );
+ ADS_LEVEL_TAG void mergeSort( C less = C() );
 
 /*--------------------------------------------------------------------------*/
  private:

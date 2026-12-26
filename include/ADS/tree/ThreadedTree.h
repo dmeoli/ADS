@@ -108,7 +108,7 @@ class ThreadedTree
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is there
- void insert( const K & k );
+ ADS_LEVEL_TAG void insert( const K & k );
 
  /// whether \f$ k \f$ is there, by the search of a binary search tree that
  /// stops at a thread

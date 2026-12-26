@@ -472,8 +472,8 @@ class MPIByteMailbox : public detail::MPIMailboxCore< std::byte >
  /// the mailbox of the processes of `comm`, which sends an outbox when it
  /// holds `batch` bytes; a collective operation
  /// \pre MPI is initialized, \f$ \mathit{batch} \ge 1 \f$
- explicit MPIByteMailbox( MPI_Comm comm = MPI_COMM_WORLD ,
-			  std::size_t batch = 65536 )
+ ADS_LEVEL_TAG explicit MPIByteMailbox( MPI_Comm comm = MPI_COMM_WORLD ,
+					std::size_t batch = 65536 )
      : Core( comm ) , f_batch( batch ) {
   ADS_PRE( batch >= 1 );
   f_out.resize( size() );
@@ -506,8 +506,8 @@ class MPIByteMailbox : public detail::MPIMailboxCore< std::byte >
  /// \end{array}}
  /// \f]
  /// \pre `to` is a rank, \f$ |b| < 2^{32} \f$
- void send( std::size_t to , std::uint32_t t ,
-	    std::span< const std::byte > b ) {
+ ADS_LEVEL_TAG void send( std::size_t to , std::uint32_t t ,
+			  std::span< const std::byte > b ) {
   ADS_PRE( ( to < size() ) && ( b.size() <= 0xFFFFFFFFull ) );
   auto & o = f_out[ to ];
   const std::uint32_t head[ 2 ] = { t , std::uint32_t( b.size() ) };
@@ -587,7 +587,7 @@ class MPIByteMailbox : public detail::MPIMailboxCore< std::byte >
  /// a `poll()` or here
  /// \pre `terminated()`
  template< class F >
- std::size_t leftovers( F && f ) {
+ ADS_LEVEL_TAG std::size_t leftovers( F && f ) {
   ADS_PRE( terminated() );
   std::size_t n = close(
     [ & ]( std::span< const std::byte > b ) { return( forEach( b , f ) ); } );
@@ -670,8 +670,8 @@ class MPIMailbox : public detail::MPIMailboxCore< Msg >
  /// the mailbox of the processes of `comm`, which sends batches of `batch`
  /// messages; a collective operation
  /// \pre MPI is initialized, \f$ \mathit{batch} \ge 1 \f$
- explicit MPIMailbox( MPI_Comm comm = MPI_COMM_WORLD ,
-		      std::size_t batch = 256 )
+ ADS_LEVEL_TAG explicit MPIMailbox( MPI_Comm comm = MPI_COMM_WORLD ,
+				    std::size_t batch = 256 )
      : Core( comm ) , f_batch( batch ) {
   ADS_PRE( batch >= 1 );
   f_out.resize( this->size() );
@@ -701,7 +701,7 @@ class MPIMailbox : public detail::MPIMailboxCore< Msg >
  /// \end{array}}
  /// \f]
  /// \pre `to` is a rank
- void send( std::size_t to , const Msg & x ) {
+ ADS_LEVEL_TAG void send( std::size_t to , const Msg & x ) {
   ADS_PRE( to < this->size() );
   auto & o = f_out[ to ];
   o.push_back( x );
@@ -846,7 +846,7 @@ class MPIMailbox : public detail::MPIMailboxCore< Msg >
  /// \f]
  /// \pre `terminated()`
  template< class F >
- std::size_t leftovers( F && f ) {
+ ADS_LEVEL_TAG std::size_t leftovers( F && f ) {
   ADS_PRE( this->terminated() );
   std::size_t n = this->close( [ & ]( std::span< const Msg > b ) {
    for( const auto & x : b )

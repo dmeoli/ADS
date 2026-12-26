@@ -203,14 +203,14 @@ class IndexedDaryHeap
  /// `o...`
  /// \pre \f$ n \ge 0 \f$
  template< class... O >
- explicit IndexedDaryHeap( int n = 0 , O &... o );
+ ADS_LEVEL_TAG explicit IndexedDaryHeap( int n = 0 , O &... o );
 
  /// the empty heap of the ids \f$ [ 0 , n ) \f$, the static observers
  /// `o...`, its vectors from `alloc`
  /// \pre \f$ n \ge 0 \f$
  template< class... O >
- IndexedDaryHeap( std::allocator_arg_t , const A & alloc , int n = 0 ,
-		  O &... o );
+ ADS_LEVEL_TAG IndexedDaryHeap( std::allocator_arg_t , const A & alloc ,
+				int n = 0 , O &... o );
 
  /// the type of the allocator
  using allocator_type = A;
@@ -221,7 +221,7 @@ class IndexedDaryHeap
 
  /// the empty heap of the ids \f$ [ 0 , n ) \f$, the room kept
  /// \pre \f$ n \ge 0 \f$
- void reset( int n );
+ ADS_LEVEL_TAG void reset( int n );
 
  /// the ids raised to \f$ [ 0 , n ) \f$, the new ones not in the heap and
  /// the items kept, in \f$ O( 1 ) \f$ amortized time per new id: the
@@ -229,7 +229,7 @@ class IndexedDaryHeap
  /// that a consumer whose ids appear one by one (the nodes of a search
  /// numbered as they are generated) grows the heap with them
  /// \pre \f$ n \ge \f$ `ids()`
- void grow( int n );
+ ADS_LEVEL_TAG void grow( int n );
 
  /// the number of ids, \f$ n \f$
  [[nodiscard]] int ids( void ) const { return( int( f_pos.size() ) ); }
@@ -242,11 +242,11 @@ class IndexedDaryHeap
 
  /// whether the id is in the heap
  /// \pre \f$ \mathit{id} \in [ 0 , n ) \f$
- [[nodiscard]] bool contains( int id ) const;
+ ADS_LEVEL_TAG [[nodiscard]] bool contains( int id ) const;
 
  /// the key of an id in the heap
  /// \pre the id is in the heap
- [[nodiscard]] KeyRead key( int id ) const;
+ ADS_LEVEL_TAG [[nodiscard]] KeyRead key( int id ) const;
 
  /// inserts the id with the key \f$ k \f$, in \f$ O( \log_D s ) \f$ time,
  /// amortized over the growth of the vector
@@ -269,7 +269,7 @@ class IndexedDaryHeap
  /// \end{array}}
  /// \f]
  /// \pre \f$ \mathit{id} \in [ 0 , n ) \f$, not in the heap
- void push( int id , const K & k );
+ ADS_LEVEL_TAG void push( int id , const K & k );
 
  /// lowers the key of the id to \f$ k \f$, in \f$ O( \log_D s ) \f$ time
  ///
@@ -283,7 +283,7 @@ class IndexedDaryHeap
  /// \end{array}}
  /// \f]
  /// \pre the id is in the heap, \f$ k \f$ not greater than its key
- void decrease( int id , const K & k );
+ ADS_LEVEL_TAG void decrease( int id , const K & k );
 
  /// raises the key of the id to \f$ k \f$, in \f$ O( D \log_D s ) \f$
  /// time
@@ -298,12 +298,12 @@ class IndexedDaryHeap
  /// \end{array}}
  /// \f]
  /// \pre the id is in the heap, \f$ k \f$ not less than its key
- void increase( int id , const K & k );
+ ADS_LEVEL_TAG void increase( int id , const K & k );
 
  /// sets the key of the id to \f$ k \f$, by `decrease()` or by
  /// `increase()`
  /// \pre the id is in the heap
- void update( int id , const K & k );
+ ADS_LEVEL_TAG void update( int id , const K & k );
 
  /// removes the id from the heap, in \f$ O( D \log_D s ) \f$ time
  ///
@@ -324,17 +324,17 @@ class IndexedDaryHeap
  /// \end{array}}
  /// \f]
  /// \pre the id is in the heap
- void erase( int id );
+ ADS_LEVEL_TAG void erase( int id );
 
  /// `push( id , k )` if the id is not in the heap, `decrease( id , k )` if
  /// \f$ k \f$ is less than its key, nothing otherwise; true if the key
  /// changed
  /// \pre \f$ \mathit{id} \in [ 0 , n ) \f$
- bool pushOrDecrease( int id , const K & k );
+ ADS_LEVEL_TAG bool pushOrDecrease( int id , const K & k );
 
  /// the item of least key
  /// \pre the heap is not empty
- [[nodiscard]] Read top( void ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Read top( void ) const;
 
  /// removes the item of least key and returns it, in
  /// \f$ O( D \log_D s ) \f$ time
@@ -358,7 +358,7 @@ class IndexedDaryHeap
  /// \end{array}}
  /// \f]
  /// \pre the heap is not empty
- Entry pop( void );
+ ADS_LEVEL_TAG Entry pop( void );
 
  /// removes all the items, in \f$ O( s ) \f$ time (and sets the offset
  /// of the keys to zero)
@@ -411,7 +411,7 @@ class IndexedDaryHeap
  /// \f]
  /// \pre \f$ \mathit{pred} \f$ does not throw
  template< class Pr >
- std::size_t drop_if( Pr pred );
+ ADS_LEVEL_TAG std::size_t drop_if( Pr pred );
 
  /// every id of key at most \f$ \theta \f$ appended to `out`, by
  /// increasing keys, each removed as by `pop()`, in
@@ -434,7 +434,7 @@ class IndexedDaryHeap
  /// \end{array}}
  /// \f]
  template< class F >
- void rekey( F && f );
+ ADS_LEVEL_TAG void rekey( F && f );
 
  /// `push( id , k )`, the id its handle, as the `insert()` of PRIORITYQUEUE
  /// (section 10.1) [see `PriorityQueue.h`]
@@ -515,11 +515,11 @@ class IndexedDaryHeap
  void down( std::size_t i , Entry x , std::size_t from = npos );
 
  /// the change of an operation when someone listens
- void pushTold( int id , const K & k );
- void decreaseTold( int id , const K & k );  ///< as pushTold()
- void increaseTold( int id , const K & k );  ///< as pushTold()
- void eraseTold( int id );                  ///< as pushTold()
- Entry popTold( void );                     ///< as pushTold()
+ ADS_LEVEL_TAG void pushTold( int id , const K & k );
+ ADS_LEVEL_TAG void decreaseTold( int id , const K & k );  ///< as pushTold()
+ ADS_LEVEL_TAG void increaseTold( int id , const K & k );  ///< as pushTold()
+ ADS_LEVEL_TAG void eraseTold( int id );                  ///< as pushTold()
+ ADS_LEVEL_TAG Entry popTold( void );                     ///< as pushTold()
 
  /// the changes when someone listens, out of the hot code
  ADS_COLD_PATH void pushCold( int id , const K & k ) { pushTold( id , k ); }
@@ -618,7 +618,7 @@ class TableHeap
  /// the id in the queue with its key in the table, inserted or moved, the
  /// ids raised to \f$ \mathit{id} + 1 \f$ if fewer
  /// \pre \f$ 0 \le \mathit{id} < \f$ `t.size()`
- void update( int id ) {
+ ADS_LEVEL_TAG void update( int id ) {
   ADS_PRE( ( id >= 0 ) && ( std::size_t( id ) < f_t->size() ) );
   if( id >= f_h.ids() )
    f_h.grow( id + 1 );

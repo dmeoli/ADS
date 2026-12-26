@@ -77,26 +77,26 @@ namespace ADS
 /// the gaps \f$ h_1 = 1 \f$, \f$ h_{i+1} = 3 h_i + 1 \f$ below \f$ n \f$
 /// (\f$ 1 , 4 , 13 , 40 , \ldots \f$), increasing
 /// \post the gaps start from 1 and increase
-inline std::vector< std::size_t > knuthGaps( std::size_t n );
+ADS_LEVEL_TAG inline std::vector< std::size_t > knuthGaps( std::size_t n );
 
 /// the gaps \f$ 1 , \ldots , \lfloor n / 4 \rfloor , \lfloor n / 2 \rfloor \f$
 /// of Shell, each half the next one, increasing
 /// \post the gaps start from 1 and increase
-inline std::vector< std::size_t > shellGaps( std::size_t n );
+ADS_LEVEL_TAG inline std::vector< std::size_t > shellGaps( std::size_t n );
 
 /// the gaps \f$ 2^k - 1 \f$ below \f$ n \f$ (\f$ 1 , 3 , 7 , 15 , \ldots \f$),
 /// increasing
 /// \post the gaps start from 1 and increase
-inline std::vector< std::size_t > hibbardGaps( std::size_t n );
+ADS_LEVEL_TAG inline std::vector< std::size_t > hibbardGaps( std::size_t n );
 
 /// the gaps \f$ 3^i 2^j \f$ up to \f$ n \f$, increasing
 /// \post the gaps start from 1 and increase
-inline std::vector< std::size_t > prattGaps( std::size_t n );
+ADS_LEVEL_TAG inline std::vector< std::size_t > prattGaps( std::size_t n );
 
 /// the gaps of Ciura below \f$ n \f$, \f$ 1 , 4 , 10 , \ldots , 701 \f$ and
 /// then each \f$ 2.25 \f$ times the one before, increasing
 /// \post the gaps start from 1 and increase
-inline std::vector< std::size_t > ciuraGaps( std::size_t n );
+ADS_LEVEL_TAG inline std::vector< std::size_t > ciuraGaps( std::size_t n );
 
 /// the Shell Sort with the given gaps, increasing and starting from 1
 ///
@@ -120,8 +120,9 @@ inline std::vector< std::size_t > ciuraGaps( std::size_t n );
 template< RankStore Store ,
 	  class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > ,
 	  class C = std::less<> >
-void shellSort( Store && A , const std::vector< std::size_t > & gaps ,
-		C less = C() );
+ADS_LEVEL_TAG void
+shellSort( Store && A , const std::vector< std::size_t > & gaps ,
+	   C less = C() );
 
 /// `shellSort()` above on a vector
 template< class T , class C = std::less<> >

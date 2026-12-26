@@ -187,7 +187,8 @@ alpDecompress( std::span< const std::uint8_t > code , std::size_t n );
 /// held, in the room that `out` already has when it suffices
 template< std::ranges::contiguous_range R >
  requires ALPFloat< std::ranges::range_value_t< R > >
-void alpCompress( const R & x , std::vector< std::uint8_t > & out );
+ADS_LEVEL_TAG void alpCompress( const R & x ,
+				std::vector< std::uint8_t > & out );
 
 /// the values of `alpDecompress< F >( code , out.size() )` written in `out`
 /// \throws malformed_input as `alpDecompress()` above (since 0.2.0)

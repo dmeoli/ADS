@@ -83,7 +83,7 @@ namespace ADS
 /// \pre \f$ 1 \le n \le 32 \f$
 /// \post each solution is admissible (audit)
 template< class F >
-long nQueens( int n , F && f );
+ADS_LEVEL_TAG long nQueens( int n , F && f );
 
 /// the placements of \f$ n \f$ queens by the iterative backtracking, with the
 /// stage \f$ k \f$ and the column \f$ V[ k ] \f$ of the queen of the row
@@ -115,7 +115,7 @@ long nQueens( int n , F && f );
 /// \pre \f$ n \ge 1 \f$
 /// \post each solution is admissible (audit)
 template< class F >
-long nQueensIterative( int n , F && f );
+ADS_LEVEL_TAG long nQueensIterative( int n , F && f );
 
 /// whether no two queens of \f$ Q \f$ attack each other, \f$ Q[ r ] \f$ the
 /// column of the queen of the row \f$ r \f$
@@ -133,7 +133,7 @@ inline bool admissible( const std::vector< int > & Q );
 /// the board of \f$ Q \f$, a line per row, with the letter Q for a queen and
 /// a dot for an empty square
 /// \pre each column in \f$ [ 0 , n ) \f$
-inline std::string board( const std::vector< int > & Q );
+ADS_LEVEL_TAG inline std::string board( const std::vector< int > & Q );
 
 /*--------------------------------------------------------------------------*/
 

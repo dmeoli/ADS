@@ -152,12 +152,13 @@ namespace ADS
 /// \f$ | B( x ) | \f$, the bits of the binary code of \f$ x \f$,
 /// \f$ 1 + \lfloor \log_2 x \rfloor \f$
 /// \pre \f$ x \ge 1 \f$
-[[nodiscard]] constexpr int binaryLength( std::uint64_t x );
+ADS_LEVEL_TAG [[nodiscard]] constexpr int binaryLength( std::uint64_t x );
 
 /// \f$ x \f$ as a natural number: \f$ 2 x \f$ if \f$ x \ge 0 \f$,
 /// \f$ -2 x + 1 \f$ if \f$ x < 0 \f$
 /// \pre \f$ |x| < 2^{62} \f$
-[[nodiscard]] constexpr std::uint64_t signedToNatural( std::int64_t x );
+ADS_LEVEL_TAG [[nodiscard]] constexpr std::uint64_t
+signedToNatural( std::int64_t x );
 
 /// the inverse of `signedToNatural()`: \f$ y / 2 \f$ if \f$ y \f$ is even,
 /// \f$ -( y - 1 ) / 2 \f$ if odd
@@ -166,7 +167,7 @@ namespace ADS
 /// the d-gaps of a non-decreasing sequence: the first item, then the
 /// differences between consecutive items
 /// \pre \f$ x \f$ is non-decreasing
-[[nodiscard]] inline std::vector< std::uint64_t >
+ADS_LEVEL_TAG [[nodiscard]] inline std::vector< std::uint64_t >
 dGaps( const std::vector< std::uint64_t > & x );
 
 /// the sequence of the d-gaps \f$ g \f$, i.e., their prefix sums
@@ -178,7 +179,7 @@ prefixSums( const std::vector< std::uint64_t > & g );
 /// \f$ U( x ) \f$, \f$ x - 1 \f$ zeros and a 1
 /// \pre \f$ x \ge 1 \f$
 /// \post \f$ x \f$ bits written
-inline void encodeUnary( BitWriter & w , std::uint64_t x );
+ADS_LEVEL_TAG inline void encodeUnary( BitWriter & w , std::uint64_t x );
 
 /// the integer \f$ x \ge 1 \f$ whose \f$ U( x ) \f$ is next in \f$ r \f$: one
 /// plus the zeros before the next 1
@@ -202,7 +203,7 @@ inline void encodeUnary( BitWriter & w , std::uint64_t x );
 /// \f]
 /// \pre \f$ x \ge 1 \f$
 /// \post `gammaLength( x )` bits written
-inline void encodeGamma( BitWriter & w , std::uint64_t x );
+ADS_LEVEL_TAG inline void encodeGamma( BitWriter & w , std::uint64_t x );
 
 /// the integer whose \f$ \gamma \f$ is next in \f$ r \f$
 ///
@@ -222,7 +223,7 @@ inline void encodeGamma( BitWriter & w , std::uint64_t x );
 
 /// the bits of \f$ \gamma( x ) \f$, \f$ 2 \lfloor \log_2 x \rfloor + 1 \f$
 /// \pre \f$ x \ge 1 \f$
-[[nodiscard]] constexpr int gammaLength( std::uint64_t x );
+ADS_LEVEL_TAG [[nodiscard]] constexpr int gammaLength( std::uint64_t x );
 
 /// \f$ \delta( x ) \f$, \f$ \gamma( | B( x ) | ) \f$ and \f$ B( x ) \f$
 ///
@@ -237,7 +238,7 @@ inline void encodeGamma( BitWriter & w , std::uint64_t x );
 /// \f]
 /// \pre \f$ x \ge 1 \f$
 /// \post `deltaLength( x )` bits written
-inline void encodeDelta( BitWriter & w , std::uint64_t x );
+ADS_LEVEL_TAG inline void encodeDelta( BitWriter & w , std::uint64_t x );
 
 /// the integer whose \f$ \delta \f$ is next in \f$ r \f$
 ///
@@ -277,7 +278,8 @@ inline void encodeDelta( BitWriter & w , std::uint64_t x );
 /// \f]
 /// \pre \f$ x \ge 1 \f$ and \f$ 0 \le k < 64 \f$
 /// \post `riceLength( x , k )` bits written
-inline void encodeRice( BitWriter & w , std::uint64_t x , int k );
+ADS_LEVEL_TAG inline void encodeRice( BitWriter & w , std::uint64_t x ,
+				      int k );
 
 /// the integer whose \f$ R_k \f$ is next in \f$ r \f$:
 /// \f$ q 2^k + r + 1 \f$, \f$ q + 1 \f$ read in unary and \f$ r \f$ in
@@ -285,12 +287,14 @@ inline void encodeRice( BitWriter & w , std::uint64_t x , int k );
 /// \pre \f$ 0 \le k < 64 \f$
 /// \throws malformed_input if \f$ r \f$ ends inside the codeword (since
 ///         0.2.0)
-[[nodiscard]] inline std::uint64_t decodeRice( BitReader & r , int k );
+ADS_LEVEL_TAG [[nodiscard]] inline std::uint64_t decodeRice( BitReader & r ,
+							     int k );
 
 /// the bits of \f$ R_k( x ) \f$,
 /// \f$ \lfloor ( x - 1 ) / 2^k \rfloor + 1 + k \f$
 /// \pre \f$ x \ge 1 \f$ and \f$ 0 \le k < 64 \f$
-[[nodiscard]] constexpr std::uint64_t riceLength( std::uint64_t x , int k );
+ADS_LEVEL_TAG [[nodiscard]] constexpr std::uint64_t
+riceLength( std::uint64_t x , int k );
 
 /// Golomb's code of modulus \f$ b \f$, \f$ U( q + 1 ) \f$ and the remainder
 /// \f$ r \f$ in the truncated binary code, \f$ x - 1 = q b + r \f$
@@ -311,7 +315,8 @@ inline void encodeRice( BitWriter & w , std::uint64_t x , int k );
 /// \f]
 /// \pre \f$ x \ge 1 \f$ and \f$ 1 \le b \le 2^{63} \f$
 /// \post `golombLength( x , b )` bits written
-inline void encodeGolomb( BitWriter & w , std::uint64_t x , std::uint64_t b );
+ADS_LEVEL_TAG inline void encodeGolomb( BitWriter & w , std::uint64_t x ,
+					std::uint64_t b );
 
 /// the integer whose Golomb's code of modulus \f$ b \f$ is next in \f$ r \f$
 ///
@@ -331,13 +336,13 @@ inline void encodeGolomb( BitWriter & w , std::uint64_t x , std::uint64_t b );
 /// \pre \f$ 1 \le b \le 2^{63} \f$
 /// \throws malformed_input if \f$ r \f$ ends inside the codeword (since
 ///         0.2.0)
-[[nodiscard]] inline std::uint64_t decodeGolomb( BitReader & r ,
-						 std::uint64_t b );
+ADS_LEVEL_TAG [[nodiscard]] inline std::uint64_t
+decodeGolomb( BitReader & r , std::uint64_t b );
 
 /// the bits of Golomb's code of \f$ x \f$ of modulus \f$ b \f$
 /// \pre \f$ x \ge 1 \f$ and \f$ 1 \le b \le 2^{63} \f$
-[[nodiscard]] constexpr std::uint64_t golombLength( std::uint64_t x ,
-						    std::uint64_t b );
+ADS_LEVEL_TAG [[nodiscard]] constexpr std::uint64_t
+golombLength( std::uint64_t x , std::uint64_t b );
 
 /*-------------------------------- PFORDELTA -------------------------------*/
 
@@ -361,7 +366,7 @@ struct PForDeltaBlock
 /// fraction \f$ f \f$ of the values (all of them if \f$ f = 1 \f$), at most
 /// 63
 /// \pre \f$ 0 < f \le 1 \f$
-[[nodiscard]] inline int
+ADS_LEVEL_TAG [[nodiscard]] inline int
 pforDeltaWidth( const std::vector< std::uint64_t > & x , std::uint64_t base ,
 		double f = 0.9 );
 
@@ -386,7 +391,7 @@ pforDeltaWidth( const std::vector< std::uint64_t > & x , std::uint64_t base ,
 /// \f]
 /// \pre \f$ 1 \le b \le 63 \f$
 /// \post `decodePForDelta()` gives \f$ x \f$ back (audit)
-[[nodiscard]] inline PForDeltaBlock
+ADS_LEVEL_TAG [[nodiscard]] inline PForDeltaBlock
 encodePForDelta( const std::vector< std::uint64_t > & x , int b ,
 		 std::uint64_t base = 0 );
 
@@ -457,8 +462,9 @@ inline int encodeVByte( std::uint8_t * out , std::uint64_t x );
 /// \f]
 /// \pre \f$ s \ge 1 \f$ and \f$ c \ge 1 \f$
 /// \post `denseLength( x , s , c )` words written
-inline void encodeDense( std::vector< std::uint32_t > & out , std::uint64_t x ,
-			 std::uint32_t s , std::uint32_t c );
+ADS_LEVEL_TAG inline void encodeDense( std::vector< std::uint32_t > & out ,
+				       std::uint64_t x , std::uint32_t s ,
+				       std::uint32_t c );
 
 /// the integer coded from \f$ \mathit{in}[ p ] \f$, \f$ p \f$ moved past it
 ///
@@ -475,14 +481,14 @@ inline void encodeDense( std::vector< std::uint32_t > & out , std::uint64_t x ,
 /// \f]
 /// \throws malformed_input if no whole codeword starts at
 ///         \f$ \mathit{in}[ p ] \f$ (since 0.2.0)
-[[nodiscard]] inline std::uint64_t
+ADS_LEVEL_TAG [[nodiscard]] inline std::uint64_t
 decodeDense( const std::vector< std::uint32_t > & in , std::size_t & p ,
 	     std::uint32_t s , std::uint32_t c );
 
 /// the words of the \f$ ( s , c ) \f$-dense code of \f$ x \f$
 /// \pre \f$ s \ge 1 \f$ and \f$ c \ge 1 \f$
-[[nodiscard]] constexpr int denseLength( std::uint64_t x , std::uint32_t s ,
-					 std::uint32_t c );
+ADS_LEVEL_TAG [[nodiscard]] constexpr int
+denseLength( std::uint64_t x , std::uint32_t s , std::uint32_t c );
 
 /// the number \f$ s \f$ of stoppers, \f$ c = 2^{\mathit{bits}} - s \f$, that
 /// minimizes the words of the integers \f$ 0 , 1 , \ldots \f$ of
@@ -500,7 +506,7 @@ decodeDense( const std::vector< std::uint32_t > & in , std::size_t & p ,
 /// \end{array}}
 /// \f]
 /// \pre \f$ 1 \le \mathit{bits} \le 16 \f$
-[[nodiscard]] inline std::uint32_t
+ADS_LEVEL_TAG [[nodiscard]] inline std::uint32_t
 denseOptimalS( const std::vector< std::uint64_t > & f , int bits = 8 );
 
 /*------------------------------ INTERPOLATIVE -----------------------------*/
@@ -508,15 +514,15 @@ denseOptimalS( const std::vector< std::uint64_t > & f , int bits = 8 );
 /// \f$ x - a \f$ in \f$ \lceil \log_2( b - a + 1 ) \rceil \f$ bits, the
 /// BinaryCode of chapter 11, Integer Coding, of Ferragina's book
 /// \pre \f$ a \le x \le b \f$
-inline void encodeBounded( BitWriter & w , std::uint64_t x , std::uint64_t a ,
-			   std::uint64_t b );
+ADS_LEVEL_TAG inline void encodeBounded( BitWriter & w , std::uint64_t x ,
+					 std::uint64_t a , std::uint64_t b );
 
 /// the integer in \f$ [ a , b ] \f$ coded next in \f$ r \f$ by
 /// `encodeBounded()`
 /// \pre \f$ a \le b \f$
 /// \throws malformed_input if the value read is above \f$ b \f$, or
 ///         \f$ r \f$ ends inside it (since 0.2.0)
-[[nodiscard]] inline std::uint64_t
+ADS_LEVEL_TAG [[nodiscard]] inline std::uint64_t
 decodeBounded( BitReader & r , std::uint64_t a , std::uint64_t b );
 
 /// the interpolative code of \f$ x \f$, which \f$ \mathit{low} \f$ and
@@ -541,9 +547,9 @@ decodeBounded( BitReader & r , std::uint64_t a , std::uint64_t b );
 /// \f]
 /// \pre \f$ x \f$ is strictly increasing in
 ///      \f$ [ \mathit{low} , \mathit{hi} ] \f$
-inline void encodeInterpolative( BitWriter & w ,
-				 const std::vector< std::uint64_t > & x ,
-				 std::uint64_t low , std::uint64_t hi );
+ADS_LEVEL_TAG inline void
+encodeInterpolative( BitWriter & w , const std::vector< std::uint64_t > & x ,
+		     std::uint64_t low , std::uint64_t hi );
 
 /// the \f$ n \f$ integers coded in \f$ [ \mathit{low} , \mathit{hi} ] \f$,
 /// by the recursion of `encodeInterpolative()` with `decodeBounded()` in

@@ -202,12 +202,12 @@ class BucketCuckooTable
  /// \end{array}}
  /// \f]
  /// \post \f$ k \f$ is in the table
- bool insert( const K & k , const V & v );
+ ADS_LEVEL_TAG bool insert( const K & k , const V & v );
 
  /// removes the key \f$ k \f$, if it is there, clearing the tag of its
  /// place; true if it was
  /// \post \f$ k \f$ is not in the table
- bool remove( const K & k );
+ ADS_LEVEL_TAG bool remove( const K & k );
 
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;

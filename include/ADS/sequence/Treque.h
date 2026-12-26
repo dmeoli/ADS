@@ -97,14 +97,14 @@ class Treque
 
  /// the item of rank \f$ i \f$, in \f$ L \f$ or in \f$ R \f$
  /// \pre \f$ i < n \f$
- [[nodiscard]] T & operator[]( std::size_t i ) {
+ ADS_LEVEL_TAG [[nodiscard]] T & operator[]( std::size_t i ) {
   ADS_PRE( i < size() );
   return( i < f_L.size() ? f_L[ i ] : f_R[ i - f_L.size() ] );
   }
 
  /// the item of rank \f$ i \f$, constant
  /// \pre \f$ i < n \f$
- [[nodiscard]] const T & operator[]( std::size_t i ) const {
+ ADS_LEVEL_TAG [[nodiscard]] const T & operator[]( std::size_t i ) const {
   ADS_PRE( i < size() );
   return( i < f_L.size() ? f_L[ i ] : f_R[ i - f_L.size() ] );
   }
@@ -134,7 +134,7 @@ class Treque
  /// \f]
  /// \pre \f$ i \le n \f$
  /// \post one item more, \f$ x \f$ at the rank \f$ i \f$
- void insert( std::size_t i , const T & x );
+ ADS_LEVEL_TAG void insert( std::size_t i , const T & x );
 
  /// removes the item of rank \f$ i \f$, in
  /// \f$ O( 1 + \min\{ i , n - i , | n / 2 - i | \} ) \f$ time
@@ -150,7 +150,7 @@ class Treque
  /// \f]
  /// \pre \f$ i < n \f$
  /// \post one item less
- void erase( std::size_t i );
+ ADS_LEVEL_TAG void erase( std::size_t i );
 
  /// \f$ x \f$ before the item of \f$ p \f$, i.e., `insert( i , x )` with
  /// \f$ i \f$ the rank of \f$ p \f$: the members by iterator of a

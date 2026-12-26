@@ -19,7 +19,8 @@
 namespace ADS
 {
 
-#if ! ADS_SMALLVECTOR_BOOST
+namespace cfg_smallvector_boost0
+{
 
 template< class T , std::size_t N , class A >
 SmallVector< T , N , A >::SmallVector( std::size_t n , const T & x )
@@ -221,7 +222,12 @@ void SmallVector< T , N , A >::clear( void )
  f_n = 0;
  }
 
-#else
+}  // end( namespace cfg_smallvector_boost0 )
+
+#if ADS_SMALLVECTOR_BOOST
+
+inline namespace cfg_smallvector_boost1
+{
 
 template< class T , std::size_t N , class A >
 SmallVector< T , N , A >::SmallVector( std::size_t n , const T & x )
@@ -368,6 +374,8 @@ void SmallVector< T , N , A >::clear( void )
 {
  f_v.clear();
  }
+
+}  // end( namespace cfg_smallvector_boost1 )
 
 #endif
 
