@@ -168,8 +168,12 @@ Probing::permutation( std::size_t m ) const
 
 inline std::size_t Probing::mod( long c , std::size_t m )
 {
- const long r = c % long( m );
- return( r < 0 ? r + m : r );
+ // in std::size_t, which a long need not hold (32 bits where size_t has
+ // 64), and by | c | - 1 for a negative c, which does not overflow
+ if( c >= 0 )
+  return( std::size_t( c ) % m );
+ const std::size_t r = std::size_t( -( c + 1 ) ) % m;
+ return( m - 1 - r );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -2539,8 +2539,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nested) no longer overflow the stack on long keys
 - the silent wraps past 2^31 and 2^32: `bwt()` with `wideFrom` above
   2^31 - 1 (the suffix array of 32 bits up to `bwtWideFrom`), the inspection
-  of `OpenHashTable` and `BrentHashTable` (exact products modulo m), the
-  stream sizes of `huffmanCompress()` and the limits above
+  of `OpenHashTable` and `BrentHashTable` (exact products modulo m, and the
+  step of the linear inspection reduced modulo m in `std::size_t`, which a
+  `long` of 32 bits truncated), the stream sizes of `huffmanCompress()` and
+  the limits above
 - the claims of `sort/` and `search/`: the pivot of `multikeyQuickSort()`
   (the middle string), the grid of the learned sort (the coarsest that
   fits), the worst-case bounds of the Knuth sorts (O, not Theta), the

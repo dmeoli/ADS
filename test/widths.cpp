@@ -388,7 +388,10 @@ ADS_TEST( "bwt-wide-from" )
  }
 
 // the places of the inspections of OpenHashTable and BrentHashTable on a
-// table of more than 2^32 places: the products modulo m exact, as mulMod()
+// table of more than 2^32 places: the products modulo m exact, as mulMod(),
+// and the step of the linear inspection, a long, reduced modulo m in
+// std::size_t, also where a long has 32 bits and m does not fit in it, and
+// at the least long, whose opposite does not exist
 ADS_TEST( "probe-products-past-2-32" )
 {
  const std::size_t m = ( std::size_t( 1 ) << 40 ) + 15;  // odd
@@ -397,6 +400,12 @@ ADS_TEST( "probe-products-past-2-32" )
  const Probing L = Probing::linear( long( 1 ) << 30 );
  CHECK( L.at( h , i , m ) ==
 	( h % m + mulMod( std::size_t( 1 ) << 30 , i , m ) ) % m );
+ const Probing N = Probing::linear( -( long( 1 ) << 30 ) );
+ CHECK( N.at( h , i , m ) ==
+	( h % m + mulMod( m - ( std::size_t( 1 ) << 30 ) , i , m ) ) % m );
+ const Probing M = Probing::linear( std::numeric_limits< long >::min() );
+ CHECK( M.at( 0 , 1 , 3 ) == 1 );  // -2^63 and -2^31 are 1 modulo 3
+ CHECK( Probing::linear( -1 ).at( 0 , 1 , m ) == m - 1 );
  const std::size_t p = std::size_t( 1 ) << 40;  // a power of 2
  const Probing T = Probing::triangular();
  const std::size_t j = i % ( 2 * p );  // odd: ( j + 1 ) / 2 halved
