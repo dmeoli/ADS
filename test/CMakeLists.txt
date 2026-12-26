@@ -119,6 +119,15 @@ foreach (line IN LISTS lines)
     endif ()
 endforeach ()
 
+# engineered_parallel from one unit for each family of executors, whose
+# tests on every executor it shares [see engineered_parallel.h], so that no
+# unit compiles them on all the executors at once
+foreach (family openmp fastflow tbb stdpar stdexec stdexec2 stdexec3
+                taskflow kokkos)
+    target_sources(engineered_parallel PRIVATE
+                   engineered_parallel_${family}.cpp)
+endforeach ()
+
 # fastmath under the options that let the compiler ignore the sign of a
 # zero, on which the keys of the floating point numbers must not depend
 set(ADS_NO_SIGNED_ZEROS
