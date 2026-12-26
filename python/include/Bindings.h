@@ -40,6 +40,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -151,6 +152,14 @@ class ArrayArchive
  void require( bool c , const char * what ) const {
   if( ! c )
    throw( std::invalid_argument( std::string( "not valid: " ) + what ) );
+  }
+
+ /// the structure rejected, as broken in `what`, unless the size \f$ s \f$
+ /// of a member equals the count \f$ c \f$ [see `persistCount()`], which
+ /// is none if it does not fit in 64 bits
+ void requireSize( std::uint64_t s , std::optional< std::uint64_t > c ,
+		   const char * what ) const {
+  require( c.has_value() && ( *c == s ) , what );
   }
 
  private:

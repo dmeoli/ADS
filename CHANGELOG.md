@@ -203,7 +203,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `persistCount( n , per , unit , plus )` in `Persistence.h`, the count
   $\lceil n \cdot per / unit \rceil + plus$ in exact arithmetic, none if it
   does not fit in 64 bits, and `requireSize( s , c , what )` on every
-  archive of `persist()` (the reader, the writer and those of cereal), which
+  archive of `persist()` (the reader, the writer, those of cereal and that of
+  the arrays of the Python bindings), which
   rejects a file unless the size $s$ of a member equals the count $c$; the
   depth `Verify` of the checks of a mapped file, `restoreMapped( p , v )`
   with `Verify::sizes`, `Verify::checksum` or `Verify::deep`, the last of
