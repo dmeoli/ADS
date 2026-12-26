@@ -715,8 +715,8 @@ ADS_TEST( "binary-fuse-32" )
 // empty; at 10^6 keys the false positives on 10^6 absent keys near
 // 8 alpha / 255 and 8 alpha / 65535 at the load alpha; filled until an
 // insertion fails, at a load above 0.9, with every key in still there,
-// the failed insertion changing nothing and a removal making room; a key
-// inserted 8 times and removed 8 times; consecutive keys by std::hash,
+// the failed insertion changing nothing and the removals making room; a
+// key inserted 8 times and removed 8 times; consecutive keys by std::hash,
 // keys equal in their low 32 bits, strings; the removal of a key absent
 // from an empty filter, and a filter for no key (one bucket)
 ADS_TEST( "cuckoo-filter" )
@@ -767,8 +767,17 @@ ADS_TEST( "cuckoo-filter" )
    for( std::size_t j = 0 ; j < i ; ++j )
     CHECK( F.maybe( K[ j ] ) );
    CHECK( ! F.insert( K[ i + 1 ] ) && F.size() == i );
-   CHECK( F.remove( K[ 0 ] ) && F.insert( K[ i ] ) && F.maybe( K[ i ] ) );
-   for( std::size_t j = 1 ; j <= i ; ++j )
+   // the removals make room: each moves the victim back, by a random walk
+   // that may end in a victim again, so that an insertion may need more
+   // than one (the hash, seeded per process, differs from run to run)
+   std::size_t r = 0;
+   bool in = false;
+   while( ! in && r < i ) {
+    CHECK( F.remove( K[ r++ ] ) );
+    in = F.insert( K[ i ] );
+    }
+   CHECK( in && F.maybe( K[ i ] ) && F.size() == i - r + 1 );
+   for( std::size_t j = r ; j <= i ; ++j )
     CHECK( F.maybe( K[ j ] ) );
    F.clear();
    CHECK( F.empty() && ! F.maybe( K[ 1 ] ) && F.insert( K[ 1 ] ) );
