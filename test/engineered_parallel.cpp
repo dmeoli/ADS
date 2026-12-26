@@ -100,6 +100,14 @@ using namespace ADS;
 /// of the exception contract, in the replaceable `operator new` below
 static thread_local int tl_failNew = -1;
 
+// the operators are not replaced under ThreadSanitizer, whose runtime may
+// be linked whole into the program with its own (that of clang++, which
+// then defines them twice), and the tests of the failures are then skipped
+#if defined( ADS_SANITIZE_THREAD )
+static constexpr bool kFailNew = false;
+#else
+static constexpr bool kFailNew = true;
+
 /// the allocation of \f$ n \f$ bytes by malloc(), or the failure that
 /// `tl_failNew` asks for
 static void * allocate( std::size_t n )
@@ -111,30 +119,130 @@ static void * allocate( std::size_t n )
  throw( std::bad_alloc() );
  }
 
-void * operator new( std::size_t n )
+ADS_NOINLINE void * operator new( std::size_t n )
 {
  return( allocate( n ) );
  }
-void * operator new[]( std::size_t n )
+ADS_NOINLINE void * operator new[]( std::size_t n )
 {
  return( allocate( n ) );
  }
-void operator delete( void * p ) noexcept
+ADS_NOINLINE void operator delete( void * p ) noexcept
 {
  std::free( p );
  }
-void operator delete[]( void * p ) noexcept
+ADS_NOINLINE void operator delete[]( void * p ) noexcept
 {
  std::free( p );
  }
-void operator delete( void * p , std::size_t ) noexcept
+ADS_NOINLINE void operator delete( void * p , std::size_t ) noexcept
 {
  std::free( p );
  }
-void operator delete[]( void * p , std::size_t ) noexcept
+ADS_NOINLINE void operator delete[]( void * p , std::size_t ) noexcept
 {
  std::free( p );
  }
+
+// the other forms of the replaceable operator new and delete, so that no
+// block of the program comes from one family and goes back to the other
+// (the nothrow new of the standard library, the temporary buffer of
+// std::stable_sort, is not bound to the replaced new where the library is
+// apart from the program, and AddressSanitizer pairs it with its own): the
+// nothrow ones on malloc(), the aligned ones on a block of malloc() that
+// keeps its start before the place returned, none of them with the
+// failures of `tl_failNew`
+
+/// \f$ n \f$ bytes aligned to \f$ a \f$, nullptr if malloc() fails
+static void * allocateAligned( std::size_t n , std::align_val_t a ) noexcept
+{
+ const std::size_t al = std::max( std::size_t( a ) , sizeof( void * ) );
+ char * b = static_cast< char * >( std::malloc( n + al + sizeof( void * ) ) );
+ if( ! b )
+  return( nullptr );
+ const std::uintptr_t u =
+   reinterpret_cast< std::uintptr_t >( b ) + sizeof( void * );
+ void ** p = reinterpret_cast< void ** >( ( u + al - 1 ) / al * al );
+ p[ -1 ] = b;
+ return( p );
+ }
+
+/// the block of allocateAligned() at \f$ p \f$ given back
+static void freeAligned( void * p ) noexcept
+{
+ if( p )
+  std::free( static_cast< void ** >( p )[ -1 ] );
+ }
+
+ADS_NOINLINE void * operator new( std::size_t n ,
+				  const std::nothrow_t & ) noexcept
+{
+ return( std::malloc( n ? n : 1 ) );
+ }
+ADS_NOINLINE void * operator new[]( std::size_t n ,
+				    const std::nothrow_t & ) noexcept
+{
+ return( std::malloc( n ? n : 1 ) );
+ }
+ADS_NOINLINE void * operator new( std::size_t n , std::align_val_t a )
+{
+ if( void * p = allocateAligned( n , a ) )
+  return( p );
+ throw( std::bad_alloc() );
+ }
+ADS_NOINLINE void * operator new[]( std::size_t n , std::align_val_t a )
+{
+ return( operator new( n , a ) );
+ }
+ADS_NOINLINE void * operator new( std::size_t n , std::align_val_t a ,
+				  const std::nothrow_t & ) noexcept
+{
+ return( allocateAligned( n , a ) );
+ }
+ADS_NOINLINE void * operator new[]( std::size_t n , std::align_val_t a ,
+				    const std::nothrow_t & ) noexcept
+{
+ return( allocateAligned( n , a ) );
+ }
+ADS_NOINLINE void operator delete( void * p ,
+				   const std::nothrow_t & ) noexcept
+{
+ std::free( p );
+ }
+ADS_NOINLINE void operator delete[]( void * p ,
+				     const std::nothrow_t & ) noexcept
+{
+ std::free( p );
+ }
+ADS_NOINLINE void operator delete( void * p , std::align_val_t ) noexcept
+{
+ freeAligned( p );
+ }
+ADS_NOINLINE void operator delete[]( void * p , std::align_val_t ) noexcept
+{
+ freeAligned( p );
+ }
+ADS_NOINLINE void operator delete( void * p , std::size_t ,
+				   std::align_val_t ) noexcept
+{
+ freeAligned( p );
+ }
+ADS_NOINLINE void operator delete[]( void * p , std::size_t ,
+				     std::align_val_t ) noexcept
+{
+ freeAligned( p );
+ }
+ADS_NOINLINE void operator delete( void * p , std::align_val_t ,
+				   const std::nothrow_t & ) noexcept
+{
+ freeAligned( p );
+ }
+ADS_NOINLINE void operator delete[]( void * p , std::align_val_t ,
+				     const std::nothrow_t & ) noexcept
+{
+ freeAligned( p );
+ }
+#endif
 
 namespace
 {
@@ -1528,6 +1636,8 @@ ADS_TEST( "exceptions-deque-reserve" )
  for( int i = 3 ; i < 13 ; ++i )
   d.push( i );
  CHECK( ( d.capacity() == c ) && ( d.size() == 13 ) );
+ if constexpr( ! kFailNew )
+  return;
  tl_failNew = 0;  // the next allocation of this thread fails
  CHECK_THROWS( d.reserve( 100 ) , std::bad_alloc );
  tl_failNew = -1;
@@ -1546,6 +1656,8 @@ ADS_TEST( "exceptions-deque-reserve" )
 // and the pool then runs another bulk(), all under a watchdog
 ADS_TEST( "exceptions-bulk-tokens" )
 {
+ if constexpr( ! kFailNew )
+  return;
  test::withinSeconds( 60 , [] {
   ThreadPool pool( 4 );
   std::atomic< bool > done{ false };

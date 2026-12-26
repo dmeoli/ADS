@@ -151,6 +151,38 @@ void * operator new[]( std::size_t n , std::align_val_t a )
 {
  return( counted( n , std::size_t( a ) ) );
  }
+// the nothrow forms too, on the same blocks: the nothrow new of the
+// standard library (the temporary buffer of std::stable_sort) is not bound
+// to the new above where the library is apart from the program, e.g., a
+// DLL, and its block, not preceded by its size, would come back here
+void * operator new( std::size_t n , const std::nothrow_t & ) noexcept
+{
+ try {
+  return( counted( n ) );
+  }
+ catch( ... ) {
+  return( nullptr );
+  }
+ }
+void * operator new[]( std::size_t n , const std::nothrow_t & ) noexcept
+{
+ return( operator new( n , std::nothrow ) );
+ }
+void * operator new( std::size_t n , std::align_val_t a ,
+		     const std::nothrow_t & ) noexcept
+{
+ try {
+  return( counted( n , std::size_t( a ) ) );
+  }
+ catch( ... ) {
+  return( nullptr );
+  }
+ }
+void * operator new[]( std::size_t n , std::align_val_t a ,
+		       const std::nothrow_t & ) noexcept
+{
+ return( operator new( n , a , std::nothrow ) );
+ }
 void operator delete( void * p ) noexcept
 {
  uncounted( p );
@@ -180,6 +212,24 @@ void operator delete( void * p , std::size_t , std::align_val_t ) noexcept
  uncounted( p );
  }
 void operator delete[]( void * p , std::size_t , std::align_val_t ) noexcept
+{
+ uncounted( p );
+ }
+void operator delete( void * p , const std::nothrow_t & ) noexcept
+{
+ uncounted( p );
+ }
+void operator delete[]( void * p , const std::nothrow_t & ) noexcept
+{
+ uncounted( p );
+ }
+void operator delete( void * p , std::align_val_t ,
+		      const std::nothrow_t & ) noexcept
+{
+ uncounted( p );
+ }
+void operator delete[]( void * p , std::align_val_t ,
+			const std::nothrow_t & ) noexcept
 {
  uncounted( p );
  }
