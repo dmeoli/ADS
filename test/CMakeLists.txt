@@ -418,9 +418,11 @@ endif ()
 # the option; with ON it must pass, and a unit with the state in the
 # headers that calls a function of a library on ADS::runtime must fail to
 # link [see runtime_link.cpp]. The macro of the functions of the libraries
-# is written by GenerateExportHeader, and on Windows the DLLs are copied
-# beside the program.
+# is written by GenerateExportHeader in a directory of its own, where no
+# program shadows a header of the standard library, and on Windows the DLLs
+# are copied beside the program.
 include(GenerateExportHeader)
+set(ADS_RUNTIME_LIB_INC ${CMAKE_CURRENT_BINARY_DIR}/runtime_lib)
 foreach (x IN ITEMS A B)
     string(TOLOWER ${x} l)
     add_library(runtime_lib_${l} SHARED runtime_lib.cpp)
@@ -430,14 +432,14 @@ foreach (x IN ITEMS A B)
             CXX_VISIBILITY_PRESET hidden
             VISIBILITY_INLINES_HIDDEN ON)
     target_include_directories(runtime_lib_${l} PUBLIC
-            ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+            ${CMAKE_CURRENT_SOURCE_DIR} ${ADS_RUNTIME_LIB_INC})
     target_link_libraries(runtime_lib_${l} PUBLIC ADS::ADS)
     target_compile_options(runtime_lib_${l} PRIVATE ${ADS_TEST_WARNINGS})
 endforeach ()
 generate_export_header(runtime_lib_a
         BASE_NAME RUNTIME_LIB
         EXPORT_MACRO_NAME RUNTIME_LIB_API
-        EXPORT_FILE_NAME ${CMAKE_CURRENT_BINARY_DIR}/RuntimeLibExport.h)
+        EXPORT_FILE_NAME ${ADS_RUNTIME_LIB_INC}/RuntimeLibExport.h)
 add_executable(runtime_modules runtime_modules.cpp)
 target_link_libraries(runtime_modules PRIVATE runtime_lib_a runtime_lib_b)
 target_compile_options(runtime_modules PRIVATE ${ADS_TEST_WARNINGS})
@@ -457,7 +459,7 @@ else ()
     add_executable(runtime_link EXCLUDE_FROM_ALL runtime_link.cpp)
     target_include_directories(runtime_link PRIVATE
             ${ADS_SOURCE_DIR}/include ${ADS_BINARY_DIR}/include
-            ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+            ${CMAKE_CURRENT_SOURCE_DIR} ${ADS_RUNTIME_LIB_INC})
     target_compile_features(runtime_link PRIVATE cxx_std_20)
     add_dependencies(runtime_link runtime_lib_a)
     target_link_libraries(runtime_link PRIVATE
