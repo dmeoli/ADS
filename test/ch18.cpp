@@ -322,16 +322,19 @@ ADS_TEST( "sec18.5.linear-tiling" )
 // sorting to the convex hull: the hull of the points on the parabola
 // lists all of them in increasing order of a from the leftmost point,
 // negative numbers and one number included; no numbers give no points,
-// the largest a whose square fits in a long is accepted and the next one,
-// on either side, is not
+// the largest a whose square is a coordinate of the hulls, 10^9 at most,
+// is accepted, and sorted by them, and the next one, on either side, is
+// not (the squares up to LONG_MAX were accepted before, which the hulls
+// then refused)
 ADS_TEST( "sec18.5.hull-sort" )
 {
  CHECK( sortToHull( {} ).empty() );
- const long R = detail::kLongRoot;
+ const long R = detail::kHullRoot;
  const auto E = sortToHull( { -R , 0 , R } );
  CHECK( E[ 0 ].x == -R && E[ 0 ].y == R * R && E[ 1 ].y == 0 &&
 	E[ 2 ].y == R * R );
- CHECK( R * R > std::numeric_limits< long >::max() - 2 * R - 1 );
+ CHECK( R * R <= 1000000000L && ( R + 1 ) * ( R + 1 ) > 1000000000L );
+ CHECK( graham( sortToHull( { R , -R , 0 , 1 - R } ) ).size() == 4 );
  CHECK_THROWS( sortToHull( { R + 1 } ) , contract_violation );
  CHECK_THROWS( sortToHull( { -R - 1 } ) , contract_violation );
  std::mt19937 g( 3 );
@@ -446,7 +449,11 @@ ADS_TEST( "sec18.7.domino" )
 // the odd sum, whose bound -1 has no YES, and the preconditions
 ADS_TEST( "sec18.7.reductions" )
 {
- CHECK( complement( {} ).empty() && hamiltonToTsp( {} ).empty() );
+ CHECK( complement( {} ).empty() );
+ // below 3 nodes no circuit, while the tour of bound n exists: refused
+ CHECK_THROWS( hamiltonToTsp( {} ) , contract_violation );
+ CHECK_THROWS( hamiltonToTsp( { { false , true } , { true , false } } ) ,
+	       contract_violation );
  CHECK( complement( { { true } } ) == Adjacency( { { false } } ) );
  CHECK( halfSum( {} ) == 0 && halfSum( { 0 } ) == 0 );
  CHECK( halfSum( { 1 } ) == -1 && halfSum( { 3 , 5 } ) == 4 );
@@ -753,6 +760,12 @@ ADS_TEST( "ex18.11" )
  CHECK( *independentSet( { { true } } , 1 ) == Nodes( { 0 } ) );
  CHECK( vertexCover( { { true } } , 0 )->empty() );
  CHECK( independentSet( {} , 0 ) && ! independentSet( {} , 1 ) );
+ // k < 0, the k' = n - k of a cover larger than the graph: the empty set,
+ // as for clique() (a false contract violation before)
+ CHECK( independentSet( {} , -1 )->empty() );
+ CHECK( independentSet( { { false , true } , { true , false } } ,
+			-3 )->empty() );
+ CHECK( clique( { { false } } , -1 )->empty() );
  CHECK( vertexCover( {} , 0 ) && ! vertexCover( {} , -1 ) );
  CHECK_THROWS( independentSet( { { false , true } , { false , false } } , 1 ) ,
 	       contract_violation );
@@ -772,6 +785,8 @@ ADS_TEST( "ex18.11" )
   CHECK( vertexCover( L , n - k ).has_value() ==
 	 vertexCover( G , n - k ).has_value() );
   CHECK( ! independentSet( G , n + 1 ) && ! vertexCover( G , -1 ) );
+  CHECK( independentSet( G , n - ( n + 1 ) ).has_value() ==
+	 vertexCover( G , n + 1 ).has_value() );
   CHECK( vertexCover( G , n ) && independentSet( G , 0 )->empty() );
   }
  }

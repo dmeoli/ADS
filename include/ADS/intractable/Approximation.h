@@ -168,7 +168,8 @@ ADS_LEVEL_TAG Nodes deltaTsp( const std::vector< std::vector< T > > & D );
 ///     \text{ elsewhere}
 /// \end{array}}
 /// \f]
-/// \pre \f$ G \f$ is unoriented, i.e., square and symmetric, and
+/// \pre \f$ G \f$ is unoriented, i.e., square and symmetric, with
+///      \f$ n \ge 3 \f$ nodes, as `hamiltonToTsp()` (since 0.2.0), and
 ///      \f$ s \ge 1 \f$
 /// \post a symmetric matrix of the size of \f$ G \f$
 ADS_LEVEL_TAG inline std::vector< std::vector< long > >

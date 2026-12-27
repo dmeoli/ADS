@@ -136,7 +136,8 @@ simulation essentially faster than the visit of the tree is known for the
 NP-complete problems of [§20.4](20-complexity.md#sec-20-4). If a pointer
 `runs` is given, `run()` counts there the runs that it makes, which a
 test uses to observe the bound (20.2); `choices()` returns the sequence of
-the successful run after a YES, i.e., the certificate.
+the successful run after a YES, i.e., the certificate, and nothing after a
+NO, whose search has dropped every pair of $P$.
 
 ## 20.3 Certificates and enumerations {#sec-20-3}
 
@@ -169,7 +170,11 @@ processors, or of the tiles, and $Y$ the family of the 3-sets.
 
 **Graphs.** `clique()` (the `enCricca()` of the book) lists the sets of $k$
 nodes in increasing order, and extends a set only by a node adjacent to all of
-it; `independentSet()` is the same enumeration with the test negated, and
+it; `independentSet()` is the same enumeration with the test negated (both
+return the empty set for $k \le 0$, which the reduction from VERTEX COVER
+gives with $n - k$ for a cover larger than the graph; since 0.2.0 the
+postcondition of `independentSet()` asks $\max\{ k , 0 \}$ nodes, and no
+longer fails on a negative $k$), and
 `vertexCover()` lists the sets by increasing size up to $k$ ([Algorithm
 20.2](20-complexity.md#alg-20-2)). Note that the enumeration of the sets stops
 extending a partial set when the nodes left cannot complete it to $k$ nodes.
@@ -218,7 +223,9 @@ looks for a simple path from $r$ to $t$ of at least $k$ edges, and does not
 extend a path that reaches $t$ too short, since it could not come back to $t$.
 On an acyclic graph the same problem is polynomial: `longestPathDag()` computes
 the longest path by one scan of the nodes in topological order (a path never
-comes back to a node already scanned), in $O( n^2 )$ on the matrix.
+comes back to a node already scanned), in $O( n^2 )$ on the matrix; a loop
+is a cycle there, refused by the precondition, the one problem of the header
+that does not ignore the diagonal.
 `boundedSpanningTree()` (exercise 18.16) takes each edge and then leaves it, in
 order, never taking an edge that closes a cycle or exceeds a degree $k$, and
 stops when the edges left cannot complete a tree.
@@ -284,7 +291,10 @@ exercise 18.7) looks for sets of three elements of $\{ 0 , \ldots , m - 1 \}$
 that partition it, taking each set that meets none of those chosen and then
 leaving it; `threeDimensionalMatching()` reduces 3-DIMENSIONAL MATCHING to it,
 by making the three coordinates of the triples disjoint (the triple $( w , x ,
-v )$ becomes the set $\{ w , q + x , 2 q + v \}$). `bribes()` (the `mazzette()`
+v )$ becomes the set $\{ w , q + x , 2 q + v \}$). Both ask a size that is
+not negative, $m \ge 0$ and $0 \le q$ with $3 q$ an `int`, as a
+precondition (since 0.2.0; before, a negative one threw
+`std::length_error`). `bribes()` (the `mazzette()`
 of the book, exercises 18.1 and 18.4) gives the $n$ bribes $M$ to the $n$
 politicians in such a way that the party PS gets twice as much as the party
 PDF, by the permutations of the bribes in lexicographic order ([Algorithm
@@ -442,9 +452,14 @@ The other reductions of the chain are simpler ([Algorithm
 20.8](20-complexity.md#alg-20-8)). The first, `complement()`, gives the
 complement graph, which has the edge $[ u , v ]$, $u \ne v$, exactly when $G$
 does not, and `hamiltonToTsp()` gives the distance 1 on the edges of $G$ and 2
-elsewhere, with $k = n$. The bound of `halfSum()` is half the sum of the
-numbers, or $-1$ if the sum is odd, and the three numerical problems take the
-numbers themselves as the times of the programs on two processors with the
+elsewhere, with $k = n$, for a graph of 3 nodes at least: a circuit has 3
+nodes, while a tour of 0, 1 or 2 cities costs at most $n$ whatever $G$ (the
+empty tour, the loop $D[ 0 ][ 0 ] = 0$, and $1 + 1$ on an edge), so that
+below 3 nodes the instance would say YES where HAMILTONIAN CIRCUIT says NO,
+and the function refuses it as a precondition (since 0.2.0). The bound of
+`halfSum()` is half the sum of the numbers, or $-1$ if the sum is odd, and the
+three numerical problems take the numbers themselves as the times of the
+programs on two processors with the
 deadline $s / 2$, as the elements of SUBSET SUM, and as the profits and the
 volumes of KNAPSACK with the capacity and the target $s / 2$. `cycleToPath()`
 splits the node 0 into a new node $n$, which takes the edges out of 0, and the
@@ -480,9 +495,11 @@ nodes are joined in the complement graph, i.e., $S$ is a clique there.
 Also, $S$ is independent if and only if $V \setminus S$ covers the edges,
 since an edge left uncovered by $V \setminus S$ has both its ends in $S$;
 hence $G$ has an independent set of $k$ nodes if and only if it has a
-cover of $n - k$ nodes. With the distances of `hamiltonToTsp()`, a tour
-has $n$ edges of length at least 1, and its length is at most $n$ if and
-only if all its edges are edges of $G$, i.e., the tour is a Hamiltonian
+cover of $n - k$ nodes, also for $k > n$, where both answer YES with the
+empty set and with all the nodes. With the distances of `hamiltonToTsp()`,
+on $n \ge 3$ nodes, a tour has $n$ edges of length at least 1, and its length
+is at most $n$ if and only if all its edges are edges of $G$, i.e., the tour is
+a Hamiltonian
 circuit of $G$. If the sum $s$ of the numbers is odd, no subset has the sum
 $s / 2$, and the bound $-1$ has no YES in any of the three problems, whose
 numbers are not negative. Otherwise, a subset of sum $s / 2$ leaves the
@@ -514,7 +531,12 @@ The same tool proves lower bounds within P. Sorting reduces to the convex
 hull (`sortToHull()`, [Algorithm 20.9](20-complexity.md#alg-20-9)), which
 maps each number $a_i$ to the point $( a_i , a_i^2 )$ of a parabola
 ([Montresor 2025, §18.5](Z-bibliography.md#ref-montresor2025)). Note that
-the squares of the numbers must fit in a `long`, which is a precondition.
+the hulls of chapter 16 take coordinates up to $10^9$ in absolute value, so
+that their cross products fit a `long long`: the precondition of
+`sortToHull()` is $\lvert a_i \rvert \le 31622 = \lfloor \sqrt{10^9}
+\rfloor$, and every input it accepts is one that the hulls accept (since
+0.2.0; before, it accepted the numbers whose square fits in a `long`, and
+the hull refused $a = 40000$).
 
 <span id="alg-20-9"></span>**Algorithm 20.9.** The reduction of sorting
 to the convex hull.
@@ -622,15 +644,18 @@ literal to a false one ([Aspvall, Plass and Tarjan
 1979](Z-bibliography.md#ref-aspvall1979)). $\square$
 
 `twoSat()` takes a clause of one literal $a$ as $a \vee a$, builds the
-graph of the $2 n$ literals (the literal $\pm( v + 1 )$ at the node $2 v$
-or $2 v + 1$, by `literalNode()`) with each implication once. Then it ranks
+`ArrayGraph` of the $2 n$ literals (the literal $\pm( v + 1 )$ at the node
+$2 v$ or $2 v + 1$, by `literalNode()`) from the list of the implications, a
+repeated one being a parallel arc that changes no component. Then it ranks
 each strongly connected component by its first node in the order of
 decreasing finish time of the visit in depth of `topsort()`, which is a
 topological order of the components by
 [Lemma 20.7](20-complexity.md#lem-20-7) below
 ([Algorithm 20.11](20-complexity.md#alg-20-11)). All this takes $O( n + m
-)$ time for $m$ clauses (up to the logarithmic factor of the set that
-removes the repeated implications).
+)$ time for $m$ clauses (since 0.2.0; before, a set removed the repeated
+implications, and the insertion in a `ListGraph`, which looks for the arc
+in the list of its tail, made the clauses $x_1 \vee x_j$, $j = 2 , \ldots ,
+n$, cost $\Theta( n^2 )$).
 
 <span id="alg-20-11"></span>**Algorithm 20.11.** The polynomial halves:
 2-SATISFIABILITY, 2-COLORABILITY, the bipartite matching, and the cliques
@@ -724,7 +749,10 @@ A_i ]$ is still the value of the row before
 `Bits`, which may be `std::vector< bool >` (the default),
 `boost::dynamic_bitset` or the `BitVector` of the library, with the same
 cells written. If a pointer `rows` is given, the function appends there the
-row after each element. `subsetSumSet()` keeps all the rows, and reads a
+row after each element, $n + 1$ rows in all (empty ones if $k < 0$); if not,
+a $k$ larger than the sum of $A$ is answered false in $O( n )$ time, with no
+row of $k + 1$ bits (since 0.2.0). `subsetSumSet()` keeps all the rows, and
+reads a
 subset backwards (an element is needed when the row above does not have
 the sum), in $O( n k )$ time and space; `partitionDP()` (exercise 19.1) is
 the same with half the sum.
@@ -764,7 +792,11 @@ taking what is left; since the prices are not negative $j$ and $h$ range in $[
 0 , m / 3 ]$, i.e., $O( n m^2 )$ entries. In `schedulingDP()` (exercise 19.2),
 the vectors of the loads of the $m$ processors reachable with the first $i$
 programs, each load at most $d$, are at most $( d + 1 )^m$ after each program,
-and the time is $O( n ( d + 1 )^m )$, pseudopolynomial for $m$ fixed.
+i.e., $O( n ( d + 1 )^m )$ vectors in all, pseudopolynomial for $m$ fixed.
+The function keeps them in an ordered map, so that each of the $m$ moves out
+of a vector costs a copy of $O( m )$ and an insertion of $O( m \log( d + 1 )
+)$ comparisons of $O( m )$, and the time is $O( n ( d + 1 )^m m^3 \log( d + 1
+) )$; the bound of the book counts a vector as $O( 1 )$.
 
 <span id="alg-20-13"></span>**Algorithm 20.13.** The loot of the three
 thieves, and MULTIPROCESSOR SCHEDULING by the vectors of the loads.
@@ -918,8 +950,10 @@ does TRAVELING SALESMAN have a polynomial algorithm with $c( x' ) \le s \,
 \mathit{OPT}$, unless $\mathrm{P} = \mathrm{NP}$.*
 
 *Proof.* With the distances of `tspGap()`, 1 on the edges of $G$ and $s n$
-elsewhere, a Hamiltonian circuit of $G$ is a tour of cost $n$, while any
-other tour costs more than $s n$; an algorithm within $s$ would therefore
+elsewhere, on $n \ge 3$ nodes (below, a tour of cost at most $n$ exists
+with no circuit, and the function refuses the graph, as `hamiltonToTsp()`),
+a Hamiltonian circuit of $G$ is a tour of cost $n$, while any other tour
+costs more than $s n$; an algorithm within $s$ would therefore
 return a tour of cost at most $s n$ if and only if $G$ has a Hamiltonian
 circuit, and decide HAMILTONIAN CIRCUIT in polynomial time. $\square$
 
@@ -1032,7 +1066,10 @@ after the other from $S[ 0 ] = 0$, in increasing order, depth first, starting
 from the circuit `start` if one is given ([Algorithm
 20.18](20-complexity.md#alg-20-18)). A child is generated for each city not in
 $S$, and visited only if its bound is below the best; a complete circuit is the
-bound of its last node, i.e., its cost. `tspLowerBound()` computes two bounds,
+bound of its last node, i.e., its cost. With one city the circuit is its
+loop, of cost $D[ 0 ][ 0 ]$, as for `tsp()` and `tourCost()`, in `bbTsp()` and
+`littleTsp()` alike (since 0.2.0; before, both returned 0).
+`tspLowerBound()` computes two bounds,
 chosen by `TspBound`. Let $S = S[ 0 .. i ]$ be the path chosen, $C_i$ its
 length and $R$ the cities out of $S$. We write $A$ for the least distance from
 a city of $R$ back to $S[ 0 ]$, $B$ the least distance from $S[ i ]$ to a city

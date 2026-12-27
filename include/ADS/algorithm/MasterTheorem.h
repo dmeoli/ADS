@@ -138,7 +138,12 @@ ADS_LEVEL_TAG inline Growth master( double a , double b , double beta ,
 				    double k = 0 );
 
 /// the order of \f$ T( n ) = \sum_i a_i T( n - i ) + \Theta( n^\beta ) \f$,
-/// \f$ a = \sum_i a_i \f$
+/// \f$ a = \sum_i a_i \f$; an \f$ a \le 1 + 10^{-12} \f$ is taken as 1,
+/// the tolerance of `master()` on a computed \f$ a \f$, so that
+/// \f$ a \in ( 1 , 1 + 10^{-12} ] \f$ gives
+/// \f$ \Theta( n^{\beta + 1} ) \f$, the order up to
+/// \f$ n \approx 10^{12} \f$, while \f$ a^n \f$ grows beyond
+/// (stated since 0.2.0)
 ///
 /// In pseudocode (Theorem 2.5 of section 2.9):
 /// \f[

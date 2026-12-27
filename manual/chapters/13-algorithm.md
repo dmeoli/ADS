@@ -155,9 +155,13 @@ than, equal to or smaller than $-1$. $\square$
 doubling: starting from $\mathit{lo} = -1$ and $\mathit{hi} = 1$, it
 doubles $\mathit{lo}$ (toward $-\infty$) while $f( \mathit{lo} ) < 1$, and
 $\mathit{hi}$ while $f( \mathit{hi} ) > 1$, which ends since $f$ goes from
-$+\infty$ to 0. Then it halves the bracket 200 times, which leaves an
-interval far below the resolution of a `double` around the root; its
-postcondition checks that $\lvert f( p ) - 1 \rvert < 10^{-9}$.
+$+\infty$ to 0. Then it halves the bracket 200 times, which leaves two
+adjacent `double` values around the point where the computed $f$ crosses 1;
+its postcondition checks that $\lvert f( p ) - 1 \rvert < 10^{-9}$. This is
+a bound on the residual, not on $p$: the distance of $p$ from the root is
+about $\lvert f( p ) - 1 \rvert / \lvert f'( p ) \rvert$, with $f'( p ) =
+\sum_i a_i b_i^p \ln b_i$, which is large when $f$ is flat near the root,
+e.g., when every $b_i$ is close to 1.
 `akraBazzi()` then applies the five cases with $p$, with a tolerance of
 $10^{-9}$ on the comparison of $\beta$ with $p$. In the example of the
 selection, $( 1 / 5 )^p + ( 7 / 10 )^p = 1$ gives $p \approx 0.8398 < 1 =
@@ -192,6 +196,10 @@ it with the flag `upper`. Also, the theorem (Theorem 2.5 of [Montresor
 2025](Z-bibliography.md#ref-montresor2025)) has integer $a_i$; for real $a_i$
 with $1 < a < 2$, e.g., $T( n ) = 1.5 \, T( n - 1 ) + 1 = \Theta( 1.5^n )$, the
 recurrence is exponential as well, and `linear()` gives the same upper bound.
+Note that `linear()` takes an $a \le 1 + 10^{-12}$ as 1, the tolerance with
+which `master()` compares a computed exponent, so that for $a \in ( 1 , 1 +
+10^{-12} ]$ it returns $\Theta( n^{\beta + 1} )$, the order of the recurrence
+while $n$ is well below $10^{12}$, and not the $a^n$ that it reaches beyond.
 [Table 13.1](13-algorithm.md#tab-13-1) collects the recurrences of the
 algorithms of the library that the three functions solve.
 
@@ -248,7 +256,7 @@ counter ([Montresor 2025, §4.2.1](Z-bibliography.md#ref-montresor2025)).
 --8<-- "generated/BinaryCounter-add.pseudo.md"
 
 <span id="lem-13-1"></span>**Lemma 13.1.** *Starting from a counter of
-zeros, $n$ increments change fewer than $2 n$ bits; hence the amortized
+zeros, $n \ge 1$ increments change fewer than $2 n$ bits; hence the amortized
 cost of `add()` is $O( 1 )$.*
 
 *Proof.* By aggregation: the bit $A[ i ]$ changes once every $2^i$
@@ -271,7 +279,9 @@ of the library typically use, e.g., the splay tree ([§8.8](08-tree.md#sec-8-8))
 and the Fibonacci heap ([§9.7](09-priority.md#sec-9-7)), since it charges each
 operation by the state that it leaves instead of by a count over the sequence.
 Also, the contracts of `add()` check, as an audit, that the items of $A$ are
-bits, and that at most $k$ of them change.
+bits, and that at most $k$ of them change; the audit reads the $k$ bits, so
+that at the level 3 of the contracts every increment costs $\Theta( k )$,
+and the amortized $O( 1 )$ of Lemma 13.1 is that of the lower levels.
 
 The counter is a vector of `int`, each 0 or 1, and the increment is
 declared as

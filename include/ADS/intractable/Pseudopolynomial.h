@@ -15,7 +15,8 @@
  *
  * The scheduling of \f$ n \f$ programs of times \f$ t_i \f$ on \f$ m \f$
  * processors within \f$ d \f$ is pseudopolynomial by dynamic programming on
- * the loads of the processors, \f$ O( n ( d + 1 )^m ) \f$; if a program may
+ * the loads of the processors, \f$ O( n ( d + 1 )^m ) \f$ vectors of loads
+ * [see `schedulingDP()` for the time]; if a program may
  * be split in intervals, the rule of McNaughton fills the processors one
  * after the other up to
  * \f$ d = \max\{ \max_i t_i , \sum_i t_i / m \} \f$ in
@@ -76,10 +77,11 @@ namespace ADS
 /// whether some elements of \f$ A \f$ sum to \f$ k \f$ (false if
 /// \f$ k < 0 \f$), by the vector \f$ M \f$ with \f$ M[ j ] \f$ true if some
 /// of \f$ A[ 0 .. i ] \f$ sum to \f$ j \f$; the vector \f$ M \f$ after each
-/// element goes to `*rows`, if given, the first one before any;
-/// \f$ O( n k ) \f$ time; \f$ M \f$ is a vector of `Bits`,
-/// `std::vector< bool >` by default, or `boost::dynamic_bitset`, or
-/// `BitVector` of ADS [see `BitVector.h`], with the same cells written
+/// element is appended to `*rows`, if given, the first one before any;
+/// \f$ O( n k ) \f$ time, \f$ O( n ) \f$ if \f$ k \f$ exceeds the sum of
+/// \f$ A \f$ and `rows` is not given (since 0.2.0); \f$ M \f$ is a vector
+/// of `Bits`, `std::vector< bool >` by default, or `boost::dynamic_bitset`,
+/// or `BitVector` of ADS [see `BitVector.h`], with the same cells written
 ///
 /// In pseudocode (section 19.1), one row of the table overwritten, from the
 /// right so that each element is used once:
@@ -97,7 +99,9 @@ namespace ADS
 /// \end{array}}
 /// \f]
 /// \pre \f$ A \f$ is not negative
-/// \post `*rows`, if given, has \f$ n + 1 \f$ rows (none if \f$ k < 0 \f$)
+/// \post \f$ n + 1 \f$ rows appended to `*rows`, if given, empty if
+///       \f$ k < 0 \f$ (since 0.2.0; before, the postcondition failed on a
+///       `*rows` not empty)
 template< class Bits = std::vector< bool > >
 ADS_LEVEL_TAG bool
 subsetSumDP( const std::vector< long > & A , long k ,
@@ -157,8 +161,14 @@ inline std::optional< Nodes > partitionDP( const std::vector< long > & A );
 /// MULTIPROCESSOR SCHEDULING by dynamic programming on the vectors of the
 /// loads of the \f$ m \f$ processors, each at most \f$ d \f$: the processor
 /// of each program, or nothing (also if \f$ d < 0 \f$, even with no
-/// programs, since an idle processor is loaded 0);
-/// \f$ O( n ( d + 1 )^m ) \f$ time (exercise 19.2)
+/// programs, since an idle processor is loaded 0); at most
+/// \f$ ( d + 1 )^m \f$ vectors after each program, each moved to \f$ m \f$
+/// others by a copy and an insertion in an ordered map, of
+/// \f$ O( m \log( d + 1 ) ) \f$ comparisons of \f$ O( m ) \f$ each:
+/// \f$ O( n ( d + 1 )^m m^3 \log( d + 1 ) ) \f$ time, i.e.,
+/// \f$ O( n ( d + 1 )^m \log( d + 1 ) ) \f$ for a fixed \f$ m \f$
+/// (exercise 19.2, whose bound \f$ O( n ( d + 1 )^m ) \f$ takes a vector in
+/// \f$ O( 1 ) \f$)
 ///
 /// In pseudocode (exercise 19.2), \f$ L_i \f$ the vectors of the loads
 /// reachable with the first \f$ i \f$ programs, each with the vector it
