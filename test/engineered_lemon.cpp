@@ -650,6 +650,34 @@ ADS_TEST( "lemon-graph-view" )
 #endif
  }
 
+// GraphView with a length map given as a temporary, which the view holds:
+// the map that weights() of a StaticDigraphView gives by value, read after
+// the statement that made the view, a copy of the view, and a ConstMap
+ADS_TEST( "lemon-graph-view-temporary" )
+{
+ checkBackends();
+#if defined( ADS_WITH_LEMON )
+ using V = LI::StaticDigraphView< long long >;
+ const StaticGraph< long long > g(
+   4 ,
+   std::vector< std::tuple< int , int , long long > >{
+     { 0 , 1 , 5 } , { 1 , 2 , 7 } , { 0 , 2 , 20 } , { 2 , 3 , 1 } } ,
+   true );
+ const V dg( g );
+ const LI::GraphView view( dg , dg.weights() );
+ static_assert( std::is_same_v< std::remove_const_t< decltype( view ) > ,
+				LI::GraphView< V , V::WeightMap > > );
+ long long s = 0;
+ view.forEachEdge( 0 , [ & ]( int , long long w ) { s += w; } );
+ CHECK( s == 25 );
+ CHECK( ADS::dijkstra( view , 0 ).d[ 3 ] == 13 );
+ const auto copy = view;
+ CHECK( ADS::dijkstra( copy , 0 ).d[ 3 ] == 13 );
+ const LI::GraphView unit( dg , lemon::ConstMap< V::Arc , long long >( 1 ) );
+ CHECK( ADS::dijkstra( unit , 0 ).d[ 3 ] == 2 );
+#endif
+ }
+
 // LemonTap: a random sequence of insertions and erasures of arcs and nodes
 // of a ListDigraph, each told to an observer of ADS that keeps the arcs by
 // their ids, compared with the graph after each step; the costs of the

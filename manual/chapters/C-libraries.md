@@ -404,7 +404,11 @@ every change that the algorithm makes on its frontier
 ([§14.14.1](14-graph.md#sec-14-14-1)). On the other hand, `GraphView` makes no
 copy, since its nodes are named by the ids of abLEMON; where an algorithm runs
 often on the same digraph, `toStatic()` copies it into a `StaticGraph` once, in
-$\Theta( n + m )$ time.
+$\Theta( n + m )$ time. A `GraphView` refers to its digraph and to a length
+map given as an lvalue, which must outlive it, and holds a map given as an
+rvalue, e.g., `GraphView v( dg , dg.weights() )` over the map that
+`weights()` of a `StaticDigraphView` gives by value, or a `ConstMap` (since
+0.2.0).
 
 Conversely, `StaticDigraphView` is a digraph of abLEMON over a
 `StaticGraph`, on which the second example runs the `Preflow` of abLEMON.
@@ -898,8 +902,17 @@ Both libraries take their arrays as pointers to non-constant data, but
 they write none of them (KaHIP builds a graph from them, and METIS reads
 them with the numbering of C, which `partition()` sets); hence, the adapters
 pass them by a `const_cast`. As both libraries require, the graph must be
-unoriented and without loops, and its weights positive integers (a weight
-of a floating type is truncated by the copy). A relabelling by `order()`
+unoriented and without loops, and its weights positive integers; a weight
+copied into the index type of the library must be one of its values, and a
+fractional or too large one breaks the precondition of `CsrInput` instead
+of being truncated (since 0.2.0). Neither library takes parallel edges,
+which a `StaticGraph` may have: `partition( g , k )` merges them by
+`CsrInput::merge()` into one edge of the sum of their weights (of their
+number if the weights are not used), which copies the three arrays only
+when some row repeats a head, so that the cut is that of the multigraph
+(since 0.2.0); a `CsrInput` given by the caller to `partition( g , I , k )`
+must have no parallel arcs, which the audit checks. The empty graph has
+the empty partition, for any $k \ge 1$. A relabelling by `order()`
 may then give the parallel algorithms of [chapter
 25](25-parallel.md#ch-25) rows in which each part is contiguous, and the
 processes of [chapter 26](26-distributed.md#ch-26) one block of
@@ -958,7 +971,17 @@ leaves the arrays to ADS. The graph must outlive its view, and a view may be
 an input of the operations of GraphBLAS but not their output (a call that
 wrote it would have to copy the arrays first). An interleaved graph has no
 view, and `copy( g )` builds its matrix by `GrB_Matrix_build()` in
-$\Theta( n + a )$ time instead; conversely, `toCsr()` copies a matrix of
+$\Theta( n + a )$ time instead. A matrix of GraphBLAS has at most one entry
+per place and its rows, unless jumbled, in increasing order, so that
+`view( g )` checks the rows of every graph in $\Theta( n + a )$ time and
+copies the graph if a row is out of order (an `ArrayGraph`, whose heads are
+in the order of its edges) or repeats a head (a `StaticGraph` with parallel
+arcs); `view( g , dup )` and `copy( g , dup )` then merge the parallel arcs
+into one entry by the operator `dup` of GraphBLAS (e.g., `GrB_PLUS_INT32`
+sums their weights, `GrB_MIN_INT32` keeps the least, `GrB_LOR` for an
+unweighted graph), and without it they throw `std::runtime_error`, as
+`GrB_Matrix_build()` refuses the duplicates (since 0.2.0). Conversely,
+`toCsr()` copies a matrix of
 GraphBLAS into a `BasicCsrMatrix` by its triplets. We remark that the
 header of GraphBLAS includes `<complex.h>`, whose macro `I` would rename
 the template parameters of that name, and that the adapter undefines it.
@@ -1016,7 +1039,12 @@ kinds of the events it takes (by default those of the edges, since most
 dynamic algorithms of NetworKit reject the others), while the graph of
 NetworKit receives them all. A change costs what NetworKit spends on it,
 plus $O( 1 )$, and the copy made by the constructor costs
-$\Theta( n + m )$ time.
+$\Theta( n + m )$ time. An observer of ADS may not let an exception out of
+an erasure ([§1.13](01-introduction.md#sec-1-13)), and NetworKit or an
+algorithm may throw while the mirror removes a node or an edge: the mirror
+then treats the erasure as a `Rebuilt`, i.e., it builds the graph of
+NetworKit again at its next read and counts it in `rebuilds()`, and the
+algorithms attached must be run again (since 0.2.0).
 
 ## C.18 Apache Arrow {#sec-C-18}
 

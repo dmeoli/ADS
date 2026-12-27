@@ -1391,7 +1391,9 @@ random-access iterator on pointers, smart or not, as the heaps of
 handles of chapter [9](09-priority.md#ch-9) need, and `KeyIterator`
 reads the member `first` of what a forward iterator reads, i.e., the
 keys of a dictionary as the items of a set, with the category of
-that iterator up to bidirectional. Each iterator also gives what it
+that iterator up to bidirectional; the key is read by reference, or by
+value when that iterator reads a temporary that holds it, to which a
+reference would dangle (since 0.2.0). Each iterator also gives what it
 keeps, i.e., `cell()` for `LinkedIterator`, `cells()` and `index()`
 for `IndexIterator`, `base()`, `head()`, `capacity()` and `index()`
 for `CircularIterator`, `owner()` and `rank()` for `RankIterator`,

@@ -1447,6 +1447,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   by `std::length_error`; and the tests of these guarantees and limits,
   with the strings a^i b, i up to 4096, sorted by the string sorts on a
   stack of 256 KiB
+- `CsrInput::parallel()` and `CsrInput::merge()` (`interop/Csr.h`): whether
+  a row of the input repeats a head, and the arcs of a row with the same head
+  made one, of the sum of their weights (their number without weights), for
+  the libraries that forbid parallel arcs; the operator `dup` of GraphBLAS,
+  an optional last argument of `graphblas::view( g , dup )` and of
+  `graphblas::copy( g , dup )`, by which the parallel arcs of a graph become
+  one entry of its matrix; the constructor of `lemon_interop::GraphView` from
+  a length map given as an rvalue, which the view holds. The tests
+  `csr-input-merge`, `graphblas-multigraph` and `lemon-graph-view-temporary`,
+  and sections C.4, C.15 and C.16 of the manual
 
 ### Changed
 
@@ -3479,6 +3489,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in $O( \log n )$ rounds, where a tree was added up on one thread in some
   $2 n / 64$ steps. The test `engineered_parallel.parallel-sort` has the
   heavy key
+- the adapters of the other libraries: `graphblas::view()` of a
+  `StaticGraph` with parallel arcs, whose rows repeat a head, gave GraphBLAS
+  a matrix with duplicates, which it may not hold, and now copies the graph
+  with the duplicates merged by `dup`, or throws without it;
+  `metis::partition()` and `kahip::partition()` gave METIS and KaHIP the
+  parallel edges they forbid, and now merge them [see `CsrInput::merge()`],
+  refused the empty graph by a precondition checked before its case, and
+  truncated a weight copied into their index type, which is now refused
+  unless it is one of its values; `GraphView( g , l )` of
+  `interop/lemon/Digraphs.h` kept a reference to a temporary map, such as
+  the one that `StaticDigraphView::weights()` gives by value, and now holds
+  it; `NetworKitMirror` called `std::terminate()` when NetworKit or an
+  algorithm threw within the erasure of a node or of an edge, and now turns
+  it into a `Rebuilt`; `KeyIterator` (`Iterators.h`) gave a reference into
+  the temporary read by an iterator that reads by value, and now gives the
+  key by value there; the documentation of the iterator of the indices of
+  `StdParExecutor` says how it departs from a forward iterator of C++17.
+  The tests `partition-multigraph`, `networkit-mirror-throws` and
+  `key-iterator`, and sections C.4, C.15, C.16 and C.17 of the manual
+
 ## [0.1.0] - 2026-11-18
 
 ### Added

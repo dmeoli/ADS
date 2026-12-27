@@ -40,8 +40,10 @@
  * Reading a graph of abLEMON from several threads is safe while nobody
  * changes it, since its iterators and its maps only read arrays.
  *
- * The contracts [see `Contract.h`]: the graph of ADS outlives its view; the
- * weights of `weights()` exist only on a weighted `StaticGraph`. The
+ * The contracts [see `Contract.h`]: the graph of ADS outlives its view, and
+ * the digraph and a length map given as an lvalue outlive their
+ * `GraphView`, which holds a length map given as an rvalue (since 0.2.0);
+ * the weights of `weights()` exist only on a weighted `StaticGraph`. The
  * classes are defined in this file.
  *
  * \see B. Dezső, A. Jüttner, P. Kovács, LEMON - an open source C++ graph
@@ -78,7 +80,9 @@
 #include <lemon/core.h>
 
 #include <cstddef>
+#include <optional>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -289,7 +293,20 @@ class GraphView
  using Weight = typename LM::Value;  ///< the type of the weights
 
  /// the view of \f$ g \f$ with the lengths \f$ l \f$, which must outlive it
- GraphView( const GR & g , const LM & l ) : f_g( g ) , f_l( l ) { }
+ GraphView( const GR & g , const LM & l ) : f_g( g ) , f_l( &l ) { }
+
+ /// the view of \f$ g \f$, which must outlive it, with the lengths
+ /// \f$ l \f$ moved into the view, e.g., the map that `weights()` of a
+ /// `StaticDigraphView` gives by value, or a `ConstMap` (since 0.2.0)
+ GraphView( const GR & g , LM && l )
+     : f_g( g ) , f_own( std::move( l ) ) , f_l( &*f_own ) { }
+
+ /// a copy, with its own copy of the lengths if it holds them
+ GraphView( const GraphView & o )
+     : f_g( o.f_g ) , f_own( o.f_own ) , f_l( f_own ? &*f_own : o.f_l ) { }
+
+ /// not assigned, as it refers to its digraph
+ GraphView & operator=( const GraphView & ) = delete;
 
  /// the number of nodes, counted in \f$ O( n ) \f$ unless the graph knows it
  [[nodiscard]] int n( void ) const { return( ::lemon::countNodes( f_g ) ); }
@@ -333,7 +350,7 @@ class GraphView
  void forEachEdge( int u , F && f ) const {
   for( typename GR::OutArcIt a( f_g , f_g.nodeFromId( u ) ) ;
        a != ::lemon::INVALID ; ++a )
-   f( f_g.id( f_g.target( a ) ) , Weight( f_l[ a ] ) );
+   f( f_g.id( f_g.target( a ) ) , Weight( ( *f_l )[ a ] ) );
   }
 
  /// the heads of the arcs out of \f$ u \f$
@@ -349,8 +366,9 @@ class GraphView
 
 /*--------------------------------------------------------------------------*/
  private:
- const GR & f_g;  ///< the digraph
- const LM & f_l;  ///< the lengths
+ const GR & f_g;             ///< the digraph
+ std::optional< LM > f_own;  ///< the lengths, if moved into the view
+ const LM * f_l;             ///< the lengths
 
  };  // end( class GraphView )
 

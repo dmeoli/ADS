@@ -40,7 +40,9 @@
  * has no event of NetworKit: the graph of NetworKit is built again from the
  * graph of ADS at its next read, the events before it ignored, and
  * `rebuilds()` counts it, since the algorithms attached must then be run
- * again by their caller.
+ * again by their caller. An erasure, which an observer of ADS may not let
+ * an exception out of, is treated in the same way if NetworKit or an
+ * algorithm throws while it is applied (since 0.2.0).
  *
  * NetworKit has its own graphs and many more algorithms of network
  * analysis, and ADS does not replace them: the copy lets them run on a
@@ -227,7 +229,7 @@ class NetworKitMirror
 
  /// the algorithm number \f$ \mathit{id} \f$ detached
  /// \pre it is attached
- void detach( int id ) {
+ ADS_LEVEL_TAG void detach( int id ) {
   ADS_PRE( ( id >= 0 ) && ( std::size_t( id ) < f_algo.size() ) &&
 	   ( f_algo[ std::size_t( id ) ].a != nullptr ) );
   f_algo[ std::size_t( id ) ].a = nullptr;
@@ -248,12 +250,14 @@ class NetworKitMirror
 
  /// the node inserted
  void on( const NodeInserted & e ) { one( Event( e ) ); }
- /// the node deleted, after its edges
- void on( const NodeDeleted & e ) noexcept { one( Event( e ) ); }
+ /// the node deleted, after its edges; an exception of NetworKit or of an
+ /// algorithm, which an erasure may not let through [see
+ /// `mod::must_not_throw`], makes it a `Rebuilt` (since 0.2.0)
+ void on( const NodeDeleted & e ) noexcept { erased( Event( e ) ); }
  /// the edge inserted
  void on( const EdgeInserted< Weight > & e ) { one( Event( e ) ); }
- /// the edge deleted
- void on( const EdgeDeleted< Weight > & e ) noexcept { one( Event( e ) ); }
+ /// the edge deleted; an exception makes it a `Rebuilt`, as for a node
+ void on( const EdgeDeleted< Weight > & e ) noexcept { erased( Event( e ) ); }
  /// the weight of an edge changed
  void on( const WeightChanged< Weight > & e ) { one( Event( e ) ); }
 
@@ -338,6 +342,18 @@ class NetworKitMirror
     s.a->update( x );
     ++f_told;
     }
+  }
+
+ /// the erasure \f$ e \f$ made and told, or, if NetworKit or an algorithm
+ /// throws, the graph of NetworKit built again at its next read and the
+ /// algorithms to be run again, as after `Rebuilt`
+ void erased( const Event & e ) noexcept {
+  try {
+   one( e );
+   }
+  catch( ... ) {
+   on( mod::Rebuilt() );
+   }
   }
 
  const G * f_g;                  ///< the graph of ADS

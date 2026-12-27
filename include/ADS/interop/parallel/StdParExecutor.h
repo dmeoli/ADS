@@ -13,8 +13,14 @@
  * is not allowed, since the calls of ADS take locks and wait for each other,
  * which a vectorized policy forbids. The indices come from an iterator of
  * ADS, `detail::IndexIterator`, since those of `std::views::iota` are
- * random-access iterators of C++20 but only input iterators of C++17, and
- * the parallel algorithms ask for forward ones. The standard has no query of
+ * random-access iterators of C++20 but declare the category of an input
+ * iterator of C++17, and the parallel algorithms ask for forward ones.
+ * `IndexIterator` declares the random-access category of C++17, on which
+ * the standard libraries choose the algorithm, although its `reference` is
+ * the index itself and not a reference, as a forward iterator of C++17
+ * would have: it meets the rest of the requirements, and the function
+ * that `bulk()` gives to `for_each` takes each index by value, never the
+ * address of what the iterator reads. The standard has no query of
  * the threads of a policy, so that `concurrency()` is the number given to
  * the constructor, the hardware threads by default. The header is compiled
  * where the standard library has the parallel algorithms
@@ -80,7 +86,10 @@ namespace ADS
 namespace detail
 {
 
-/// a random-access iterator over the indices, of C++17 as well as of C++20
+/// a random-access iterator over the indices, of C++20, and of C++17 by
+/// its category but for `reference`, which is the index by value rather
+/// than a reference to an object (an iterator over values computed has
+/// none to refer to)
 struct IndexIterator
 {
  using iterator_category = std::random_access_iterator_tag;

@@ -38,7 +38,9 @@
  *   C++20 and only an input iterator for the older algorithms, as the views
  *   of `std` are. A whole visit costs \f$ \Theta( m ) \f$.
  * - `KeyIterator` reads the member `first` of what another iterator reads,
- *   the keys of a dictionary as the items of a set.
+ *   the keys of a dictionary as the items of a set: by reference, or by
+ *   value if that iterator reads a temporary that holds the key (since
+ *   0.2.0).
  *
  * - `PairRef` is the pair of references ( key , value ) that the iterators
  *   of the dictionaries read, a `std::pair< const K & , const V & >` whose
@@ -788,22 +790,32 @@ class SlotIterator
 /*--------------------------------------------------------------------------*/
 
 /// the member `first` of what the iterator `I` reads, with the category of
-/// `I` up to bidirectional
+/// `I` up to bidirectional; the key by reference if `first` is an lvalue
+/// (`I` reads a reference, or a pair of references), and by value if `I`
+/// reads a temporary that holds it, which a reference would outlive (since
+/// 0.2.0)
 template< std::forward_iterator I >
 class KeyIterator
 {
+ /// the member `first` of what `I` reads
+ using First = decltype( ( ( *std::declval< I >() ).first ) );
+
  public:
- /// a constant reference to a key
- using reference =
-   const std::remove_cvref_t< decltype( ( *std::declval< I >() ).first ) > &;
- using value_type = std::remove_cvref_t< reference >;  ///< the keys
+ using value_type = std::remove_cvref_t< First >;  ///< the keys
+ /// a constant reference to a key, or the key if `I` reads a temporary
+ using reference = std::conditional_t< std::is_lvalue_reference_v< First > ,
+				       const value_type & , value_type >;
  /// the distances, those of `I`
  using difference_type = std::iter_difference_t< I >;
  /// bidirectional if `I` is, forward otherwise
  using iterator_concept = std::conditional_t< std::bidirectional_iterator< I > ,
 					      std::bidirectional_iterator_tag ,
 					      std::forward_iterator_tag >;
- using iterator_category = iterator_concept;  ///< as `iterator_concept`
+ /// as `iterator_concept` for the older algorithms, input if the key is
+ /// read by value
+ using iterator_category =
+   std::conditional_t< std::is_reference_v< reference > , iterator_concept ,
+		       std::input_iterator_tag >;
 
  /// an iterator on nothing
  KeyIterator( void ) = default;
@@ -814,8 +826,12 @@ class KeyIterator
  /// the key
  reference operator*( void ) const { return( ( *f_i ).first ); }
 
- /// the address of the key
- const value_type * operator->( void ) const { return( &**this ); }
+ /// the address of the key, if it is read by reference
+ const value_type * operator->( void ) const
+  requires( std::is_reference_v< reference > )
+ {
+  return( &**this );
+  }
 
  /// to the next key
  KeyIterator & operator++( void ) {

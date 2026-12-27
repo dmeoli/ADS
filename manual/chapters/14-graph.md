@@ -5906,8 +5906,10 @@ run on the graph of ADS, replacing the graph and the length map. Conversely,
 `GraphView< GR , LM >` is a GRAPH of ADS over a digraph of abLEMON and a
 length map, with no copy. Its nodes are named by the ids of abLEMON, and
 `bound()` is `maxNodeId() + 1`, so that the algorithms of this chapter run
-on it unchanged. `toStatic( g , l )` copies such a digraph into a
-`StaticGraph` once, in $\Theta( n + m )$ time, and the parallel shortest
+on it unchanged; it holds a length map given as an rvalue, such as the one
+that `weights()` of a `StaticDigraphView` gives by value (since 0.2.0), and
+refers to one given as an lvalue. `toStatic( g , l )` copies such a digraph
+into a `StaticGraph` once, in $\Theta( n + m )$ time, and the parallel shortest
 paths of [chapter 25](25-parallel.md#ch-25) take their fast path on its
 compressed rows.
 

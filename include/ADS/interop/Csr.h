@@ -18,7 +18,11 @@
  *   `idx_t` of 32 bits) and KaHIP with no copy, a weighted one too if its
  *   weights are of the index type, and an interleaved graph, whose heads
  *   and weights alternate in one array, is copied. `copied()` tells which
- *   arrays were copied.
+ *   arrays were copied. A weight copied into an integral Y must be one of
+ *   its values, an integer in its range, and is not truncated (since
+ *   0.2.0). `merge()` makes one arc of the arcs of a row with the same
+ *   head, of the sum of their weights (their number, if there are no
+ *   weights), for the libraries that forbid parallel arcs (since 0.2.0).
  * - `Partition` is the part of each node and the weight of the edges cut;
  *   `order()` is the permutation that numbers the nodes part by part, which
  *   `StaticGraph::relabel()` applies, so that the nodes of each part become
@@ -51,7 +55,9 @@
 #include "ADS/graph/StaticGraph.h"
 
 #include <cstddef>
+#include <limits>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -65,6 +71,31 @@ namespace ADS
 /*----------------------------- CLASS CsrInput -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
+/// \cond
+namespace detail
+{
+
+/// whether the number \f$ w \f$ is a value of the integral Y, i.e., an
+/// integer in its range; true for a Y that is not integral
+template< class Y , class W >
+[[nodiscard]] constexpr bool exactIn( W w )
+{
+ if constexpr( ! std::is_integral_v< Y > )
+  return( true );
+ else if constexpr( std::is_integral_v< W > )
+  return( std::in_range< Y >( w ) );
+ else {
+  // the ends of the range of Y are powers of 2, exact in W
+  constexpr W lo = W( std::numeric_limits< Y >::min() );
+  constexpr W hi =
+    W( 2 ) * W( std::numeric_limits< Y >::max() / 2 + 1 );  // max + 1
+  return( ( w >= lo ) && ( w < hi ) && ( W( Y( w ) ) == w ) );
+  }
+ }
+
+}  // end( namespace detail )
+/// \endcond
+
 /// the offsets and the heads of a graph as arrays of X, and its weights as
 /// an array of Y, in place where the layouts agree and copied otherwise
 template< class X , class Y = X >
@@ -77,13 +108,16 @@ class CsrInput
   bool offsets = false;  ///< the offsets
   bool heads = false;    ///< the heads
   bool weights = false;  ///< the weights
+  bool merged = false;   ///< whether `merge()` merged parallel arcs
   };
 
  /// the arrays of \f$ g \f$, with its weights if `weights` and if the
  /// graph is weighted; \f$ g \f$ must outlive the input and not change
+ /// \pre a weight copied into an integral Y is one of its values
  template< class G >
- explicit CsrInput( const G & g , bool weights = true ) {
-  const std::size_t n = std::size_t( g.n() ) , a = std::size_t( g.arcs() );
+ ADS_LEVEL_TAG explicit CsrInput( const G & g , bool weights = true )
+     : f_n( std::size_t( g.n() ) ) {
+  const std::size_t n = f_n , a = std::size_t( g.arcs() );
   if constexpr( std::is_same_v< X , int > )
    f_off = g.offsets();
   else {
@@ -110,8 +144,11 @@ class CsrInput
    else {
     const auto w = g.arcWeights();
     f_wCopy.resize( a );
-    for( std::size_t k = 0 ; k < a ; ++k )
-     f_wCopy[ k ] = Y( w[ std::ptrdiff_t( k ) ] );
+    for( std::size_t k = 0 ; k < a ; ++k ) {
+     const W x = w[ std::ptrdiff_t( k ) ];
+     ADS_PRE( detail::exactIn< Y >( x ) );
+     f_wCopy[ k ] = Y( x );
+     }
     f_w = f_wCopy.data();
     f_copies.weights = true;
     }
@@ -131,7 +168,64 @@ class CsrInput
  /// which arrays were copied
  [[nodiscard]] const Copies & copied( void ) const { return( f_copies ); }
 
+ /// whether a row has two arcs with the same head, parallel arcs (or two
+ /// loops), in \f$ O( n + a ) \f$ time (since 0.2.0)
+ [[nodiscard]] bool parallel( void ) const {
+  std::vector< std::size_t > last( f_n , f_n );  // the row that saw it
+  for( std::size_t u = 0 ; u < f_n ; ++u )
+   for( auto k = f_off[ u ] ; k < f_off[ u + 1 ] ; ++k ) {
+    std::size_t & r = last[ std::size_t( f_head[ k ] ) ];
+    if( r == u )
+     return( true );
+    r = u;
+    }
+  return( false );
+  }
+
+ /// the arcs of each row with the same head made one arc, at the place of
+ /// the first of them, whose weight is the sum of theirs, or their number if
+ /// the input has no weights (which it then has), for the libraries that
+ /// forbid parallel arcs (METIS, KaHIP); the three arrays are copied if
+ /// some arcs are merged, in \f$ O( n + a ) \f$ time, and nothing changes
+ /// otherwise; whether some were (since 0.2.0)
+ /// \pre the sums of the weights are values of Y
+ bool merge( void ) {
+  if( ! parallel() )
+   return( false );
+  std::vector< X > off( f_n + 1 , X( 0 ) ) , head;
+  std::vector< Y > w;
+  const std::size_t a = std::size_t( f_off[ f_n ] );
+  head.reserve( a );
+  w.reserve( a );
+  std::vector< std::size_t > at( f_n , a );     // the place of a head in u
+  std::vector< std::size_t > row( f_n , f_n );  // the row of at[ v ]
+  for( std::size_t u = 0 ; u < f_n ; ++u ) {
+   for( auto k = f_off[ u ] ; k < f_off[ u + 1 ] ; ++k ) {
+    const std::size_t v = std::size_t( f_head[ k ] );
+    const Y x = f_w ? f_w[ k ] : Y( 1 );
+    if( row[ v ] == u )
+     w[ at[ v ] ] += x;
+    else {
+     row[ v ] = u;
+     at[ v ] = head.size();
+     head.push_back( f_head[ k ] );
+     w.push_back( x );
+     }
+    }
+   off[ u + 1 ] = X( head.size() );
+   }
+  f_offCopy = std::move( off );
+  f_headCopy = std::move( head );
+  f_wCopy = std::move( w );
+  f_off = f_offCopy.data();
+  f_head = f_headCopy.data();
+  f_w = f_wCopy.data();
+  f_copies = Copies{ true , true , true , true };
+  return( true );
+  }
+
  private:
+ std::size_t f_n = 0;          ///< the nodes
  const X * f_off = nullptr;    ///< the offsets
  const X * f_head = nullptr;   ///< the heads
  const Y * f_w = nullptr;      ///< the weights
