@@ -28,7 +28,9 @@
 #include "ADS/sequence/ArraySequence.h"
 #include "ADS/sequence/CursorList.h"
 #include "ADS/sequence/List.h"
+#include "ADS/sequence/RankedList.h"
 #include "ADS/sequence/Rearrangements.h"
+#include "ADS/sequence/SegmentedVector.h"
 #include "ADS/sequence/SinglyList.h"
 #include "ADS/sequence/SequenceAlgorithms.h"
 
@@ -351,6 +353,45 @@ ADS_TEST( "other-sequences" )
 	minimumSwapSort( std::vector< int >{ 7 } ).first == 0 );
  CHECK( minimumSwapSort( std::vector< int >{ 2 , 1 } ) ==
 	std::pair( std::size_t( 1 ) , 3 ) );
+ }
+
+// RankedList and SegmentedVector: the preconditions violated (an empty
+// list, a rank beyond the end, an iterator of another list, a position
+// inside the range that a splice moves, a handle of no live item), each
+// throwing before any change, and the invariant after random steps
+ADS_TEST( "stable-sequences" )
+{
+ RankedList< int > l , o = { 1 , 2 , 3 };
+ CHECK_THROWS( ( void )l.front() , contract_violation );
+ CHECK_THROWS( ( void )l.back() , contract_violation );
+ CHECK_THROWS( l.pop_front() , contract_violation );
+ CHECK_THROWS( l.pop_back() , contract_violation );
+ CHECK_THROWS( ( void )o.at( 3 ) , contract_violation );
+ CHECK_THROWS( ( void )o.nth( 4 ) , contract_violation );
+ CHECK_THROWS( l.erase( l.end() ) , contract_violation );
+ CHECK_THROWS( l.erase( o.begin() ) , contract_violation );
+ CHECK_THROWS( ( void )l.rankOf( o.begin() ) , contract_violation );
+ CHECK_THROWS( l.insert( o.begin() , 0 ) , contract_violation );
+ CHECK_THROWS( o.splice( o.end() , o ) , contract_violation );
+ CHECK_THROWS( o.splice( o.nth( 1 ) , o , o.begin() , o.end() ) ,
+	       contract_violation );
+ CHECK_THROWS( l.splice( l.end() , o , l.end() ) , contract_violation );
+ CHECK( o.size() == 3 && l.empty() && o.front() == 1 && o.back() == 3 );
+ std::vector< RankedList< int >::const_iterator > S = { o.begin() ,
+							o.begin() };
+ CHECK_THROWS( o.erase( S ) , contract_violation );
+ S = { l.end() };
+ CHECK_THROWS( o.erase( S ) , contract_violation );
+ CHECK( o.size() == 3 );
+ o.splice( o.begin() , o , o.nth( 1 ) , o.end() );
+ CHECK( o.front() == 2 && o.back() == 1 );
+ SegmentedVector< int , 6 > v;
+ const auto h = v.emplace_back( 5 );
+ CHECK_THROWS( ( void )v[ h + 1 ] , contract_violation );
+ v.erase( h );
+ CHECK_THROWS( ( void )v[ h ] , contract_violation );
+ CHECK_THROWS( v.erase( h ) , contract_violation );
+ CHECK( v.empty() && v.tombstones() == 1 );
  }
 
 }  // end( namespace )

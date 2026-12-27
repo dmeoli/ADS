@@ -1292,6 +1292,11 @@ one child to the smallest or the largest leaf below it
 three products of halves instead of four, in $\Theta( n^{\log_2 3} )$ time
 ([§17.2](17-numeric.md#sec-17-2)).
 
+**Kept tree.** A forest kept in a segmented vector with links of 32 bits,
+whose visit skips the subtree of each node that a monotone test rejects and
+whose leaves are ordered by a bound, the tree of a search kept across its
+rounds (since 0.2.0; [§2.18.2](02-sequence.md#sec-2-18-2)).
+
 **Knapsack.** The problem of choosing among items of given weights and
 values those of largest value within a capacity, solved by dynamic
 programming in pseudopolynomial time ([§13.7](13-algorithm.md#sec-13-7)).
@@ -1942,6 +1947,11 @@ of $A$ ([§6.9](06-search.md#sec-6-9)).
 the points of their subtree by $y$, which counts the points of a rectangle
 ([§16.4.2](16-geometry.md#sec-16-4-2)).
 
+**Ranked list.** The sequence with the interface of `std::list` on an
+implicit treap with links to the parents, whose iterators stay valid until
+their element is erased and whose ranks and splices take $O( \log n )$
+expected time (since 0.2.0; [§2.18](02-sequence.md#sec-2-18)).
+
 **Rank.** The index $0 , \ldots , n - 1$ of an item of a sequence, by which
 a LIST reaches its items ([§2.1](02-sequence.md#sec-2-1)).
 
@@ -2117,6 +2127,10 @@ that have the same first place, as in the quadratic inspection
 
 **Segment.** A run $D[ b .. s ]$ of consecutive items of an array
 ([§13.5](13-algorithm.md#sec-13-5)).
+
+**Segmented vector.** A vector whose items are in segments of fixed size
+that never move, reached by handles of 32 bits, with tombstones and a
+compaction (since 0.2.0; [§2.18.1](02-sequence.md#sec-2-18-1)).
 
 **Selection.** The search of the item of rank $k$ of an unsorted vector, by
 a partition around a pivot as in quicksort but recurring on one side only,
@@ -2426,7 +2440,9 @@ the worst case, amortized or in expectation
 
 **Tombstone.** A mark left in place of a removed key (a pair of a dynamic
 PGM-index, a place of an open-addressing table) so that the searches go on
-past it ([§6.6](06-search.md#sec-6-6)).
+past it ([§6.6](06-search.md#sec-6-6)), or in place of a removed item, so
+that the handles of the others do not change (the segmented vector,
+[§2.18.1](02-sequence.md#sec-2-18-1)).
 
 **Top.** The end of a stack at which the items are added and removed
 ([Chapter 3](03-stack.md#ch-3)).

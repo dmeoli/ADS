@@ -113,6 +113,11 @@
      <td>\f$ \Theta( n ) \f$ expected</td><td>none</td><td>none</td>
      <td>\f$ O( \log n ) \f$ expected anywhere</td>
      <td>\f$ O( \log n ) \f$ expected</td></tr>
+ <tr><td><tt>RankedList</tt></td><td>the node, until it is
+     erased</td><td>\f$ \Theta( n ) \f$</td><td>\f$ O( \log n ) \f$
+     expected</td><td>\f$ O( \log n ) \f$ expected</td>
+     <td>\f$ O( \log n ) \f$ expected, the splices too</td>
+     <td>\f$ O( \log n ) \f$ expected, both ways</td></tr>
  </table>
 
  A vector is preferable when the sequence is mostly read, by index or in
@@ -333,7 +338,7 @@
  rebuild of `ContiguousDeque` is spread over the operations, since the bound
  by rank is amortized anyway and a global rebuilding would need copies and
  two representations at once (see \ref theory_queue_minimum, and
- \manual{02-sequence,sec-2-18,section 2.18}).
+ \manual{02-sequence,sec-2-19,section 2.19}).
 
  The `TieredVector` with a gap at the front of its first block (exercises
  2.10 and 2.11) shifts toward the nearer end, and an insertion or a removal
@@ -436,6 +441,28 @@
  Lemire and never by \f$ g() \bmod j \f$
  (\manual{17-numeric,lem-17-23,Lemma 17.23} of the manual).
 
+ \section theory_sequence_stable Stable handles
+
+ `RankedList` (since 0.2.0) is the implicit treap of `TreapList` with a
+ link to the parent in each node and a header as the parent of the root,
+ with the interface of `std::list`: an iterator is a pointer to its node,
+ valid until the node is erased, from which `rankOf()` climbs to the
+ header adding the sizes of the left subtrees passed on the right; the
+ insertions, the erasures and the three splices (made of splits and joins,
+ the count of a range taken from two ranks) take \f$ O( \log n ) \f$
+ expected time, also when the nodes move from a list to another, since a
+ node keeps its priority (\manual{02-sequence,lem-2-40,Lemma 2.40} of the
+ manual). The operations that relink many nodes link them into the treap of
+ their priorities by the construction of the Cartesian tree with a stack,
+ in \f$ O( n ) \f$ time (\manual{02-sequence,lem-2-41,Lemma 2.41}).
+ `SegmentedVector` keeps its items in segments of \f$ 2^K \f$ that never
+ move, reached by handles of 32 bits, with tombstones in bitmaps and a
+ compaction that reports its moves (\manual{02-sequence,lem-2-42,Lemma
+ 2.42}), and `KeptTree` keeps on it a forest with links of 32 bits, whose
+ visit skips the subtree of each node that a monotone test rejects and
+ whose leaves are ordered by a bound (\manual{02-sequence,lem-2-43,Lemma
+ 2.43}, in \manual{02-sequence,sec-2-18,section 2.18}).
+
  \section theory_sequence_fenwick Prefix aggregates of an observable array
 
  `ObservableArray< T , Policy >` is a vector whose writes go through a
@@ -518,6 +545,10 @@
       2004
  \see J. Bentley, Programming Pearls, 2nd ed., Addison-Wesley, 2000,
       section 2.3 (the rotations)
+ \see R. Seidel, C. R. Aragon, Randomized search trees, Algorithmica
+      16(4-5), 464-497, 1996, doi:10.1007/BF01940876
+ \see J. Vuillemin, A unifying look at data structures, Communications of
+      the ACM 23(4), 229-239, 1980, doi:10.1145/358841.358852
  \see P. F. Dietz, D. D. Sleator, Two algorithms for maintaining order in a
       list, Proceedings of the 19th ACM Symposium on Theory of Computing
       (STOC), 365-372, 1987, doi:10.1145/28395.28434

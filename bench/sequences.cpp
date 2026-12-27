@@ -13,7 +13,11 @@
  * visit by the positions of the book where it applies. The tiered vector
  * against std::vector and std::deque, at 10^5 items: n insertions at
  * random places, n reads at random places, n removals at random places.
- * The vectors with
+ * The list by rank (RankedList) against std::list, TreapList and the
+ * tiered vector, at 10^5 items: n insertions at random ranks, the ranks
+ * of n items held by their handles, and n moves of a random range of up
+ * to n / 16 items to a random place (std::list, which walks to a rank,
+ * at 10^4 items only). The vectors with
  * room inside themselves (SmallVector against boost::container::small_vector
  * and std::vector): n / 8 vectors of 8 items each made and visited. The
  * stacks
@@ -56,7 +60,9 @@
 #include "ADS/sequence/SequenceAlgorithms.h"
 #include "ADS/sequence/SinglyList.h"
 #include "ADS/sequence/SmallVector.h"
+#include "ADS/sequence/RankedList.h"
 #include "ADS/sequence/TieredVector.h"
+#include "ADS/sequence/TreapList.h"
 #include "ADS/stack/ArrayStack.h"
 #include "ADS/stack/SequenceStack.h"
 
@@ -179,6 +185,61 @@ void middle( const std::string & who , const std::vector< int > & X ,
 	   sink = sink + std::uint64_t( t.size() );
 	   } ,
 	  r , n ) );
+ }
+
+/// n insertions at random ranks R, the ranks of n items held by their
+/// handles (where the sequence has handles), and n moves of a random range
+/// of up to n / 16 items to a random place, on the sequence that make()
+/// builds, by insert( s , i , x ), rank( s , j ) (the rank of the item
+/// inserted j-th, -1 for none) and move( s , a , b , p ) (the range of the
+/// ranks [ a , b ) before the rank p of what is left, false for none)
+template< class M , class I , class K , class V >
+void ranked( const std::string & who , const std::vector< int > & X ,
+	     const std::vector< std::size_t > & R , int r , M && make ,
+	     I && insert , K && rank , V && move )
+{
+ if( skip( who ) )
+  return;
+ const std::size_t n = X.size();
+ auto fill = [ & ]( void ) {
+  auto s = make();
+  for( std::size_t i = 0 ; i < n ; ++i )
+   insert( s , R[ i ] % ( i + 1 ) , X[ i ] );
+  return( s );
+  };
+ print( "sequences" , "insert by rank" , n , who ,
+	median( []() { return( 0 ); } ,
+		[ & ]( int ) {
+		 auto s = fill();
+		 sink = sink + std::uint64_t( s.size() );
+		 } ,
+		r , n ) );
+ auto s = fill();
+ if( rank( s , 0 ) >= 0 )
+  print( "sequences" , "rank of a handle" , n , who ,
+	 median( []() { return( 0 ); } ,
+		 [ & ]( int ) {
+		  long t = 0;
+		  for( std::size_t i = 0 ; i < n ; ++i )
+		   t += rank( s , R[ i ] % n );
+		  sink = sink + std::uint64_t( t );
+		  } ,
+		 r , n ) );
+ const std::size_t w = std::max< std::size_t >( n / 16 , 1 );
+ if( move( s , 0 , 0 , 0 ) )
+  print( "sequences" , "splice a range" , n , who ,
+	 median( []() { return( 0 ); } ,
+		 [ & ]( int ) {
+		  for( std::size_t i = 0 ; i < n ; ++i ) {
+		   const std::size_t a = R[ i ] % n ,
+				     b = std::min( n , a + R[ ( i + 1 ) % n ] %
+							    w );
+		   move( s , a , b ,
+			 R[ ( i + 2 ) % n ] % ( n - ( b - a ) + 1 ) );
+		   }
+		  sink = sink + std::uint64_t( s.size() );
+		  } ,
+		 r , n ) );
  }
 
 /// n / 8 vectors V of 8 items, made one after another and then visited
@@ -336,6 +397,81 @@ int main( int argc , char ** argv )
      []() { return( ADS::TieredVector< int >() ); } ,
      []( auto & s , std::size_t i , int x ) { s.insert( i , x ); } ,
      []( auto & s , std::size_t i ) { s.erase( i ); } );
+
+   // the list by rank against std::list, TreapList and the tiered vector
+   using RL = ADS::RankedList< int >;
+   std::vector< RL::iterator > H;  // the handles of RankedList
+   ranked(
+     "ADS::RankedList" , X , R , r ,
+     [ &H ]() {
+      H.clear();
+      return( RL() );
+      } ,
+     [ &H ]( RL & s , std::size_t i , int x ) {
+      H.push_back( s.insert( s.nth( i ) , x ) );
+      } ,
+     [ &H ]( const RL & s , std::size_t j ) {
+      return( long( s.rankOf( H[ j ] ) ) );
+      } ,
+     []( RL & s , std::size_t a , std::size_t b , std::size_t p ) {
+      if( a < b ) {  // the range out, then before the rank p of the rest
+       RL t;
+       t.splice( t.end() , s , s.nth( a ) , s.nth( b ) );
+       s.splice( s.nth( p ) , t );
+       }
+      return( true );
+      } );
+   if( n <= 10000 ) {
+    std::vector< std::list< int >::iterator > G;
+    using SL = std::list< int >;
+    ranked(
+      "std::list" , X , R , r ,
+      [ &G ]() {
+       G.clear();
+       return( SL() );
+       } ,
+      [ &G ]( SL & s , std::size_t i , int x ) {
+       G.push_back(
+	 s.insert( std::next( s.begin() , std::ptrdiff_t( i ) ) , x ) );
+       } ,
+      [ &G ]( const SL & s , std::size_t j ) {
+       return(
+	 long( std::distance( s.begin() , SL::const_iterator( G[ j ] ) ) ) );
+       } ,
+      []( SL & s , std::size_t a , std::size_t b , std::size_t p ) {
+       if( a < b ) {
+	SL t;
+	t.splice( t.end() , s , std::next( s.begin() , std::ptrdiff_t( a ) ) ,
+		  std::next( s.begin() , std::ptrdiff_t( b ) ) );
+	s.splice( std::next( s.begin() , std::ptrdiff_t( p ) ) , t );
+        }
+       return( true );
+       } );
+    }
+   ranked(
+     "ADS::TreapList" , X , R , r ,
+     []() { return( ADS::TreapList< int >() ); } ,
+     []( auto & s , std::size_t i , int x ) { s.add( i , x ); } ,
+     []( const auto & , std::size_t ) { return( -1L ); } ,
+     []( auto & s , std::size_t a , std::size_t b , std::size_t p ) {
+      if( a < b ) {  // by truncate() and absorb()
+       auto c = s.truncate( b );
+       auto m = s.truncate( a );
+       s.absorb( c );
+       auto d = s.truncate( p );
+       s.absorb( m );
+       s.absorb( d );
+       }
+      return( true );
+      } );
+   ranked(
+     "ADS::TieredVector" , X , R , r ,
+     []() { return( ADS::TieredVector< int >() ); } ,
+     []( auto & s , std::size_t i , int x ) { s.insert( i , x ); } ,
+     []( const auto & , std::size_t ) { return( -1L ); } ,
+     []( auto & , std::size_t , std::size_t , std::size_t ) {
+      return( false );
+      } );
    }
 
   // the vectors with room inside themselves

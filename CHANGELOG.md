@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `RankedList` (`sequence/RankedList.h`), the sequence with the interface of
+  `std::list` on the implicit treap of `TreapList` with links to the parents:
+  an iterator is a pointer to its node, valid until its element is erased,
+  across the insertions, the three splices (also between two lists) and the
+  operations that relink the nodes, and `rankOf()`, `nth()`, `at()`, the
+  insertions, the erasures and the splices take O(log n) expected time; the
+  erasure of a set of iterators in one pass, `remove_if()`, `unique()`,
+  `reverse()`, `sort()` and `merge()` link the nodes again into the treap of
+  their priorities in O(n) time; `iteratorOf()` finds the node of an item
+  from its address; the nodes come by default from the shared
+  `ConcurrentPoolResource::global()`, which takes allocations from several
+  threads and frees a node on any thread. `SegmentedVector`
+  (`sequence/SegmentedVector.h`), the items in segments of 2^K that never
+  move, handles of 32 bits, tombstones in bitmaps and a compaction that
+  reports its moves; `KeptTree` (`tree/KeptTree.h`), a forest on it with
+  links of 32 bits, a visit that skips the subtree of each node that a
+  monotone test rejects, and its leaves by bound in a `BTreeMap`. Section
+  2.18 of the manual describes them, the tests `sequences.ranked-list`,
+  `sequences.ranked-list-relink`, `sequences.ranked-list-threads`,
+  `sequences.ranked-list-exceptions`, `sequences.segmented-vector`,
+  `sequences.kept-tree`, `contract_sequence.stable-sequences` and
+  `contract_tree.kept-tree` check them, and `bench/sequences.cpp` measures
+  `RankedList` against `std::list`, `TreapList` and `TieredVector`
 - `ADS::core`, the headers with the threads, libatomic and Highway alone, none
   of the optional backends (GMP, the CBLAS, Boost, Hurchalla, hwloc, libsais)
   that `ADS::ADS` links when they are found: Highway is linked as by `ADS::ADS`

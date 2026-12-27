@@ -8,8 +8,12 @@
  * for the other types and against the standard library, and the natural
  * merge sort, the merge and the sublists of the sequences, which append
  * at a position they keep, on every realization of the SEQUENCE; on
- * random and adversarial inputs; and the vector with room inside itself
- * against std::vector; at the level 3 of the contracts.
+ * random and adversarial inputs; the vector with room inside itself
+ * against std::vector; the list by rank against std::list on random
+ * operations, its relinking operations, its nodes freed on other threads
+ * and its strong guarantee under throwing items; and the segmented vector
+ * and the kept tree against a plain reference; at the level 3 of the
+ * contracts.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -27,18 +31,24 @@
 #include "ADS/sequence/CursorList.h"
 #include "ADS/sequence/List.h"
 #include "ADS/sequence/ListSort.h"
+#include "ADS/sequence/RankedList.h"
 #include "ADS/sequence/Rearrangements.h"
+#include "ADS/sequence/SegmentedVector.h"
 #include "ADS/sequence/SequenceAlgorithms.h"
 #include "ADS/sequence/SinglyList.h"
 #include "ADS/sequence/SmallVector.h"
 #include "ADS/sequence/TieredVector.h"
+#include "ADS/tree/KeptTree.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
+#include <list>
 #include <random>
 #include <stdexcept>
 #include <utility>
 #include <string>
+#include <thread>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -564,6 +574,472 @@ ADS_TEST( "tiered-vector-ends" )
   for( int r = 0 ; r < 3 * int( v.block() ) ; ++r )  // the spare blocks
    v.pop_front();                                  // freed in turn
   CHECK( v.front() == 3 * int( v.block() ) );
+  }
+ }
+
+/*------------------------- THE STABLE SEQUENCES ---------------------------*/
+
+/// the items of a RankedList, in order
+template< class L >
+std::vector< int > itemsOf( const L & l )
+{
+ return( std::vector< int >( l.begin() , l.end() ) );
+ }
+
+/// the items of a std::list, in order
+std::vector< int > itemsOf( const std::list< int > & l )
+{
+ return( std::vector< int >( l.begin() , l.end() ) );
+ }
+
+/// true if the ranks of the items of \f$ L \f$, by rankOf() and nth(), are
+/// their positions, and at() reads them, forwards and backwards
+template< class L >
+bool ranked( const L & l )
+{
+ std::size_t r = 0;
+ for( auto it = l.begin() ; it != l.end() ; ++it , ++r )
+  if( ( l.rankOf( it ) != r ) || ( l.nth( r ) != it ) ||
+      ( &l.at( r ) != &*it ) )
+   return( false );
+ if( ( l.rankOf( l.end() ) != l.size() ) || ( l.nth( r ) != l.end() ) ||
+     ( r != l.size() ) )
+  return( false );
+ for( auto it = l.end() ; it != l.begin() ; ) {
+  --it;
+  if( l.rankOf( it ) != --r )
+   return( false );
+  }
+ return( true );
+ }
+
+// RankedList against std::list on random insertions, erasures and the
+// three splices, within one list and between two, every item a distinct
+// number whose node is remembered: after each step the items are those of
+// std::list, the ranks those of the positions, and every iterator taken at
+// the insertion still points to its item, wherever it has gone
+ADS_TEST( "ranked-list" )
+{
+ using RL = RankedList< int >;
+ static_assert( std::bidirectional_iterator< RL::iterator > &&
+		std::bidirectional_iterator< RL::const_iterator > );
+ static_assert( RL::nodeBytes() >= 40 + sizeof( int ) );
+ std::mt19937_64 g( 11 );
+ RL a , b;
+ std::list< int > A , B;
+ std::vector< RL::iterator > at;  // the node of each item, by its number
+ std::vector< bool > in;          // the item is in a list
+ int next = 0;
+ auto rnd = [ & ]( std::size_t n ) {
+  return( std::size_t( g() % ( n ? n : 1 ) ) );
+  };
+ const int steps = test::scaled( 6000 , 1200 );
+ for( int s = 0 ; s < steps ; ++s ) {
+  const bool first = g() & 1;
+  RL &l = first ? a : b , &o = first ? b : a;
+  std::list< int > &L = first ? A : B , &O = first ? B : A;
+  switch( g() % 9 ) {
+   case 0:
+   case 1:
+   case 2: {  // an insertion at a random place
+    const std::size_t r = rnd( l.size() + 1 );
+    auto it = l.insert( l.nth( r ) , next );
+    L.insert( std::next( L.begin() , std::ptrdiff_t( r ) ) , next );
+    CHECK( *it == next && l.rankOf( it ) == r );
+    at.push_back( it );
+    in.push_back( true );
+    ++next;
+    break;
+    }
+   case 3:
+   case 4:  // an erasure
+    if( ! l.empty() ) {
+     const std::size_t r = rnd( l.size() );
+     auto it = l.nth( r );
+     in[ std::size_t( *it ) ] = false;
+     auto nx = l.erase( it );
+     auto Lit = L.erase( std::next( L.begin() , std::ptrdiff_t( r ) ) );
+     CHECK( ( nx == l.end() ) == ( Lit == L.end() ) );
+     CHECK( ( nx == l.end() ) || ( *nx == *Lit ) );
+     }
+    break;
+   case 5: {  // one item of the other list or of this one
+    RL & from = ( g() & 1 ) ? o : l;
+    std::list< int > & F = ( &from == &o ) ? O : L;
+    if( from.empty() )
+     break;
+    const std::size_t r = rnd( from.size() ) , p = rnd( l.size() + 1 );
+    auto i = from.nth( r );
+    auto pos = l.nth( p );
+    auto I = std::next( F.begin() , std::ptrdiff_t( r ) );
+    auto P = std::next( L.begin() , std::ptrdiff_t( p ) );
+    l.splice( pos , from , i );
+    L.splice( P , F , I );
+    break;
+    }
+   case 6: {  // a range of the other list
+    const std::size_t r1 = rnd( o.size() + 1 ) ,
+		      r2 = r1 + rnd( o.size() - r1 + 1 ) ,
+		      p = rnd( l.size() + 1 );
+    auto f = o.nth( r1 ) , e = o.nth( r2 );
+    auto pos = l.nth( p );
+    l.splice( pos , o , f , e );
+    L.splice( std::next( L.begin() , std::ptrdiff_t( p ) ) , O ,
+	      std::next( O.begin() , std::ptrdiff_t( r1 ) ) ,
+	      std::next( O.begin() , std::ptrdiff_t( r2 ) ) );
+    break;
+    }
+   case 7: {  // a range of this list, moved before or after itself
+    const std::size_t n = l.size();
+    const std::size_t r1 = rnd( n + 1 ) , r2 = r1 + rnd( n - r1 + 1 );
+    std::size_t p = rnd( n - ( r2 - r1 ) + 1 );  // a place outside
+    if( p >= r1 )
+     p += r2 - r1;
+    auto f = l.nth( r1 ) , e = l.nth( r2 ) , pos = l.nth( p );
+    l.splice( pos , l , f , e );
+    L.splice( std::next( L.begin() , std::ptrdiff_t( p ) ) , L ,
+	      std::next( L.begin() , std::ptrdiff_t( r1 ) ) ,
+	      std::next( L.begin() , std::ptrdiff_t( r2 ) ) );
+    break;
+    }
+   default:  // the whole other list
+    if( ( g() % 8 ) == 0 ) {
+     const std::size_t p = rnd( l.size() + 1 );
+     l.splice( l.nth( p ) , o );
+     L.splice( std::next( L.begin() , std::ptrdiff_t( p ) ) , O );
+     }
+   }
+  CHECK( itemsOf( a ) == itemsOf( A ) && itemsOf( b ) == itemsOf( B ) );
+  if( ( s % 97 ) == 0 ) {
+   CHECK( ranked( a ) && ranked( b ) );
+   for( std::size_t i = 0 ; i < at.size() ; ++i )
+    if( in[ i ] )
+     CHECK( *at[ i ] == int( i ) && RL::iteratorOf( &*at[ i ] ) == at[ i ] );
+   }
+  }
+ CHECK( ranked( a ) && ranked( b ) );
+ // the faces of std::list: the ends, the pushes and the pops
+ RL c = { 1 , 2 , 3 };
+ c.push_front( 0 );
+ c.emplace_back( 4 );
+ CHECK( c.front() == 0 && c.back() == 4 && c.size() == 5 );
+ c.pop_front();
+ c.pop_back();
+ CHECK( itemsOf( c ) == std::vector< int >( { 1 , 2 , 3 } ) );
+ CHECK( std::vector< int >( c.rbegin() , c.rend() ) ==
+	std::vector< int >( { 3 , 2 , 1 } ) );
+ RL d( c );
+ CHECK( d == c && ! ( d < c ) );
+ d.push_back( 0 );
+ CHECK( c < d && d != c );
+ RL e( std::move( d ) );
+ CHECK( d.empty() && e.size() == 4 && ranked( e ) );
+ d = e;
+ e.clear();
+ CHECK( e.empty() && d.size() == 4 && ranked( d ) );
+ swap( d , e );
+ CHECK( d.empty() && e.size() == 4 && ranked( e ) );
+ e.resize( 7 , 9 );
+ CHECK( itemsOf( e ) == std::vector< int >( { 1 , 2 , 3 , 0 , 9 , 9 , 9 } ) );
+ e.resize( 2 );
+ CHECK( itemsOf( e ) == std::vector< int >( { 1 , 2 } ) );
+ e.insert( e.nth( 1 ) , { 7 , 8 } );
+ e.insert( e.end() , 2 , 5 );
+ CHECK( itemsOf( e ) == std::vector< int >( { 1 , 7 , 8 , 2 , 5 , 5 } ) &&
+	ranked( e ) );
+ e.erase( e.nth( 1 ) , e.nth( 4 ) );
+ CHECK( itemsOf( e ) == std::vector< int >( { 1 , 5 , 5 } ) );
+ e.assign( { 4 , 4 } );
+ CHECK( itemsOf( e ) == std::vector< int >( { 4 , 4 } ) && ranked( e ) );
+ }
+
+// the operations that link the nodes again, against std::list: the erasure
+// of a set of iterators (few, by one at a time, and many, in one pass),
+// remove_if(), unique(), reverse(), sort() and merge(); every node keeps
+// its address, and the treaps stay valid (the invariant, at the level 3)
+ADS_TEST( "ranked-list-relink" )
+{
+ using RL = RankedList< int >;
+ std::mt19937_64 g( 5 );
+ for( std::size_t n : { std::size_t( 0 ) , std::size_t( 1 ) ,
+			std::size_t( 37 ) ,
+			std::size_t( 1000 ) } ) {
+  std::vector< int > V( n );
+  for( int & v : V )
+   v = int( g() % 50 );
+  for( std::size_t k : { std::size_t( 0 ) , std::size_t( 2 ) , n / 2 , n } ) {
+   if( k > n )
+    continue;
+   RL l( V.begin() , V.end() );
+   std::vector< RL::const_iterator > S;
+   std::vector< std::size_t > R( n );
+   for( std::size_t i = 0 ; i < n ; ++i )
+    R[ i ] = i;
+   std::shuffle( R.begin() , R.end() , g );
+   R.resize( k );
+   std::vector< bool > gone( n , false );
+   for( std::size_t r : R ) {
+    S.push_back( l.nth( r ) );
+    gone[ r ] = true;
+    }
+   std::vector< int > W;
+   std::vector< const int * > P;  // the addresses of the survivors
+   for( std::size_t i = 0 ; i < n ; ++i )
+    if( ! gone[ i ] ) {
+     W.push_back( V[ i ] );
+     P.push_back( &l.at( i ) );
+     }
+   CHECK( l.erase( S ) == k && itemsOf( l ) == W && ranked( l ) );
+   std::size_t i = 0;
+   for( const int & x : l )
+    CHECK( &x == P[ i++ ] );
+   }
+  RL l( V.begin() , V.end() );
+  std::list< int > L( V.begin() , V.end() );
+  std::vector< const int * > P;
+  for( const int & x : l )
+   P.push_back( &x );
+  auto odd = []( int x ) { return( ( x % 2 ) == 1 ); };
+  CHECK( l.remove_if( odd ) == L.remove_if( odd ) &&
+	 itemsOf( l ) == itemsOf( L ) && ranked( l ) );
+  l.reverse();
+  L.reverse();
+  CHECK( itemsOf( l ) == itemsOf( L ) && ranked( l ) );
+  l.sort();
+  L.sort();
+  CHECK( itemsOf( l ) == itemsOf( L ) && ranked( l ) );
+  CHECK( l.unique() == L.unique() && itemsOf( l ) == itemsOf( L ) &&
+	 ranked( l ) );
+  RL m = { 3 , 7 , 7 , 40 };
+  std::list< int > M = { 3 , 7 , 7 , 40 };
+  l.merge( m );
+  L.merge( M );
+  CHECK( m.empty() && itemsOf( l ) == itemsOf( L ) && ranked( l ) );
+  for( const int * p : P )  // the survivors kept their nodes
+   if( std::find_if( l.begin() , l.end() , [ p ]( const int & x ) {
+	return( &x == p );
+        } ) != l.end() )
+    CHECK( RL::iteratorOf( p ) != l.end() && &*RL::iteratorOf( p ) == p );
+  }
+ }
+
+// the nodes of RankedList from the shared pool, on several threads: four
+// threads build a list each at once, the lists are spliced into one by the
+// main thread, and a fifth thread erases all their nodes, each freed into
+// the heap of the thread that made it (under the sanitizer of addresses,
+// any node freed twice or lost is reported)
+ADS_TEST( "ranked-list-threads" )
+{
+ using RL = RankedList< int >;
+ const int n = test::scaled( 20000 , 2000 );
+ std::vector< RL > L( 4 );
+ std::vector< std::thread > T;
+ for( int t = 0 ; t < 4 ; ++t )
+  T.emplace_back( [ &L , t ]( void ) {
+   for( int i = 0 ; i < n ; ++i )
+    L[ std::size_t( t ) ].insert(
+      L[ std::size_t( t ) ].nth( std::size_t( i ) / 2 ) , t * n + i );
+   } );
+ for( auto & t : T )
+  t.join();
+ RL all;
+ for( auto & l : L )
+  all.splice( all.end() , l );
+ CHECK( all.size() == std::size_t( 4 * n ) && ranked( all ) );
+ std::thread( [ &all ]( void ) { all.clear(); } ).join();
+ CHECK( all.empty() );
+ }
+
+// an item whose copy throws on the k-th copy, and a comparison that
+// throws: the insertions are all or nothing, and sort() and merge() leave
+// the lists as they were
+ADS_TEST( "ranked-list-exceptions" )
+{
+ RankedList< Bomb > l;
+ for( int i = 0 ; i < 10 ; ++i )
+  l.emplace_back( i );
+ std::vector< Bomb > V( 5 , Bomb( 99 ) );
+ Bomb::left = 3;
+ CHECK_THROWS( l.insert( l.nth( 4 ) , V.begin() , V.end() ) ,
+	       std::runtime_error );
+ Bomb::left = 0;
+ CHECK_THROWS( l.insert( l.begin() , V[ 0 ] ) , std::runtime_error );
+ Bomb::left = -1;
+ CHECK( l.size() == 10 );
+ int i = 0;
+ for( const Bomb & b : l )
+  CHECK( b.v == i++ );
+ int calls = 0;
+ auto bad = [ &calls ]( const Bomb & x , const Bomb & y ) {
+  if( ++calls == 7 )
+   throw( std::runtime_error( "less" ) );
+  return( x.v > y.v );
+  };
+ CHECK_THROWS( l.sort( bad ) , std::runtime_error );
+ i = 0;
+ for( const Bomb & b : l )
+  CHECK( b.v == i++ );
+ }
+
+// SegmentedVector against a vector of optional items: random insertions at
+// the end and in the tombstones, erasures and compactions, the handles
+// stable between compactions and remapped by them, the addresses of the
+// items never moved by a growth, and the scan by the bitmaps
+ADS_TEST( "segmented-vector" )
+{
+ using SV = SegmentedVector< std::string , 6 >;  // segments of 64
+ using H = SV::Handle;
+ std::mt19937_64 g( 3 );
+ SV v;
+ std::vector< std::pair< H , std::string > > M;  // the live items
+ std::vector< const std::string * > P;          // and their places
+ const int steps = test::scaled( 20000 , 4000 );
+ for( int s = 0 ; s < steps ; ++s ) {
+  const unsigned c = unsigned( g() % 10 );
+  if( ( c < 4 ) || M.empty() ) {
+   const std::string x = std::to_string( s ) + std::string( 30 , 'x' );
+   const H h = ( c & 1 ) ? v.emplace( x ) : v.emplace_back( x );
+   CHECK( v.alive( h ) && v[ h ] == x );
+   M.emplace_back( h , x );
+   P.push_back( &v[ h ] );
+   }
+  else if( c < 9 ) {
+   const std::size_t i = std::size_t( g() % M.size() );
+   v.erase( M[ i ].first );
+   CHECK( ! v.alive( M[ i ].first ) );
+   M[ i ] = M.back();
+   P[ i ] = P.back();
+   M.pop_back();
+   P.pop_back();
+   }
+  else if( ( s % 50 ) == 0 ) {
+   std::vector< H > R( v.slots() , SV::kNone );
+   for( std::size_t h = 0 ; h < R.size() ; ++h )
+    R[ h ] = H( h );
+   H last = 0;
+   bool up = true;
+   v.compact( [ & ]( H o , H n ) {
+    up = up && ( n < o ) && ( n >= last );
+    last = n;
+    R[ o ] = n;
+    } );
+   CHECK( up && v.tombstones() == 0 && v.slots() == v.size() );
+   for( std::size_t i = 0 ; i < M.size() ; ++i ) {
+    M[ i ].first = R[ M[ i ].first ];
+    P[ i ] = &v[ M[ i ].first ];
+    }
+   }
+  CHECK( v.size() == M.size() );
+  if( ( s % 101 ) == 0 ) {
+   for( std::size_t i = 0 ; i < M.size() ; ++i )
+    CHECK( v[ M[ i ].first ] == M[ i ].second &&
+	   &v[ M[ i ].first ] == P[ i ] );
+   std::vector< H > seen , want;
+   v.forEach( [ & ]( H h , const std::string & ) { seen.push_back( h ); } );
+   for( H h = v.firstAlive() ; h != SV::kNone ; h = v.nextAlive( h + 1 ) )
+    want.push_back( h );
+   CHECK( seen == want && seen.size() == M.size() );
+   }
+  }
+ // a growth copies the pointers of the segments, never an item
+ SegmentedVector< int , 6 > w;
+ const int * first = &w[ w.emplace_back( 7 ) ];
+ for( int i = 0 ; i < 100000 ; ++i )
+  w.emplace_back( i );
+ CHECK( first == &w[ 0 ] && *first == 7 &&
+	w.segments() == ( 100001 + 63 ) / 64 );
+ for( SegmentedVector< int , 6 >::Handle h = 0 ; h < 64000 ; ++h )
+  w.erase( h );
+ CHECK( w.compact() == 100001 - 64000 &&
+	w.segments() == ( 100001 - 64000 + 63 ) / 64 && w[ 0 ] == 63999 );
+ SegmentedVector< int , 6 > z( std::move( w ) );
+ CHECK( w.empty() && w.slots() == 0 && z.size() == 100001 - 64000 );
+ }
+
+// KeptTree on random trees: the leaves by bound against a scan of all the
+// nodes, the visit pruned by a monotone test against the nodes whose
+// ancestors all pass it, the subtrees pruned and the parents made leaves
+// again, and the compaction, which keeps the shape under new handles
+ADS_TEST( "kept-tree" )
+{
+ using KT = KeptTree< int , double , 6 >;
+ using H = KT::Handle;
+ std::mt19937_64 g( 9 );
+ KT t;
+ std::vector< H > live;
+ auto bounded = [ & ]( H h ) {  // the bound grows down the tree
+  return( ( t[ h ].parent == KT::kNone ) ? 0.0 : t[ t[ h ].parent ].bound );
+  };
+ const int steps = test::scaled( 3000 , 600 );
+ for( int s = 0 ; s < steps ; ++s ) {
+  const unsigned c = unsigned( g() % 10 );
+  if( live.empty() || ( c == 0 ) )
+   live.push_back( t.addRoot( s , double( g() % 100 ) ) );
+  else if( c < 7 ) {
+   const H p = live[ std::size_t( g() % live.size() ) ];
+   live.push_back( t.addChild( p , s , t[ p ].bound + double( g() % 20 ) ) );
+   }
+  else if( c < 8 ) {
+   const H h = live[ std::size_t( g() % live.size() ) ];
+   t.setBound( h , std::max( bounded( h ) , t[ h ].bound - 1 ) );
+   }
+  else if( c < 9 ) {
+   const H h = live[ std::size_t( g() % live.size() ) ];
+   const std::size_t n = t.size();
+   const std::size_t k = t.prune( h );
+   CHECK( t.size() == n - k && ! t.alive( h ) );
+   std::erase_if( live , [ &t ]( H x ) { return( ! t.alive( x ) ); } );
+   }
+  else {
+   std::vector< H > R( t.slots() , KT::kNone );
+   for( std::size_t h = 0 ; h < R.size() ; ++h )
+    R[ h ] = H( h );
+   t.compact( [ &R ]( H o , H n ) { R[ o ] = n; } );
+   for( H & h : live )
+    h = R[ h ];
+   CHECK( t.slots() == t.size() );
+   }
+  CHECK( t.size() == live.size() );
+  if( ( s % 37 ) == 0 ) {
+   // the leaves of bound in [ 10 , 60 ), by increasing bound
+   std::vector< std::pair< double , H > > want , got;
+   for( H h : live )
+    if( ( t[ h ].child == KT::kNone ) && ( t[ h ].bound >= 10 ) &&
+	( t[ h ].bound < 60 ) )
+     want.emplace_back( t[ h ].bound , h );
+   std::sort( want.begin() , want.end() );
+   t.leaves( 10 , 60 , [ & ]( H h , const KT::Node & x ) {
+    got.emplace_back( x.bound , h );
+    } );
+   CHECK( got == want );
+   // the visit that keeps the bounds below 50, against the nodes whose
+   // path from the root is all below 50
+   std::vector< H > seen , all;
+   std::size_t calls = 0;
+   t.visit(
+     [ &calls ]( H , const KT::Node & x ) {
+      ++calls;
+      return( x.bound < 50 );
+      } ,
+     [ &seen ]( H h , const KT::Node & ) { seen.push_back( h ); } );
+   for( H h : live ) {
+    bool ok = true;
+    for( H x = h ; x != KT::kNone ; x = t[ x ].parent )
+     ok = ok && ( t[ x ].bound < 50 );
+    if( ok )
+     all.push_back( h );
+    }
+   std::sort( seen.begin() , seen.end() );
+   std::sort( all.begin() , all.end() );
+   CHECK( seen == all && calls <= t.size() );
+   if( t.leafCount() > 0 ) {
+    double least = 1e300;
+    for( H h : live )
+     if( t[ h ].child == KT::kNone )
+      least = std::min( least , t[ h ].bound );
+    CHECK( t[ t.minLeaf() ].bound == least );
+    }
+   }
   }
  }
 

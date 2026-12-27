@@ -36,6 +36,7 @@
 #include "ADS/tree/CursorTree.h"
 #include "ADS/tree/ExpressionTree.h"
 #include "ADS/tree/HeapByInsertion.h"
+#include "ADS/tree/KeptTree.h"
 #include "ADS/tree/ParentTree.h"
 #include "ADS/tree/PreorderArrayTree.h"
 #include "ADS/tree/SearchTree.h"
@@ -505,6 +506,22 @@ ADS_TEST( "other-trees" )
  CHECK( A.isLeaf( 0 ) );
  CHECK_THROWS( ( void )A.isLeaf( -1 ) , contract_violation );
  CHECK_THROWS( ( void )A.parent( 1 ) , contract_violation );
+ }
+
+// KeptTree: the handles of no live node refused, by the child, the bound
+// and the pruning, before any change; the invariant after each step
+ADS_TEST( "kept-tree" )
+{
+ KeptTree< int , double , 6 > t;
+ const auto r = t.addRoot( 0 , 1.0 );
+ const auto c = t.addChild( r , 1 , 2.0 );
+ CHECK( t.leafCount() == 1 && t.minLeaf() == c );
+ CHECK_THROWS( t.addChild( c + 1 , 2 , 3.0 ) , contract_violation );
+ CHECK_THROWS( t.setBound( c + 1 , 3.0 ) , contract_violation );
+ CHECK_THROWS( t.prune( c + 1 ) , contract_violation );
+ CHECK( t.prune( c ) == 1 && t.leafCount() == 1 && t.minLeaf() == r );
+ CHECK_THROWS( t.prune( c ) , contract_violation );
+ CHECK( t.size() == 1 && t.slots() == 2 && t.compact() == 1 );
  }
 
 }  // end( namespace )

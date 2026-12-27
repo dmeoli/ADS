@@ -860,6 +860,12 @@ using ADS::listSort;
 // sequence/ObservableArray.h
 using ADS::ObservableArray;
 
+// sequence/RankedList.h
+using ADS::RankedList;
+
+// sequence/SegmentedVector.h
+using ADS::SegmentedVector;
+
 // sequence/SmallVector.h
 using ADS::SmallVector;
 
@@ -1045,6 +1051,9 @@ using ADS::SumAugmentation;
 using ADS::TreapBalance;
 using ADS::WeightBalance;
 using ADS::WeightBalancedTree;
+
+// tree/KeptTree.h
+using ADS::KeptTree;
 
 // tree/LinkCutTree.h
 using ADS::LinkCutTree;
