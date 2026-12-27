@@ -82,7 +82,9 @@ inline void spinPause( unsigned & k ) noexcept
 /// body, those that arrive later included, so that a run whose calls cannot
 /// all begin (e.g., \f$ p - 1 \f$ workers of a pool not idle) returns and
 /// its executor throws `contract_violation` by `check()`, instead of
-/// waiting forever for the calls that never begin
+/// waiting forever for the calls that never begin. The wait spins, then
+/// sleeps 100 microseconds at a time, so that the calls that it waits for
+/// get the processor also where the threads outnumber the processors
 template< int Level >
 class RunWitness
 {
@@ -136,10 +138,20 @@ class RunWitness
      return( false );
     continue;
     }
-   detail::spinPause( k );
+   if( k < kSpin )
+    detail::spinPause( k );
+   else
+    std::this_thread::sleep_for( std::chrono::microseconds( 100 ) );
    c = f_in.load( std::memory_order_acquire );
    }
   }
+
+ /// the rounds of the wait that spin (the pauses, then the yields), after
+ /// which it sleeps: where the threads outnumber the processors, a waiter
+ /// that only yields may keep the processor from the calls that it waits
+ /// for (a yield of Windows gives it only to a thread ready on the same
+ /// processor), so that each run waits for the end of a quantum
+ static constexpr unsigned kSpin = 2048;
 
  std::size_t f_p;                       ///< the calls
  std::atomic< std::size_t > f_in{ 0 };  ///< the calls arrived, and kFail

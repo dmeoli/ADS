@@ -3111,9 +3111,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the same counter set only from a count below p, stay at the level 3, and
   `check()` throws at every level; the level is an argument of the
   template of the witness, so that all the calls of a run arrive at the
-  level of the run. Section 25.5 of the manual
-  says so, the test `contract-units` (two units at the levels 3 and 0, `make
-  test-contracts`) checks it
+  level of the run. The wait spins, then sleeps 100 microseconds at a
+  time: spinning for the whole wait, it took a processor from the calls
+  that it waited for where the threads outnumbered the processors (the
+  test `engineered_runtime.run-witness` used 41 s of processor in 20 s, and
+  hung on Windows with MSVC under the other tests). Section 25.5 of the
+  manual says so, the test `contract-units` (two units at the levels 3 and
+  0, `make test-contracts`) checks it
 - `ThreadPool::run( p , f )` with p > 1 called inside a call of the same
   pool (on a worker, or in a call of `bulk()`, `invoke()` or `run()` not
   returned), which could wait forever for the workers held by the enclosing
