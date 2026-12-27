@@ -3504,10 +3504,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   algorithm threw within the erasure of a node or of an edge, and now turns
   it into a `Rebuilt`; `KeyIterator` (`Iterators.h`) gave a reference into
   the temporary read by an iterator that reads by value, and now gives the
-  key by value there; the documentation of the iterator of the indices of
-  `StdParExecutor` says how it departs from a forward iterator of C++17.
-  The tests `partition-multigraph`, `networkit-mirror-throws` and
-  `key-iterator`, and sections C.4, C.15, C.16 and C.17 of the manual
+  key by value there; `LemonMirror`, after a deletion through `FromBGL`
+  of one of the parallel arcs of a pair, left the pair with no arc, so
+  that a change of weight of the arcs left threw `std::out_of_range`
+  until the next `Rebuilt`, and now maps the pair to the first of the
+  arcs left, as `FromBGL` finds it; the documentation of the iterator of
+  the indices of `StdParExecutor` says how it departs from a forward
+  iterator of C++17. The tests `partition-multigraph`,
+  `networkit-mirror-throws`, `key-iterator`,
+  `engineered_lemon.lemon-mirror-parallel` and
+  `engineered_interop.bgl-lemon-mirror-parallel`, and sections 14.14.2,
+  C.4, C.15, C.16 and C.17 of the manual
 
 ## [0.1.0] - 2026-11-18
 

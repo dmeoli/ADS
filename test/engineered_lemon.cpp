@@ -854,6 +854,31 @@ ADS_TEST( "lemon-mirror" )
 #endif
  }
 
+// LemonMirror on a StaticGraph with two parallel arcs: a change of weight
+// reaches the first of them, as in the graph
+ADS_TEST( "lemon-mirror-parallel" )
+{
+ checkBackends();
+#if defined( ADS_WITH_LEMON )
+ using G = StaticGraph< long long >;
+ using M = LI::LemonMirror< G >;
+ const std::vector< std::tuple< int , int , long long > > E = { { 0 , 1 , 3 } ,
+							      { 0 , 1 , 1 } };
+ G g( 2 , E , true );
+ M m( g );
+ ObservedGraph< G , Static< M > > og( g , m );
+ og.setWeight( 0 , 1 , 7 );
+ std::vector< long long > in , out;
+ g.forEachEdge( 0 , [ & ]( int , long long w ) { in.push_back( w ); } );
+ for( M::LG::ArcIt a( m.digraph() ) ; a != lemon::INVALID ; ++a )
+  out.push_back( m.weights()[ a ] );
+ std::ranges::sort( in );
+ std::ranges::sort( out );
+ CHECK( ( in == std::vector< long long >{ 1 , 7 } ) && ( out == in ) &&
+	( m.weights()[ m.arc( 0 , 1 ) ] == 7 ) );
+#endif
+ }
+
 // k Dijkstras of abLEMON at once on one ListDigraph, on the threads of ADS,
 // with the maps that do not attach to the notifier, against k runs one
 // after the other; abLEMON's kruskal() on the edges sorted by ADS

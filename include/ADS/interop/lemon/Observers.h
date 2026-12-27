@@ -56,9 +56,12 @@
  *   graph with parallel arcs (`StaticGraph`, a multigraph of Boost.Graph
  *   through `FromBGL`, which declare `parallel_arcs`) the mirror has an
  *   arc for each of them, and an event of a pair reaches the first one,
- *   which is the arc that `StaticGraph::setWeight()` changes (after a
- *   deletion through `FromBGL` the other arcs of the pair are reached
- *   again only after the next `Rebuilt`). `Rebuilt` (which a graph of ADS
+ *   which is the arc that `StaticGraph::setWeight()` changes; a deletion
+ *   through `FromBGL` removes that arc, and the pair then names the first
+ *   of the arcs left, as the edge that `FromBGL` finds next (since 0.2.0,
+ *   before which the other arcs of the pair were reached again only after
+ *   the next `Rebuilt`), in \f$ O( \deg( u ) ) \f$ time on a graph that
+ *   declares `parallel_arcs`. `Rebuilt` (which a graph of ADS
  *   sends after an assignment) marks every kind changed, and the mirror is
  *   built again from the graph at its next read, the events before that
  *   read being in the graph already.
@@ -595,10 +598,26 @@ template< Graph G >
 void LemonMirror< G >::drop( int u , int v ) noexcept
 {
  const std::uint64_t k = key( u , v );
- if( const LG::Arc * const a = f_arc.find( k ) ) {
-  f_lg.erase( *a );
+ LG::Arc * const a = f_arc.find( k );
+ if( a == nullptr )
+  return;
+ const LG::Arc gone = *a;
+ // the next of the parallel arcs, the first put of those left (the
+ // out-arcs of a ListDigraph run from the last put), named by the pair
+ LG::Arc next = ::lemon::INVALID;
+ if constexpr( requires { G::parallel_arcs; } )
+  if( G::parallel_arcs ) {
+   const LG::Node y = f_node[ std::size_t( v ) ];
+   for( typename LG::OutArcIt c( f_lg , f_node[ std::size_t( u ) ] ) ;
+	c != ::lemon::INVALID ; ++c )
+    if( ( LG::Arc( c ) != gone ) && ( f_lg.target( c ) == y ) )
+     next = c;
+   }
+ f_lg.erase( gone );
+ if( next != ::lemon::INVALID )
+  *a = next;
+ else
   f_arc.remove( k );
-  }
  }
 
 /*--------------------------------------------------------------------------*/

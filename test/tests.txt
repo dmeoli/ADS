@@ -2351,6 +2351,7 @@ engineered_interop  bgl-max-flows             flussi di Boost.Graph sui grafi di
 engineered_interop  bgl-list-graphs           ListGraph osservato da Boost.Graph
 engineered_interop  bgl-from-bgl              grafi di Boost.Graph come grafi di ADS
 engineered_interop  bgl-parallel              multigrafo di Boost.Graph: una sola copia cancellata
+engineered_interop  bgl-lemon-mirror-parallel mirror di abLEMON dopo la cancellazione di una copia
 engineered_interop  bgl-ads-queues            code di ADS nella visita di Boost.Graph
 engineered_interop  boost-heap-frontier       heap di Boost.Heap nei cammini di ADS
 engineered_interop  boost-iterator-traversal  attraversamento degli iteratori
@@ -2371,6 +2372,7 @@ engineered_lemon  lemon-graph-view       digrafo di abLEMON come Graph di ADS
 engineered_lemon  lemon-graph-view-temporary mappa temporanea tenuta dalla vista
 engineered_lemon  lemon-tap              notificatore di abLEMON verso ADS
 engineered_lemon  lemon-mirror           ListDigraph allineato a un grafo ADS
+engineered_lemon  lemon-mirror-parallel  archi paralleli di StaticGraph nel mirror
 engineered_lemon  lemon-parallel         k Dijkstra di abLEMON su thread di ADS
 engineered_lemon  lemon-matching         abbinamenti, abLEMON o ADS
 engineered_lemon  lemon-perfect-matching abbinamento perfetto, Blossom V e abLEMON
