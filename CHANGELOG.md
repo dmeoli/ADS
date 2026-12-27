@@ -2551,6 +2551,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reinsertions only and with the work at the start, it never was with
   \beta = 0); a policy that is not metered, `RatioPolicy` among them, is
   polled as before, with the same answers and counts (since 0.2.0)
+- `BasicCsrMatrix::sorted()`, hence the loader of a file, rejects a row
+  pointer past the items before reading the columns of its row: a file
+  whose row pointers rise past the items and fall back to their number at
+  the last row was read past the end of the columns (found by ASan on
+  `engineered_hostile.hostile-files-indexes`) (since 0.2.0)
 - The headers of Highway reach a client as system headers also when CMake
   fetches Highway and builds it with ADS (the property
   `INTERFACE_SYSTEM_INCLUDE_DIRECTORIES` of `ADS::Highway`, as the found

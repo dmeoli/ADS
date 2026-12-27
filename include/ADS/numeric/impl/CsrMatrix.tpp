@@ -221,7 +221,10 @@ bool BasicCsrMatrix< T , I , P >::sorted( void ) const
      ( f_col.size() != f_val.size() ) )
   return( false );
  for( std::size_t i = 0 ; i < f_m ; ++i ) {
-  if( f_row[ i ] > f_row[ i + 1 ] )
+  // a row past the items, which a later row falling back hides from the
+  // test of the last one, is not read
+  if( ( f_row[ i ] > f_row[ i + 1 ] ) ||
+      ( std::size_t( f_row[ i + 1 ] ) > f_col.size() ) )
    return( false );
   for( std::size_t p = std::size_t( f_row[ i ] ) ;
        p < std::size_t( f_row[ i + 1 ] ) ; ++p )
