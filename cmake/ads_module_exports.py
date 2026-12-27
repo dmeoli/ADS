@@ -69,7 +69,7 @@ def last_file( line , prev , last ):
     return last
 
 
-def elements( it , depth , top ):
+def elements( it , depth , top , ended ):
     """Yields the declarations of the array of the JSON AST whose items
     begin with a line "{" indented by depth, read from the lines it, until
     the line that closes the array. A namespace (at the top only ADS or an
@@ -78,7 +78,8 @@ def elements( it , depth , top ):
     is nested more than two levels in it (e.g., the bodies of the
     functions, the members of the classes), followed by the last file it
     names, as { "kind" : "File" , "file" : ... }, since the dump writes the
-    file of a location only when it changes."""
+    file of a location only when it changes. If the lines end inside a
+    declaration, it calls ended(), which does not return."""
     pad = " " * depth
     for line in it:
         if indent( line ) < depth:          # the end of the array
@@ -105,15 +106,18 @@ def elements( it , depth , top ):
         if nest and ( end is None ):
             node = json.loads( "".join( head[ :-1 ] ) +
                                pad + '  "inner": []\n' + pad + "}" )
-            node[ "inner" ] = elements( it , depth + 4 , False )
+            node[ "inner" ] = elements( it , depth + 4 , False , ended )
             yield node
             for _ in node[ "inner" ]:       # what the walk left
                 pass
-            next( it )                      # the "}" of the declaration
+            if next( it , None ) is None:   # the "}" of the declaration
+                ended()
             continue
         keep = nest or ( not top )
         while end is None:
-            line = next( it )
+            line = next( it , None )
+            if line is None:
+                ended()
             last = last_file( line , prev , last )
             prev = line
             if line in ( pad + "}\n" , pad + "},\n" ):
@@ -138,15 +142,33 @@ def dump_ast( clang , inc , headers , flags ):
             tu.write( f'#include "{h}"\n' )
     err = tempfile.TemporaryFile()
     try:
+        # without the bodies of the functions, which name nothing that can
+        # be exported, where clang can skip them: the dump is a quarter, and
+        # clang 21 crashes now and then (exit status 139) in the JSON of a
+        # compound requirement in the body of an instantiated function
+        # template
+        skip = [ "-Xclang" , "-skip-function-bodies" ]
+        if subprocess.run( [ clang , "-x" , "c++" , "-fsyntax-only" , *skip ,
+                             "-" ] , input = "" , text = True ,
+                           capture_output = True ).returncode:
+            skip = []
         proc = subprocess.Popen( [ clang , "-std=c++20" , "-fsyntax-only" ,
-                                   "-I" + inc , *flags , "-Xclang" ,
+                                   "-I" + inc , *flags , *skip , "-Xclang" ,
                                    "-ast-dump=json" , tu.name ] ,
                                  stdout = subprocess.PIPE , stderr = err ,
                                  text = True )
         it = iter( proc.stdout )
+
+        def ended():
+            proc.wait()
+            err.seek( 0 )
+            sys.exit( f"the AST of {clang} ends inside a declaration "
+                      f"(exit status {proc.returncode}):\n  " +
+                      "\n  ".join( err.read().decode().splitlines()[ -20: ] ) )
+
         for line in it:
             if line == '  "inner": [\n':
-                yield from elements( it , 4 , True )
+                yield from elements( it , 4 , True , ended )
                 break
         for _ in it:
             pass
