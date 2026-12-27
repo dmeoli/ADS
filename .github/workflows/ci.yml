@@ -300,7 +300,7 @@ jobs:
       GEN: ${{ matrix.msystem && '-G Ninja' || '' }}
     steps:
       - uses: actions/checkout@v4
-      - name: the compiler, CMake, Ninja and make of MSYS2
+      - name: the compiler, CMake, Ninja, make and Python of MSYS2
         if: matrix.msystem
         uses: msys2/setup-msys2@v2
         with:
@@ -308,7 +308,7 @@ jobs:
           install: make git
           pacboy: >-
             ${{ matrix.cc }}:p cmake:p ninja:p pkgconf:p gmp:p eigen3:p
-            metis:p suitesparse:p cereal:p
+            metis:p suitesparse:p cereal:p python:p
       - name: the g++ of Homebrew
         if: runner.os == 'macOS' && matrix.compiler == 'g++'
         run: command -v "$CXX" || brew install gcc@15

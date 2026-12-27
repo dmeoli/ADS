@@ -235,10 +235,12 @@ test-abi: | $(BUILD)
 # the FlatHashTable of Boost), out of line, the classes shared, those of a
 # backend distinct, the same hashes and the same files, and no symbol that
 # the linker merges of a class of a backend outside its namespace [see
-# test/config_symbols.py]
+# test/config_symbols.py], by the PYTHON above and the nm of the toolchain
+NM         ?= $(if $(shell command -v nm 2>/dev/null),nm,llvm-nm)
 CONFIGBOOST = $(if $(filter 1,$(ADSBOOSTON)),-DADS_SMALLVECTOR_BOOST=1 \
               -DADS_FLATHASH_BOOST=1)
 test-config: | $(BUILD)
+	$(if $(HASPY),,$(error test-config needs $(PYTHON)))
 	$(CXX) $(CXXFLAGS) -O0 -I$(ADSSDR)/include -DADS_CORE_ONLY \
 	 -DADS_CONTRACTS=0 -DADS_CONFIG_UNIT=Core \
 	 -c -o $(BUILD)/config_unit_core.o test/config_unit.cpp
@@ -250,7 +252,7 @@ test-config: | $(BUILD)
 	 test/config_units.cpp $(BUILD)/config_unit_core.o \
 	 $(BUILD)/config_unit_full.o $(LIBS)
 	$(BUILD)/config_units$(ADSEXE)
-	python3 test/config_symbols.py nm $(BUILD)/config_unit_core.o \
+	$(PYTHON) test/config_symbols.py $(NM) $(BUILD)/config_unit_core.o \
 	 $(BUILD)/config_unit_full.o
 
 # the exhaustive tests, not in tests.txt [see test/exhaustive.cpp]: minutes
