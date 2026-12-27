@@ -28,6 +28,7 @@
 /*------------------------------ INCLUDES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include "ADS/parallel/ContextExecutor.h"
 #include "ADS/parallel/ThreadPool.h"
 #include "ADS/tree/SearchTree.h"
 #include "RuntimeLibExport.h"
@@ -73,7 +74,10 @@ using RuntimeLibProbe = void ( * )( void * , std::size_t );
 /// the trees of the library, and the keys \f$ [ b , b + n ) \f$ put into a
 /// tree of the program and found, the key \f$ b + n \f$ not found, unless
 /// the leaf of the program, `nil`, is not that of the library, which
-/// would walk past it (0, 5 if a key is wrong, 1 if not tried)
+/// would walk past it (0, 5 if a key is wrong, 1 if not tried); the
+/// label of the scope on top of the running thread, as the library sees
+/// it [see `ADS::ContextScope`]; and a run of the team `t` inside a call of
+/// a run of `t`, which must be refused with no call (0, 3 if it is not)
 #define RUNTIME_LIB_DECLARE( X )                                              \
  RUNTIME_LIB_API bool runtimeLib##X##Caller( void );                          \
  RUNTIME_LIB_API int runtimeLib##X##Nest(                                     \
@@ -83,7 +87,9 @@ using RuntimeLibProbe = void ( * )( void * , std::size_t );
    ADS::ThreadPool::task_group & g );                                         \
  RUNTIME_LIB_API const void * runtimeLib##X##TreeNil( void );                 \
  RUNTIME_LIB_API int runtimeLib##X##Tree( RuntimeLibTree & t,                 \
-					  const void * nil, int b, int n );
+					  const void * nil, int b, int n );   \
+ RUNTIME_LIB_API const void * runtimeLib##X##Scope( void );                   \
+ RUNTIME_LIB_API int runtimeLib##X##TeamNest( ADS::ThreadPool::Team & t );
 
 RUNTIME_LIB_DECLARE( A )
 RUNTIME_LIB_DECLARE( B )

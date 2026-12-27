@@ -5,12 +5,13 @@
  * The state of the runtime of ADS that is not in an object: the state of
  * each thread (the stack of the pools of threads on which it runs, the mark
  * of the caller of a run, the stack of the groups of tasks whose tasks it
- * makes, the marks of the calls of the executors, the hooks of the channel
- * of modifications that it closes, its bin of hazard pointers and its index
- * in the inboxes) and the objects of the whole process (the domain of the
- * hazard pointers, the indices of the inboxes, the pools of size classes of
- * `global()` and the counters that give the identities of the pools and of
- * the concurrent tables).
+ * makes, the stack of the scopes of the client and that of the runs of the
+ * teams whose caller it is, the marks of the calls of the executors, the
+ * hooks of the channel of modifications that it closes, its bin of hazard
+ * pointers and its index in the inboxes) and the objects of the whole
+ * process (the domain of the hazard pointers, the indices of the inboxes,
+ * the pools of size classes of `global()` and the counters that give the
+ * identities of the pools and of the concurrent tables).
  *
  * By default (`ADS_SHARED_RUNTIME` 0) each of them is an `inline
  * thread_local` variable, or a static object of an inline function, of the
@@ -119,6 +120,28 @@ struct GroupEntry
  const GroupEntry * below;  ///< the entry below, `nullptr` for none
  };
 
+/// an entry of the stack of the scopes of the client on a thread [see
+/// `ContextScope` in `Executor.h`]: its label, which ADS never reads,
+/// whether a scope of the stack holds the thread for a computation of a
+/// pool, and the entry below, `nullptr` for none; in the frames of the
+/// scopes, which put the one below back on return
+struct ScopeEntry
+{
+ const void * label;        ///< the label of the client
+ const ScopeEntry * below;  ///< the entry below, `nullptr` for none
+ bool held;                 ///< this scope, or one below, holds the thread
+ };
+
+/// an entry of the stack of the runs of the teams [see `ThreadPool::Team`]
+/// whose caller a thread is: the team (the pool for a run of the pool
+/// opened by `try_run()` or `run_upto()`) and the entry below, `nullptr`
+/// for none, in the frames of the runs
+struct RunEntry
+{
+ const void * team;       ///< the team of the run
+ const RunEntry * below;  ///< the entry below, `nullptr` for none
+ };
+
 /// the state of a thread, one for the whole process in `ADS::runtime`: a
 /// header reaches it by `here()`, once per operation; every field is made
 /// by constant initialization and has no destructor
@@ -126,6 +149,8 @@ struct ThreadState
 {
  PoolEntry pools{ nullptr , 0 , nullptr };  ///< the top of the pools
  const GroupEntry * groups = nullptr;     ///< the top of the groups
+ const ScopeEntry * scope = nullptr;      ///< the top of the scopes
+ const RunEntry * runs = nullptr;         ///< the top of the runs of teams
  bool runCaller = false;                  ///< in the call of a caller of a run
  bool farmInside = false;                 ///< in a call of `FastFlowExecutor`
  bool inboxGone = false;      ///< the index of the inboxes given back

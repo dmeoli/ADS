@@ -91,6 +91,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <stop_token>
 #include <thread>
 #include <utility>
 
@@ -273,6 +274,41 @@ class TBBExecutor
   threads().run( p , call );
   witness.check();
   error.rethrow();
+  }
+
+ /// `run( p , f )`, which never waits for the threads of oneTBB nor
+ /// refuses a run nested in another one, since each call holds a thread of
+ /// the executor; false, with no call, if the token is set (since 0.2.0)
+ /// \pre \f$ p \le \f$ `concurrency()`
+ template< class F >
+ bool try_run( std::size_t p , F && f , std::stop_token token = {} ) {
+  if( token.stop_requested() )
+   return( p == 0 );
+  run( p , std::forward< F >( f ) );
+  return( true );
+  }
+
+ /// the calls \f$ f( i , p ) \f$, \f$ i < p \f$, of `run()`, always of
+ /// the width \f$ p \f$ asked; 0, with no call, if the token is set
+ /// (since 0.2.0)
+ /// \pre \f$ p \le \f$ `concurrency()`
+ template< class F >
+ std::size_t run_upto( std::size_t p , F && f ,
+		       RunFallback = RunFallback::alone ,
+		       std::stop_token token = {} ) {
+  if( token.stop_requested() )
+   return( 0 );
+  run( p , [ & ]( std::size_t i ) { f( i , p ); } );
+  return( p );
+  }
+
+ /// an executor on an arena of its own of \f$ \min\{ q , p \} \f$
+ /// threads, \f$ p \f$ those of this one, whose runs are its own: the
+ /// quota of oneTBB, an arena (since 0.2.0)
+ /// \pre \f$ q \ge 1 \f$
+ [[nodiscard]] TBBExecutor split( std::size_t q ) const {
+  return( TBBExecutor(
+    std::max< std::size_t >( std::min( q , concurrency() ) , 1 ) ) );
   }
 
  /// a group of tasks on the arena [see the concept `TaskExecutor` in

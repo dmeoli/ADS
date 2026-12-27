@@ -20,9 +20,9 @@ namespace ADS
 
 /// the slot of the caller for the time of a call: that of the pool on its
 /// stack, else the p-th, waited for only by a thread in no call of any pool
-/// and taken if free by the others; none if not taken, and then bulk() and
-/// invoke() make their calls on the caller while run() is refused (the
-/// rules of the locks, see ThreadPool.h)
+/// and held by no scope, and taken if free by the others; none if not
+/// taken, and then bulk() and invoke() make their calls on the caller while
+/// run() is refused (the rules of the locks, see ThreadPool.h)
 class ThreadPool::Enter
 {
  public:
@@ -32,8 +32,16 @@ class ThreadPool::Enter
    f_slot = st.slot;
    return;
    }
-  if( st.pool == nullptr ) {  // in no call of any pool
-   p.f_master.lock();         // the p-th, one at a time
+  // in no call of any pool: the p-th, one at a time, waited for only by
+  // a thread that is the caller of no run of a team and held by no scope
+  if( st.pool == nullptr ) {
+   if( ! p.f_master.try_lock() ) {
+    if( ! ThreadPool::waits() ) {  // no slot
+     f_how = kNone;
+     return;
+     }
+    p.f_master.lock();
+    }
    f_how = kFirst;
    st.pool = &p;  // the empty stack has slot 0 and nothing below
    return;
@@ -255,7 +263,7 @@ inline bool ThreadPool::help( std::size_t s )
  return( false );
  }
 
-inline bool ThreadPool::claim( void )
+inline bool ThreadPool::claim( std::size_t s )
 {
  std::size_t i;
  void ( *call )( void * , std::size_t );
@@ -265,6 +273,10 @@ inline bool ThreadPool::claim( void )
   if( ( ! f_runOpen.load( std::memory_order_relaxed ) ) ||
       ( f_runNext >= f_runN ) )
    return( false );
+  // a worker reserved meanwhile makes its own call first
+  if( f_slot[ s ]->state.load( std::memory_order_relaxed ) != kIdle )
+   return( false );
+  f_slot[ s ]->state.store( kBusy , std::memory_order_relaxed );
   i = f_runNext++;
   if( f_runNext == f_runN )
    f_runOpen.store( false , std::memory_order_relaxed );
@@ -273,7 +285,61 @@ inline bool ThreadPool::claim( void )
   }
  call( ctx , i );
  f_runDone.fetch_add( 1 , std::memory_order_release );
+ f_slot[ s ]->state.store( kIdle , std::memory_order_release );
  return( true );
+ }
+
+inline bool ThreadPool::reserve( GangJob & j , std::size_t w )
+{
+ const std::size_t p = f_slot.size();
+ std::size_t got = 0;
+ {
+  std::lock_guard< std::mutex > g( f_runLock );
+  // the idle workers held, then each given its call, or all let go
+  for( std::size_t s = 1 ; ( s < p ) && ( got < w ) ; ++s ) {
+   std::uintptr_t e = kIdle;
+   if( f_slot[ s ]->state.compare_exchange_strong(
+	 e , kHeld , std::memory_order_acq_rel , std::memory_order_relaxed ) )
+    ++got;
+   }
+  std::size_t i = 1;
+  for( std::size_t s = 1 ; s < p ; ++s ) {
+   Slot & t = *f_slot[ s ];
+   if( t.state.load( std::memory_order_relaxed ) != kHeld )
+    continue;
+   if( got == w ) {
+    t.index = i++;
+    t.state.store( reinterpret_cast< std::uintptr_t >( &j ) ,
+		   std::memory_order_release );
+    }
+   else
+    t.state.store( kIdle , std::memory_order_release );
+   }
+  }
+ if( got != w )
+  return( false );
+ f_event.notify();
+ return( true );
+ }
+
+inline void ThreadPool::gangCall( std::size_t s )
+{
+ Slot & me = *f_slot[ s ];
+ auto * const j =
+   reinterpret_cast< GangJob * >( me.state.load( std::memory_order_acquire ) );
+ const std::size_t i = me.index;
+ me.state.store( kBusy , std::memory_order_relaxed );
+ // a call not begun when the token is set is never made; the others see
+ // the run they are in, so that a run of the same team in them is refused
+ if( ( j->stop == nullptr ) || ! j->stop->stop_requested() ) {
+  const detail::runtime::RunEntry here{ j->key , detail::runsTop() };
+  detail::runsTop() = &here;
+  j->call( j->ctx , i );
+  detail::runsTop() = here.below;
+  }
+ // the last access to the run, which its caller may then end
+ j->done.fetch_add( 1 , std::memory_order_release );
+ me.state.store( kIdle , std::memory_order_release );
  }
 
 inline void ThreadPool::groupFilled( void * c ,
@@ -363,15 +429,23 @@ inline void ThreadPool::loop( std::size_t s )
  Self & st = ThreadPool::top();
  const Self below = st;
  st = Self{ this , s , &below };
+ Slot & me = *f_slot[ s ];  // idle from its construction
  // the longest gaps of the current window and of the one before
  const auto window = std::chrono::nanoseconds( 5 * f_maxSpin );
  std::int64_t cur = 0 , prev = 0;
  auto opened = clock::now();
  for( ; ; ) {
   Task * t = nullptr;
-  bool open = false , group = false;
+  bool mine = false , open = false , group = false;
   auto ready = [ & ] {
-   // a call of a run first: only an idle worker takes one
+   // the call reserved for the worker first; while an admission holds
+   // it, nothing else
+   const std::uintptr_t v = me.state.load( std::memory_order_acquire );
+   if( v > kHeld )
+    return( mine = true );
+   if( v == kHeld )
+    return( false );
+   // a call of a run then: only an idle worker takes one
    if( ( open = f_runOpen.load( std::memory_order_acquire ) ) )
     return( true );
    if( ( t = find( s ) ) != nullptr )
@@ -403,16 +477,36 @@ inline void ThreadPool::loop( std::size_t s )
     cur = std::max( cur , g );
     }
    }
-  if( open ) {
-   claim();
+  if( mine ) {
+   gangCall( s );
    continue;
    }
+  if( open ) {
+   claim( s );
+   continue;
+   }
+  // busy, unless an admission reserved the worker meanwhile: then the
+  // task it took goes back on its deque, from which the thread that waits
+  // for it, or another one, steals it
+  std::uintptr_t idle = kIdle;
   if( t ) {
+   if( ! me.state.compare_exchange_strong( idle , kBusy ,
+					   std::memory_order_acq_rel ,
+					   std::memory_order_relaxed ) ) {
+    me.deque.push( t );
+    continue;
+    }
    t->run( t );
+   me.state.store( kIdle , std::memory_order_release );
    continue;
    }
   if( group ) {  // taken meanwhile by another thread, if none is found
+   if( ! me.state.compare_exchange_strong(
+	 idle , kBusy , std::memory_order_acq_rel ,
+	 std::memory_order_relaxed ) )
+    continue;
    groupTask();
+   me.state.store( kIdle , std::memory_order_release );
    continue;
    }
   return;  // stopped
@@ -432,6 +526,12 @@ void ThreadPool::bulk( std::size_t n , F && f )
    f( i );
   return;
   }
+ spread( n , f , std::min( p - 1 , n - 1 ) );
+ }
+
+template< class F >
+void ThreadPool::spread( std::size_t n , F & f , std::size_t h )
+{
  Enter e( *this );
  if( e.none() ) {
   for( std::size_t i = 0 ; i < n ; ++i )
@@ -439,13 +539,15 @@ void ThreadPool::bulk( std::size_t n , F && f )
   return;
   }
  auto & d = f_slot[ e.slot() ]->deque;
- using Job = BulkJob< std::remove_reference_t< F > >;
+ using Job = BulkJob< F >;
  Job j;
  j.run = &Job::entry;
  j.f = &f;
  j.n = n;
- j.p = p;
- const std::size_t h = std::min( p - 1 , n - 1 );
+ // the runs of the guided schedule on the h + 1 threads of the job, the
+ // same as on all the p threads when h = min{ p - 1 , n - 1 }, since then
+ // n < p gives runs of one call either way
+ j.p = h + 1;
  j.out.store( h , std::memory_order_relaxed );
  // the room of the h tokens made first: a doubling that throws then
  // leaves no token of j, which lives in this frame, in the deque
@@ -544,9 +646,10 @@ void ThreadPool::run( std::size_t p , F && f )
   detail::violated( "precondition" , "! runNestedInACallOfThisPool()" ,
 		    __func__ ,
 		    __FILE__ , __LINE__ );
- // a thread inside a call of another pool waits for no mutex: the calls
- // of a run may wait for each other, so that they cannot be made on it
- if( top().pool == nullptr )
+ // a thread inside a call of another pool, the caller of a run of a team
+ // or a thread held by a scope waits for no mutex: the calls of a run may
+ // wait for each other, so that they cannot be made on it
+ if( unheld() )
   f_runOne.lock();
  else if( ! f_runOne.try_lock() )
   busy( __FILE__ , __LINE__ );
@@ -594,6 +697,177 @@ void ThreadPool::run( std::size_t p , F && f )
    detail::spinPause( k );
  witness.check();
  error.rethrow();
+ }
+
+template< class F >
+std::size_t ThreadPool::gang( std::mutex & one , const void * key ,
+			      std::size_t p , F & f , Gang how ,
+			      const std::stop_token & token )
+{
+ if( token.stop_requested() )
+  return( 0 );
+ detail::RunCaller caller;
+ if( p <= 1 ) {
+  if( p == 1 )
+   f( std::size_t( 0 ) , std::size_t( 1 ) );
+  return( p );
+  }
+ // the refusals: by a throw at every level of the contracts for run(),
+ // by no call or by the call f( 0 , 1 ) for the others, made once the
+ // locks taken are released
+ auto refuse = [ & ]( const char * cond ) -> bool {
+  if( how == Gang::kWait )
+   detail::violated( "precondition" , cond , "run" , __FILE__ , __LINE__ );
+  return( false );
+  };
+ const bool waits = ( how == Gang::kWait ) && unheld();
+ auto body = [ & ]( void ) -> bool {
+  // a run of the team inside its own run, or of the pool inside a call of
+  // the pool, would wait forever for itself
+  if( inRun( key ) || ( ( key == static_cast< const void * >( this ) ) &&
+			( onStack() != nullptr ) ) )
+   return( refuse( "! runNestedInARunOfTheTeam()" ) );
+  if( waits )
+   one.lock();
+  else if( ! one.try_lock() )
+   return( refuse( "no run of the team open, for a caller inside a call "
+		    "of a pool, of a run of a team, or held" ) );
+  std::lock_guard< std::mutex > g( one , std::adopt_lock );
+  detail::FirstError error;
+  // the witness, whose wait ends with no body once the token is set
+  const std::stop_token * const stop =
+    token.stop_possible() ? &token : nullptr;
+  detail::RunWitness< ADS_CONTRACTS > witness( p , stop );
+  auto call = [ & ]( std::size_t i ) noexcept {
+   try {
+    if( witness.arrive() )
+     f( i , p );
+    }
+   catch( ... ) {
+    error.keep();
+    }
+   };
+  using C = decltype( call );
+  GangJob j;
+  j.call = []( void * c , std::size_t i ) {
+   ( *static_cast< C * >( c ) )( i );
+   };
+  j.ctx = &call;
+  j.stop = stop;
+  j.key = key;
+  // p - 1 workers idle at once, waited for only by a thread that holds
+  // nothing of any pool
+  for( unsigned k = 0 ; ! reserve( j , p - 1 ) ; detail::longPause( k ) )
+   if( ! waits )
+    return( refuse( "p - 1 idle workers, for a caller inside a call of a "
+		     "pool, of a run of a team, or held" ) );
+  // the caller of the run, seen by the runs of the team nested in f( 0 )
+  const detail::runtime::RunEntry here{ key , detail::runsTop() };
+  struct Pop
+  {
+   const detail::runtime::RunEntry & e;
+   ~Pop() { detail::runsTop() = e.below; }
+   } pop{ here };
+  detail::runsTop() = &here;
+  // the slot of the caller, if it holds one, on which it helps while it
+  // waits; a thread outside the pool waits without one
+  const Self * const s = onStack();
+  call( 0 );
+  unsigned k = 0;
+  while( j.done.load( std::memory_order_acquire ) != p - 1 )
+   if( ( s == nullptr ) || ! help( s->slot ) )
+    detail::longPause( k );
+  witness.check();
+  error.rethrow();
+  return( true );
+  };
+ if( body() )
+  return( p );
+ if( how != Gang::kAlone )
+  return( 0 );
+ f( std::size_t( 0 ) , std::size_t( 1 ) );
+ return( 1 );
+ }
+
+template< class F >
+bool ThreadPool::try_run( std::size_t p , F && f , std::stop_token token )
+{
+ ADS_PRE( p <= f_slot.size() );
+ auto g = [ & ]( std::size_t i , std::size_t ) { f( i ); };
+ return( gang( f_runOne , this , p , g , Gang::kRefuse , token ) == p );
+ }
+
+template< class F >
+std::size_t ThreadPool::run_upto( std::size_t p , F && f , RunFallback how ,
+				  std::stop_token token )
+{
+ ADS_PRE( p <= f_slot.size() );
+ return( gang( f_runOne , this , p , f ,
+		how == RunFallback::alone ? Gang::kAlone : Gang::kRefuse ,
+		token ) );
+ }
+
+inline ThreadPool::Team ThreadPool::split( std::size_t q )
+{
+ return( Team( *this , q ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+template< class F >
+void ThreadPool::Team::bulk( std::size_t n , F && f )
+{
+ if( n == 0 )
+  return;
+ const std::size_t h =
+   ( n == 1 ) || ( f_pool.concurrency() == 1 ) ? 0 : reserve( n - 1 );
+ if( h == 0 ) {
+  for( std::size_t i = 0 ; i < n ; ++i )
+   f( i );
+  return;
+  }
+ Tokens back( f_tokens , h );
+ f_pool.spread( n , f , h );
+ }
+
+template< class F , class G >
+void ThreadPool::Team::invoke( F && f , G && g )
+{
+ if( ( f_pool.concurrency() == 1 ) || ( reserve( 1 ) == 0 ) ) {
+  f();
+  g();
+  return;
+  }
+ Tokens back( f_tokens , 1 );
+ f_pool.invoke( f , g );
+ }
+
+template< class F >
+void ThreadPool::Team::run( std::size_t p , F && f )
+{
+ ADS_PRE( p <= f_q );
+ auto g = [ & ]( std::size_t i , std::size_t ) { f( i ); };
+ f_pool.gang( f_runOne , this , p , g , Gang::kWait , std::stop_token() );
+ }
+
+template< class F >
+bool ThreadPool::Team::try_run( std::size_t p , F && f ,
+				std::stop_token token )
+{
+ ADS_PRE( p <= f_q );
+ auto g = [ & ]( std::size_t i , std::size_t ) { f( i ); };
+ return( f_pool.gang( f_runOne , this , p , g , Gang::kRefuse , token ) == p );
+ }
+
+template< class F >
+std::size_t ThreadPool::Team::run_upto( std::size_t p , F && f ,
+					RunFallback how ,
+					std::stop_token token )
+{
+ ADS_PRE( p <= f_q );
+ return( f_pool.gang(
+   f_runOne , this , p , f ,
+   how == RunFallback::alone ? Gang::kAlone : Gang::kRefuse , token ) );
  }
 
 /*--------------------------------------------------------------------------*/

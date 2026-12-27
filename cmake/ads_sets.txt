@@ -333,6 +333,7 @@ optimization/WeightedIntervals.h      base
 
 parallel/Affinity.h                   advanced
 parallel/Channels.h                   advanced
+parallel/ContextExecutor.h            advanced
 parallel/Executor.h                   core     the concept of the executors
 parallel/Farm.h                       advanced
 parallel/FastFlowExecutor.h           advanced ?ADS_WITH_FASTFLOW

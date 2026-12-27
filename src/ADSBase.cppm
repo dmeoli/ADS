@@ -947,7 +947,11 @@ using ADS::WeightedInterval;
 using ADS::maxinterval;
 
 // parallel/Executor.h
+using ADS::ContextScope;
 using ADS::Executor;
+using ADS::GangExecutor;
+using ADS::QuotaExecutor;
+using ADS::RunFallback;
 using ADS::Sequential;
 using ADS::TaskExecutor;
 using ADS::WorkerExecutor;

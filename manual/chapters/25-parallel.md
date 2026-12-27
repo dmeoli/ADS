@@ -4026,7 +4026,199 @@ empty calls). Of course, `bulk()` remains the form of a loop whose calls are
 known in advance, and a group pays off when its tasks are long, or are found
 one at a time.
 
-## 25.17 Discussion and references {#sec-25-17}
+## 25.17 Teams, widths and contexts {#sec-25-17}
+
+A run of `ThreadPool` waits for the slot of the $p$-th, for the mutex of the
+runs and for its workers, and it is refused where such a wait could not end
+([§25.5](25-parallel.md#sec-25-5)). This fits one computation that owns the
+pool, but not a client that splits the threads among several computations,
+each of which opens runs of its own (e.g., the subproblems of a decomposition,
+each solved by a parallel search), or that wants a run only if the threads
+are free at once and otherwise goes on alone. For this purpose, since 0.2.0
+ADS has three tools, which a client may use together: a *context scope*,
+which marks a region of a thread, a *width*, i.e., a run that never waits for
+its workers and is granted all of them or none, and a *team*, a view of $q$
+threads of a pool whose runs are its own.
+
+A context scope (`ContextScope` of `Executor.h`) pushes an opaque label on a
+stack of the running thread for the time of an object, and the nested calls
+of ADS read it: `ContextScope::current()` is the label on top,
+`contains( label )` looks for a label in the stack, and a scope made with
+`held` true *holds* the thread, i.e., marks it as a thread that a
+computation of a pool may be waiting for (a thread that the client made
+inside a call of a pool and joins there, say). A held thread enters a pool
+as a thread inside a call of another pool does
+([§25.3](25-parallel.md#sec-25-3)): it never waits for the slot of the
+$p$-th, so that its `bulk()` and `invoke()` run their calls on it when the
+slot is taken, and its `run()` is refused at every level of the contracts.
+The stack is a state of the thread, in `ADS::runtime` with
+`ADS_SHARED_RUNTIME` ([§25.3](25-parallel.md#sec-25-3)), so that the
+modules of a program see the same scopes.
+
+```cpp
+// declarations of <ADS/parallel/Executor.h>
+enum class RunFallback : unsigned char { refuse , alone };
+template< class E >
+concept GangExecutor =
+  WorkerExecutor< E > &&
+  requires( E & e , std::size_t p , void ( &f )( std::size_t ) ,
+	    void ( &g )( std::size_t , std::size_t ) , std::stop_token s )
+{
+   { e.try_run( p , f , s ) } -> std::convertible_to< bool >;
+   {
+    e.run_upto( p , g , RunFallback::alone , s )
+    } -> std::convertible_to< std::size_t >;
+   };
+template< class E >
+concept QuotaExecutor =
+  Executor< E > && requires( E & e , std::size_t q )
+{
+   { e.split( q ) } -> Executor;
+   };
+```
+
+`try_run( p , f , token )` makes the $p$ calls of `run( p , f )` if the
+executor can give them $p - 1$ idle workers at once, and otherwise none, and
+returns whether it made them; `run_upto( p , g , how , token )` makes the
+calls $g( i , w )$, $i < w$, of a run of the width $w$ that it grants, i.e.,
+$p$, or else 1 (the call $g( 0 , 1 )$ on the caller) if `how` is `alone` and
+0 if it is `refuse`, and returns $w$. Neither waits for a worker, a mutex or
+a slot, and a run nested where `run()` throws is refused by both, with no
+call or with the call $g( 0 , 1 )$; a call whose worker finds the
+`std::stop_token` set is never made. On `ThreadPool` each worker has a state,
+which only the worker and, under the lock of the claims, an admission write:
+busy (in a task or in a call), idle in its loop, held by an admission, or the
+call of a run that it must make. The admission holds the idle workers one
+after the other by a compare-and-swap from idle, and then gives each its
+call, or lets them all go if they are fewer than $p - 1$; a worker takes a
+task only by the same compare-and-swap from idle to busy, and puts back on its
+deque a task that it stole meanwhile ([Algorithm
+25.40](25-parallel.md#alg-25-40)). `Sequential` grants the width 1,
+`TBBExecutor` always $p$, since its runs add the threads that they lack
+([Table 25.3](25-parallel.md#tab-25-3)).
+
+<span id="alg-25-40"></span>**Algorithm 25.40.** The runs of a given width
+on `ThreadPool`; $m$ is the mutex of the runs of the team (of the pool, for
+its own runs), and $\sigma_s$ the state of the worker $s$.
+
+--8<-- "generated/ThreadPool-runUpto.pseudo.md"
+
+A team (`split( q )`, the concept `QuotaExecutor`, `ThreadPool::Team` on
+`ThreadPool`) is an executor on at most $q$ threads of a pool. Its `bulk()` and
+`invoke()` give out at most $q - 1$ tokens at once, taken from a count of the
+team by a compare-and-swap and given back when the call returns, so that a
+computation of one caller on the team, nested calls on the team included,
+uses at most $q$ threads; and its runs are those of `run_upto()` under a mutex
+of the team, so that the runs of two teams go on at once, while a run of a
+team inside a run of the same team, on its caller or on one of its workers, is
+refused at every level of the contracts. A team holds no thread: the teams of
+one pool share its workers by the reservations of their runs, and may overlap
+in their quotas. On `TBBExecutor` a team is an executor on a `task_arena` of
+$q$ threads; `OpenMPExecutor` and `FastFlowExecutor`, whose teams of threads
+are fixed when a region or a farm starts, model neither concept.
+
+```cpp
+// declarations of <ADS/parallel/ThreadPool.h>
+class ThreadPool
+{
+ public:
+ template< class F >
+ bool try_run( std::size_t p , F && f , std::stop_token token = {} );
+ template< class F >
+ std::size_t run_upto( std::size_t p , F && f ,
+                       RunFallback how = RunFallback::alone ,
+                       std::stop_token token = {} );
+ Team split( std::size_t q );
+ };
+```
+
+```cpp
+ADS::ThreadPool pool( 8 );
+ADS::ThreadPool::Team a = pool.split( 4 ) , b = pool.split( 4 );
+std::atomic< int > calls{ 0 };
+auto call = [ & ]( std::size_t , std::size_t ) { ++calls; };
+// two runs at once, each of width 3, or 1 if the workers are taken
+pool.invoke( [ & ] { a.run_upto( 3 , call ); } ,
+             [ & ] { b.run_upto( 3 , call ); } );
+```
+
+<span id="lem-25-35"></span>**Lemma 25.35.** *Let the calls of every run not
+wait for a call that has not begun except through the run itself, and let the
+tasks of the jobs nested in them not wait for a call that has not begun. Then
+(i) every run admitted by `try_run()` or `run_upto()` of a pool or of a team
+has its $p$ calls begun, each on its own thread, even while the others wait;
+(ii) every `run()` of a team returns, provided that its calls return when the
+calls of the run that they wait for have begun; and (iii) the waits of the
+teams add no cycle to the waits among the threads, so that the rules of
+[§25.3](25-parallel.md#sec-25-3) still exclude a deadlock.*
+
+*Proof.* An admission gives a call only to a worker whose state it has turned
+from idle, i.e., to a worker in its loop that holds no call and no task, and
+the worker takes nothing else before the call, since it takes a task or a
+call of `run()` only from the state idle and gives back a task stolen in the
+meantime; the caller makes $f( 0 )$; hence (i), each worker being woken by
+the event count of the pool. For (ii), a `run()` of a team waits for the mutex
+of the team and for $p - 1$ idle workers only on a thread that holds nothing
+of any pool, i.e., no place of a pool, no call of a run of a team and no
+scope that holds it, and it waits for nothing else before it is admitted. No
+call of a computation of a pool, therefore, waits for that thread: were the
+thread inside a call, or the caller of a run of a team, it would not wait; a
+held thread does not wait either. The mutex of the team is released by the
+run that holds it, which returns by (i) and by the hypothesis, and a worker is
+idle in its loop whenever it holds no task and no call, which happens once
+the computations that hold it return, i.e., computations that do not wait
+for the waiting thread; hence it is admitted. For (iii), a thread that waits
+for the mutex of a team or for idle workers holds nothing that another thread
+may wait for, so that it closes no cycle; a thread that holds something of a
+pool never waits for them, and is refused instead; the lock of the claims is
+held for one pass over the workers, without any wait or call of the user;
+and a run of a team inside a run of the same team, which would wait for
+itself, is refused. $\square$
+
+Of course, a team bounds the threads of a caller, not the workers of its runs:
+$p - 1$ workers are reserved from the whole pool, and two teams whose runs
+together ask for more workers than the pool has are admitted one after the
+other (by `run()`) or one at width 1 (by `run_upto()`). The width is fixed
+when the run is admitted: a run of width 1 does not grow when workers return.
+
+`ContextExecutor<E>` of `ContextExecutor.h` is a decorator, an executor
+around any executor `E`, which carries a context from the frame that hands a
+task to the task. The context is the stack of the scopes, whole for `bulk()`,
+`invoke()` and `run()`, whose frame outlives their calls, and its top only
+for a task of a group, which may outlive its frame; and an opaque handle,
+which the hooks of the client capture when the task is handed and restore
+around its body, putting back the handle that the thread had before. ADS never
+reads the handle; a task stolen by a thread that waits inside a call of
+another context sees its own context, and the thread finds its own again
+after the task, also when the task throws.
+
+```cpp
+// declarations of <ADS/parallel/ContextExecutor.h>
+struct ContextHooks
+{
+ void * ( *capture )( void * user ) noexcept = nullptr;
+ void * ( *restore )( void * user , void * h ) noexcept = nullptr;
+ void * user = nullptr;
+ };
+template< Executor E >
+class ContextExecutor
+{
+ public:
+ explicit ContextExecutor( E & e , ContextHooks h = {} ) noexcept;
+ E & inner( void ) const noexcept;
+ };
+```
+
+The decorator models the concepts that `E` models (`TaskExecutor`,
+`WorkerExecutor`, `GangExecutor`), and adds a constant number of steps per
+task, i.e., one copy of the context when it is handed and two calls of the
+hooks around its body: as counted by callgrind on empty calls, 11
+instructions per call of a `bulk()` without hooks and 28 with them, about
+70 and 100 per task of a group, whose closure holds the context; a pool
+with no team, scope or decorator keeps the cost of its `bulk()` and
+`run()` within 1 %.
+
+## 25.18 Discussion and references {#sec-25-18}
 
 The model of work and depth and the greedy bound go back to [Graham
 1969](Z-bibliography.md#ref-graham1969) and [Brent
@@ -4129,7 +4321,7 @@ chapter). Finally, we leave the comparisons between the executors, the families
 of channels and the sorts, which this chapter describes without figures, to the
 benchmark campaign of the appendix on the benchmarks.
 
-## 25.18 Exercises {#sec-25-18}
+## 25.19 Exercises {#sec-25-19}
 
 Each exercise names the test of the library that solves it (run it with
 `ctest -R <name>`).
@@ -4217,3 +4409,12 @@ Each exercise names the test of the library that solves it (run it with
     `engineered_runtime.task-group-cancel`,
     `engineered_runtime.task-group-exceptions`,
     `engineered_runtime.task-group-isolation`.
+21. Split a pool into teams of $q$ threads whose runs go on at once, admit
+    a run only when its workers are idle, at its whole width or at width 1,
+    refuse a run of a team inside a run of the same team, and carry the
+    scopes of the client and an opaque handle from the frame that hands a
+    task to the task. Tests: `engineered_runtime.team-quota`,
+    `engineered_runtime.team-runs-together`,
+    `engineered_runtime.team-run-nested`, `engineered_runtime.try-run`,
+    `engineered_runtime.context-scope-held`,
+    `engineered_runtime.context-executor`.

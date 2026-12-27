@@ -57,6 +57,18 @@
  * `OpenMPExecutor` and `Sequential` have groups; `FastFlowExecutor`, whose
  * threads take only the calls of its loops, has none.
  *
+ * Since 0.2.0 an executor may also bound and share its workers (see
+ * \ref theory_parallel_teams): a run of the concept `GangExecutor` never
+ * waits for them, since `try_run()` makes its calls only if \f$ p - 1 \f$
+ * workers are idle at once and `run_upto()` grants the run a width,
+ * \f$ p \f$ or, by a `RunFallback`, 1 or 0; `split( q )` of the concept
+ * `QuotaExecutor` gives a team of at most \f$ q \f$ threads whose runs are
+ * its own, so that the runs of two teams go on at once; and a
+ * `ContextScope` marks a region of a thread with a label that the nested
+ * calls read, and may hold the thread, so that it never waits for the
+ * slots of a pool. `ContextExecutor.h` carries the scopes and an opaque
+ * handle of the client to the tasks.
+ *
  * On these the header builds the patterns that the algorithms share, each a
  * function of the executor:
  *
@@ -275,6 +287,48 @@ concept TaskExecutor =
    { g.wait_any() } -> std::convertible_to< std::size_t >;
    g.cancel();
    };
+
+/// what a run of \f$ p \f$ calls does when the executor cannot give it
+/// \f$ p - 1 \f$ idle workers at once [see `run_upto()` of the concept
+/// `GangExecutor`] (since 0.2.0): `refuse` makes no call, `alone` makes the
+/// call \f$ f( 0 , 1 ) \f$ on the caller, a run of width 1
+enum class RunFallback : unsigned char { refuse , alone };
+
+/// the executors whose runs never wait for their workers (since 0.2.0):
+/// `try_run( p , f , token )` makes the \f$ p \f$ calls \f$ f( i ) \f$
+/// of `run()` if it can give them \f$ p - 1 \f$ idle workers at once, and
+/// otherwise none, and returns whether it made them; `run_upto( p , f ,
+/// how , token )` makes the calls \f$ f( i , w ) \f$, \f$ i < w \f$, of a
+/// run of the width \f$ w \f$ that it grants, \f$ p \f$ or, by `how`,
+/// none or 1, and returns \f$ w \f$; a call not yet claimed when the
+/// `std::stop_token` is set is never made, and a run nested in a run that
+/// it would wait for is refused by both instead of throwing (see
+/// \ref theory_parallel_teams); `ThreadPool`, its teams, `TBBExecutor` and
+/// `Sequential` model it
+template< class E >
+concept GangExecutor =
+  WorkerExecutor< E > &&
+  requires( E & e , std::size_t p , void ( &f )( std::size_t ) ,
+	    void ( &g )( std::size_t , std::size_t ) , std::stop_token s )
+{
+   { e.try_run( p , f , s ) } -> std::convertible_to< bool >;
+   {
+    e.run_upto( p , g , RunFallback::alone , s )
+    } -> std::convertible_to< std::size_t >;
+   };
+
+/// the executors that split off a team (since 0.2.0): `split( q )` gives
+/// an executor of at most \f$ q \f$ threads on those of `e`, which
+/// `e` must outlive, whose runs are its own, so that the runs of two teams
+/// go on at once (see \ref theory_parallel_teams); `ThreadPool` (its
+/// `Team`), `TBBExecutor` (an arena of \f$ q \f$ threads) and
+/// `Sequential` model it, `OpenMPExecutor` and `FastFlowExecutor`, whose
+/// threads cannot be shared out among teams, do not
+template< class E >
+concept QuotaExecutor = Executor< E > && requires( E & e , std::size_t q )
+{
+ { e.split( q ) } -> Executor;
+ };
 
 namespace detail
 {
@@ -499,6 +553,87 @@ class InsideCall
  bool f_old;  ///< the mark before
  };
 
+/// the top of the stack of the scopes of the client of the running thread
+/// [see `ContextScope`], when the state is in the headers
+inline thread_local const runtime::ScopeEntry * tl_scope = nullptr;
+
+/// the top of the stack of the scopes of the client of the running thread:
+/// `tl_scope`, or its field in `ADS::runtime` with `ADS_SHARED_RUNTIME`
+/// [see `Runtime.h`]
+[[nodiscard]] inline const runtime::ScopeEntry *& scopeTop( void ) noexcept
+{
+ if constexpr( runtime::kShared )
+  return( runtime::here().scope );
+ else
+  return( tl_scope );
+ }
+
+/// whether a scope of the client holds the running thread for a
+/// computation of a pool [see `ContextScope`]
+[[nodiscard]] inline bool scopeHeld( void ) noexcept
+{
+ const runtime::ScopeEntry * const s = scopeTop();
+ return( ( s != nullptr ) && s->held );
+ }
+
+/// the scope `e` pushed on the stack of the running thread, by a function
+/// that is never inlined: the scope is popped by the destructor of the
+/// object that holds it, which the warnings on the address of a local
+/// variable left in a variable of the thread do not see
+[[gnu::noinline]] inline void
+scopePush( const runtime::ScopeEntry & e ) noexcept
+{
+ scopeTop() = &e;
+ }
+
+/// the stack of the scopes of the running thread replaced, for the scope
+/// of a task, by the stack that the task took from the frame that made it,
+/// and put back after it [see `ContextExecutor`]
+class ScopeFrame
+{
+ public:
+ /// the stack whose top is `top`, of a frame that outlives the task
+ explicit ScopeFrame( const runtime::ScopeEntry * top ) noexcept
+     : f_top( scopeTop() ) , f_old( f_top ) ,
+       f_entry{ nullptr , nullptr , false } {
+  f_top = top;
+  }
+ /// the one scope of the label `label`, which holds the thread if `held`
+ /// (none if the label is `nullptr` and it does not hold the thread), for
+ /// a task that may outlive the frame that made it
+ ScopeFrame( const void * label , bool held ) noexcept
+     : f_top( scopeTop() ) , f_old( f_top ) ,
+       f_entry{ label , nullptr , held } {
+  f_top = ( ( label != nullptr ) || held ) ? &f_entry : nullptr;
+  }
+ /// no copy
+ ScopeFrame( const ScopeFrame & ) = delete;
+ /// no copy
+ ScopeFrame & operator=( const ScopeFrame & ) = delete;
+ /// the stack of the thread back
+ ~ScopeFrame() { f_top = f_old; }
+
+ private:
+ const runtime::ScopeEntry *& f_top;  ///< the top of the thread
+ const runtime::ScopeEntry * f_old;   ///< the top before the task
+ runtime::ScopeEntry f_entry;         ///< the scope of the task
+ };
+
+/// the top of the stack of the runs of the teams whose caller the running
+/// thread is, when the state is in the headers
+inline thread_local const runtime::RunEntry * tl_runs = nullptr;
+
+/// the top of the stack of the runs of the teams whose caller the running
+/// thread is: `tl_runs`, or its field in `ADS::runtime` with
+/// `ADS_SHARED_RUNTIME` [see `Runtime.h`]
+[[nodiscard]] inline const runtime::RunEntry *& runsTop( void ) noexcept
+{
+ if constexpr( runtime::kShared )
+  return( runtime::here().runs );
+ else
+  return( tl_runs );
+ }
+
 ADS_CONFIG_END
 
 }  // end( namespace detail )
@@ -520,6 +655,81 @@ ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
 {
  return( detail::runCallerMark() );
  }
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------- CLASS ContextScope ---------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// a region of the client on the running thread, from the construction of
+/// the scope to its end (since 0.2.0): its label, an opaque pointer that ADS
+/// never reads, and whether the region holds the thread for a computation
+/// of a pool of threads (e.g., a thread of another runtime started by a
+/// call of the pool, or a callback of a solver that such a call made). The
+/// scopes of a thread form a stack, pushed by the construction and popped
+/// by the end, so that they nest; the code called in the region, that of
+/// ADS included, sees the label on top (`current()`) and may look for one
+/// anywhere in the stack (`contains()`), and a scope that holds the thread
+/// is seen by all those above it (`held()`). A thread held enters a pool as
+/// a thread inside a call of another pool does [see the rules of the locks
+/// in `ThreadPool.h`]: it never waits for the slot of the caller of a pool
+/// nor for the mutex of its runs, so that `bulk()` and `invoke()` make
+/// their calls on it when the slot is taken, and a run that would wait is
+/// refused at every level of the contracts (or, by `try_run()` and
+/// `run_upto()`, not made), since the computation that holds the thread may
+/// be the one that holds that slot. The stack is a state of the thread, in
+/// `ADS::runtime` with `ADS_SHARED_RUNTIME` [see `Runtime.h`], so that the
+/// modules of a program see the same scopes; a task that another thread
+/// makes does not see them, and `ContextExecutor` carries the label of the
+/// top from the frame that hands a task to the task (see
+/// \ref theory_parallel_teams). The scopes of a thread end in the reverse
+/// order of their construction, on that thread
+class ContextScope
+{
+ public:
+ /// the scope of the label `label` pushed on the stack of the running
+ /// thread, which it holds for a computation of a pool if `held`
+ explicit ContextScope( const void * label , bool held = false ) noexcept
+     : f_entry{ label , detail::scopeTop() , held || detail::scopeHeld() } {
+  detail::scopePush( f_entry );
+  }
+ /// no copy, since the stack holds its address
+ ContextScope( const ContextScope & ) = delete;
+ /// no copy, since the stack holds its address
+ ContextScope & operator=( const ContextScope & ) = delete;
+ /// the scope popped, the one below back on top
+ ~ContextScope() { detail::scopeTop() = f_entry.below; }
+
+ /// the label of the scope on top of the stack of the running thread,
+ /// `nullptr` if it has none
+ [[nodiscard]] static const void * current( void ) noexcept {
+  const detail::runtime::ScopeEntry * const s = detail::scopeTop();
+  return( s != nullptr ? s->label : nullptr );
+  }
+
+ /// true if a scope of the running thread holds it for a computation of a
+ /// pool
+ [[nodiscard]] static bool held( void ) noexcept {
+  return( detail::scopeHeld() );
+  }
+
+ /// true if a scope of the running thread has the label `label`, in
+ /// \f$ O( d ) \f$ time for \f$ d \f$ scopes on its stack
+ [[nodiscard]] static bool contains( const void * label ) noexcept {
+  for( const detail::runtime::ScopeEntry * s = detail::scopeTop() ;
+       s != nullptr ; s = s->below )
+   if( s->label == label )
+    return( true );
+  return( false );
+  }
+
+ /// the label of this scope
+ [[nodiscard]] const void * label( void ) const noexcept {
+  return( f_entry.label );
+  }
+
+ private:
+ detail::runtime::ScopeEntry f_entry;  ///< this scope on the stack
+ };
 
 ADS_CONFIG_END
 
@@ -1024,6 +1234,40 @@ class Sequential
   detail::RunCaller caller;
   if( p == 1 )
    f( 0 );
+  }
+
+ /// the call \f$ f( 0 ) \f$ on the calling thread if \f$ p = 1 \f$, none
+ /// if \f$ p = 0 \f$, unless the token is set; false, with no call, if
+ /// \f$ p > 1 \f$ or the token is set (since 0.2.0)
+ template< class F >
+ static bool try_run( std::size_t p , F && f , std::stop_token s = {} ) {
+  if( ( p > 1 ) || s.stop_requested() )
+   return( p == 0 );
+  detail::RunCaller caller;
+  if( p == 1 )
+   f( 0 );
+  return( true );
+  }
+
+ /// the call \f$ f( 0 , 1 ) \f$ on the calling thread, a run of width 1,
+ /// if \f$ p = 1 \f$, or if \f$ p > 1 \f$ and `how` is `alone`; the
+ /// width, 0 if no call was made (\f$ p = 0 \f$, the token set, or
+ /// \f$ p > 1 \f$ refused) (since 0.2.0)
+ template< class F >
+ static std::size_t run_upto( std::size_t p , F && f ,
+			      RunFallback how = RunFallback::alone ,
+			      std::stop_token s = {} ) {
+  if( ( p == 0 ) || s.stop_requested() ||
+      ( ( p > 1 ) && ( how == RunFallback::refuse ) ) )
+   return( 0 );
+  detail::RunCaller caller;
+  f( std::size_t( 0 ) , std::size_t( 1 ) );
+  return( 1 );
+  }
+
+ /// the executor itself, a team of its one thread (since 0.2.0)
+ [[nodiscard]] static Sequential split( std::size_t ) {
+  return( Sequential() );
   }
 
  /// a group of tasks on the calling thread [see the concept
