@@ -2196,6 +2196,9 @@ engineered_dynamic  reopt-assignment-policy una sola politica per osservatore e 
 engineered_reopt  reopt-causes          cause degli esiti dei quattro osservatori
 engineered_reopt  reopt-early           Rebuilt alla chiusura del lotto
 engineered_reopt  reopt-custom-policy   politiche proprie, ripiego da zero
+engineered_reopt  reopt-competitive     soglia competitiva, casuale e predetta
+engineered_reopt  reopt-metered         lavoro misurato durante la riparazione
+engineered_reopt  reopt-saturate        lotti saturi: coda fermata, da zero
 engineered_reopt  reopt-drift           deriva del totale in virgola mobile
 engineered_reopt  reopt-undo-batch      garanzia forte del lotto interrotto
 engineered_reopt  reopt-undo-log        modifiche speculative e UndoLog

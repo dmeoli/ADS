@@ -2377,7 +2377,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `Capabilities.h` | core | `forwarding_query`, `stable_references_t`, `thread_safe_reads_t`, `rank_complexity_t`, `event_set_t` | [1](01-introduction.md#ch-1) |
 | `Contract.h` | core | `contract_violation`, `malformed_input` | [1](01-introduction.md#ch-1) |
 | `Count.h` | core | `NoCount` | [7](07-dictionary.md#ch-7), [14](14-graph.md#ch-14) |
-| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `key_attribute`, `Arc`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `Chain`, `NoSummary`, `EffectSummary`, `ClassSummary`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Unheard`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
+| `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `key_attribute`, `Arc`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Derived`, `Link`, `Pending`, `Chain`, `NoSummary`, `EffectSummary`, `ClassSummary`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Unheard`, `Channel`, `UndoLog`, `Shadow`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `Reopt`, `ReoptStats`, `RatioPolicy`, `CompetitivePolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
 | `Wide.h` | core | `Word128` | [1](01-introduction.md#ch-1) |
 | `Stopwatch.h` | core | `Stopwatch` | [24](24-concurrent.md#ch-24) |
 | `Iterators.h` | core | `LinkedIterator`, `IndexIterator`, `CircularIterator`, `RankIterator`, `IndirectIterator`, `SlotIterator`, `KeyIterator`, `PairRef`, `PathIterator`, `WalkIterator` | [1](01-introduction.md#ch-1) |
@@ -3284,10 +3284,11 @@ and to one that computes from scratch, and compares their answers at each
 query, i.e., the audit by recomputation of [Frangioni and Manca
 2006](Z-bibliography.md#ref-frangioni2006). An observer that keeps a solution
 decides between a repair and a computation from scratch by a recompute policy
-of its own (`ReoptPolicy`, `RatioPolicy` by default), on counts of work and
-never on times, and the subject sends it `Rebuilt` in place of a batch when the
-policy asks so at the close; we describe it with the observers of the graphs,
-in [§14.13.4](14-graph.md#sec-14-13-4).
+of its own (`ReoptPolicy`, `RatioPolicy` by default, and `CompetitivePolicy`
+by the rule of ski rental, since 0.2.0), on counts of work and never on
+times, and the subject sends it `Rebuilt` in place of a batch when the policy
+asks so at the close; we describe it with the observers of the graphs, in
+[§14.13.4](14-graph.md#sec-14-13-4).
 
 A change of several structures that one observer follows, e.g., of the
 costs, the upper bounds and the supplies of a network kept in three maps

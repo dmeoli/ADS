@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `CompetitivePolicy` (`Modification.h`), the recompute policy of the rule
+  of ski rental on the work of a repair so far: the threshold \alpha \ell,
+  \alpha = 1, 2 times the work of an oracle that knows the repair at most
+  (3 with \alpha = 1/2 of `RatioPolicy`); with a `seed`, a threshold drawn
+  at each query with the density e^x / (e - 1), e / (e - 1) times in
+  expectation; with a trust `lambda`, the rule of Purohit, Svitkina and
+  Kumar on a prediction of the repair learned by `record()` from the
+  repairs that ended (`perEvent()`, `learnedRatio()`); it is `metered`,
+  i.e., the observers poll it at each unit of the work of a repair, the
+  damage included, with the work so far, and it saturates the queues.
+  `ReoptStats::running`, `RatioPolicy::saturate` and `saturation()`, and
+  `work()` and `totalWork()` of the observers of `Reoptimization.h`, the
+  work of a query and of all of them, that of a repair abandoned included.
+  With `saturate` the queue of an observer stops at the threshold of the
+  policy, drops the later events and computes from scratch at the next
+  query, with the cause `SCRATCH_BY_SIZE`. Theorem 14.6 and section 14.13.4
+  of the manual, the theory page of the graphs, appendix B.7 and the
+  glossary say so, and the tests `reopt-competitive`, `reopt-metered` and
+  `reopt-saturate` check it (since 0.2.0)
 - `ADS::core`, the headers with the threads, libatomic and Highway alone, none
   of the optional backends (GMP, the CBLAS, Boost, Hurchalla, hwloc, libsais)
   that `ADS::ADS` links when they are found: Highway is linked as by `ADS::ADS`
@@ -1450,6 +1469,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `AssignmentObserver` takes back
+  the policy of its `Assignment` after each solve, so that what a policy
+  learns and draws is kept; `record()` is told, for a repair abandoned, its
+  work and that of the scratch, and for a repair of the shortest paths the
+  nodes lost and extracted (since 0.2.0)
 - The level of the contracts changes no layout: the counts of the static
   observers of a subject and the text that `RIndex` and `MoveRIndex` keep
   for the audits are there at every level, and filled only at the level 3,
@@ -2517,6 +2541,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the shortest paths poll a `metered` policy at each node lost and at each
+  extraction of a repair with its work so far, with which a repair that
+  grows is abandoned (with the polls of the fixed thresholds, at the
+  reinsertions only and with the work at the start, it never was with
+  \beta = 0); a policy that is not metered, `RatioPolicy` among them, is
+  polled as before, with the same answers and counts (since 0.2.0)
 - The headers of Highway reach a client as system headers also when CMake
   fetches Highway and builds it with ADS (the property
   `INTERFACE_SYSTEM_INCLUDE_DIRECTORIES` of `ADS::Highway`, as the found

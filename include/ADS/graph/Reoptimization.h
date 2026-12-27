@@ -47,7 +47,11 @@
  * A repair may be abandoned by the policy for one from scratch, on its work
  * counted in nodes, edges or
  * extractions (never a time), and each observer counts its queries by
- * cause (`byCause()`, the causes of `Reopt`); the default policy decides
+ * cause (`byCause()`, the causes of `Reopt`) and its work (`work()`,
+ * `totalWork()`); `CompetitivePolicy` abandons a repair on the work so
+ * far, polled at each extraction of the shortest paths, with the ratio
+ * of \manual{14-graph,thm-14-6,Theorem 14.6} of the manual; the default
+ * policy decides
  * as the fixed thresholds of the observers did
  * (\manual{14-graph,lem-14-67,Lemma 14.67} of the manual), and a
  * computation from scratch in place of a repair is always correct
@@ -278,17 +282,24 @@ class EventQueue
   return( GraphEvents::ALL | GraphEvents::REBUILT );
   }
 
- /// queues \f$ e \f$, unless `Rebuilt` came since the last query
+ /// queues \f$ e \f$, unless `Rebuilt` came since the last query or the
+ /// queue is saturated
  void apply( const Event & e ) {
-  if( ! f_stale )
+  if( ! f_stale ) {
    f_P.push( e );
+   saturated();
+   }
   }
 
- /// queues the events of \f$ s \f$, unless `Rebuilt` came
+ /// queues the events of \f$ s \f$, unless `Rebuilt` came or the queue
+ /// is saturated
  void apply( std::span< const Event > s ) {
-  if( ! f_stale )
-   for( const Event & e : s )
-    f_P.push( e );
+  for( const Event & e : s ) {
+   if( f_stale )
+    break;
+   f_P.push( e );
+   saturated();
+   }
   }
 
  /// `apply( e )`, for the `Observable`
@@ -347,6 +358,13 @@ class EventQueue
  /// the recompute policy
  [[nodiscard]] const P & policy( void ) const { return( f_policy ); }
 
+ /// the work of the last `solve()` with events to apply, in the unit of
+ /// the observer, that of the repair abandoned included (since 0.2.0)
+ [[nodiscard]] double work( void ) const { return( f_work ); }
+
+ /// the work of the solves so far (since 0.2.0)
+ [[nodiscard]] double totalWork( void ) const { return( f_totalWork ); }
+
  /// from scratch when the events coalesced exceed \f$ \mathit{ratio} \f$
  /// times the edges: \f$ \rho \f$ of the policy
  /// \pre \f$ \mathit{ratio} \ge 0 \f$
@@ -392,22 +410,43 @@ class EventQueue
   }
 
  /// whether the policy wants \f$ k \f$ events on \f$ m \f$ edges from
- /// scratch, with the effects of the events of the last `take()`
+ /// scratch, with the effects of the events of the last `take()`; the
+ /// threshold of saturation of the queue taken from the policy for
+ /// \f$ m \f$ edges, if it has one [see `RatioPolicy::saturation()`]
  [[nodiscard]] bool tooMany( std::size_t k , long long m ) {
   ReoptStats s = stats( k , m );
   s.effects = f_sum.effects;
   s.byEffect = f_sum.byEffect;
+  if constexpr( requires( const P & p ) { p.saturation( s.size ); } )
+   f_satAt = f_policy.saturation( s.size );
   return( bool( f_policy.scratch( s ) ) );
   }
 
  /// whether a solve from scratch is due before any event: no solution
- /// yet, or `Rebuilt`; the queue then emptied
+ /// yet, `Rebuilt`, or a saturated queue; the queue then emptied, and the
+ /// cause of the solve kept for `freshCause()`
  [[nodiscard]] bool fresh( bool ready ) {
   if( ready && ! f_stale )
    return( false );
   static_cast< void >( f_P.take() );
-  f_stale = false;
+  f_freshCause =
+    f_saturated ? Reopt::SCRATCH_BY_SIZE : Reopt::SCRATCH_BY_EVENT;
+  f_stale = f_saturated = false;
   return( true );
+  }
+
+ /// the cause of the last solve from scratch due before any event:
+ /// `SCRATCH_BY_SIZE` after a saturated queue, `SCRATCH_BY_EVENT`
+ /// otherwise
+ [[nodiscard]] int freshCause( void ) const { return( f_freshCause ); }
+
+ /// the queue saturated, as after `Rebuilt` but for the cause, once its
+ /// net events reach the threshold of the policy: the later events are
+ /// dropped in \f$ O( 1 ) \f$ each, and the next query computes from
+ /// scratch (a saturating batch)
+ void saturated( void ) {
+  if( f_P.size() >= f_satAt ) [[unlikely]]
+   f_stale = f_saturated = true;
   }
 
  /// the cause of a `solve()` counted, not told to the policy
@@ -422,6 +461,8 @@ class EventQueue
  /// \f$ w \f$
  void done( int cause , double w ) {
   tally( cause );
+  f_work = w;
+  f_totalWork += w;
   f_policy.record( cause , w );
   }
 
@@ -431,9 +472,15 @@ class EventQueue
 	       DefaultHash< std::uint64_t > , mod::commute_listed ,
 	       mod::EffectSummary >
    f_P;
- mod::EffectSummary f_sum;                   ///< that of the last take()
- P f_policy{};                               ///< the recompute policy
- bool f_stale = false;                       ///< whether `Rebuilt` came
+ mod::EffectSummary f_sum;                    ///< that of the last take()
+ P f_policy{};                                ///< the recompute policy
+ bool f_stale = false;                        ///< whether `Rebuilt` came
+ bool f_saturated = false;                    ///< whether saturated
+ int f_freshCause = Reopt::SCRATCH_BY_EVENT;  ///< see `freshCause()`
+ /// the net events from which the queue is saturated, none by default
+ std::size_t f_satAt = std::size_t( -1 );
+ double f_work = 0;                          ///< the work of the last solve
+ double f_totalWork = 0;                     ///< the work of the solves
  int f_outcome = Reopt::SCRATCH;             ///< the last outcome
  int f_cause = Reopt::SCRATCH_BY_EVENT;      ///< the last cause
  long long f_count[ 3 ] = { 0 , 0 , 0 };       ///< the solves by outcome

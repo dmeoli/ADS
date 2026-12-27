@@ -29,14 +29,20 @@ the reoptimization benchmark:
 ## 2. Structure
 
 - `ReoptStats::running` (new): set by an observer for the polls made while
-  the repair runs; the argument `w` is then the work so far, `s.work` the
-  work at the start.
-- `RatioPolicy` (unchanged answers): while `running` it compares `s.work`,
-  so that its answers are those of the fixed thresholds of the observers
-  (Lemma 14.67 still holds); new member `saturate` (false) and
+  the repair runs.
+- `detail::metered< P >`: true if `P::metered` is; an observer polls a
+  metered policy at each unit of the work of a repair (each node added to
+  the damage A, each extraction) with the work so far, and any other policy
+  where the fixed thresholds were (after A, and at the reinsertions with
+  the work at the start), so that `RatioPolicy`, the default, and the
+  policies of the users keep their answers, their counts and their cost
+  (Lemma 14.67 still holds).
+- `RatioPolicy` (unchanged answers): new member `saturate` (false) and
   `saturation( n )`.
-- `CompetitivePolicy : RatioPolicy` (new): `rho` = 1, `alpha` = 1,
-  `saturate` = true; `seed` (0: deterministic), `lambda` (0: no
+- `CompetitivePolicy : RatioPolicy` (new): `metered`, `alpha` = 1,
+  `saturate` = true, `rho` = 1/4 as `RatioPolicy` (a first version with
+  `rho` = 1 repaired the large batches that a scratch serves better, and
+  paid 2 times the oracle there); `seed` (0: deterministic), `lambda` (0: no
   prediction), `decay` (weight of the last repair in the learned mean);
   `threshold( s )` drawn once per query, at its first poll, and reset by
   `record()`; `perEvent()` and `learnedRatio( l , n )` give what it
@@ -44,10 +50,10 @@ the reoptimization benchmark:
 - `EventQueue` (the base of the observers): `work()` and `totalWork()`, the
   work of the last solve and of all of them (that of an abandoned repair
   included); the saturation of the queue (`saturated()`, `freshCause()`).
-- `ShortestPathsObserver::repair()`: one unit per node extracted, added to
-  the damage, polled at every extraction.
-- `SpanningForestObserver::scratch()`: the edges off F sorted and built
-  into the `std::set` in linear time.
+- `ShortestPathsObserver`: one unit per node of the damage and per node
+  extracted; a metered policy polled at each, so that the threshold is
+  passed by one unit at most (a first version polled the damage in one
+  block, and overshot the threshold by up to |A|).
 - `AssignmentObserver`: the policy of its `Assignment` copied back after
   each solve, so that what it learns and its draws are kept.
 
@@ -62,8 +68,9 @@ the reoptimization benchmark:
 - A saturated queue is stale: it takes no event until the next query,
   which computes from scratch with the cause `SCRATCH_BY_SIZE`; the
   threshold of saturation is that of the last query (the size of then).
-- `RatioPolicy` answers as before at every poll (the tests of the causes
-  are unchanged).
+- A policy that is not metered is polled at the points and with the values
+  of before (the tests of the causes are unchanged, and the counts of the
+  causes of the benchmark are equal on the base and on the branch).
 
 ## 4. The competitive ratio
 
@@ -128,5 +135,11 @@ lemma of the fixed thresholds) and is left to a separate decision.
 - The metering of the warm runs of the maximum flow and of the minimum cost
   flow (their engines count no work yet).
 - The classification of the events by their damage before the decision
-  (U35) is obtained by `rho` = 1 in `CompetitivePolicy` (the scratch by
-  size only past the size), not by a new test per observer.
+  (U35): a policy with `rho` = 1 repairs the large batches and pays 2 times
+  the oracle there, so the scratch by size stays; the learned ratio rho*
+  of `learnedRatio()` is the input of a later decision by the prediction.
+- The rebuild in bulk of the auxiliaries at a scratch (U277, second half):
+  the set of the edges off F built from the edges sorted cost more
+  instructions than one insertion per edge (the allocations of the nodes
+  dominate), so it awaits a sorted vector or a B-tree in place of the
+  `std::set`.

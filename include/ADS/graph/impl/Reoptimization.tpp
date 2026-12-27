@@ -221,23 +221,39 @@ int ShortestPathsObserver< G , P >::repair( std::vector< int > & seeds ,
  std::vector< int > & popped = seeds;  // the nodes whose count to reset
  popped.clear();
  int r = REPAIRED;
+ s.running = true;
+ std::size_t again = 0;  // the extractions beyond the first
  while( ! H.empty() ) {
   const auto [ du , u ] = H.pop();
   if( du != f_R.d[ u ] )
-   continue;                               // a stale entry
+   continue;  // a stale entry
+  // the work so far, one unit per node lost or extracted: a metered
+  // policy polled at each extraction with it, any other at the
+  // reinsertions with the work at the start
   if( f_pops[ u ]++ != 0 ) [[unlikely]] {  // extracted again
    if( f_pops[ u ] > n ) {
     r = CYCLE;
     break;
     }
+   ++again;
    s.reinsertions = std::size_t( f_pops[ u ] - 1 );
-   if( this->f_policy.abandon( s , s.work ) ) {
+   if constexpr( ! detail::metered< P > )
+    if( this->f_policy.abandon( s , s.work ) ) {
+     r = ABANDONED;
+     break;
+     }
+   }
+  else {
+   popped.push_back( u );
+   if constexpr( detail::metered< P > )
+    s.reinsertions = 0;
+   }
+  if constexpr( detail::metered< P > )
+   if( this->f_policy.abandon( s ,
+			       s.work + double( popped.size() + again ) ) ) {
     r = ABANDONED;
     break;
     }
-   }
-  else
-   popped.push_back( u );
   // not the structured binding u, which clang 18 does not capture in the
   // regions of OpenMP that forEachEdge() may open
   const int x = u;
@@ -249,6 +265,8 @@ int ShortestPathsObserver< G , P >::repair( std::vector< int > & seeds ,
     }
    } );
   }
+ s.running = false;
+ s.work += double( popped.size() + again );
  for( int u : popped )
   f_pops[ u ] = 0;
  return( r );
@@ -272,7 +290,7 @@ void ShortestPathsObserver< G , P >::answer( void )
  ADS_PRE( f_g.hasNode( f_r ) );
  if( this->fresh( f_ready ) ) {  // no tree yet, or Rebuilt
   scratch( f_how );
-  this->done( Reopt::SCRATCH_BY_EVENT , double( f_g.n() ) );
+  this->done( this->freshCause() , double( f_g.n() ) );
   return;
   }
  if( this->pending() == 0 )
@@ -319,8 +337,13 @@ void ShortestPathsObserver< G , P >::answer( void )
    }
   }
 
- // the subtrees under the roots, taken out of T
+ // the subtrees under the roots, taken out of T; a metered policy polled
+ // at each node, the work so far, against the n nodes that a computation
+ // from scratch settles at most
+ ReoptStats st = B::stats( C.size() , m );
+ st.lastScratch = double( f_g.n() );
  std::vector< int > A;
+ bool lost = false;  // abandoned while A grows
  for( int b : roots ) {
   if( f_inA[ b ] )
    continue;
@@ -328,23 +351,29 @@ void ShortestPathsObserver< G , P >::answer( void )
   f_inA[ b ] = 1;
   const std::size_t first = A.size();
   A.push_back( b );
-  for( std::size_t i = first ; i < A.size() ; ++i )
+  for( std::size_t i = first ; i < A.size() ; ++i ) {
+   if constexpr( detail::metered< P > )
+    if( this->f_policy.abandon( st , double( i + 1 ) ) ) {
+     lost = true;
+     break;
+     }
    for( int c = f_child[ A[ i ] ] ; c != NIL ; c = f_next[ c ] )
     if( ! f_inA[ c ] ) {
      f_inA[ c ] = 1;
      A.push_back( c );
      }
+   }
+  if( lost )
+   break;
   }
- // the damage, the nodes whose distance is lost, against the n nodes that
- // a computation from scratch settles at most, when there is some
- ReoptStats st = B::stats( C.size() , m );
+ // the damage, the nodes whose distance is lost, when there is some
  st.work = double( A.size() );
- st.lastScratch = double( f_g.n() );
- if( ! A.empty() && this->f_policy.abandon( st , st.work ) ) {
+ if( lost || ( ! A.empty() && ! detail::metered< P > &&
+	       this->f_policy.abandon( st , st.work ) ) ) {
   for( int x : A )  // most of the tree is lost
    f_inA[ x ] = 0;
   scratch( f_how );
-  this->done( Reopt::SCRATCH_BY_ABORT , st.lastScratch );
+  this->done( Reopt::SCRATCH_BY_ABORT , st.work + st.lastScratch );
   return;
   }
  for( int x : A ) {
@@ -395,7 +424,7 @@ void ShortestPathsObserver< G , P >::answer( void )
   f_R.order.clear();
   const int r = repair( seeds , st );
   if( r == REPAIRED )
-   this->done( Reopt::WARM , st.work + double( seeds.size() ) );
+   this->done( Reopt::WARM , st.work );
   else {  // a negative cycle, or given up
    scratch( r == CYCLE ? Frontier::QUEUE : f_how );
    // a node extracted more than n times with no negative cycle (the
@@ -403,7 +432,7 @@ void ShortestPathsObserver< G , P >::answer( void )
    // given up, not an event that the scratch confirms
    this->done( ( r == CYCLE ) && f_R.negativeCycle ? Reopt::SCRATCH_BY_EVENT
 						   : Reopt::SCRATCH_BY_ABORT ,
-	       st.lastScratch );
+	       st.work + st.lastScratch );
    }
   }
  ADS_AUDIT( f_R.negativeCycle || isShortestPathTree( f_g , f_r , f_R ) );
@@ -812,7 +841,7 @@ void SpanningForestObserver< G , P >::answer( void )
 {
  if( this->fresh( f_ready ) ) {  // no forest yet, or Rebuilt
   scratch( true );
-  this->done( Reopt::SCRATCH_BY_EVENT , double( f_E.size() ) );
+  this->done( this->freshCause() , double( f_E.size() ) );
   return;
   }
  if( this->pending() == 0 )
@@ -1098,7 +1127,7 @@ void MaxFlowObserver< G , P , E >::answer( void )
  ADS_PRE( f_g.hasNode( f_s ) && f_g.hasNode( f_t ) );
  if( this->fresh( f_ready ) ) {  // no flow yet, or Rebuilt
   scratch();
-  this->done( Reopt::SCRATCH_BY_EVENT , double( f_arc.size() ) );
+  this->done( this->freshCause() , double( f_arc.size() ) );
   return;
   }
  if( this->pending() == 0 )
@@ -1263,9 +1292,10 @@ void AssignmentObserver< G , P >::answer( void )
   }
  const long long before = f_A.count( 0 ) + f_A.count( 1 ) + f_A.count( 2 );
  f_A.solve();
+ this->f_policy = f_A.policy();  // what the policy learned, its draws
  if( f_A.count( 0 ) + f_A.count( 1 ) + f_A.count( 2 ) > before )
   this->tally( many      ? Reopt::SCRATCH_BY_SIZE
-	       : rebuilt ? Reopt::SCRATCH_BY_EVENT
+	       : rebuilt ? this->freshCause()
 			 : f_A.cause() );
  else if( ! E.empty() || rebuilt )
   this->tally( Reopt::CERTIFIED );

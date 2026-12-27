@@ -42,6 +42,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <new>
+#include <numbers>
 #include <random>
 #include <span>
 #include <stdexcept>
@@ -543,6 +544,285 @@ ADS_TEST( "reopt-custom-policy" )
     CHECK( sp.distance( x ) == R.d[ x ] );
    }
   CHECK( causesAddUp( sp ) );
+  }
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- THE COMPETITIVE POLICY -------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+static_assert( ReoptPolicy< CompetitivePolicy > &&
+	       ReoptPolicy< EffectsPolicy< CompetitivePolicy > > );
+
+/// the work of a query whose repair costs r units and a scratch l, by the
+/// policy p polled after each unit of the repair, as the observers do:
+/// r if the repair ends, else the units spent and l
+template< class Pol >
+double rental( Pol & p , int r , int l )
+{
+ ReoptStats s;
+ s.events = 1;
+ s.size = std::size_t( l );
+ s.lastScratch = double( l );
+ static_cast< void >( p.scratch( s ) );
+ for( int w = 1 ; w <= r ; ++w )
+  if( p.abandon( s , double( w ) ) ) {
+   p.record( Reopt::SCRATCH_BY_ABORT , double( w + l ) );
+   return( double( w + l ) );
+   }
+ p.record( Reopt::WARM , double( r ) );
+ return( double( r ) );
+ }
+
+/// the largest ratio of the work of p to the oracle min( r , l ) over the
+/// repairs r = 1 , ... , 3 l
+template< class Pol >
+double worstRatio( Pol & p , int l )
+{
+ double worst = 0;
+ for( int r = 1 ; r <= 3 * l ; ++r ) {
+  const double c = rental( p , r , l );
+  worst = std::max( worst , c / double( std::min( r , l ) ) );
+  }
+ return( worst );
+ }
+
+}  // end( namespace )
+
+ADS_TEST( "reopt-competitive" )
+{
+ const int l = 1000;
+ // the threshold alpha l of RatioPolicy, 1 / 2 by default: 3 times the
+ // oracle on the repair of l / 2 + 1 units; alpha = 1: 2 times
+ RatioPolicy ratio;
+ CHECK( worstRatio( ratio , l ) > 2.99 );
+ CompetitivePolicy comp;
+ CHECK( ( comp.alpha == 1 ) && ( comp.rho == 0.25 ) && comp.saturate );
+ static_assert( detail::metered< CompetitivePolicy > &&
+		detail::metered< EffectsPolicy< CompetitivePolicy > > &&
+		! detail::metered< RatioPolicy > &&
+		! detail::metered< Coin > );
+ const double w2 = worstRatio( comp , l );
+ CHECK( ( w2 > 1.99 ) && ( w2 <= 2 + 2.0 / l ) );
+ // alpha = 2: 1 + alpha = 3
+ CompetitivePolicy late;
+ late.alpha = 2;
+ CHECK( worstRatio( late , l ) > 2.99 );
+ // the seeded threshold: within [ 0 , l ], the same draws for the same
+ // seed, and e / ( e - 1 ) times the oracle in expectation at every r
+ {
+  CompetitivePolicy a , b;
+  a.seed = b.seed = 12345;
+  const int draws = ADS::test::scaled( 20000 , 5000 );
+  for( int i = 0 ; i < 50 ; ++i ) {
+   ReoptStats s;
+   s.lastScratch = double( l );
+   const double t = a.threshold( s );
+   CHECK( ( t >= 0 ) && ( t <= l ) && ( t == b.threshold( s ) ) );
+   a.record( Reopt::CERTIFIED , 0 );
+   b.record( Reopt::CERTIFIED , 0 );
+   }
+  const double bound = std::numbers::e / ( std::numbers::e - 1 );
+  for( int r : { 300 , 600 , 1000 , 1500 , 3000 } ) {
+   CompetitivePolicy p;
+   p.seed = 7 + std::uint64_t( r );
+   double sum = 0;
+   for( int i = 0 ; i < draws ; ++i )
+    sum += rental( p , r , l );
+   const double mean = sum / draws / double( std::min( r , l ) );
+   // the bound, up to the units of the polls and the sampling error (a
+   // repair much shorter than l is abandoned too rarely for a mean)
+   CHECK( mean <= bound + 0.06 );
+   if( r >= l )
+    CHECK( mean >= bound - 0.06 );
+   }
+  }
+ // the prediction, lambda = 1 / 2: learned from the repairs that end; a
+ // right one, 1 + lambda at most; a wrong one, ( 1 + lambda ) / lambda
+ {
+  CompetitivePolicy p;
+  p.lambda = 0.5;
+  CHECK( p.perEvent() < 0 );
+  static_cast< void >( rental( p , 400 , l ) );  // alpha l, ends
+  CHECK( p.perEvent() == 400 );
+  CHECK( p.learnedRatio( l , std::size_t( l ) ) == 1.0 / 400 );
+  double worst = 0;
+  for( int r : { 100 , 400 , 900 } ) {  // predicted y = 400 < l
+   const double c = rental( p , r , l );
+   worst = std::max( worst , c / double( std::min( r , l ) ) );
+   }
+  CHECK( worst == 1 );  // l / lambda = 2 l: every repair ends
+  // the adversary: the repairs then take 3 l, predicted cheap
+  CompetitivePolicy q;
+  q.lambda = 0.5;
+  q.decay = 0;  // the first repair kept as the prediction
+  static_cast< void >( rental( q , 100 , l ) );
+  const double c = rental( q , 3 * l , l );
+  CHECK( ( c / l > 2.99 ) && ( c / l <= 3 + 2.0 / l ) );
+  }
+ // beta, as in RatioPolicy
+ {
+  CompetitivePolicy p;
+  p.beta = 2;
+  ReoptStats s;
+  s.lastScratch = 100;
+  s.reinsertions = 3;
+  CHECK( p.abandon( s , 1 ) );
+  }
+ }
+
+/*--------------------------------------------------------------------------*/
+/*----------------------------- THE METERED WORK ---------------------------*/
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "reopt-metered" )
+{
+ // the path 0 -> 1 -> ... -> n - 1 and the arc 0 -> 2 off the tree,
+ // lowered to 1: a decrease, so that nothing is lost and the repair
+ // extracts 0 and the n - 2 nodes from 2 on; the fixed thresholds never
+ // abandon it (its work at the start is 0), the competitive policy does
+ // once its work passes alpha n, and its work is then that so far and a
+ // scratch
+ const int n = 64;
+ LG g( n );
+ for( int u = 0 ; u + 1 < n ; ++u )
+  g.insertEdge( u , u + 1 , 10 );
+ g.insertEdge( 0 , 2 , 1000 );
+ ShortestPathsObserver< LG > a( g , 0 );
+ ShortestPathsObserver< LG , CompetitivePolicy > b( g , 0 );
+ b.policy().alpha = 0.5;
+ Observable< LG , ShortestPathsObserver< LG > ,
+	     ShortestPathsObserver< LG , CompetitivePolicy > >
+   og( g , a , b );
+ CHECK( ( a.distance( n - 1 ) == 10 * ( n - 1 ) ) &&
+	( b.distance( n - 1 ) == 10 * ( n - 1 ) ) );
+ CHECK( ( a.work() == n ) && ( b.work() == n ) );  // the first scratch
+ og.setWeight( 0 , 2 , 1 );
+ CHECK( ( a.distance( n - 1 ) == 1 + 10 * ( n - 3 ) ) &&
+	( b.distance( n - 1 ) == 1 + 10 * ( n - 3 ) ) );
+ CHECK( ( a.cause() == Reopt::WARM ) && ( a.work() == n - 1 ) );
+ CHECK( ( b.cause() == Reopt::SCRATCH_BY_ABORT ) &&
+	( b.work() == n / 2 + 1 + n ) );
+ CHECK( b.totalWork() == n + n / 2 + 1 + n );
+ CHECK( causesAddUp( a ) && causesAddUp( b ) );
+ // on random graphs and batches, with the three forms of the threshold:
+ // the answers of the book, the causes adding up, and the work of each
+ // query at most the threshold, a unit and a scratch (the threshold n,
+ // or 2 n with the prediction at lambda = 1 / 2)
+ for( int form = 0 ; form < 3 ; ++form ) {
+  std::mt19937 rng( 11 + form );
+  LG h = randomGraph( 60 , rng , true );
+  ShortestPathsObserver< LG , CompetitivePolicy > sp( h , 0 );
+  if( form == 1 )
+   sp.policy().seed = 99;
+  if( form == 2 )
+   sp.policy().lambda = 0.5;
+  Observable< LG , ShortestPathsObserver< LG , CompetitivePolicy > > oh( h ,
+									 sp );
+  for( int s = 0 ; s < ADS::test::scaled( 300 , 80 ) ; ++s ) {
+   {
+    auto bt = oh.batch();
+    for( int j = 0 ; j < 1 + int( rng() % 12 ) ; ++j ) {
+     const int u = int( rng() % 60 ) , v = int( rng() % 60 );
+     if( u == v )
+      continue;
+     if( rng() % 4 == 0 )
+      oh.deleteEdge( u , v );
+     else
+      oh.insertEdge( u , v , 1 + static_cast< long long >( rng() % 30 ) );
+     }
+    }
+   const auto R = shortestPaths( h , 0 , Frontier::HEAP );
+   for( int x : h.V() )
+    CHECK( sp.distance( x ) == R.d[ x ] );
+   CHECK( sp.work() <= ( form == 2 ? 3.0 : 2.0 ) * double( h.n() ) + 1 );
+   }
+  CHECK( causesAddUp( sp ) );
+  }
+ }
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------- THE SATURATING BATCHES ------------------------*/
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "reopt-saturate" )
+{
+ std::mt19937 rng( 21 );
+ LG g = randomGraph( 40 , rng );
+ const auto E0 = edgesOf( g );
+ const std::size_t m = E0.size();
+ ShortestPathsObserver< LG , CompetitivePolicy > sp( g , 0 );
+ SpanningForestObserver< LG , CompetitivePolicy > sf( g );
+ MaxFlowObserver< LG , CompetitivePolicy > mf( g , 0 , 1 );
+ ShortestPathsObserver< LG > plain( g , 0 );
+ sp.policy().rho = sf.policy().rho = mf.policy().rho = 0.1;
+ Observable< LG , ShortestPathsObserver< LG , CompetitivePolicy > ,
+	     SpanningForestObserver< LG , CompetitivePolicy > ,
+	     MaxFlowObserver< LG , CompetitivePolicy > ,
+	     ShortestPathsObserver< LG > >
+   og( g , sp , sf , mf , plain );
+ // the first queries take the size, and with it the threshold
+ ( void )sp.distance( 1 );
+ ( void )sf.weight();
+ ( void )mf.value();
+ ( void )plain.distance( 1 );
+ CHECK( sp.policy().saturation( m ) == std::size_t( 0.1 * double( m ) ) + 1 );
+ CHECK( RatioPolicy().saturation( m ) == std::size_t( -1 ) );
+ // a few events: queued
+ og.setWeight( std::get< 0 >( E0[ 0 ] ) , std::get< 1 >( E0[ 0 ] ) , 7 );
+ CHECK( ( sp.pending() == 1 ) && ( sf.pending() == 1 ) );
+ ( void )sp.distance( 1 );
+ ( void )sf.weight();
+ ( void )mf.value();
+ // the net events of more than a tenth of the edges: the queues stop at
+ // the threshold, later events dropped, then a scratch by size
+ {
+  auto b = og.batch();
+  for( std::size_t i = 0 ; i < m / 2 ; ++i ) {
+   const auto & [ u , v , w ] = E0[ i ];
+   og.setWeight( u , v , w + 1 + static_cast< long long >( rng() % 9 ) );
+   }
+  }
+ CHECK( ( sp.pending() == 0 ) && ( sf.pending() == 0 ) &&
+	( mf.pending() == 0 ) );
+ // no saturation by default: past the threshold
+ CHECK( plain.pending() > sp.policy().saturation( m ) );
+ og.setWeight( std::get< 0 >( E0[ 1 ] ) , std::get< 1 >( E0[ 1 ] ) , 3 );
+ CHECK( sp.pending() == 0 );  // dropped until the query
+ const auto R = shortestPaths( g , 0 , Frontier::HEAP );
+ for( int x : g.V() )
+  CHECK( ( sp.distance( x ) == R.d[ x ] ) &&
+	 ( plain.distance( x ) == R.d[ x ] ) );
+ CHECK( ( sp.cause() == Reopt::SCRATCH_BY_SIZE ) &&
+	( sf.weight() == total( kruskal( g ) ) ) &&
+	( sf.cause() == Reopt::SCRATCH_BY_SIZE ) &&
+	( mf.value() == freshFlow( g , 0 , 1 ) ) &&
+	( mf.cause() == Reopt::SCRATCH_BY_SIZE ) );
+ CHECK( causesAddUp( sp ) && causesAddUp( sf ) && causesAddUp( mf ) );
+ // the assignment: every row again
+ {
+  const int k = 6;
+  LG a( 2 * k , false );
+  for( int i = 0 ; i < k ; ++i )
+   for( int j = 0 ; j < k ; ++j )
+    a.insertEdge( i , k + j , static_cast< long long >( rng() % 50 ) );
+  AssignmentObserver< LG , CompetitivePolicy > ao( a , k );
+  ao.policy().rho = 0.1;  // of the k^2 costs: 4 events
+  Observable< LG , AssignmentObserver< LG , CompetitivePolicy > > oa( a , ao );
+  ( void )ao.total();
+  oa.setWeight( 0 , k , 1 );  // one event: the threshold taken
+  ( void )ao.total();
+  {
+   auto b = oa.batch();
+   for( int i = 0 ; i < k ; ++i )
+    oa.setWeight( i , k + ( i + 1 ) % k , 0 );
+   }
+  CHECK( ao.pending() == 0 );
+  CHECK( ( ao.total() == 0 ) && ( ao.cause() == Reopt::SCRATCH_BY_SIZE ) );
+  CHECK( causesAddUp( ao ) );
   }
  }
 

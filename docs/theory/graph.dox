@@ -552,6 +552,13 @@
  a computation from scratch in place of the repair, also after a `Rebuilt`,
  gives an optimal solution, so that a policy can make an observer slower or
  faster but never wrong (\manual{14-graph,lem-14-68,Lemma 14.68}).
+ `CompetitivePolicy` abandons a repair once its work so far passes
+ \f$ \alpha \ell \f$ with \f$ \alpha = 1 \f$, a threshold drawn with the
+ density \f$ e^x / ( e - 1 ) \f$ times \f$ \ell \f$, or one set by a
+ prediction of the repair, i.e., the rule of ski rental, which costs at most
+ 2 times \f$ \min( r , \ell ) \f$ for a repair of work \f$ r \f$, against
+ 3 for \f$ \alpha = 1 / 2 \f$, and \f$ e / ( e - 1 ) \f$ times in expectation
+ (\manual{14-graph,thm-14-6,Theorem 14.6}).
 
  The total weight of the forest is kept by additions and subtractions, and on
  floating weights it drifts; the policy sums it again from \f$ F \f$ after
