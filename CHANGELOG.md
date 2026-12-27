@@ -479,6 +479,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to the end of a vector, and `Pending::reserve()`, the room for the net
   events of a number of events
 
+- `mod::commute_by< P , B >`, a commutation of `Pending`, `coalesceByKey()`
+  and `mod::pending()` decided at run time: the table `B` (`commute_listed`
+  by default, or `commute_items`) first, and the predicate `pred( x , y )` on
+  the two events only for the pairs of kinds that the table stops, asked on
+  the net events held after the slot of the key, so that a barrier between
+  two kinds is lifted case by case with no kind per case; the predicate is
+  symmetric, which the holder checks at the level of the audits. The concept
+  `commute_policy` accepts it and `mod::commute_predicate< P , L >` says that
+  `P` is a predicate on two events of `L`; a holder with a table keeps its
+  code and its cost. Section 1.13 of the manual gives its formal statement,
+  and the test `engineered_modification.mod-commute-by` checks it against the
+  tables on random histories
+
 - `Incumbent< V , Payload , Better >` of `concurrent/Incumbent.h`, the best
   value of a parallel search under the order `Better` (`std::less` by
   default), offered by many threads and read by all: a loop of

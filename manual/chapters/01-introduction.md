@@ -3125,13 +3125,59 @@ order by the rule of the graphs itself (cf. [Proposition
 
 ![Figure 1.10. `coalesceByKey()` with `commute_all` on a history $B$ of eight events (`r` and `f` a rise and a fall of the cost of an edge, from a cost to another, `b` and `u` a state blocked and freed, `n` a note with no key): the places $N$ of the keys in the order of their first events, the events of the edge $( 0 , 1 )$ (violet) composed into one, which the fall back to 1 empties and the last rise fills again, the place of the state 3 emptied (blank), and the net effect $C$ (orange).](../figures/intro-coalesce.svg){#fig-1-10}
 
+A table of kinds cannot express a commutation that depends on the events
+themselves: for instance, the change of a cell and the map of a range of
+cells commute exactly when the cell is out of the range, and a table either
+lets every such pair cross (which is wrong for the cells in the range) or
+stops every one of them, so that a finer barrier would need a kind per case.
+The commutation `commute_by< P , B >` (since 0.2.0) adds to the table `B`
+(`commute_listed` by default, or `commute_items`) a predicate `pred( x , y )`
+on two events, and it is accepted by `coalesceByKey()`, `Pending` and
+`pending()` wherever a commutation is (the concept `commute_policy`; the
+concept `commute_predicate< P , L >` says that `P` is a predicate on two
+events of the list $L$). Formally, let $T( X , Y )$ be the table on the kinds
+$X$ and $Y$, read in either order as above, and let $p$ be the predicate;
+then an event $x$ with a key and an event $y$ of another key, or with no key,
+commute under `commute_by` if and only if
+$$
+T( \mathrm{kind}( x ) , \mathrm{kind}( y ) ) \lor p( x , y ) ,
+$$
+where the table is evaluated first and the predicate only when the table is
+false, so that it is never asked for two kinds that the table lets commute,
+nor for two events of one key (which compose). At a barrier the rule does
+not change: an event $x$ joins the net event of its key only when it commutes
+in this sense with each net event $y$ held in a slot after that of its key
+(each event of the chain, with a composition that keeps one, and none for a
+slot whose events cancelled), and it starts a new net event after them
+otherwise. The test of the kinds is made first, as without the predicate,
+and the predicate is asked only when that test stops $x$, and only on the
+slots after that of its key that hold an event of a kind that the table does
+not let $x$ cross: for each such kind the holder keeps the increasing list of
+the slots that hold one, which a binary search enters after the slot of the
+key, so that a push costs $O( K \log n )$ plus one call of the predicate
+per such slot ($K$ the kinds of $L$, $n$ the slots), and nothing more when no
+barrier stops $x$; hence, a holder that does not name `commute_by` keeps
+exactly the code and the cost of its table.
+The predicate must be symmetric, i.e., $p( x , y ) = p( y , x )$, which the
+holder checks at the level of the audits on every pair that it asks
+(`contract_violation` otherwise), and it must be true only for two events
+that leave the same state in either order, also when $y$ is the composition of
+several events of its key, since the holder asks it on the net events as they
+stand and not on the events pushed. With the predicate always false the
+commutation is that of `B`, and with the predicate always true it is that of
+`commute_all`; the test `engineered_modification.mod-commute-by` checks both
+equalities on random histories, a predicate that reproduces the table, the
+pairs that the predicate is asked, and the final state of random histories of
+cells under the exact predicate.
+
 <span id="prop-1-2"></span>**Proposition 1.2.** *Let $B$ be a history, and let
 `compose` satisfy the following. For two events $y$ and $x$ of one key, such
 that $x$ starts from the state that $y$ leaves, `compose( y , x )` is an event
 from the state before $y$ to the state after $x$, or no event, and in the
 latter case the two states are equal. Let two events of distinct keys, or
 with no key, commute whenever the commutation of the call says so (by
-`commute_traits` with `commute_listed`, always with `commute_all`). Then the
+`commute_traits` with `commute_listed`, always with `commute_all`, and by the
+table or the predicate with `commute_by`). Then the
 result $C$ of `coalesceByKey()` is a history from the state before $B$ to the
 state after it, in the order of the first events of its net events, in which a
 key has at most one event between two consecutive barriers of that key (and
@@ -3154,7 +3200,11 @@ event that opens it after a barrier. An event $x_{j+1}$ joins the place of
 $k$ only when it commutes, by the hypothesis, with every event placed after
 that place (the test of the barriers, made on the kinds of the events placed
 there, is sufficient, since a composition of events that commute with
-$x_{j+1}$ commutes with it); hence, moving $x_{j+1}$ back to that place
+$x_{j+1}$ commutes with it; with `commute_by` the predicate is asked on the
+net events held there, each of which is, by the induction, an event of the
+history between the same two states as the events that it replaces, so that
+$x_{j+1}$ commuting with each of them suffices as well); hence, moving
+$x_{j+1}$ back to that place
 changes no state, and the claim on $C$ follows by induction on $B$. Each
 event of $B$ adds at most one place, which bounds $\lvert C \rvert$, and it
 costs one expected probe of the table, a scan of the places of its hash (of
@@ -3810,7 +3860,8 @@ its net event, and each later one replaces the net event $y$ of the key by $y
 gives nothing, the key vanishes until its next event (the *early cutoff*), and
 an event with no key is kept as it is, in its place; an event separated from
 the net event of its key by a barrier, by the commutation of the holder (the
-fifth argument, `commute_listed` or `commute_all`, as for `coalesceByKey()`),
+fifth argument, `commute_listed`, `commute_all` or `commute_by`, as for
+`coalesceByKey()`),
 starts a new net event instead. The key is called exactly once per pushed
 event, in their order, so that a key with a state of its own (e.g., the number
 of the current run of events) sees each event once. The call `take()` gives the
@@ -3878,7 +3929,9 @@ event by `Pending` (beyond the book).
 `Pending` since its last `take()`, in their order, and split the events of
 each key into *groups*: a group opens at the first event of the key and at
 each later event $x$ such that some event placed in a slot after the last
-slot of the key does not commute with $x$ (a barrier), and it holds the
+slot of the key does not commute with $x$ (a barrier; with `commute_by`, such
+that some net event held there commutes with $x$ neither by the table nor by
+the predicate), and it holds the
 events of the key up to the next opening. Then (i) the holder has one slot per
 group and one per event with no key, in the order of their first events;
 (ii) the slot of a group $x_1 , \ldots , x_r$ holds the fold of the

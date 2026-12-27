@@ -1904,11 +1904,98 @@ struct commute_all
 struct commute_items
 { };
 
-/// a commutation of a `Pending` and of `coalesceByKey()`
+/// the commutation of a `Pending` and of `coalesceByKey()` decided at run
+/// time (since 0.2.0): that of the table `B` (`commute_listed` or
+/// `commute_items`) first, i.e., two events whose kinds the table lets
+/// commute commute, and, for the pairs of kinds that it does not, the
+/// predicate `pred( x , y )` on the two events themselves, so that a
+/// barrier between two kinds can be lifted case by case (e.g., a change of
+/// a row and a bound of a column that the row does not hold) without a
+/// kind per case. The predicate is asked only for an event \f$ x \f$ with
+/// a key and an event \f$ y \f$ of a slot after the last slot of the key
+/// of \f$ x \f$, i.e., of another key or of none, never for two events of
+/// one key, which compose; \f$ y \f$ is the net event of its slot as it
+/// stands (or each event of its chain), which may be the composition of
+/// several events pushed. With the predicate false the commutation is that
+/// of `B`, with the predicate true that of `commute_all`; the table alone
+/// stays the default, and the fast path, of every holder that does not
+/// name `commute_by`
+/// \pre the predicate is symmetric, `pred( x , y ) == pred( y , x )`
+///      (checked at the level of the audits on every pair asked), and it is
+///      true only for two events that leave the same state in either order
+///      when they concern distinct keys (or one of them none), also when
+///      either of them is a composition of events of its key
+template< class P , class B = commute_listed >
+ requires( std::same_as< B , commute_listed > ||
+	   std::same_as< B , commute_items > )
+struct commute_by
+{
+ /// the table asked first
+ using table = B;
+
+ ADS_NO_UNIQUE_ADDRESS P pred;  ///< the predicate on two events
+
+ /// whether the events \f$ x \f$ and \f$ y \f$ commute by the predicate
+ /// \pre `pred( x , y ) == pred( y , x )`, checked at the level of the
+ ///      audits
+ template< class V >
+ ADS_LEVEL_TAG [[nodiscard]] bool commutes( const V & x , const V & y ) const {
+  const bool r = bool( std::invoke( pred , x , y ) );
+  ADS_AUDIT( r == bool( std::invoke( pred , y , x ) ) );
+  return( r );
+  }
+ };
+
+/// the commutation by the predicate \f$ p \f$ on the table of the list
+template< class P >
+commute_by( P ) -> commute_by< P >;
+
+/// \cond
+namespace detail
+{
+
+/// whether `C` is a `commute_by`
+template< class C >
+struct is_commute_by : std::false_type
+{ };
+
+template< class P , class B >
+struct is_commute_by< commute_by< P , B > > : std::true_type
+{ };
+
+/// the table of the commutation `C`: itself, or that of a `commute_by`
+template< class C >
+struct table_of
+{
+ using type = C;
+ };
+
+template< class P , class B >
+struct table_of< commute_by< P , B > >
+{
+ using type = B;
+ };
+
+template< class C >
+using table_t = typename table_of< C >::type;
+
+}  // end( namespace detail )
+/// \endcond
+
+/// a commutation of a `Pending` and of `coalesceByKey()`: one of the
+/// tables, or a `commute_by` (since 0.2.0)
 template< class C >
 concept commute_policy =
   std::same_as< C , commute_listed > || std::same_as< C , commute_all > ||
-  std::same_as< C , commute_items >;
+  std::same_as< C , commute_items > || detail::is_commute_by< C >::value;
+
+/// a predicate of a `commute_by` on the events of the list `L` (since
+/// 0.2.0): `p( x , y )`, on a `const P &`, gives whether the events
+/// \f$ x \f$ and \f$ y \f$ commute
+template< class P , class L >
+concept commute_predicate =
+  std::predicate< const P & , const variant_t< L > & ,
+		  const variant_t< L > & >;
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- THE COMPOSITIONS ----------------------------*/
@@ -2001,7 +2088,12 @@ concept chain_composition =
 /// The test of line 5 is that of the commutation `Commute` [see
 /// `commute_listed`, `commute_all`], made by the kinds of the events in
 /// \f$ O( 1 ) \f$ when the list declares no commutation, and in
-/// \f$ O( K ) \f$, with \f$ K \f$ the kinds of `L`, when it does; `key`
+/// \f$ O( K ) \f$, with \f$ K \f$ the kinds of `L`, when it does; with a
+/// `commute_by` (since 0.2.0), when the kinds stop \f$ x \f$, its
+/// predicate is asked on \f$ x \f$ and each net event of \f$ N \f$ after
+/// \f$ P[ \kappa( x ) ] \f$ that the table does not let it cross, in
+/// \f$ O( |N| ) \f$ calls at most, and \f$ x \f$ joins when all are
+/// true; `key`
 /// is called exactly once per event of \f$ B \f$, in their order, so that a
 /// key with a state of its own (e.g., the number of the run of the event)
 /// sees each event once. It is the fold of `Pending` on \f$ B \f$, the
@@ -2087,6 +2179,57 @@ template< class L , bool D >
  requires( D )
 struct Barriers< L , commute_items , D > : Barriers< L , commute_listed , D >
 { };
+
+/// the barriers of a `Pending` with a commutation decided at run time:
+/// those of its table, the commutation itself, whose predicate is asked
+/// where they stop an event, and, for each kind that some kind does not
+/// commute with (with no declaration, the events with no key), the slots
+/// that hold an event of it, in increasing order, so that the predicate is
+/// asked only on those
+template< class L , class P , class B , bool D >
+struct Barriers< L , commute_by< P , B > , D > : Barriers< L , B , D >
+{
+ ADS_NO_UNIQUE_ADDRESS commute_by< P , B > by;  ///< the commutation
+ /// by the kind (one, the events with no key, with no declaration), the
+ /// slots that hold an event of it, increasing
+ std::array< std::vector< std::size_t > , D ? L::size : 1 > at;
+ std::vector< std::uint64_t > held;  ///< by the slot, its kinds in `at`
+
+ explicit Barriers( commute_by< P , B > c ) : by( std::move( c ) ) { }
+
+ /// an event of the kind \f$ k \f$ (0 with no declaration) placed in the
+ /// slot \f$ c \f$
+ void note( std::size_t k , std::size_t c ) {
+  if( held.size() <= c )
+   held.resize( c + 1 , 0 );
+  const std::uint64_t b = std::uint64_t( 1 ) << k;
+  if( ( held[ c ] & b ) != 0 )
+   return;
+  held[ c ] |= b;
+  auto & v = at[ k ];
+  if( v.empty() || ( v.back() < c ) )
+   v.push_back( c );
+  else
+   v.insert( std::upper_bound( v.begin() , v.end() , c ) , c );
+  }
+
+ void clear( void ) {
+  Barriers< L , B , D >::clear();
+  for( auto & v : at )
+   v.clear();
+  held.clear();
+  }
+ };
+
+/// the barriers of a `Pending` with the commutation \f$ c \f$, empty
+template< class L , class C >
+[[nodiscard]] Barriers< L , C > barriers( C c )
+{
+ if constexpr( is_commute_by< C >::value )
+  return( Barriers< L , C >( std::move( c ) ) );
+ else
+  return( Barriers< L , C >() );
+ }
 
 /// the kinds of `L` that the kind `k` does not commute with, as bits: by
 /// pairs when the list declares its commutation, by the events of items
@@ -2262,7 +2405,11 @@ concept pending_summary = requires( S & s , const E & e )
 /// holder. An event costs one probe of a `FlatHashTable` on the hash of its
 /// key and the test of the barriers, one comparison when `L` declares no
 /// commutation and one per kind that does not commute with it when `L`
-/// declares one [see `commute_traits`], and the memory is that of the net
+/// declares one [see `commute_traits`]; with a `commute_by`, where that
+/// test stops the event, a binary search per kind that stops it and one
+/// call of the predicate at most per net event of the slots after that of
+/// its key that hold an event of such a kind (only the test of the kinds
+/// when the predicate is not named), and the memory is that of the net
 /// events since the last `take()`; `key` is called exactly once per pushed
 /// event, in their order. The holder also keeps a summary `Summary` of the
 /// events pushed since the last `take()`: none by default, the union of
@@ -2305,7 +2452,11 @@ class Pending
 {
 
  static_assert( commute_policy< Commute > ,
-		"ADS: commute_listed, commute_all or commute_items" );
+		"ADS: commute_listed, commute_all, commute_items or "
+		"commute_by" );
+
+ /// the table of the commutation
+ using Table = detail::table_t< Commute >;
 
  using Var = variant_t< L >;              ///< an event
  using K = detail::key_of_t< L , KeyOf >;  ///< a key
@@ -2352,16 +2503,19 @@ class Pending
  /// the holder with the key \f$ \mathit{key} \f$ and the composition
  /// \f$ \mathit{compose} \f$
  explicit Pending( KeyOf key = KeyOf() , Compose compose = Compose() ,
-		   Hash hash = Hash() , Commute = Commute() )
+		   Hash hash = Hash() , Commute c = Commute() )
      : f_key( std::move( key ) ) , f_compose( std::move( compose ) ) ,
-       f_hash( std::move( hash ) ) { }
+       f_hash( std::move( hash ) ) ,
+       f_bar( detail::barriers< L >( std::move( c ) ) ) { }
 
- /// the holder with the key, the composition and the hash as above, and
- /// the summary \f$ \mathit{sum} \f$ (e.g., a `ClassSummary` whose
- /// classifier holds a state)
- Pending( KeyOf key , Compose compose , Hash hash , Commute , Summary sum )
+ /// the holder with the key, the composition, the hash and the
+ /// commutation as above, and the summary \f$ \mathit{sum} \f$ (e.g., a
+ /// `ClassSummary` whose classifier holds a state)
+ Pending( KeyOf key , Compose compose , Hash hash , Commute c , Summary sum )
      : f_key( std::move( key ) ) , f_compose( std::move( compose ) ) ,
-       f_hash( std::move( hash ) ) , f_sum( std::move( sum ) ) { }
+       f_hash( std::move( hash ) ) ,
+       f_bar( detail::barriers< L >( std::move( c ) ) ) ,
+       f_sum( std::move( sum ) ) { }
 
  /// \f$ x \f$ consolidated with the net event of its key
  void push( const Var & x );
@@ -2427,10 +2581,17 @@ class Pending
 
 /*--------------------------------------------------------------------------*/
  private:
- /// whether the event of the kind \f$ k \f$ with a key may join the net
- /// event of the slot \f$ c \f$ of its key, i.e., commutes with every
- /// event of the slots after it
- [[nodiscard]] bool joins( std::size_t k , std::size_t c ) const;
+ /// whether the event \f$ x \f$ with a key may join the net event of the
+ /// slot \f$ c \f$ of its key, i.e., commutes with every event of the
+ /// slots after it: by the kinds placed there, and, with a `commute_by`
+ /// where they stop it, by the table or the predicate on each net event
+ /// held there
+ [[nodiscard]] bool joins( const Var & x , std::size_t c ) const;
+
+ /// whether \f$ x \f$ commutes, by the table and the predicate of a
+ /// `commute_by`, with the net events of the slots after \f$ c \f$
+ [[nodiscard]] bool crosses( const Var & x , std::size_t c ) const
+  requires detail::is_commute_by< Commute >::value;
 
  /// the event of the kind \f$ k \f$ put in the slot \f$ c \f$, with a key
  /// or with none

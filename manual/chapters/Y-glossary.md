@@ -490,6 +490,11 @@ place ([§7.1](07-dictionary.md#sec-7-1)).
 numbered by their ranks, within which they send messages and call the
 collective operations ([§26.1](26-distributed.md#sec-26-1)).
 
+**Commutation predicate.** The predicate on two events of distinct keys
+that a `commute_by` asks where the table of the kinds of a list stops an
+event, symmetric and true only for two events that leave the same state in
+either order (since 0.2.0, [§1.13](01-introduction.md#sec-1-13)).
+
 **Compact representation.** A representation of an object of a class of $N$
 elements in $O( \log_2 N )$ bits, i.e., within a constant factor of the
 information-theoretic lower bound ([§22.1](22-succinct.md#sec-22-1)).

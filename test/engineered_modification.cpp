@@ -2518,6 +2518,383 @@ ADS_TEST( "mod-engine" )
  }
 
 /*--------------------------------------------------------------------------*/
+/*------------------------ COMMUTATION AT RUN TIME -------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// the events of an array of cells: a cell set from a value to another,
+/// with its index as key; the cells of a range mapped by v -> 2 v + 1 mod
+/// 7, with no key; and a mark with a key of its own, which reads no cell
+struct Put
+{
+ int i , from , to;
+ bool operator==( const Put & ) const = default;
+ };
+struct Scale
+{
+ int lo , hi;  ///< the cells [ lo , hi )
+ bool operator==( const Scale & ) const = default;
+ };
+struct Mark
+{
+ int j;
+ bool operator==( const Mark & ) const = default;
+ };
+
+/// the list that declares its commutation (two cells and a mark with
+/// anything) and the one that does not (the ranges are the barriers)
+using CellD = mod::list< Put , Scale , Mark >;
+using CellN = mod::list< Put , Scale >;
+
+}  // end( namespace )
+
+template<>
+struct ADS::mod::commute_traits< CellD >
+{
+ template< class X , class Y >
+ static constexpr bool commutes =
+   ( std::is_same_v< X , Put > && std::is_same_v< Y , Put > ) ||
+   std::is_same_v< X , Mark > || std::is_same_v< Y , Mark >;
+ };
+
+namespace
+{
+
+/// the key of a cell event: the cell, the mark beyond them, none for a
+/// range
+struct CellKey
+{
+ template< class V >
+ std::optional< std::uint64_t > operator()( const V & x ) const {
+  return( std::visit(
+    []( const auto & e ) -> std::optional< std::uint64_t > {
+     using E = std::decay_t< decltype( e ) >;
+     if constexpr( std::is_same_v< E , Put > )
+      return( std::uint64_t( e.i ) );
+     else if constexpr( std::is_same_v< E , Mark > )
+      return( std::uint64_t( 1000 + e.j ) );
+     else
+      return( std::nullopt );
+     } ,
+    x ) );
+  }
+ };
+
+/// two sets of one cell into one, none when the cell is back to its value;
+/// two marks into one
+struct CellCompose
+{
+ template< class V >
+ std::optional< V > operator()( const V & y , const V & x ) const {
+  if( const auto * p = std::get_if< Put >( &y ) ) {
+   const Put & q = std::get< Put >( x );
+   if( p->from == q.to )
+    return( std::nullopt );
+   return( V( Put{ p->i , p->from , q.to } ) );
+   }
+  return( y );
+  }
+ };
+
+/// CellCompose as a chain of at most one event
+struct CellChain
+{
+ static constexpr bool chains = true;
+ template< class N , class V >
+ void operator()( N & n , const V & x ) const {
+  if( n.empty() ) {
+   n.push_back( x );
+   return;
+   }
+  const std::optional< V > y = CellCompose()( n[ 0 ] , x );
+  n.clear();
+  if( y )
+   n.push_back( *y );
+  }
+ };
+
+/// the exact commutation of a set and a range: the cell out of the range
+struct CellCommute
+{
+ template< class V >
+ bool operator()( const V & x , const V & y ) const {
+  const auto * p = std::get_if< Put >( &x );
+  const auto * s = std::get_if< Scale >( &y );
+  if( p == nullptr ) {
+   p = std::get_if< Put >( &y );
+   s = std::get_if< Scale >( &x );
+   }
+  return( ( p != nullptr ) && ( s != nullptr ) &&
+	   ( ( p->i < s->lo ) || ( p->i >= s->hi ) ) );
+  }
+ };
+
+/// a predicate of constant value
+template< bool B >
+struct CellConst
+{
+ template< class V >
+ bool operator()( const V & , const V & ) const {
+  return( B );
+  }
+ };
+
+/// the table of CellD as a predicate on the kinds of the events
+struct CellTable
+{
+ template< class V >
+ bool operator()( const V & x , const V & y ) const {
+  return( std::visit(
+    []( const auto & a , const auto & b ) {
+     return( mod::commutes_v< CellD , std::decay_t< decltype( a ) > ,
+			       std::decay_t< decltype( b ) > > );
+     } ,
+    x , y ) );
+  }
+ };
+
+constexpr int kCells = 6;
+
+/// a random history of n events on kCells cells of values 0 to 6, from
+/// all 0, each set from the value that the events before leave; marks
+/// only if the list has them
+template< class L >
+std::vector< mod::variant_t< L > > randomCells( std::mt19937_64 & g ,
+						std::size_t n )
+{
+ using V = mod::variant_t< L >;
+ int v[ kCells ] = {};
+ std::vector< V > H;
+ while( H.size() < n ) {
+  const int k = int( g() % 10 );
+  if( k < kCells ) {
+   const int to = int( g() % 7 );
+   if( to != v[ k ] ) {
+    H.push_back( V( Put{ k , v[ k ] , to } ) );
+    v[ k ] = to;
+    }
+   }
+  else if( k < 8 ) {
+   const int lo = int( g() % kCells );
+   const int hi = lo + 1 + int( g() % std::uint64_t( kCells - lo ) );
+   H.push_back( V( Scale{ lo , hi } ) );
+   for( int i = lo ; i < hi ; ++i )
+    v[ i ] = ( 2 * v[ i ] + 1 ) % 7;
+   }
+  else if constexpr( mod::contains_v< Mark , L > )
+   H.push_back( V( Mark{ int( g() % 3 ) } ) );
+  }
+ return( H );
+ }
+
+/// whether the events of C, from all 0, are each from the value that the
+/// ones before leave, and end in the state that those of H leave
+template< class V >
+bool sameCells( const std::vector< V > & H , const std::vector< V > & C )
+{
+ const auto run = []( const std::vector< V > & E , int * v ) {
+  bool ok = true;
+  for( const V & x : E )
+   std::visit(
+     [ & ]( const auto & e ) {
+      using E = std::decay_t< decltype( e ) >;
+      if constexpr( std::is_same_v< E , Put > ) {
+       ok = ok && ( v[ e.i ] == e.from );
+       v[ e.i ] = e.to;
+       }
+      else if constexpr( std::is_same_v< E , Scale > )
+       for( int i = e.lo ; i < e.hi ; ++i )
+	v[ i ] = ( 2 * v[ i ] + 1 ) % 7;
+      } ,
+     x );
+  return( ok );
+  };
+ int a[ kCells ] = {};
+ int b[ kCells ] = {};
+ return( run( H , a ) && run( C , b ) && std::equal( a , a + kCells , b ) );
+ }
+
+}  // end( namespace )
+
+// the commutation decided at run time, commute_by: a set and a range of
+// cells that the set is out of cross, one in the range does not; the table
+// first and the predicate only for the pairs of kinds that it stops (never
+// two sets, never a mark, never the same key, always an event with a key
+// against a range); a predicate that is not symmetric rejected at the
+// level of the audits; on random histories, with and without the
+// declaration of the list, with two events composed into one and as a
+// chain, by coalesceByKey() and by a Pending in both orders: the exact
+// predicate gives a history from all 0 to the final state, with fewer
+// events than the table over the rounds; the predicate false (or the table
+// itself as a predicate) gives the net events of the table, true those of
+// commute_all, and commute_by on commute_items those of commute_items
+ADS_TEST( "mod-commute-by" )
+{
+ using VD = mod::variant_t< CellD >;
+ static_assert(
+   mod::commute_policy< mod::commute_by< CellCommute > > &&
+   mod::commute_policy< mod::commute_by< CellCommute ,
+					 mod::commute_items > > &&
+   ! mod::commute_policy< CellCommute > &&
+   mod::commute_predicate< CellCommute , CellD > &&
+   mod::commute_predicate< CellCommute , CellN > &&
+   ! mod::commute_predicate< int , CellD > );
+ static_assert( std::is_same_v< decltype( mod::commute_by{ CellCommute() } ) ,
+				mod::commute_by< CellCommute > > );
+
+ // a set of the cell 0, a range, a set of the cell 0 again: one net set
+ // when the range is [ 2 , 4 ), a barrier when it is [ 0 , 2 )
+ for( int in = 0 ; in < 2 ; ++in ) {
+  const std::vector< VD > B{ Put{ 0 , 0 , 5 } ,
+			     Scale{ in ? 0 : 2 , in ? 2 : 4 } ,
+			     Put{ 0 , in ? 4 : 5 , 3 } };
+  const auto C = mod::coalesceByKey< CellD >(
+    B , CellKey() , CellCompose() , mod::commute_by{ CellCommute() } );
+  const auto T = mod::coalesceByKey< CellD >( B , CellKey() , CellCompose() );
+  CHECK( T.size() == 3 );
+  CHECK( C.size() == ( in ? 3u : 2u ) );
+  CHECK( sameCells( B , C ) );
+  if( ! in )
+   CHECK( ( std::get< Put >( C[ 0 ] ) == Put{ 0 , 0 , 3 } ) &&
+	  std::holds_alternative< Scale >( C[ 1 ] ) );
+  }
+
+ // the predicate asked only where the table stops: a spy that counts the
+ // pairs, each a set with a key against a range
+ {
+  std::size_t asked = 0 , wrong = 0;
+  const auto spy = [ & ]( const auto & x , const auto & y ) {
+   ++asked;
+   const bool ps = std::holds_alternative< Put >( x ) &&
+		   std::holds_alternative< Scale >( y );
+   const bool sp = std::holds_alternative< Scale >( x ) &&
+		   std::holds_alternative< Put >( y );
+   wrong += ( ps || sp ) ? 0 : 1;
+   return( CellCommute()( x , y ) );
+   };
+  std::mt19937_64 g( 41 );
+  for( int round = 0 ; round < 20 ; ++round ) {
+   const auto H = randomCells< CellD >( g , 64 );
+   auto p =
+     mod::pending< CellD >( CellKey() , CellCompose() ,
+			    mod::commute_by{ spy } );
+   p.on( std::span< const VD >( H ) );
+   std::vector< VD > C;
+   p.take( C );
+   CHECK( sameCells( H , C ) );
+   const auto HN = randomCells< CellN >( g , 64 );
+   CHECK(
+     sameCells( HN ,
+		mod::coalesceByKey< CellN >( HN , CellKey() , CellCompose() ,
+						 mod::commute_by{ spy } ) ) );
+   }
+  CHECK( ( asked > 0 ) && ( wrong == 0 ) );
+  }
+
+ // a predicate that is not symmetric (a set crosses a range, a range never
+ // a set): rejected at the level of the audits, followed below it
+ {
+  const auto lop = []( const auto & x , const auto & ) {
+   return( std::holds_alternative< Put >( x ) );
+   };
+  const std::vector< VD > B{ Put{ 1 , 0 , 2 } , Scale{ 0 , 3 } ,
+			     Put{ 1 , 5 , 4 } };
+  auto p =
+    mod::pending< CellD >( CellKey() , CellCompose() ,
+			   mod::commute_by{ lop } );
+  p.push( B[ 0 ] );
+  p.push( B[ 1 ] );
+  CHECK_THROWS( p.push( B[ 2 ] ) , contract_violation );
+  if constexpr( ADS_CONTRACTS < 3 ) {
+   p.push( B[ 2 ] );
+   CHECK( p.size() == 2 );
+   }
+  }
+
+ // the random histories against the tables
+ std::mt19937_64 g( 43 );
+ std::size_t byTotal = 0 , tableTotal = 0;
+ const auto check = [ & ]< class L >(
+		      const std::vector< mod::variant_t< L > > & H ) {
+  using V = mod::variant_t< L >;
+  const std::span< const V > B( H );
+  const auto by = []< class P >( P p ) { return( mod::commute_by{ p } ); };
+  const auto K = mod::coalesceByKey< L >( B , CellKey() , CellCompose() );
+  const auto A =
+    mod::coalesceByKey< L >( B , CellKey() , CellCompose() ,
+			     mod::commute_all() );
+  const auto I = mod::coalesceByKey< L >( B , CellKey() , CellCompose() ,
+					  mod::commute_items() );
+  const auto X = mod::coalesceByKey< L >( B , CellKey() , CellCompose() ,
+					  by( CellCommute() ) );
+  CHECK( sameCells( H , K ) && sameCells( H , X ) );
+  CHECK( X == mod::coalesceByKey< L >( B , CellKey() , CellChain() ,
+				       by( CellCommute() ) ) );
+  byTotal += X.size();
+  tableTotal += K.size();
+  CHECK( K == mod::coalesceByKey< L >( B , CellKey() , CellCompose() ,
+				       by( CellConst< false >() ) ) );
+  CHECK( K == mod::coalesceByKey< L >( B , CellKey() , CellChain() ,
+				       by( CellConst< false >() ) ) );
+  CHECK( A == mod::coalesceByKey< L >( B , CellKey() , CellCompose() ,
+				       by( CellConst< true >() ) ) );
+  CHECK( I ==
+	 mod::coalesceByKey< L >(
+	   B , CellKey() , CellCompose() ,
+	   mod::commute_by< CellConst< false > , mod::commute_items >() ) );
+  if constexpr( std::is_same_v< L , CellD > )
+   CHECK( K == mod::coalesceByKey< L >( B , CellKey() , CellCompose() ,
+					by( CellTable() ) ) );
+  // a Pending fed online, in both orders
+  for( const mod::Order o : { mod::Order::First , mod::Order::Keys } ) {
+   auto p =
+     mod::pending< L >( CellKey() , CellCompose() ,
+			by( CellConst< false >() ) );
+   auto q =
+     mod::pending< L >( CellKey() , CellCompose() , mod::commute_listed() );
+   auto r = mod::pending< L >( CellKey() , CellCompose() ,
+			       by( CellCommute() ) );
+   p.on( B );
+   q.on( B );
+   r.on( B );
+   std::vector< V > P , Q , R;
+   p.take( P , o );
+   q.take( Q , o );
+   r.take( R , o );
+   CHECK( P == Q );
+   CHECK( R.size() == X.size() );
+   if( o == mod::Order::First )
+    CHECK( R == X );
+   }
+  };
+ for( std::size_t n : { 0 , 1 , 2 , 3 , 8 , 31 , 200 } )
+  for( int round = 0 ; round < 25 ; ++round ) {
+   check.template operator()< CellD >( randomCells< CellD >( g , n ) );
+   check.template operator()< CellN >( randomCells< CellN >( g , n ) );
+   }
+ CHECK( byTotal < tableTotal );
+
+ // on the domain Net, which declares no commutation (the notes, with no
+ // key, the barriers): the predicate false is the table, true commute_all
+ for( std::size_t n : { 0 , 1 , 7 , 64 , 500 } )
+  for( int round = 0 ; round < 10 ; ++round ) {
+   const std::vector< NetEv > H = randomNet( g , n );
+   const std::span< const NetEv > B( H );
+   CHECK( mod::coalesceByKey< Net >( B , netKey , netCompose ) ==
+	  mod::coalesceByKey< Net >(
+	    B , netKey , netCompose ,
+	    mod::commute_by{ CellConst< false >() } ) );
+   CHECK(
+     mod::coalesceByKey< Net >( B , netKey , netCompose ,
+				mod::commute_all() ) ==
+     mod::coalesceByKey< Net >( B , netKey , netCompose ,
+				mod::commute_by{ CellConst< true >() } ) );
+   }
+ }
+
+/*--------------------------------------------------------------------------*/
 /*------------------------ NO ALLOCATION PER BATCH -------------------------*/
 /*--------------------------------------------------------------------------*/
 

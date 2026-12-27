@@ -1969,7 +1969,7 @@ coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
  using KO = std::reference_wrapper< std::remove_reference_t< KeyOf > >;
  using CO = std::reference_wrapper< std::remove_reference_t< Compose > >;
  Pending< L , KO , CO , Hash , Commute > p( KO( key ) , CO( compose ) , hash ,
-					    c );
+					std::move( c ) );
  p.reserve( B.size() );
  for( const Var & x : B )
   p.push( x );
@@ -1987,7 +1987,7 @@ coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
  using Hash = DefaultHash< detail::key_of_t< L , KeyOf > >;
  return( coalesceByKey< L >( B , std::forward< KeyOf >( key ) ,
 			      std::forward< Compose >( compose ) , Hash() ,
-			      c ) );
+			      std::move( c ) ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -1997,22 +1997,82 @@ coalesceByKey( std::span< const variant_t< L > > B , KeyOf && key ,
 template< class L , class KeyOf , class Compose , class Hash , class Commute ,
 	  class Summary >
 bool Pending< L , KeyOf , Compose , Hash , Commute , Summary >::joins(
-  [[maybe_unused]] std::size_t k , [[maybe_unused]] std::size_t c ) const
+  [[maybe_unused]] const Var & x , [[maybe_unused]] std::size_t c ) const
 {
  if constexpr( detail::Barriers< L , Commute >::none )
   return( true );
- else if constexpr( ! detail::declares_commutation< L > )
-  return( f_bar.wall <= c );  // no slot with no key after c
+ else if constexpr( ! detail::declares_commutation< L > ) {
+  // no slot with no key after c, or the predicate on those there are
+  if constexpr( detail::is_commute_by< Commute >::value )
+   return( ( f_bar.wall <= c ) || crosses( x , c ) );
+  else
+   return( f_bar.wall <= c );
+  }
  else {
-  // a kind that k does not commute with, in a slot after c
-  for( std::uint64_t m = detail::noncommuting_by< L , Commute >[ k ] ; m != 0 ;
-       m &= m - 1 ) {
+  // a kind that x does not commute with, in a slot after c, unless the
+  // predicate lets x cross every net event there
+  for( std::uint64_t m = detail::noncommuting_by< L , Table >[ x.index() ] ;
+       m != 0 ; m &= m - 1 ) {
    const auto j = std::size_t( std::countr_zero( m ) );
-   if( ( f_bar.keyed[ j ] > c + 1 ) || ( f_bar.loose[ j ] > c + 1 ) )
-    return( false );
+   if( ( f_bar.keyed[ j ] > c + 1 ) || ( f_bar.loose[ j ] > c + 1 ) ) {
+    if constexpr( detail::is_commute_by< Commute >::value )
+     return( crosses( x , c ) );
+    else
+     return( false );
+    }
    }
   return( true );
   }
+ }
+
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+bool Pending< L , KeyOf , Compose , Hash , Commute , Summary >::crosses(
+  const Var & x , std::size_t c ) const
+ requires detail::is_commute_by< Commute >::value
+{
+ // the net events of the slot s let x cross, by the table of their kinds
+ // (with a list that declares its commutation) or by the predicate
+ const auto past = [ & ]( std::size_t s ) -> bool {
+  const auto one = [ & ]( const Var & y ) -> bool {
+   if constexpr( detail::declares_commutation< L > )
+    if( ( ( detail::noncommuting_by< L , Table >[ x.index() ] >> y.index() ) &
+	  1u ) == 0 )
+     return( true );
+   return( f_bar.by.commutes( x , y ) );
+   };
+  const Slot & t = f_slots[ s ];
+  if constexpr( chained ) {
+   for( const Var & y : t.net )
+    if( ! one( y ) )
+     return( false );
+   return( true );
+   }
+  else
+   return( t.cancelled || one( t.net ) );  // a cancelled slot holds none
+  };
+ if constexpr( ! detail::declares_commutation< L > ) {
+  // the slots with no key after c
+  const auto & v = f_bar.at[ 0 ];
+  for( auto i = std::upper_bound( v.begin() , v.end() , c ) ; i != v.end() ;
+       ++i )
+   if( ! past( *i ) )
+    return( false );
+  }
+ else {
+  // the slots after c with a kind that x does not commute with, each once
+  const std::uint64_t m = detail::noncommuting_by< L , Table >[ x.index() ];
+  for( std::uint64_t r = m ; r != 0 ; r &= r - 1 ) {
+   const auto j = std::size_t( std::countr_zero( r ) );
+   const std::uint64_t before = m & ( ( std::uint64_t( 1 ) << j ) - 1 );
+   const auto & v = f_bar.at[ j ];
+   for( auto i = std::upper_bound( v.begin() , v.end() , c ) ; i != v.end() ;
+	++i )
+    if( ( ( f_bar.held[ *i ] & before ) == 0 ) && ! past( *i ) )
+     return( false );
+   }
+  }
+ return( true );
  }
 
 template< class L , class KeyOf , class Compose , class Hash , class Commute ,
@@ -2024,15 +2084,20 @@ void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::placed(
  if constexpr( detail::Barriers< L , Commute >::none )
   return;
  else if constexpr( ! detail::declares_commutation< L > ) {
-  if( ! keyed )
+  if( ! keyed ) {
    f_bar.wall = c + 1;
+   if constexpr( detail::is_commute_by< Commute >::value )
+    f_bar.note( 0 , c );
+   }
   }
  else {
-  if( ( ( detail::barred< L , Commute > >> k ) & 1u ) == 0 )
+  if( ( ( detail::barred< L , Table > >> k ) & 1u ) == 0 )
    return;  // none waits for this kind
   std::size_t & w = keyed ? f_bar.keyed[ k ] : f_bar.loose[ k ];
   if( w < c + 1 )
    w = c + 1;
+  if constexpr( detail::is_commute_by< Commute >::value )
+   f_bar.note( k , c );
   }
  }
 
@@ -2095,7 +2160,7 @@ void Pending< L , KeyOf , Compose , Hash , Commute , Summary >::push(
  for( std::size_t b = *head ; b != NIL ; b = f_slots[ b ].next )
   if( keyOf( f_slots[ b ] ) == *k ) {
    // the last slot of the key: joined unless a barrier follows it
-   if( ! joins( x.index() , b ) )
+   if( ! joins( x , b ) )
     break;
    into( f_slots[ b ] , x );
    placed( x.index() , b , true );
