@@ -105,6 +105,10 @@ namespace ADS
 /*---------------------------- CLASS TBBExecutor ---------------------------*/
 /*--------------------------------------------------------------------------*/
 
+// the executor reaches the state of the thread, in the namespace of its
+// place [see Runtime.h]
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
+
 /// the executor on an arena of oneTBB
 class TBBExecutor
 {
@@ -150,9 +154,10 @@ class TBBExecutor
  [[nodiscard]] std::size_t concurrency( void ) const {
   if( f_p )
    return( f_p );
-  const int c = f_user     ? f_user->max_concurrency()
-		: tl_arena ? tl_arena->max_concurrency()
-			   : tbb::this_task_arena::max_concurrency();
+  tbb::task_arena * const a = threadArena();
+  const int c = f_user ? f_user->max_concurrency()
+		: a    ? a->max_concurrency()
+		       : tbb::this_task_arena::max_concurrency();
   return( std::size_t( c > 0 ? c : 1 ) );
   }
 
@@ -245,17 +250,17 @@ class TBBExecutor
    return;
    }
   // the arena of the jobs of the calls: that of the caller for current
-  tbb::task_arena * arena = f_user ? f_user : f_own ? &*f_own : tl_arena;
+  tbb::task_arena * a = f_user ? f_user : f_own ? &*f_own : threadArena();
   std::optional< tbb::task_arena > here;
-  if( ! arena ) {
+  if( ! a ) {
    here.emplace( tbb::task_arena::attach() );
-   arena = &*here;
+   a = &*here;
    }
   detail::FirstError error;
   detail::RunWitness< ADS_CONTRACTS > witness( p );
   auto call = [ & ]( std::size_t i ) noexcept {
-   tbb::task_arena * const old = tl_arena;
-   tl_arena = arena;
+   tbb::task_arena * const old = threadArena();
+   setThreadArena( a );
    try {
     if( witness.arrive() )
      f( i );
@@ -263,7 +268,7 @@ class TBBExecutor
    catch( ... ) {
     error.keep();
     }
-   tl_arena = old;
+   setThreadArena( old );
    };
   threads().run( p , call );
   witness.check();
@@ -288,8 +293,8 @@ class TBBExecutor
    f_user->execute( body );
   else if( f_own )
    f_own->execute( body );
-  else if( tl_arena )
-   tl_arena->execute( body );
+  else if( tbb::task_arena * const a = threadArena() )
+   a->execute( body );
   else
    body();
   }
@@ -301,8 +306,28 @@ class TBBExecutor
   return( *f_run );
   }
 
- /// the arena of the run whose call the running thread makes, if any
+ /// the arena of the run whose call the running thread makes, if any,
+ /// when the state is in the headers
  static inline thread_local tbb::task_arena * tl_arena = nullptr;
+
+ /// the arena of the run whose call the running thread makes, if any:
+ /// `tl_arena`, or its field in `ADS::runtime` with `ADS_SHARED_RUNTIME`
+ /// [see `Runtime.h`]
+ [[nodiscard]] static tbb::task_arena * threadArena( void ) noexcept {
+  if constexpr( detail::runtime::kShared )
+   return( static_cast< tbb::task_arena * >(
+     detail::runtime::threadState().arena ) );
+  else
+   return( tl_arena );
+  }
+
+ /// the arena of the running thread set to `a`
+ static void setThreadArena( tbb::task_arena * a ) noexcept {
+  if constexpr( detail::runtime::kShared )
+   detail::runtime::threadState().arena = a;
+  else
+   tl_arena = a;
+  }
 
  std::size_t f_p;                         ///< the threads of its own arena
  std::optional< tbb::task_arena > f_own;  ///< its own arena, if any
@@ -334,7 +359,7 @@ class TBBExecutor::task_group
      : f_core( std::make_shared< detail::TaskGroupCore >() ) ,
        f_arena( ex.f_user  ? ex.f_user
 		: ex.f_own ? &*ex.f_own
-			   : tl_arena ) ,
+			   : threadArena() ) ,
        f_par( ex.concurrency() > 1 ) {
   if( f_arena == nullptr ) {
    f_here.emplace( tbb::task_arena::attach() );
@@ -364,6 +389,8 @@ class TBBExecutor::task_group
  std::optional< tbb::task_arena > f_here;          ///< the arena of the thread
  bool f_par;                                       ///< more than one thread
  };  // end( class TBBExecutor::task_group )
+
+ADS_CONFIG_END
 
 /*--------------------------------------------------------------------------*/
 

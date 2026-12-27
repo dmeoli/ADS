@@ -82,6 +82,17 @@ looks for none of the optional backends but Highway; it has the same headers
 with the threads and Highway alone, and `pkg-config --cflags --libs ads-core`
 gives the same flags ([§1.10.3](01-introduction.md#sec-1-10-3)).
 
+A package built with `-DADS_SHARED_RUNTIME=ON` (since 0.2.0) also installs
+`ADS::runtime`, the shared library `ads_runtime` of the state of the threads
+of the runtime ([§25.3](25-parallel.md#sec-25-3)), with its header
+`ADS/RuntimeExport.h`, and `ads-runtime.pc`; `ADS::ADS` and `ADS::core` link
+it and define `ADS_SHARED_RUNTIME=1`, `ads.pc` and `ads-core.pc` require
+`ads-runtime`, and `find_package(ADS REQUIRED COMPONENTS runtime)` fails on a
+package built without it. A program whose shared libraries (or DLLs) use the
+same pool of threads needs such a package, and every unit of the program has
+then the same mode ([§1.10.3](01-introduction.md#sec-1-10-3)); the packages of
+the package managers are built without it, as header-only.
+
 ## D.2 vcpkg {#sec-D-2}
 
 In vcpkg the port is `ads`. In the classic mode of vcpkg, with `VCPKG_ROOT`

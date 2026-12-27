@@ -176,6 +176,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Runtime.h"
 #include "ADS/concurrent/impl/Spin.tpp"
 
 #include <algorithm>
@@ -190,6 +191,7 @@
 #include <mutex>
 #include <new>
 #include <optional>
+#include <source_location>
 #include <stop_token>
 #include <type_traits>
 #include <utility>
@@ -317,9 +319,24 @@ inline constexpr bool exact_associative_v =
 namespace detail
 {
 
+// the classes and the functions that reach the state of the thread are in
+// the namespace of the place of that state [see Runtime.h]
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
+
 /// whether the frame that runs on the thread is in the call of a caller of
-/// a run that has not returned
+/// a run that has not returned, when the state is in the headers
 inline thread_local bool tl_runCaller = false;
+
+/// the mark of the caller of a run of the running thread: `tl_runCaller`,
+/// or its field in `ADS::runtime` with `ADS_SHARED_RUNTIME` [see
+/// `Runtime.h`]
+[[nodiscard]] inline bool & runCallerMark( void ) noexcept
+{
+ if constexpr( runtime::kShared )
+  return( runtime::threadState().runCaller );
+ else
+  return( tl_runCaller );
+ }
 
 /// sets, for its scope, the mark of the caller of a run: true for the
 /// caller, false for a task that a thread runs while it waits inside a call
@@ -329,15 +346,15 @@ class RunCaller
 {
  public:
  /// the mark set to `b`, the previous one kept
- explicit RunCaller( bool b = true ) : f_old( tl_runCaller ) {
-  tl_runCaller = b;
+ explicit RunCaller( bool b = true ) : f_old( runCallerMark() ) {
+  runCallerMark() = b;
   }
  /// no copy
  RunCaller( const RunCaller & ) = delete;
  /// no copy
  RunCaller & operator=( const RunCaller & ) = delete;
  /// the previous mark back
- ~RunCaller() { tl_runCaller = f_old; }
+ ~RunCaller() { runCallerMark() = f_old; }
 
  private:
  bool f_old;  ///< the mark before
@@ -354,7 +371,10 @@ class TaskMark
 {
  public:
  /// the mark of the running frame: the mark of its thread if it is set
- TaskMark( void ) : f_where( tl_runCaller ? &tl_runCaller : nullptr ) { }
+ TaskMark( void ) {
+  bool & m = runCallerMark();
+  f_where = m ? &m : nullptr;
+  }
 
  /// the mark of a task made in that frame on the thread whose mark is at
  /// `where`
@@ -375,7 +395,7 @@ class TaskFrame
  public:
  /// the mark of the task set, if it is not that of the thread
  explicit TaskFrame( const TaskMark & m )
-     : f_mark( &tl_runCaller ) , f_old( *f_mark ) {
+     : f_mark( &runCallerMark() ) , f_old( *f_mark ) {
   const bool b = m.here( f_mark );
   f_set = b != f_old;
   if( f_set )
@@ -410,23 +430,55 @@ class InsideCall
 {
  public:
  /// the mark set, the previous one kept
- InsideCall( void ) : f_old( tl_inside ) { tl_inside = true; }
+ InsideCall( void ) : f_old( get() ) { set( true ); }
  /// no copy
  InsideCall( const InsideCall & ) = delete;
  /// no copy
  InsideCall & operator=( const InsideCall & ) = delete;
  /// the previous mark back
- ~InsideCall() { tl_inside = f_old; }
+ ~InsideCall() { set( f_old ); }
 
  /// whether the running thread is inside a call of an executor of the tag
- [[nodiscard]] static bool active( void ) { return( tl_inside ); }
+ [[nodiscard]] static bool active( void ) { return( get() ); }
 
  private:
- static inline thread_local bool tl_inside = false;  ///< the mark
- bool f_old;                                         ///< the mark before
+ /// the bit of the tag in `runtime::ThreadState::inside`, named by this
+ /// function, whose name carries `T`
+ [[nodiscard]] static unsigned tag( void ) {
+  static const unsigned i =
+    runtime::tagIndex( std::source_location::current().function_name() );
+  return( i );
+  }
+
+ /// the mark of the thread
+ [[nodiscard]] static bool get( void ) {
+  if constexpr( runtime::kShared )
+   return( ( runtime::threadState().inside >> tag() ) & 1 );
+  else
+   return( tl_inside );
+  }
+
+ /// the mark of the thread set to `b`
+ static void set( bool b ) {
+  if constexpr( runtime::kShared ) {
+   std::uint64_t & w = runtime::threadState().inside;
+   const std::uint64_t m = std::uint64_t( 1 ) << tag();
+   w = b ? ( w | m ) : ( w & ~m );
+   }
+  else
+   tl_inside = b;
+  }
+
+ /// the mark, when the state is in the headers
+ static inline thread_local bool tl_inside = false;
+ bool f_old;  ///< the mark before
  };
 
+ADS_CONFIG_END
+
 }  // end( namespace detail )
+
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
 
 /// true if the running thread is the thread that called a `run()` of an
 /// executor (or a `feedbackFarm()` [see `Farm.h`]) which has not returned
@@ -441,8 +493,10 @@ class InsideCall
 /// processor can leave the caller as it found it
 [[nodiscard]] inline bool isRunCaller( void )
 {
- return( detail::tl_runCaller );
+ return( detail::runCallerMark() );
  }
+
+ADS_CONFIG_END
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- THE GROUPS OF TASKS ----------------------------*/
@@ -541,6 +595,8 @@ struct GroupTaskOf : GroupTask
 
  std::optional< F > f;  ///< the call, until it is made
  };
+
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
 
 /// the state of a group of tasks, the same for every executor [see the
 /// concept `TaskExecutor`]: the list of the tasks to make, in the order of
@@ -645,8 +701,9 @@ class TaskGroupCore
   else {
    {
     RunCaller frame( false );  // not a call of a run
-    const Frame here{ this , tl_frame };
-    tl_frame = &here;
+    const Frame *& top = frames();
+    const Frame here{ this , top };
+    top = &here;
     try {
      t->act( t , GroupTask::kCall , &f_stop , f_free );
      }
@@ -656,7 +713,7 @@ class TaskGroupCore
       f_error = std::current_exception();
      f_stop.request_stop();
      }
-    tl_frame = here.below;
+    top = here.below;
     }
    t->next = f_done.load( std::memory_order_relaxed );
    while( ! f_done.compare_exchange_weak(
@@ -737,17 +794,13 @@ class TaskGroupCore
 /*--------------------------------------------------------------------------*/
  private:
  /// a group whose task runs on the thread, and the entry below
- struct Frame
- {
-  const TaskGroupCore * group;  ///< the group of the task
-  const Frame * below;          ///< the entry below, `nullptr` for none
-  };
+ using Frame = runtime::GroupEntry;
 
  /// the refusal of a wait inside a task of the group, which would wait
  /// for itself: checked at every level of the contracts, `NDEBUG`
  /// included, since the alternative is a wait that never ends
  void refuseNested( const char * func ) const {
-  for( const Frame * s = tl_frame ; s != nullptr ; s = s->below )
+  for( const Frame * s = frames() ; s != nullptr ; s = s->below )
    if( s->group == this )
     detail::violated( "precondition" , "! waitNestedInATaskOfTheGroup()" ,
 		      func ,
@@ -799,8 +852,18 @@ class TaskGroupCore
   return( i );
   }
 
- /// the top of the stack of the groups whose tasks run on the thread
+ /// the top of the stack of the groups whose tasks run on the thread,
+ /// when the state is in the headers
  static inline thread_local const Frame * tl_frame = nullptr;
+
+ /// the top of the stack of the groups whose tasks run on the thread:
+ /// `tl_frame`, or its field in `ADS::runtime` with `ADS_SHARED_RUNTIME`
+ [[nodiscard]] static const Frame *& frames( void ) noexcept {
+  if constexpr( runtime::kShared )
+   return( runtime::threadState().groups );
+  else
+   return( tl_frame );
+  }
 
  std::mutex f_own;              ///< the lock, with no host
  std::mutex * f_lock = &f_own;  ///< the lock of the lists
@@ -889,11 +952,15 @@ class TaskGroupFace
  D & self( void ) { return( static_cast< D & >( *this ) ); }
  };
 
+ADS_CONFIG_END
+
 }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS Sequential ----------------------------*/
 /*--------------------------------------------------------------------------*/
+
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
 
 /// the executor of the calling thread alone, which makes the calls in their
 /// order
@@ -955,6 +1022,8 @@ class Sequential
   detail::TaskGroupCore f_core;  ///< the state of the group
   };
  };  // end( class Sequential )
+
+ADS_CONFIG_END
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- PATTERNS ---------------------------------*/

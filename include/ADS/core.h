@@ -37,6 +37,7 @@
 #include "ADS/Iterators.h"
 #include "ADS/Namespace.h"
 #include "ADS/Portable.h"
+#include "ADS/Runtime.h"
 #include "ADS/Simd.h"
 #include "ADS/SimdInline.h"
 #include "ADS/Stopwatch.h"

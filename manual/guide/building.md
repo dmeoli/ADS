@@ -44,6 +44,7 @@ stops the configuration when it is missing, with the message of
 | `ADS_WITH_MPI` | `OFF` | the distributed sort and runtime on MPI |
 | `ADS_WITH_<R>` | `AUTO` | the target `ADS::<r>` of a runtime or a library of appendix C |
 | `ADS_WITH_PYTHON` | `AUTO` | the package `ads-python`, on nanobind |
+| `ADS_SHARED_RUNTIME` | `OFF` | the state of the threads in the shared library `ADS::runtime` ([§1.10.3](01-introduction.md#sec-1-10-3)) |
 | `ADS_BUILD_MODULE` | `OFF` | the C++20 module `ads` ([§E.3](#sec-E-3)) |
 | `ADS_BUILD_TESTS` | `ON` as the main project | the tests ([§E.4](#sec-E-4)) |
 | `ADS_TEST_CONTRACTS` | `3` | the level of the contracts of the tests |
@@ -163,10 +164,15 @@ runtimes of a program, cereal, CRoaring, sdsl-lite and the libraries of
 graphs have variables of their own (`ADSINTEROPINC` and `ADSINTEROPLIB`,
 `ADSCEREALINC`, `ADSCOLUMNARINC` and `ADSCOLUMNARLIB`, `ADSGRAPHSINC` and
 `ADSGRAPHSLIB`), which a program adds when it uses them; the head of
-`lib/makefile-c` lists them all. A program with neither CMake nor make needs
-only the path of the headers and C++20, e.g., `g++ -std=c++20
--I<prefix>/include prog.cpp -pthread`, or `$(pkg-config --cflags ads)` for
-an installed ADS.
+`lib/makefile-c` lists them all. With `ADS_SHARED_RUNTIME=1` (since 0.2.0)
+`lib/makefile-runtime` builds the shared library of the state of the threads
+in `$(ADSODR)/runtime`, adds its define to `ADSINC` and the library, with its
+directory searched when the program runs, to `ADSLIB`, and gives it in
+`ADSRTDEP`, on which a program depends; a shared library of the program that
+includes ADS links it as well ([§1.10.3](01-introduction.md#sec-1-10-3)).
+A program with neither CMake nor make needs only the path of the headers and
+C++20, e.g., `g++ -std=c++20 -I<prefix>/include prog.cpp -pthread`, or
+`$(pkg-config --cflags ads)` for an installed ADS.
 
 ## E.6 Libraries in places of one's own {#sec-E-6}
 

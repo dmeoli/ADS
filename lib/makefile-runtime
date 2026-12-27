@@ -1,0 +1,77 @@
+###############################################################################
+############################## makefile-runtime ###############################
+###############################################################################
+#                                                                             #
+#   makefile of ADS::runtime                                                  #
+#                                                                             #
+#   With $(ADS_SHARED_RUNTIME) 1 the state of the threads of the runtime of   #
+#   ADS and the objects of the process are in the shared library ads_runtime  #
+#   [see include/ADS/Runtime.h], which every program and every shared         #
+#   library that includes ADS links, so that a pool of threads keeps the      #
+#   protocol of its nested calls across the modules of a program; with 0,     #
+#   the default, they are in the headers and nothing here does anything. The  #
+#   makefile writes RuntimeExport.h, the macro of the exported functions (the #
+#   default visibility, in a library whose other symbols are hidden), and     #
+#   gives the rule of the library, which is built in $(ADSODR)/runtime. It    #
+#   is included by makefile.                                                  #
+#                                                                             #
+#   Input:  $(CXX)                = compiler command                          #
+#           $(CXXFLAGS)           = compiler options                          #
+#           $(ADSSDR)             = the directory where the ADS source is     #
+#           $(ADSODR)             = the directory where the objects have to   #
+#                                   be put                                    #
+#           $(ADS_SHARED_RUNTIME) = 1 for ADS::runtime, 0 (the default) for   #
+#                                   the state in the headers                  #
+#           $(UNAME_S)            = the type of OS [see makefile-OS]          #
+#                                                                             #
+#   Output: $(ADSRTINC)           = -DADS_SHARED_RUNTIME=1 and the -I of      #
+#                                   RuntimeExport.h, empty with 0             #
+#           $(ADSRTLIB)           = the library, its directory searched when  #
+#                                   the program runs, empty with 0            #
+#           $(ADSRTDEP)           = the library, on which the programs        #
+#                                   depend, empty with 0                      #
+#                                                                             #
+###############################################################################
+
+ADS_SHARED_RUNTIME ?= 0
+
+ADSRTINC :=
+ADSRTLIB :=
+ADSRTDEP :=
+
+ifeq ($(ADS_SHARED_RUNTIME),1)
+
+# the library and its header, the name of the library as the OS has it - - -
+
+ADSRTDIR := $(ADSODR)/runtime
+ADSRTEXT := .so
+ifeq ($(UNAME_S),Darwin)
+    ADSRTEXT := .dylib
+endif
+ifeq ($(UNAME_S),Windows)
+    ADSRTEXT := .dll
+endif
+ADSRTSO  := $(ADSRTDIR)/libads_runtime$(ADSRTEXT)
+ADSRTH   := $(ADSRTDIR)/include/ADS/RuntimeExport.h
+
+ADSRTINC := -DADS_SHARED_RUNTIME=1 -I$(ADSRTDIR)/include
+ADSRTLIB := $(ADSRTSO) -Wl,-rpath,$(abspath $(ADSRTDIR))
+ADSRTDEP := $(ADSRTSO)
+
+# the rules- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+$(ADSRTH):
+	mkdir -p $(dir $@)
+	printf '%s\n' '/* written by lib/makefile-runtime */' \
+	 '#ifndef ADS_RUNTIME_API' \
+	 '#define ADS_RUNTIME_API __attribute__((visibility("default")))' \
+	 '#endif' > $@
+
+$(ADSRTSO): $(ADSSDR)/src/Runtime.cpp $(ADSSDR)/include/ADS/Runtime.h \
+            $(ADSSDR)/include/ADS/Namespace.h $(ADSRTH)
+	$(CXX) $(CXXFLAGS) -fPIC -fvisibility=hidden -shared \
+	 -I$(ADSSDR)/include $(ADSRTINC) -o $@ $< -pthread
+
+endif
+
+########################### End of makefile-runtime ###########################

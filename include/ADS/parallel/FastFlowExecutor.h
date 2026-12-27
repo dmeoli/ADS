@@ -222,6 +222,10 @@ class FastFlowLock
 /*------------------------- CLASS FastFlowExecutor -------------------------*/
 /*--------------------------------------------------------------------------*/
 
+// the executor reaches the state of the thread, in the namespace of its
+// place [see Runtime.h]
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
+
 /// the executor on a ParallelFor of FastFlow
 class FastFlowExecutor
 {
@@ -263,7 +267,7 @@ class FastFlowExecutor
  /// \f]
  template< class F >
  void bulk( std::size_t n , F && f ) {
-  if( ( n <= 1 ) || ( f_p == 1 ) || tl_inside ) {
+  if( ( n <= 1 ) || ( f_p == 1 ) || inside() ) {
    for( std::size_t i = 0 ; i < n ; ++i )
     f( i );
    return;
@@ -277,14 +281,14 @@ class FastFlowExecutor
     [ & ]( const long i ) {
      if( ( std::size_t( i ) >= n ) || error.failed() )
       return;
-     tl_inside = true;
+     inside() = true;
      try {
       f( std::size_t( i ) );
       }
      catch( ... ) {
       error.keep();
       }
-     tl_inside = false;
+     inside() = false;
      } ,
     long( f_p ) );
   error.rethrow();
@@ -325,7 +329,7 @@ class FastFlowExecutor
    }
   // checked at every level of the contracts, since the run would wait
   // forever for the lock that the enclosing run holds
-  if( tl_inside )
+  if( inside() )
    detail::violated( "precondition" , "( p <= 1 ) || ! tl_inside" , __func__ ,
 		     __FILE__ , __LINE__ );
   std::lock_guard< std::mutex > g( f_lock );
@@ -334,7 +338,7 @@ class FastFlowExecutor
   workers().parallel_for(
     0 , long( p ) , 1 , 1 ,
     [ & ]( const long i ) {
-     tl_inside = true;
+     inside() = true;
      try {
       if( witness.arrive() )
        f( std::size_t( i ) );
@@ -342,7 +346,7 @@ class FastFlowExecutor
      catch( ... ) {
       error.keep();
       }
-     tl_inside = false;
+     inside() = false;
      } ,
     long( p ) );
   witness.check();
@@ -351,7 +355,17 @@ class FastFlowExecutor
 
 /*--------------------------------------------------------------------------*/
  private:
- static inline thread_local bool tl_inside = false;  ///< in a call of f
+ /// in a call of f, when the state is in the headers
+ static inline thread_local bool tl_inside = false;
+
+ /// in a call of f: `tl_inside`, or its field in `ADS::runtime` with
+ /// `ADS_SHARED_RUNTIME` [see `Runtime.h`]
+ [[nodiscard]] static bool & inside( void ) noexcept {
+  if constexpr( detail::runtime::kShared )
+   return( detail::runtime::threadState().farmInside );
+  else
+   return( tl_inside );
+  }
 
  /// the loop of `bulk()`, built at its first call, spinning if `f_spin`
  ff::ParallelFor & loop( void ) {
@@ -381,6 +395,8 @@ class FastFlowExecutor
  std::unique_ptr< ff::ParallelFor > f_run;  ///< the loop of run()
  std::mutex f_lock;                         ///< one caller at a time
  };  // end( class FastFlowExecutor )
+
+ADS_CONFIG_END
 
 /*--------------------------------------------------------------------------*/
 

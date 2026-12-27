@@ -515,6 +515,53 @@ tasks run on the thread that made them, with their data in its cache. The jobs
 of `bulk()`, instead, are flat loops on top of it, balanced as in [Lemma
 25.4](25-parallel.md#lem-25-4).
 
+**The state of the threads across the modules of a program** (since 0.2.0).
+The stack of the pools above, the mark of the caller of a run, the marks of
+the executors that do not nest ([§25.4](25-parallel.md#sec-25-4)), the stack
+of the groups whose tasks a thread makes
+([§25.16](25-parallel.md#sec-25-16)), the arena of oneTBB of a call, the
+hooks of the channel of modifications that a thread closes, and the state of a
+thread in the concurrent structures (the cache of its heap in a
+`ConcurrentPoolResource`, its bin of hazard pointers and its index in the
+inboxes, cf. [chapter 24](24-concurrent.md#ch-24)) are, by default, variables
+`inline thread_local` of the headers, and the objects of the process that go
+with them (the domain of the hazard pointers, the indices of the inboxes, the
+pools of `ConcurrentPoolResource::global()` and the counters of the
+identities of the pools and of the concurrent tables) are static objects of
+inline functions. The linker merges the copies of an inline variable only
+where it sees them: a shared library built with `-fvisibility=hidden` (or with
+a script of versions that hides them), and every DLL of Windows, whose
+variables of the thread cannot be imported, keep a copy of their own. A pool
+made in one module and used by the code of another then loses the protocol of
+its calls, since that code, on a worker or on the caller of a run, finds an
+empty stack and a cleared mark: `isRunCaller()` is false in the call that the
+caller of a run makes, a nested run is not refused but waits for the mutex of
+the runs that its own run holds, a nested `bulk()` waits for the place of the
+$p$-th that its own call holds, and the wait of a group inside one of its
+tasks waits for itself. With the option `ADS_SHARED_RUNTIME`
+([§1.10.3](01-introduction.md#sec-1-10-3)) this state is instead in the
+shared library `ADS::runtime`, which exports `detail::runtime::threadState()`,
+a reference to one structure that holds all the state of the calling thread
+(the marks of the executors of a tag as the bits of a word, for at most 64
+tags), and the functions that give the objects of the process by their name
+and that run the returns of a thread when it ends; the headers then reach
+each field through that reference, at the price of one call to the library
+per access, and use no variable of the thread of their own. The default
+headers are unchanged, and pay nothing. In that mode the domain of the hazard
+pointers lives until the process ends and is never destroyed, so that the
+nodes still retired then are not freed. The test `runtime-modules` uses a pool
+of a program from two shared libraries whose symbols are hidden, in a run
+whose calls ask `isRunCaller()` in the program and in both libraries, make a
+nested run, which must be refused, and a nested `bulk()` whose calls are made
+by the other library, and wait for a group inside one of its tasks: it fails
+with the state in the headers, which is the reason of the option, and passes
+with `ADS::runtime`. The other variables of the thread of the headers are
+caches whose copies in each module change no result (the keys of `FastHash`
+for a seed, the reservations of the nodes of `ConcurrentFlatTable`, which
+are kept per table identity, the blocks kept by `HugePageAllocator`, the
+stripe of the counters of a thread, the mark of the checks of `Sorted`), and
+stay in the headers in both modes.
+
 ## 25.4 The executors of other runtimes {#sec-25-4}
 
 We now turn to the executors that give the same calls to the threads of an

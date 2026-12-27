@@ -52,6 +52,9 @@
 #                                  [see include/ADS/interop/lemon], whose     #
 #                                  flags go in $(ADSLEMONINC) alone, so that  #
 #                                  only who asks for them includes LEMON      #
+#           $(ADS_SHARED_RUNTIME) = 1 for the state of the threads in the     #
+#                                  shared library ADS::runtime, linked in     #
+#                                  $(ADSLIB) [see makefile-runtime]           #
 #           $(ADS_WITH_OPENMP)   = 1 for the executor of OpenMP [see          #
 #                                  OpenMPExecutor.h]                          #
 #           $(ADS_WITH_TBB)      = 1 for the executor of oneTBB [see          #
@@ -507,6 +510,9 @@ $(eval $(call ADSGRAPHrule,NETWORKIT,NetworKit))
 
 # include the ADS makefile requiring all external modules in input
 include $(ADSSDR)/lib/makefile
+
+# ADS::runtime, with ADS_SHARED_RUNTIME=1 [see makefile-runtime]
+ADSLIB += $(ADSRTLIB)
 
 # the headers of LEMON rewritten for the warm start
 ifneq ($(ADSLEMONH),)

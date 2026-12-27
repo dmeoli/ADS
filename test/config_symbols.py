@@ -8,9 +8,10 @@
 # inside the inline namespace of its configuration (PointerTable,             #
 # SmallVector, Xoshiro256T and the mapping of MappedFile), so that two units  #
 # that differ in the backend never merge the code of two layouts, and the     #
-# ThreadPool that the two units share must be among them. It prints the       #
-# counts and exits with 1 on a symbol of a class of a backend outside its     #
-# namespace.                                                                  #
+# ThreadPool that the two units share (in the namespace of the place of the   #
+# state of the threads, the same in both [see Runtime.h]) must be among them. #
+# It prints the counts and exits with 1 on a symbol of a class of a backend   #
+# outside its namespace.                                                      #
 #                                                                             #
 # Usage: python3 config_symbols.py NM OBJECT OBJECT                           #
 ###############################################################################
@@ -25,7 +26,7 @@ KEYED = {"PointerTable<": "cfg_pointertable_boost",
          "Xoshiro256T<": "cfg_random_boost",
          "mapRegion<": "cfg_mappedfile_boost"}
 # the classes that the two units share, at least one symbol each
-SHARED = {"ThreadPool": "ADS::ThreadPool::",
+SHARED = {"ThreadPool": "::ThreadPool::",
           "InlineVector": "cfg_smallvector_boost0::SmallVector<",
           "NativeFlatHashTable": "ADS::NoObservers>::"}
 

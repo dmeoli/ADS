@@ -2166,6 +2166,14 @@ accesses ([§24.1](24-concurrent.md#sec-24-1)).
 **Shared object.** A structure whose operations are called by several
 threads at once ([§24.1](24-concurrent.md#sec-24-1)).
 
+**Shared runtime.** The state of the threads of the runtime of ADS (the
+stack of the pools of a thread, the marks of the calls of a run and of the
+executors, the stack of the groups of tasks) and the objects of the process
+that go with it, kept in the shared library `ADS::runtime` with the option
+`ADS_SHARED_RUNTIME` instead of in the headers, so that the modules of a
+program that hide their symbols share one copy (since 0.2.0,
+[§25.3](25-parallel.md#sec-25-3)).
+
 **Shellsort.** The insertion sort on the items $h$ places apart for a
 decreasing sequence of gaps $h$, the last being 1
 ([§12.3](12-sort.md#sec-12-3)).

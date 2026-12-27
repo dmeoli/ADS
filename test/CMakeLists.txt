@@ -410,6 +410,66 @@ if (ADS_USE_BOOST)
             RESOURCE_LOCK ads_build_tree)
 endif ()
 
+# the state of the runtime across the modules of a program [see Runtime.h
+# and runtime_modules.cpp]: a pool of the program used by the code of two
+# shared libraries whose symbols are hidden (-fvisibility=hidden, DLLs on
+# Windows). With ADS_SHARED_RUNTIME OFF each library reads its own copy of
+# the state of the threads, and the test must fail, which is the reason of
+# the option; with ON it must pass, and a unit with the state in the
+# headers that calls a function of a library on ADS::runtime must fail to
+# link [see runtime_link.cpp]. The macro of the functions of the libraries
+# is written by GenerateExportHeader, and on Windows the DLLs are copied
+# beside the program.
+include(GenerateExportHeader)
+foreach (x IN ITEMS A B)
+    string(TOLOWER ${x} l)
+    add_library(runtime_lib_${l} SHARED runtime_lib.cpp)
+    target_compile_definitions(runtime_lib_${l} PRIVATE RUNTIME_LIB_NAME=${x})
+    set_target_properties(runtime_lib_${l} PROPERTIES
+            DEFINE_SYMBOL RUNTIME_LIB_EXPORTS
+            CXX_VISIBILITY_PRESET hidden
+            VISIBILITY_INLINES_HIDDEN ON)
+    target_include_directories(runtime_lib_${l} PUBLIC
+            ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(runtime_lib_${l} PUBLIC ADS::ADS)
+    target_compile_options(runtime_lib_${l} PRIVATE ${ADS_TEST_WARNINGS})
+endforeach ()
+generate_export_header(runtime_lib_a
+        BASE_NAME RUNTIME_LIB
+        EXPORT_MACRO_NAME RUNTIME_LIB_API
+        EXPORT_FILE_NAME ${CMAKE_CURRENT_BINARY_DIR}/RuntimeLibExport.h)
+add_executable(runtime_modules runtime_modules.cpp)
+target_link_libraries(runtime_modules PRIVATE runtime_lib_a runtime_lib_b)
+target_compile_options(runtime_modules PRIVATE ${ADS_TEST_WARNINGS})
+if (WIN32)
+    add_custom_command(TARGET runtime_modules POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    $<TARGET_RUNTIME_DLLS:runtime_modules>
+                    $<TARGET_FILE_DIR:runtime_modules>
+            COMMAND_EXPAND_LISTS)
+endif ()
+add_test(NAME runtime-modules COMMAND runtime_modules)
+set_tests_properties(runtime-modules PROPERTIES TIMEOUT 120)
+if (NOT ADS_SHARED_RUNTIME)
+    set_tests_properties(runtime-modules PROPERTIES WILL_FAIL TRUE)
+else ()
+    # the headers alone, without the macro and the library of the targets
+    add_executable(runtime_link EXCLUDE_FROM_ALL runtime_link.cpp)
+    target_include_directories(runtime_link PRIVATE
+            ${ADS_SOURCE_DIR}/include ${ADS_BINARY_DIR}/include
+            ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+    target_compile_features(runtime_link PRIVATE cxx_std_20)
+    add_dependencies(runtime_link runtime_lib_a)
+    target_link_libraries(runtime_link PRIVATE
+                          $<TARGET_LINKER_FILE:runtime_lib_a> Threads::Threads)
+    add_test(NAME runtime-link
+             COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
+                     --target runtime_link --config $<CONFIG>)
+    set_tests_properties(runtime-link PROPERTIES
+            PASS_REGULAR_EXPRESSION "runtimeLibANest"
+            RESOURCE_LOCK ads_build_tree)
+endif ()
+
 # the dispatch of the vector kernels mixed in a program [see Simd.h and
 # dispatch_units.cpp]: one program from two units of dispatch_unit.cpp, A
 # with the kernels chosen when the program runs and B with those of the
