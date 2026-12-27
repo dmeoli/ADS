@@ -1454,13 +1454,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   type; `PersistReader::foreign()`, whether the payload is swapped;
   `RecordFile::lost()`, the records that its writers could not write at
   their destruction; `MappedFile::adopting()` and `withdraw()`, the
-  adoption of the bytes taken by a vector, ended at its last item. The
-  tests `persistence-layout`,
+  adoption of the bytes taken by a vector, ended at its last item; and
+  `ADS_TOLD_PATH` (`Portable.h`), the path of a change when someone
+  listens, never inlined and not cold. The tests `persistence-layout`,
   `persistence-store-replace`, `persistence-float-range`,
   `persistence-empty-items`, `record-writer-mixed`, `record-writer-lost`,
   `mapped-file-adoption`, `external-sort-extremes` and
   `engineered_limits.record-file-failed-append` check them and the fixes
-  below; sections 23.6-23.7 and the glossary of the manual describe them
+  below; sections 1.13, 8.11.3 and 23.6-23.7 and the glossary of the
+  manual describe them
 
 ### Changed
 
@@ -2504,12 +2506,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a scan per key, $\Theta( n^2 )$ before; the order of the groups changes
   for such a hash. Section 25.6 of the manual says so, the test
   `complexity.ch25` counts the comparisons of the keys at two sizes
+- `BTreeMap` counts the header of a node (its two links and its count)
+  in its $B$ bytes: $L$ and $I$ are the most pairs and keys that fit with
+  it, 30 and 30 for keys and values of 64 bits instead of 32 and 32, so
+  that a node of the default 512 bytes takes 8 lines of the cache instead
+  of 9 (11% less memory per node), a lookup and a removal among
+  $2 \cdot 10^5$ keys taking about 5% fewer instructions and an insertion
+  about 3% more, for its more frequent splits; the counts of `R` stay on
+  top, with $I$ unchanged by them; `ConcurrentBTreeMap` checks that its
+  header is no larger than the one its capacities assume
 - `store()` to a path writes a file of a new name in the directory of the
   target and renames it to the target once complete, so that a failure
   leaves the old file and a mapping of it keeps reading it, instead of
   truncating the target in place; its message keeps the cause
 - the files of `VectorQuotientFilter` are of version 2, its blocks listing
   their fields; a file of version 1 is still read, in either byte order
+- the changes of the structures with observers attached go through
+  functions never inlined but no longer cold (`ADS_TOLD_PATH`), which GCC
+  compiled for size: an insertion and an erasure of a `DenseHashMap` with
+  one observer take 449 instructions instead of 767 on the scalar code, and
+  262 instead of 284 with Highway, and the probe without Highway reads its
+  word of control by one load
 ### Deprecated
 
 - the aliases `Assign`, `Insert`, `Erase` and `BulkErase` of the events of

@@ -506,11 +506,11 @@ class WorkingSetHeap : public mod::Observed< WorkingSetHeap< K , Policy , A > >
  Entry popPlain( void );                     ///< as pushPlain()
 
  /// the operations when someone listens, out of the hot code
- ADS_LEVEL_TAG ADS_COLD_PATH void pushCold( int id , const K & k );
- ADS_LEVEL_TAG ADS_COLD_PATH void decreaseCold( int id , const K & k );
- ADS_LEVEL_TAG ADS_COLD_PATH void increaseCold( int id , const K & k );
- ADS_LEVEL_TAG ADS_COLD_PATH void eraseCold( int id );
- ADS_LEVEL_TAG ADS_COLD_PATH Entry popCold( void );
+ ADS_LEVEL_TAG ADS_TOLD_PATH void pushCold( int id , const K & k );
+ ADS_LEVEL_TAG ADS_TOLD_PATH void decreaseCold( int id , const K & k );
+ ADS_LEVEL_TAG ADS_TOLD_PATH void increaseCold( int id , const K & k );
+ ADS_LEVEL_TAG ADS_TOLD_PATH void eraseCold( int id );
+ ADS_LEVEL_TAG ADS_TOLD_PATH Entry popCold( void );
 
  /// the half-tree of v under the bound \f$ \beta \f$ of its keys, whose
  /// parent is p, half-ordered with the links back and the ranks of type 1,

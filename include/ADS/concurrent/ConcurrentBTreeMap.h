@@ -365,6 +365,10 @@ class ConcurrentBTreeMap
   Inner( void ) : Node( false ) { }
   };
 
+ static_assert( sizeof( Node ) + sizeof( void * ) <= kHeader ,
+		"ADS: the header of a node of ConcurrentBTreeMap is larger "
+		"than kHeader" );
+
  /// the address of the node p, or its free by its kind and nil
  static void * destroy( Retirable * p , Retirable::Op op ) noexcept;
 

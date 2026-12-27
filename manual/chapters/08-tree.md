@@ -5481,18 +5481,24 @@ copied.
 
 The ordered dictionary of the library that competes with `std::map` and with
 the B-tree maps of other libraries is `BTreeMap< K , V , Less , B , R >`, a
-B+-tree whose node holds $B$ bytes of keys and of values or children (512 by
-default, 8 lines of cache of 64 bytes), and a few words more for its links, its
-size and, with `R`, its counts. Its unit of cost is then the line of the cache,
-and a node is measured by the lines that its search reads ([Rao and Ross
+B+-tree whose node takes $B$ bytes (512 by default, 8 lines of cache of 64
+bytes): its keys, its values or children, and the header of $h = 2 \,
+\mathrm{sizeof}( \mathit{void}\,* ) + 4$ bytes of its links and its size
+(since 0.2.0; before, the header came on top of the $B$ bytes, and a node of
+keys and values of 64 bits took 9 lines), and with `R` also its counts, which
+come on top. Its unit of cost is then the line of the cache, and a node is
+measured by the lines that its search reads ([Rao and Ross
 2000](Z-bibliography.md#ref-rao2000); [Graefe
-2011](Z-bibliography.md#ref-graefe2011)). A leaf holds up to $L = B / (
-\mathrm{sizeof}( K ) + \mathrm{sizeof}( V ) )$ pairs, the keys in one array and
-the values in another, so that a search reads only the keys, and it is linked
-to its neighbors in both directions. An internal node holds up to $I = B / (
-\mathrm{sizeof}( K ) + \mathrm{sizeof}( \mathit{void}\,* ) )$ keys and $I + 1$
-children, each between 4 and 255, the child $c[ i ]$ having the keys in $( k[
-i - 1 ] , k[ i ] ]$ as in [§8.11.2](08-tree.md#sec-8-11-2). Its nodes keep no
+2011](Z-bibliography.md#ref-graefe2011)). A leaf holds up to $L = \lfloor ( B
+- h ) / ( \mathrm{sizeof}( K ) + \mathrm{sizeof}( V ) ) \rfloor$ pairs (up to
+the alignments of the members), the keys in one array and the values in
+another, so that a search reads only the keys, and it is linked to its
+neighbors in both directions. An internal node holds up to $I = \lfloor ( B -
+h - \mathrm{sizeof}( \mathit{void}\,* ) ) / ( \mathrm{sizeof}( K ) +
+\mathrm{sizeof}( \mathit{void}\,* ) ) \rfloor$ keys and $I + 1$ children, each
+between 4 and 255 ($L = I = 30$ for keys and values of 64 bits), the child $c[
+i ]$ having the keys in $( k[ i - 1 ] , k[ i ] ]$ as in
+[§8.11.2](08-tree.md#sec-8-11-2). Its nodes keep no
 parent and no height (the height is that of the tree, and an operation that
 climbs back keeps the path of its descent), and the internal nodes of a level
 are linked in a list as the leaves are.
@@ -5503,8 +5509,9 @@ the place of a key in a node is the number of the keys smaller than it. On the
 arithmetic keys under `std::less` the unused places of a node hold the largest
 value of the type (its infinity for the floating types). The count then runs on
 all the places at once, with no branch and no dependence on the number of keys
-of the node, as a few comparisons of vectors of Highway in `CountLess.h` (four
-of AVX-512 for 32 keys of 64 bits, when the program is compiled for AVX-512,
+of the node, as a few comparisons of vectors of Highway in `CountLess.h` (three
+of AVX-512 and 6 single ones for 30 keys of 64 bits, when the program is
+compiled for AVX-512,
 e.g., with `-march=native` on a processor that has it; the kernels inlined in a
 search follow the flags of the compilation, cf.
 [§1.10](01-introduction.md#sec-1-10), and on the baseline of x86-64, SSE2, the
@@ -5647,7 +5654,7 @@ $$
 \Bigr) ,
 $$
 
-*i.e., at most 6 levels for a million pairs of 64 bits with $L = I = 32$.
+*i.e., at most 6 levels for a million pairs of 64 bits with $L = I = 30$.
 A search, an insertion and a removal read $O( \lambda )$ nodes and take $O(
 ( L + I ) \lambda )$ time, also when `R` is on, since a restructuring moves
 the counts with the children and sums again only the two parts of a split,
@@ -8503,11 +8510,8 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
  public:
  using Key = K;
  using Value = V;
- static constexpr std::size_t L =
-   std::clamp< std::size_t >( B / ( sizeof( K ) + sizeof( V ) ) , 4 , 255 );
- static constexpr std::size_t I =
-   std::clamp< std::size_t >( B / ( sizeof( K ) + sizeof( void * ) ) , 4 ,
-                              255 );
+ static constexpr std::size_t L = detail::btreeLeafFit< K , V >( B );
+ static constexpr std::size_t I = detail::btreeInnerFit< K >( B );
  explicit BTreeMap( Less less = Less() );
  BTreeMap( const BTreeMap & o )
   requires( PLAIN );

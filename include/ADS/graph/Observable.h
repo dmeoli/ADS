@@ -737,20 +737,20 @@ class ObservedGraph : public mod::Observed< ObservedGraph< G , Policy > >
  /// insertEdge() when someone listens
  void insertEdgeTold( int u , int v , const Weight & w );
  /// insertEdge() when someone listens, out of the hot code
- ADS_COLD_PATH void insertEdgeCold( int u , int v , const Weight & w ) {
+ ADS_TOLD_PATH void insertEdgeCold( int u , int v , const Weight & w ) {
   insertEdgeTold( u , v , w );
   }
 
  /// deleteEdge() when someone listens
  void deleteEdgeTold( int u , int v );
  /// deleteEdge() when someone listens, out of the hot code
- ADS_COLD_PATH void deleteEdgeCold( int u ,
+ ADS_TOLD_PATH void deleteEdgeCold( int u ,
 				    int v ) { deleteEdgeTold( u , v ); }
 
  /// setWeight() when someone listens
  bool setWeightTold( int u , int v , const Weight & w );
  /// setWeight() when someone listens, out of the hot code
- ADS_COLD_PATH bool setWeightCold( int u , int v , const Weight & w ) {
+ ADS_TOLD_PATH bool setWeightCold( int u , int v , const Weight & w ) {
   return( setWeightTold( u , v , w ) );
   }
 

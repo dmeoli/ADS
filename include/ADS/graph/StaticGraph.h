@@ -610,7 +610,7 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
   requires( weighted );
 
  /// setWeight() when someone listens, out of the hot code
- ADS_COLD_PATH bool setWeightCold( int u , int v , const W & w )
+ ADS_TOLD_PATH bool setWeightCold( int u , int v , const W & w )
   requires( weighted );
 
  /// the weight of the arc of the place \f$ k \f$, to be written

@@ -533,7 +533,7 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
 
  /// the same, out of the hot code
  template< class K , class Make >
- ADS_COLD_PATH std::pair< T * , bool >
+ ADS_TOLD_PATH std::pair< T * , bool >
  insertCold( const K & key , std::uint64_t hash , Make & make ) {
   return( insertTold( key , hash , make ) );
   }
@@ -787,7 +787,7 @@ class PointerTable< T , Eq , A , Policy >
 
  /// the same, out of the hot code
  template< class K , class Make >
- ADS_COLD_PATH std::pair< T * , bool >
+ ADS_TOLD_PATH std::pair< T * , bool >
  insertCold( const K & key , std::uint64_t hash , Make & make ) {
   return( insertTold( key , hash , make ) );
   }

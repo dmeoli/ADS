@@ -461,10 +461,10 @@ class BTree : public mod::Observed< BTree< K , V , Policy > >
  ADS_LEVEL_TAG void removePlain( const K & key );
 
  /// the changes when someone listens, out of the hot code
- ADS_COLD_PATH void insertCold( const K & key , const V & val ) {
+ ADS_TOLD_PATH void insertCold( const K & key , const V & val ) {
   insertTold( key , val );
   }
- ADS_COLD_PATH std::optional< Erased > removeCold( const K & key ) {
+ ADS_TOLD_PATH std::optional< Erased > removeCold( const K & key ) {
   return( removeTold( key ) );
   }
 

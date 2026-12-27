@@ -17,9 +17,14 @@
  * i.e., \f$ k[ i ] \f$ is not smaller than the keys below \f$ c[ i ] \f$ and
  * smaller than those below \f$ c[ i + 1 ] \f$. \f$ L \f$ and \f$ I \f$ come
  * from the bytes \f$ B \f$ of a node (512 by default, 8 lines of cache),
- * \f$ L = B / ( \mathrm{sizeof}( K ) + \mathrm{sizeof}( V ) ) \f$ and
- * \f$ I = B / ( \mathrm{sizeof}( K ) + \mathrm{sizeof}( \mathit{void}\,* ) )
- * \f$, each between 4 and 255. The nodes keep no parent and no height: the
+ * the header of the node included (its two links and its count, since
+ * 0.2.0), \f$ L = \lfloor ( B - h ) / ( \mathrm{sizeof}( K ) +
+ * \mathrm{sizeof}( V ) ) \rfloor \f$ and \f$ I = \lfloor ( B - h -
+ * \mathrm{sizeof}( \mathit{void}\,* ) ) / ( \mathrm{sizeof}( K ) +
+ * \mathrm{sizeof}( \mathit{void}\,* ) ) \rfloor \f$, \f$ h = 2\,
+ * \mathrm{sizeof}( \mathit{void}\,* ) + 4 \f$ up to the alignments,
+ * each between 4 and 255 (\f$ L = I = 30 \f$ for keys and values of 64
+ * bits, a node in 8 lines). The nodes keep no parent and no height: the
  * height is that of the tree, and an operation that climbs back keeps the
  * path of its descent.
  *
@@ -28,7 +33,8 @@
  * the largest value of the type (its infinity for the floating types), so
  * that the count runs on all the places at once, with no branch and no
  * dependence on the count of the node, as a few comparisons of vectors [see
- * `CountLess.h`] (four of AVX-512 for 32 keys of 64 bits when the program
+ * `CountLess.h`] (three of AVX-512 and 6 single comparisons for the 30 keys
+ * of 64 bits when the program
  * is compiled for it, e.g., with `-march=native` on a processor that has
  * it; the inline kernels follow the flags of the compilation, and on the
  * baseline of x86-64, SSE2, the comparison of keys of 64 bits is emulated
@@ -64,7 +70,7 @@
  * level above and the leaves hold at least \f$ \lceil L / 2 \rceil \f$ pairs
  * each: the height of a tree of \f$ n \f$ pairs is about
  * \f$ 1 + \log_{\lceil I / 2 \rceil + 1}( n / \lceil L / 2 \rceil ) \f$ at
- * worst (5 levels for a million pairs of 64 bits, \f$ L = I = 32 \f$), and
+ * worst (5 levels for a million pairs of 64 bits, \f$ L = I = 30 \f$), and
  * all the operations take \f$ O( ( L + I ) \log n ) \f$ time, a few lines of
  * cache per level. `build()` loads a sorted sequence bottom up in
  * \f$ O( n ) \f$, the nodes as full and as even as they can be.
@@ -78,7 +84,10 @@
  * the way down plus the place in the leaf, and `select( i )`, the pair of
  * rank \f$ i \f$, goes down to the child whose counts pass \f$ i \f$, both
  * in \f$ O( ( L + I ) \log n ) \f$ time (the order-statistic tree of Cormen
- * et al. on a B-tree).
+ * et al. on a B-tree). The counts are not among the \f$ B \f$ bytes, so
+ * that \f$ I \f$ does not change with `R` and an internal node takes
+ * \f$ ( I + 1 ) \, \mathrm{sizeof}( \mathit{size\_t} ) \f$ bytes more (12
+ * lines for keys of 64 bits).
  *
  * The iterators are a leaf, a place in it and the parent of the leaf,
  * bidirectional, on constant pairs of references ( key , value ); `find()`
@@ -186,6 +195,66 @@
 namespace ADS
 {
 
+namespace detail
+{
+
+/// \f$ b \f$ rounded up to a multiple of \f$ a \f$
+[[nodiscard]] constexpr std::size_t btreeRound( std::size_t b ,
+						std::size_t a )
+{
+ return( ( b + a - 1 ) / a * a );
+ }
+
+/// the bytes of a leaf of `BTreeMap` with \f$ n \f$ pairs, before its
+/// alignment to a line: the keys, the values, the two links and the count
+template< class K , class V >
+[[nodiscard]] constexpr std::size_t btreeLeafBytes( std::size_t n )
+{
+ constexpr std::size_t P = sizeof( void * );
+ const std::size_t b =
+   btreeRound( btreeRound( n * sizeof( K ) , alignof( V ) ) + n * sizeof( V ) ,
+	       alignof( void * ) ) +
+   2 * P + sizeof( std::uint32_t );
+ return( btreeRound(
+   b , std::max( { alignof( K ) , alignof( V ) , alignof( void * ) } ) ) );
+ }
+
+/// the bytes of an internal node of `BTreeMap` with \f$ n \f$ keys and no
+/// counts, before its alignment to a line: the keys, the \f$ n + 1 \f$
+/// children, the two links and the count
+template< class K >
+[[nodiscard]] constexpr std::size_t btreeInnerBytes( std::size_t n )
+{
+ constexpr std::size_t P = sizeof( void * );
+ const std::size_t b = btreeRound( n * sizeof( K ) , alignof( void * ) ) +
+		       ( n + 3 ) * P + sizeof( std::uint32_t );
+ return( btreeRound( b , std::max( alignof( K ) , alignof( void * ) ) ) );
+ }
+
+/// the most pairs, between 4 and 255, of a leaf of at most \f$ B \f$
+/// bytes, 4 if none fits
+template< class K , class V >
+[[nodiscard]] constexpr std::size_t btreeLeafFit( std::size_t B )
+{
+ std::size_t n = 255;
+ while( ( n > 4 ) && ( btreeLeafBytes< K , V >( n ) > B ) )
+  --n;
+ return( n );
+ }
+
+/// the most keys, between 4 and 255, of an internal node of at most
+/// \f$ B \f$ bytes without the counts, 4 if none fits
+template< class K >
+[[nodiscard]] constexpr std::size_t btreeInnerFit( std::size_t B )
+{
+ std::size_t n = 255;
+ while( ( n > 4 ) && ( btreeInnerBytes< K >( n ) > B ) )
+  --n;
+ return( n );
+ }
+
+}  // end( namespace detail )
+
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS BTreeMap ------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -220,14 +289,14 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
  using Key = K;    ///< the type of the keys
  using Value = V;  ///< the type of the values
 
- /// the pairs of a leaf
- static constexpr std::size_t L =
-   std::clamp< std::size_t >( B / ( sizeof( K ) + sizeof( V ) ) , 4 , 255 );
+ /// the pairs of a leaf, the most that fit in \f$ B \f$ bytes with the
+ /// links and the count of the leaf (since 0.2.0), between 4 and 255
+ static constexpr std::size_t L = detail::btreeLeafFit< K , V >( B );
 
- /// the keys of an internal node
- static constexpr std::size_t I =
-   std::clamp< std::size_t >( B / ( sizeof( K ) + sizeof( void * ) ) , 4 ,
-			      255 );
+ /// the keys of an internal node, the most that fit in \f$ B \f$ bytes
+ /// with their children, the links and the count of the node (since
+ /// 0.2.0), between 4 and 255
+ static constexpr std::size_t I = detail::btreeInnerFit< K >( B );
 
  /// the empty map, by the order `less`
  explicit BTreeMap( Less less = Less() );
@@ -619,6 +688,13 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
   ADS_NO_UNIQUE_ADDRESS
   std::conditional_t< R , std::array< std::size_t , I + 1 > , None > cnt;
   };
+
+ static_assert( ( L == 4 ) ||
+		  ( sizeof( Leaf ) <= detail::btreeRound( B , 64 ) ) ,
+		"ADS: a leaf of BTreeMap larger than its bytes" );
+ static_assert( R || ( I == 4 ) ||
+		  ( sizeof( Inner ) <= detail::btreeRound( B , 64 ) ) ,
+		"ADS: a node of BTreeMap larger than its bytes" );
 
  /// the pairs below the node \f$ x \f$ of height \f$ h \f$
  [[nodiscard]] static std::size_t total( const void * x , int h );

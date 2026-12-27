@@ -362,13 +362,13 @@ class LinkCutTree : public mod::Observed< LinkCutTree< T , Op , Policy > >
  bool cutParentTold( int v );              ///< as addNodeTold()
 
  /// the changes when someone listens, out of the hot code
- ADS_COLD_PATH int addNodeCold( const T & x ) { return( addNodeTold( x ) ); }
- ADS_COLD_PATH void setValueCold( int v , const T & x ) {
+ ADS_TOLD_PATH int addNodeCold( const T & x ) { return( addNodeTold( x ) ); }
+ ADS_TOLD_PATH void setValueCold( int v , const T & x ) {
   setValueTold( v , x );
   }
- ADS_COLD_PATH void linkCold( int u , int v ) { linkTold( u , v ); }
- ADS_COLD_PATH void cutCold( int u , int v ) { cutTold( u , v ); }
- ADS_COLD_PATH bool cutParentCold( int v ) { return( cutParentTold( v ) ); }
+ ADS_TOLD_PATH void linkCold( int u , int v ) { linkTold( u , v ); }
+ ADS_TOLD_PATH void cutCold( int u , int v ) { cutTold( u , v ); }
+ ADS_TOLD_PATH bool cutParentCold( int v ) { return( cutParentTold( v ) ); }
 
  /// whether \f$ x \f$ is the root of its splay tree
  [[nodiscard]] bool isRoot( int x ) const;

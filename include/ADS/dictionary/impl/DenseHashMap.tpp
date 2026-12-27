@@ -180,9 +180,11 @@ DenseHashMap< K , V , H , Eq , A , P >::match( const Group & c ,
  const std::uint64_t b = ( t & 0xFF ) * 0x0101010101010101ULL;
  Mask m = 0;
  for( int h = 0 ; h < 2 ; ++h ) {
-  std::uint64_t w = 0;
-  for( int j = 7 ; j >= 0 ; --j )
-   w = ( w << 8 ) | c.c[ 8 * h + j ];
+  // the 8 bytes in one load, the byte j in the bits 8 j to 8 j + 7
+  std::uint64_t w;
+  std::memcpy( &w , c.c + 8 * h , 8 );
+  if constexpr( std::endian::native == std::endian::big )
+   w = detail::byteSwap( w );
   w ^= b;
   const std::uint64_t z = ~( ( ( w & L7 ) + L7 ) | w | L7 );
   m |= Mask( ( ( z >> 7 ) * 0x0102040810204080ULL ) >> 56 ) << ( 8 * h );

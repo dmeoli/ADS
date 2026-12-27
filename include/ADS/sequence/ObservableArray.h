@@ -268,18 +268,18 @@ class ObservableArray : public mod::Observed< ObservableArray< T , Policy > >
  /// set() when someone listens
  void setTold( std::size_t i , const T & v );
  /// set() when someone listens, out of the hot code
- ADS_COLD_PATH void setCold( std::size_t i ,
+ ADS_TOLD_PATH void setCold( std::size_t i ,
 			     const T & v ) { setTold( i , v ); }
 
  /// push_back() when someone listens
  void pushTold( const T & v );
  /// push_back() when someone listens, out of the hot code
- ADS_COLD_PATH void pushCold( const T & v ) { pushTold( v ); }
+ ADS_TOLD_PATH void pushCold( const T & v ) { pushTold( v ); }
 
  /// pop_back() when someone listens
  void popTold( void );
  /// pop_back() when someone listens, out of the hot code
- ADS_COLD_PATH void popCold( void ) { popTold(); }
+ ADS_TOLD_PATH void popCold( void ) { popTold(); }
 
  std::vector< T > f_a;  ///< the values
  friend class mod::Observed< ObservableArray< T , Policy > >;

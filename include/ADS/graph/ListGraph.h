@@ -265,16 +265,16 @@ class ListGraph : public GraphNodes< T > ,
  ADS_LEVEL_TAG void cut( int u , int v );
 
  /// insertEdge() when someone listens, out of the hot code
- ADS_COLD_PATH void insertEdgeCold( int u , int v , const W & w );
+ ADS_TOLD_PATH void insertEdgeCold( int u , int v , const W & w );
 
  /// deleteEdge() when someone listens, out of the hot code
- ADS_COLD_PATH void deleteEdgeCold( int u , int v );
+ ADS_TOLD_PATH void deleteEdgeCold( int u , int v );
 
  /// the node \f$ u \f$ and its edges removed, as in the book
  ADS_LEVEL_TAG void drop( int u );
 
  /// deleteNode() when someone listens, out of the hot code
- ADS_COLD_PATH void deleteNodeCold( int u );
+ ADS_TOLD_PATH void deleteNodeCold( int u );
 
  /// this graph, with no edge, the nodes and the edges of \f$ g \f$ with
  /// the arcs reversed, of weight `W()`, in \f$ O( \mathit{bound} + m ) \f$

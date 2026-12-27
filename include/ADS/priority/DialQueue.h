@@ -290,8 +290,8 @@ class DialQueue : public mod::Observed< DialQueue< T , K , Policy > >
  ADS_LEVEL_TAG T popPlain( void );  ///< as pushPlain()
 
  /// the changes when someone listens, out of the hot code
- ADS_COLD_PATH void pushCold( const T & x , K k );
- ADS_COLD_PATH T popCold( void );  ///< as pushCold()
+ ADS_TOLD_PATH void pushCold( const T & x , K k );
+ ADS_TOLD_PATH T popCold( void );  ///< as pushCold()
 
  std::vector< std::vector< T > > f_B;  ///< the buckets, LIFO
  std::vector< std::uint64_t > f_bits;  ///< the buckets in use
