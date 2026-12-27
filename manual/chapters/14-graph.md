@@ -6182,9 +6182,10 @@ window of [§14.14.1](14-graph.md#sec-14-14-1) is that of [Dial
 A `StaticGraph` is persistent ([§23.7](23-external.md#sec-23-7)): `store()`
 writes its offsets, its heads and its weights, and `restoreMapped()` makes
 the three arrays views of the file, aligned to the lines of the cache.
-Hence a graph of some billions of arcs, built once, is opened in place and
-still passed without a copy to METIS, KaHIP or GraphBLAS, which take the
-same three arrays. The interleaved layout writes the same file, its pairs
+Hence a graph of up to $2^{31} - 1$ arcs (the bound of its offsets and heads,
+which are of type `int`), built once, is opened in place and still passed
+without a copy to METIS, KaHIP or GraphBLAS, which take the same three
+arrays. The interleaved layout writes the same file, its pairs
 split into the two arrays, so that a file saved in one layout is read in the
 other; its `restoreMapped()` joins the two arrays of the file into its pairs
 in $\Theta( a )$ time, since the pairs are not in the file.

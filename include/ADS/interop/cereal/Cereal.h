@@ -13,7 +13,10 @@
  * `persist()` of the structure as `store()` and `restore()` do, through an
  * archive that hands each member to cereal: a number, a string, a
  * `std::array` and a `std::pair` as cereal writes them, an array of
- * numbers as its size and, in a binary archive, its bytes at once, a
+ * numbers as its size and, in a binary archive, its bytes at once (by the
+ * fields of each item, for the blocks that list them in `persist_layout`,
+ * so that a portable archive swaps each number in its width; since
+ * 0.2.0), in an archive of text its items by their `persist_unit`, a
  * nested structure as a structure of its own; and the invariants that the
  * structure requires are checked on a reading, which throws `PersistError`
  * if one fails. A mapped file has no equivalent here, since an archive of
@@ -194,12 +197,34 @@ class CerealArchive
  template< class E , class A >
  static void items( Ar & a , std::vector< E , A > & v , std::size_t i ,
 		    std::size_t j ) {
-  if constexpr( PersistBlock< E > && kBinary ) {
+  if constexpr( PersistBlock< E > && kBinary && HasPersistLayout< E > ) {
+   // each field by the numbers of its width, which a portable archive
+   // swaps in that width
+   const auto run = [ & ]< class N >( N , std::byte * p , std::size_t c ) {
+    a( cereal::binary_data( reinterpret_cast< N * >( p ) , c * sizeof( N ) ) );
+    };
+   for( ; i < j ; ++i )
+    for( const PersistField & f : E::persist_layout ) {
+     auto * p = reinterpret_cast< std::byte * >( &v[ i ] ) + f.offset;
+     if( f.width == 1 )
+      run( std::uint8_t() , p , f.count );
+     else if( f.width == 2 )
+      run( std::uint16_t() , p , f.count );
+     else if( f.width == 4 )
+      run( std::uint32_t() , p , f.count );
+     else
+      run( std::uint64_t() , p , f.count );
+     }
+   }
+  else if constexpr( PersistBlock< E > && kBinary ) {
    using N = typename PersistUnitOf< E >::type;  // the bytes of a number
    a( cereal::binary_data( reinterpret_cast< N * >( v.data() + i ) ,
 			   ( j - i ) * sizeof( E ) ) );  // together
    }
   else if constexpr( PersistBlock< E > && ! PersistNumber< E > ) {
+   static_assert(
+     requires { typename E::persist_unit; } ,
+     "ADS: a block in an archive of text with no persist_unit" );
    using N = typename PersistUnitOf< E >::type;  // a block, by its numbers
    for( ; i < j ; ++i ) {
     N u[ sizeof( E ) / sizeof( N ) ];

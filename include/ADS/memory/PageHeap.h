@@ -9,7 +9,9 @@
  * page.
  *
  * The heap takes segments of \f$ 2^{21} \f$ bytes, aligned to their size
- * and advised for the huge pages [see `HugePageAllocator.h`], and cuts them
+ * so that a system that backs large blocks by huge pages may give each
+ * of them one, but not advised for them, since ADS asks the system for no
+ * huge page [see `HugePageAllocator.h`], and cuts them
  * into pages of \f$ 2^{16} \f$ bytes; a page holds the slots of one class
  * after a header of 64 bytes, so that the page of a slot \f$ p \f$ is
  * \f$ p \wedge \neg ( 2^{16} - 1 ) \f$. Each page has a free list of its

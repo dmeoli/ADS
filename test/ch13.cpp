@@ -378,6 +378,17 @@ ADS_TEST( "sec13.5.floyd-warshall" )
  const auto Hd = floydWarshall( hole );
  CHECK( Hd.d[ 0 ][ 2 ] == 5 && Hd.d[ 0 ][ 1 ] == INFL &&
 	Hd.d[ 1 ][ 1 ] == INFL && Hd.p[ 0 ][ 1 ] == NIL );
+ // the complete digraph of 40 nodes with costs -1 of type int, whose
+ // entries would fall to about -2^( k - 1 ) after the round k and overflow
+ // (undefined, which the sanitizer reports) were the rounds not stopped at
+ // the first negative cycle
+ ListGraph< int > K( 40 , true );
+ for( int u = 0 ; u < 40 ; ++u )
+  for( int v = 0 ; v < 40 ; ++v )
+   if( u != v )
+    K.insertEdge( u , v , -1 );
+ const auto KR = floydWarshall( K );
+ CHECK( KR.negativeCycle && ( KR.d[ 0 ][ 1 ] >= -40 ) );
  }
 
 // the knapsack: the table and the memoization against all the subsets;

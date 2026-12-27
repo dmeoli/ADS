@@ -1312,6 +1312,12 @@ away from its place in the sorted order ([§2.17](02-sequence.md#sec-2-17)).
 producer, taken in turn by the consumer
 ([§24.3](24-concurrent.md#sec-24-3)).
 
+**Layout of a block.** The list of the fields of a block of numbers of
+several widths that a file holds as its bytes, `persist_layout`, each of
+some numbers of one width, from which a reader of the other byte order
+swaps every number in its own width (since 0.2.0;
+[§23.7](23-external.md#sec-23-7)).
+
 **Lazy deletion.** The handling of a decrease in a priority queue without
 handles, which pushes the item again with its new priority and skips the
 stale copy when it comes out ([§9.1](09-priority.md#sec-9-1)).

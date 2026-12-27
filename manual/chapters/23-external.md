@@ -1061,8 +1061,10 @@ place by the caller, through a reference valid until the next `emplace()`,
 `push()` or `flush()` ([Algorithm 23.11](23-external.md#alg-23-11)). Since
 the record is not filled yet when `emplace()` returns, a full buffer is written
 at the next call rather than at this one, and after `emplace()` the buffer may
-hold $b$ records; the count of the appends of [Lemma
-23.15](23-external.md#lem-23-15) is the same.
+hold $b$ records, which a `push()` then writes before it adds its own (since
+0.2.0; before, the push added a record $b + 1$ to the buffer, against the
+bound of [Lemma 23.15](23-external.md#lem-23-15) for calls of both kinds);
+the count of the appends of the lemma is the same.
 
 <span id="alg-23-11"></span>**Algorithm 23.11.** The record filled in place
 by `RecordWriter`.
@@ -1076,13 +1078,16 @@ file system. Then the file holds its $n_0$ records followed by the $k$
 records in the order of the calls, and the writer has made $\lceil k / b
 \rceil$ appends, each one opening the file, writing the records of the
 buffer by one write of the stream and closing it, and has held at most $b$
-records in memory. A `forEach( f , b )` on a file of $n$ records (cf. `size()`)
+records in memory, which holds also when the calls mix `push()` and
+`emplace()`. A `forEach( f , b )` on a file of $n$ records (cf. `size()`)
 calls $f$ on them in their order, after $\lceil n / b \rceil$ reads of
 the stream, and holds $b$ records in memory.*
 
-*Proof.* A push fills the buffer, and line 3 of [Algorithm
+*Proof.* A push fills the buffer, and line 4 of [Algorithm
 23.10](23-external.md#alg-23-10) appends it when it holds $b$ records,
-which happens $\lfloor k / b \rfloor$ times; the final `flush()` appends
+which happens $\lfloor k / b \rfloor$ times (line 2 finds a full buffer
+only after an `emplace()`, which the push calls never leave, and it
+writes it before the buffer can grow past $b$); the final `flush()` appends
 the remaining $k \bmod b$ records, if any. Each append first truncates the
 bytes of a record left partial, if any, so that the new records follow the
 last complete one, and then writes the buffer at the end of the file in
@@ -1102,8 +1107,17 @@ the files of the buckets they belong to, as in the hash-based search of [Korf
 buffer, which is small against the transfer of 1 MB, although each writer holds
 a buffer of its own, and so many writers take a smaller one. An error of the
 file system (a file that cannot be opened, a disk that is full) throws
-`std::runtime_error` with the name of the file; the destructor of a writer
-drops such an error, and a program that must see it calls `flush()` before.
+`std::runtime_error` with the name of the file. An append that fails after
+some of its records reached the file (a disk that fills, or the limit of
+the size of a file of the process, in the middle of the write) cuts the
+file back to its records before the call (since 0.2.0), and a `flush()`
+that throws keeps its buffer: a later `flush()`, once the cause is gone,
+writes each record once, where before the records written by the failed
+append came again after them. The destructor of a writer flushes its
+buffer and throws nothing; the records that it cannot write are added to
+the count `lost()` of the file (since 0.2.0), which a program reads to
+learn that they were lost, and a program that must see the error itself
+calls `flush()` before.
 Unlike STXXL ([Dementiev, Kettner and Sanders
 2008](Z-bibliography.md#ref-dementiev2008)) the files have neither their own
 blocks nor asynchronous I/O, which leaves the caching to the operating system:
@@ -1209,8 +1223,17 @@ kernels of rank and select read it with no change. This view is made by the
 allocator of the array, i.e., `MappableAllocator` or the allocator of the
 words of the succinct structures. In fact, the reader offers the allocator
 the bytes of the array, and the allocator returns them at its next
-allocation of that size; it constructs no item over them, and it never
-gives back to the system a block that lies in the mapping. The mapping is
+allocation of that size; it constructs no item over them while it adopts
+them, and it never gives back to the system a block that lies in the
+mapping. The adoption ends with the construction of the last item of the
+bytes taken (since 0.2.0): before, an item constructed with no argument
+anywhere in the mapping kept the bytes of the file, so that a vector
+cleared and resized within its adopted capacity held the old items instead
+of zeros. The bytes of a file are those of the mapping, whose size is taken
+from the mapping itself (since 0.2.0), not from a measure of the file made
+before it, which a file shortened in between made larger than the mapping;
+a file that another process shortens while it is mapped remains the risk
+of every mapping, which ADS does not guard. The mapping is
 private (the mode `copy_on_write` of Boost.Interprocess, with
 `ADS_WITH_BOOST`), and therefore a page that the program writes is copied
 for the process and does not reach the file. Without Boost, the file is
@@ -1230,6 +1253,22 @@ their copy is somewhat cheap. However, some structures keep larger arrays
 on `std::allocator`, e.g., the range min-max tree of `BalancedParentheses`
 (6.25% of the parentheses for its leaves) and the segments of `LAVector`,
 and their copy grows with the structure.
+
+An array of blocks written as their bytes swaps each number of a block in its
+own width: a block of numbers of one type names it `persist_unit`, and a block
+of numbers of several widths lists its fields in `persist_layout` (since
+0.2.0), an array of `PersistField`, each of `count` numbers of `width` bytes
+from the byte `offset` of the block, in the order of the offsets and covering
+the block with no gap, which a `static_assert` checks. The block of a
+`VectorQuotientFilter`, whose first words of 64 bits are its metadata and
+whose other lanes are its slots of 8 or 16 bits, is one: before 0.2.0 it named
+only the type of its slots, and a reader of the other order swapped its
+metadata as slots, which a round trip on one machine cannot see, the swap
+being undone by the same swap. Its files are of version 2 since then; a file
+of version 1 of the other order is still read as that version read it, and one
+of the same order, the only one that version read right, is read unchanged. In
+the archives of cereal, a binary archive writes such a block by its fields,
+and an archive of text by its `persist_unit`, as before.
 
 <span id="lem-23-16"></span>**Lemma 23.16.** *Let a file hold a structure
 whose members are $k$ numbers and $m$ arrays of numbers, let the file be of
@@ -1283,7 +1322,29 @@ hashes of ADS (`FastHash`, the default) holds their seeds and is read in
 the same way on any machine. To this end, the `persistTag()` of a
 structure of strings counts a `std::basic_string` as 32 bytes, its size
 in libstdc++ and in the library of MSVC, also under libc++ and on 32 bits,
-where it has 24 (since 0.2.0).
+where it has 24 (since 0.2.0). A `float` member is read from its 8 bytes
+only if it is in the range of the type, an infinity or a NaN (since
+0.2.0); and an array of items that take no byte of the file (structures
+with no member) is the one size that the bytes left cannot bound, which
+the reader learns from the first item and bounds by the memory alone
+(since 0.2.0; before, such an array of more items than the bytes left was
+refused).
+
+The function `store()` to a path writes the file under a new name, made of
+the name of the target and of 16 hexadecimal digits, in the directory of
+the target, and renames it to the target once it is complete (since
+0.2.0). Hence an error, an exception of the structure or the end of the
+process during the writing leaves the old file as it was, and a process
+that has mapped the old file keeps reading it, since the rename replaces
+the name and not the bytes, where before the file was truncated in place,
+and such a process received a signal at its next access to a page past the
+new end of the file. Where the system cannot replace a file that is open
+(Windows, on a file still mapped), the new file is removed, the old one
+stays, and `store()` throws with the message of the system. The files are
+not forced to the disk, since the standard library has no `fsync()`; the
+replacement is thus atomic for the processes of the machine, not against a
+loss of the power ([Pillai et al. 2014](Z-bibliography.md#ref-pillai2014)
+show how far the file systems are from that).
 
 The same `persist()` serves the archives of cereal
 (<https://uscilab.github.io/cereal/>), through the header
@@ -1504,6 +1565,7 @@ class RecordFile
  std::vector< T > readAll( void ) const;
  void clear( void );
  void remove( void );
+ std::size_t lost( void ) const;
  };
 template< class T >
  requires std::is_trivially_copyable_v< T >

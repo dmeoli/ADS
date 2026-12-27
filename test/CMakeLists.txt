@@ -192,9 +192,10 @@ if (ADS_USE_MPI)
     endforeach ()
 endif ()
 
-# the executors under a limit of the address space, not in tests.txt:
-# RLIMIT_AS bounds the stacks of the threads on Linux only, and the shadow
-# memory of the sanitizers does not fit under it
+# the executors under a limit of the address space and the files under a
+# limit of their size, not in tests.txt: RLIMIT_AS bounds the stacks of the
+# threads on Linux only, and the shadow memory of the sanitizers does not
+# fit under it
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
         NOT (ADS_SANITIZE_ADDRESS OR ADS_SANITIZE_THREAD))
     add_executable(engineered_limits engineered_limits.cpp)
@@ -203,6 +204,8 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
                                ADS_CONTRACTS=${ADS_TEST_CONTRACTS})
     add_test(NAME engineered_limits.pool-thread-failure
              COMMAND engineered_limits pool-thread-failure)
+    add_test(NAME engineered_limits.record-file-failed-append
+             COMMAND engineered_limits record-file-failed-append)
 endif ()
 
 # the executors on the runtimes of a program found [see ADSInterop.cmake]

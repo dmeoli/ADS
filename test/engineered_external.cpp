@@ -8,9 +8,14 @@
  * buffer of one record, flushed by its destructor, kept by the thousand
  * at once and filling its records in place with their padding 0 on the
  * file, TempDirectory removed with its files, the errors of a path that
- * cannot be written and a record left partial at the end of a file, and
+ * cannot be written and a record left partial at the end of a file, a
+ * writer that mixes emplace() and push() with at most its b records held
+ * and one whose last records cannot be written counted by lost(),
  * MappedFile on a missing file, on an empty one and through its copies and
- * its offers, at the level 3 of the contracts.
+ * its offers, the adoption of its bytes ended at the last item, so that a
+ * vector cleared and resized over them holds zeros, and the counts of the
+ * external sorts on extreme parameters, which neither wrap nor loop, at the
+ * level 3 of the contracts.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -24,6 +29,7 @@
 
 #include "ADSTest.h"
 
+#include "ADS/external/ExternalSorting.h"
 #include "ADS/external/MappedFile.h"
 #include "ADS/external/RecordFile.h"
 
@@ -32,6 +38,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <numeric>
 #include <random>
 #include <stdexcept>
@@ -160,6 +167,53 @@ ADS_TEST( "record-writer" )
  std::iota( expect.begin() , expect.end() , 0u );
  CHECK( v == expect );
  CHECK_THROWS( RecordWriter< std::uint32_t >( f , 0 ) , contract_violation );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "record-writer-mixed" )
+{
+ // emplace() fills the buffer of b = 3 records and leaves it full; the
+ // push() after it writes the 3 first, so that the writer never holds 4
+ TempDirectory dir;
+ RecordFile< std::uint32_t > f( dir / "m.dat" );
+ RecordWriter< std::uint32_t > w( f , 3 );
+ for( std::uint32_t i = 0 ; i < 3 ; ++i )
+  w.emplace() = i;
+ CHECK( ( w.pending() == 3 ) && ( f.size() == 0 ) );
+ w.push( 3 );
+ CHECK( ( w.pending() == 1 ) && ( f.size() == 3 ) );
+ w.push( 4 );
+ w.push( 5 );  // full again: written by the push itself
+ CHECK( ( w.pending() == 0 ) && ( f.size() == 6 ) );
+ w.emplace() = 6;
+ w.flush();
+ CHECK( f.readAll() ==
+	std::vector< std::uint32_t >( { 0 , 1 , 2 , 3 , 4 , 5 , 6 } ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "record-writer-lost" )
+{
+ // a writer whose file cannot be written: its flush() throws and keeps
+ // the buffer, and its destructor counts the records it could not write
+ TempDirectory dir;
+ RecordFile< std::uint64_t > f( dir / "no-dir" / "x.dat" );
+ {
+  RecordWriter< std::uint64_t > w( f , 8 );
+  for( std::uint64_t i = 0 ; i < 5 ; ++i )
+   w.push( i );
+  CHECK_THROWS( w.flush() , std::runtime_error );
+  CHECK( w.pending() == 5 );
+  }
+ CHECK( f.lost() == 5 );
+ RecordFile< std::uint64_t > g( dir / "y.dat" );
+ {
+  RecordWriter< std::uint64_t > w( g , 8 );
+  w.push( 1 );
+  }
+ CHECK( ( g.lost() == 0 ) && ( g.size() == 1 ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -446,6 +500,58 @@ ADS_TEST( "mapped-file" )
  CHECK( ! m && c.bytes()[ 0 ] == std::byte( 0x5A ) );
  c = e;  // the last copy released, the other mapping shared
  CHECK( c == e && c.bytes().empty() );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "mapped-file-adoption" )
+{
+ // a vector made over 64 words of a file keeps their bytes; cleared and
+ // resized within its capacity, over the same bytes, it holds zeros, the
+ // adoption having ended with its last item
+ TempDirectory dir;
+ std::string b( 64 * 8 , '\0' );
+ for( std::size_t i = 0 ; i < b.size() ; ++i )
+  b[ i ] = char( 1 + i % 251 );
+ writeBytes( dir / "words.ads" , b );
+ const MappedFile m( dir / "words.ads" );
+ auto * p = m.bytes().data();
+ using A = MappableAllocator< std::uint64_t >;
+ m.offer( p , b.size() );
+ std::vector< std::uint64_t , A > v{ A( m ) };
+ v.reserve( 64 );
+ CHECK( static_cast< void * >( v.data() ) == p );
+ v.resize( 64 );
+ CHECK( std::memcmp( v.data() , b.data() , b.size() ) == 0 );
+ CHECK( ! m.adopting( p , 8 ) );  // ended
+ v.clear();
+ v.resize( 64 );
+ CHECK( static_cast< void * >( v.data() ) == p );
+ bool zeros = true;
+ for( const std::uint64_t w : v )
+  zeros = zeros && ( w == 0 );
+ CHECK( zeros );
+ // an offer withdrawn leaves nothing to take and nothing adopted
+ m.offer( p , 16 );
+ m.withdraw();
+ CHECK( ( m.take( 16 ) == nullptr ) && ! m.adopting( p , 8 ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "external-sort-extremes" )
+{
+ // counts that do not fit in 64 bits are 2^64 - 1, and the levels of the
+ // merges are counted with no product past the runs, however large k
+ constexpr std::size_t N = std::numeric_limits< std::size_t >::max();
+ constexpr std::uint64_t TOP = std::numeric_limits< std::uint64_t >::max();
+ const std::uint64_t a = mergeSortIOs( N , 1 , 1 , N / 2 + 1 );
+ CHECK( a >= 2 * std::uint64_t( N ) || a == TOP );
+ CHECK( mergeSortIOs( N , 4 , 2 , 2 ) >= std::uint64_t( N ) );
+ CHECK( mergeSortIOs( 1000 , 100 , 10 , 2 ) == 2 * 100 * ( 1 + 4 ) );
+ CHECK( sortingLowerBound( N , 4 , 2 ) >= std::uint64_t( N / 2 ) );
+ CHECK( permutingLowerBound( N , 4 , 2 ) >= std::uint64_t( N / 2 ) );
+ CHECK( sortingLowerBound( 0 , 4 , 2 ) == 0 );
  }
 
 /*--------------------------------------------------------------------------*/

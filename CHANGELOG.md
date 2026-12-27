@@ -1447,6 +1447,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   by `std::length_error`; and the tests of these guarantees and limits,
   with the strings a^i b, i up to 4096, sorted by the string sorts on a
   stack of 256 KiB
+- `persist_layout`, the fields of a block of numbers of several widths
+  written as its bytes, an array of `PersistField` (offset, width, count)
+  covering the block, from which a reader of the other byte order swaps
+  each number in its width, and `persist_unit` stays for the blocks of one
+  type; `PersistReader::foreign()`, whether the payload is swapped;
+  `RecordFile::lost()`, the records that its writers could not write at
+  their destruction; `MappedFile::adopting()` and `withdraw()`, the
+  adoption of the bytes taken by a vector, ended at its last item. The
+  tests `persistence-layout`,
+  `persistence-store-replace`, `persistence-float-range`,
+  `persistence-empty-items`, `record-writer-mixed`, `record-writer-lost`,
+  `mapped-file-adoption`, `external-sort-extremes` and
+  `engineered_limits.record-file-failed-append` check them and the fixes
+  below; sections 23.6-23.7 and the glossary of the manual describe them
 
 ### Changed
 
@@ -2490,6 +2504,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a scan per key, $\Theta( n^2 )$ before; the order of the groups changes
   for such a hash. Section 25.6 of the manual says so, the test
   `complexity.ch25` counts the comparisons of the keys at two sizes
+- `store()` to a path writes a file of a new name in the directory of the
+  target and renames it to the target once complete, so that a failure
+  leaves the old file and a mapping of it keeps reading it, instead of
+  truncating the target in place; its message keeps the cause
+- the files of `VectorQuotientFilter` are of version 2, its blocks listing
+  their fields; a file of version 1 is still read, in either byte order
 ### Deprecated
 
 - the aliases `Assign`, `Insert`, `Erase` and `BulkErase` of the events of
@@ -3479,6 +3499,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in $O( \log n )$ rounds, where a tree was added up on one thread in some
   $2 n / 64$ steps. The test `engineered_parallel.parallel-sort` has the
   heavy key
+- a file of a `VectorQuotientFilter` read on a machine of the other byte
+  order swapped its words of metadata as slots (D54); `MappedFile` took the
+  size of a file before mapping it, and leaked its region on `bad_alloc`
+  (D204); an item constructed over a mapped array after its adoption kept
+  the bytes of the file instead of being value-initialized (D68); an
+  append of `RecordFile` that failed after some of its records left them in
+  the file, so that a later `flush()` wrote them twice (D69); the
+  destructor of `RecordWriter` dropped the records it could not write
+  with no trace (D73), and a `push()` after an `emplace()` that filled the
+  buffer held $b + 1$ records (D205); a `float` member read a stored
+  number past its range, an array of items that take no byte was refused,
+  and the counts of the external sorts wrapped (`mergeSortIOs()` could loop
+  for ever) or converted a `double` past $2^{64}$ (D206)
+- the claims of `PageHeap.h`, whose segments are aligned for huge pages but
+  not advised, and of section 14.15 of the manual, whose `StaticGraph`
+  opens graphs of up to $2^{31} - 1$ arcs and not of billions (D48, D57)
 ## [0.1.0] - 2026-11-18
 
 ### Added

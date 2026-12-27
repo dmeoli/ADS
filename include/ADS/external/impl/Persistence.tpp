@@ -16,6 +16,9 @@
 /*--------------------------------------------------------------------------*/
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 #include <istream>
@@ -85,15 +88,41 @@ concept PersistNumber =
   ( sizeof( E ) <= 8 ) && ( ! std::is_same_v< E , long double > ) &&
   ( ! std::is_same_v< E , bool > );
 
-/// the items of an array written as their bytes: the numbers, and the
-/// blocks of numbers of one type, which name it `persist_unit`
+/// a block that lists its fields [see `persist_layout` in Persistence.h]
+template< class E >
+concept HasPersistLayout = requires {
+ { E::persist_layout.size() } -> std::convertible_to< std::size_t >;
+ { E::persist_layout[ 0 ] } -> std::convertible_to< PersistField >;
+ };
+
+/// whether the fields of the block \f$ E \f$ follow one another from its
+/// first byte to its last, each of numbers of 1, 2, 4 or 8 bytes
+template< class E >
+[[nodiscard]] constexpr bool persistLayoutOk( void )
+{
+ std::size_t at = 0;
+ for( const PersistField & f : E::persist_layout ) {
+  if( ( f.offset != at ) ||
+      ( ( f.width != 1 ) && ( f.width != 2 ) && ( f.width != 4 ) &&
+	( f.width != 8 ) ) ||
+      ( f.count > ( sizeof( E ) - at ) / f.width ) )
+   return( false );
+  at += f.width * f.count;
+  }
+ return( at == sizeof( E ) );
+ }
+
+/// the items of an array written as their bytes: the numbers, the blocks
+/// of numbers of one type, which name it `persist_unit`, and the blocks of
+/// fields, which list them in `persist_layout`
 template< class E >
 concept PersistBlock =
   PersistNumber< E > ||
-  ( requires { typename E::persist_unit; } &&
-    std::is_trivially_copyable_v< E > &&
-    PersistNumber< typename E::persist_unit > &&
-    ( sizeof( E ) % sizeof( typename E::persist_unit ) == 0 ) );
+  ( std::is_trivially_copyable_v< E > &&
+    ( ( requires { typename E::persist_unit; } &&
+	PersistNumber< typename E::persist_unit > &&
+	( sizeof( E ) % sizeof( typename E::persist_unit ) == 0 ) ) ||
+      HasPersistLayout< E > ));
 
 /// the number whose bytes are swapped in an item of an array
 template< class E >
@@ -152,6 +181,42 @@ inline void persistSwap( E * p , std::size_t n )
  if constexpr( sizeof( E ) > 1 )
   for( std::size_t i = 0 ; i < n ; ++i )
    p[ i ] = reversed( p[ i ] );
+ }
+
+/// the bytes of the \f$ c \f$ numbers of \f$ w \f$ bytes at \f$ p \f$
+/// reversed, each in place
+inline void persistSwapRun( std::byte * p , std::size_t w , std::size_t c )
+{
+ const auto run = [ & ]< class U >( U ) {
+  for( std::size_t i = 0 ; i < c ; ++i , p += sizeof( U ) ) {
+   U u;
+   std::memcpy( &u , p , sizeof( U ) );
+   u = reversed( u );
+   std::memcpy( p , &u , sizeof( U ) );
+   }
+  };
+ if( w == 2 )
+  run( std::uint16_t() );
+ else if( w == 4 )
+  run( std::uint32_t() );
+ else if( w == 8 )
+  run( std::uint64_t() );
+ }
+
+template< class E >
+inline void persistSwapItems( std::byte * p , std::size_t n )
+{
+ if constexpr( HasPersistLayout< E > ) {
+  static_assert( persistLayoutOk< E >() ,
+		 "ADS: a persist_layout that does not cover its block" );
+  for( std::size_t i = 0 ; i < n ; ++i , p += sizeof( E ) )
+   for( const PersistField & f : E::persist_layout )
+    persistSwapRun( p + f.offset , f.width , f.count );
+  }
+ else {
+  using U = typename PersistUnitOf< E >::type;
+  persistSwapRun( p , sizeof( U ) , n * ( sizeof( E ) / sizeof( U ) ) );
+  }
  }
 
 /*--------------------------------------------------------------------------*/
@@ -320,17 +385,14 @@ inline void PersistWriter::numbers( const E * p , std::size_t n )
   bytes( p , n * sizeof( E ) );
   return;
   }
- using U = typename detail::PersistUnitOf< E >::type;
- constexpr std::size_t B = 4096 / sizeof( U );
- U buf[ B ];  // swapped a block at a time
- const std::size_t m = n * ( sizeof( E ) / sizeof( U ) );
- for( std::size_t i = 0 ; i < m ; i += B ) {
-  const std::size_t k = std::min( B , m - i );
-  std::memcpy( buf ,
-	       reinterpret_cast< const std::byte * >( p ) + i * sizeof( U ) ,
-	       k * sizeof( U ) );
-  detail::persistSwap( buf , k );
-  bytes( buf , k * sizeof( U ) );
+ // swapped a few items at a time, each number in its width
+ constexpr std::size_t B = std::max< std::size_t >( 4096 / sizeof( E ) , 1 );
+ alignas( 64 ) std::byte buf[ B * sizeof( E ) ];
+ for( std::size_t i = 0 ; i < n ; i += B ) {
+  const std::size_t k = std::min( B , n - i );
+  std::memcpy( buf , p + i , k * sizeof( E ) );
+  detail::persistSwapItems< E >( buf , k );
+  bytes( buf , k * sizeof( E ) );
   }
  }
 
@@ -662,12 +724,13 @@ inline void PersistReader::numbers( std::vector< E , A > & v )
     u.reserve( std::size_t( n ) );  // the bytes offered, taken
     if( static_cast< void * >( u.data() ) == p ) {
      u.resize( std::size_t( n ) );  // left as they are
+     f_map.withdraw();              // the adoption ended
      v = std::move( u );
      f_off += m;
      skip( 8 );
      return;
      }
-    ( void )f_map.take( m );  // not taken: the offer withdrawn
+    f_map.withdraw();  // not taken
     }
    }
   }
@@ -675,7 +738,6 @@ inline void PersistReader::numbers( std::vector< E , A > & v )
  // stream allocates no more than the stream holds
  static_assert( sizeof( E ) <= 4096 && alignof( E ) <= 64 ,
 		"ADS: an item of an array of more than 4 KB" );
- using U = typename detail::PersistUnitOf< E >::type;
  constexpr std::size_t B = 4096 / sizeof( E );
  alignas( 64 ) std::byte buf[ 4096 ];
  v.clear();
@@ -685,8 +747,7 @@ inline void PersistReader::numbers( std::vector< E , A > & v )
   const std::size_t k = std::min< std::size_t >( B , std::size_t( n ) - i );
   bytes( buf , k * sizeof( E ) );
   if( f_swap )
-   detail::persistSwap( reinterpret_cast< U * >( buf ) ,
-			k * ( sizeof( E ) / sizeof( U ) ) );
+   detail::persistSwapItems< E >( buf , k );
   const E * const b = reinterpret_cast< const E * >( buf );
   v.insert( v.end() , b , b + k );
   i += k;
@@ -726,8 +787,15 @@ inline void PersistReader::item( T & x )
    x = U( w );
    }
   }
- else if constexpr( std::is_floating_point_v< U > )
-  x = U( std::bit_cast< double >( word() ) );
+ else if constexpr( std::is_floating_point_v< U > ) {
+  // a finite number beyond the range of U, which a file of a float holds
+  // only if corrupted, rejected rather than turned into an infinity
+  const double d = std::bit_cast< double >( word() );
+  constexpr double M = double( std::numeric_limits< U >::max() );
+  require( std::isinf( d ) || ! ( ( d > M ) || ( d < -M ) ) ,
+	   "a floating number out of the range of its type" );
+  x = U( d );
+  }
  else if constexpr( detail::IsVector< U >::value ) {
   using E = typename U::value_type;
   if constexpr( detail::PersistBlock< E > )
@@ -746,11 +814,19 @@ inline void PersistReader::item( T & x )
    }
   else {
    const std::uint64_t n = word();
-   require( fits( n , 8 ) , "the size of an array" );  // 8 bytes an item
    x.clear();
+   // the first item tells whether the items take bytes of the file: one
+   // that takes any takes 8 at least, the numbers, the sizes and the
+   // versions being words, so that the bytes left bound the size; one
+   // that takes none (a structure with no member) leaves it to the memory
    for( std::uint64_t i = 0 ; i < n ; ++i ) {
     E e{};
+    const std::uint64_t at = f_off;
     item( e );
+    if( i == 0 )
+     require( f_off != at ? fits( n - 1 , 8 )
+			  : ( n <= std::uint64_t( x.max_size() ) ) ,
+	      "the size of an array" );
     x.push_back( std::move( e ) );
     }
    }
@@ -811,19 +887,93 @@ inline void store( const T & x , std::ostream & s , ByteOrder o )
 
 /*--------------------------------------------------------------------------*/
 
+namespace detail
+{
+
+/// a file of a name not taken next to \f$ p \f$, removed at the
+/// destruction unless it was renamed to \f$ p \f$ [see `store()`]
+class PersistTempFile
+{
+ public:
+ explicit PersistTempFile( const std::filesystem::path & p ) : f_target( p ) {
+  // the name of the target, a dot and 16 hexadecimal digits of the clock
+  // and of a counter of the process, retried while it is taken
+  static std::atomic< std::uint64_t > seq{ 0 };
+  std::uint64_t h = std::uint64_t(
+    std::chrono::steady_clock::now().time_since_epoch().count() );
+  for( int t = 0 ; t < 64 ; ++t ) {
+   h = persistMix(
+     { h , seq.fetch_add( 1 , std::memory_order_relaxed ) ,
+       std::uint64_t( reinterpret_cast< std::uintptr_t >( this ) ) } );
+   char d[ 17 ];
+   for( int i = 0 ; i < 16 ; ++i )
+    d[ i ] = "0123456789abcdef"[ ( h >> ( 4 * i ) ) & 15 ];
+   d[ 16 ] = 0;
+   std::filesystem::path q = p;
+   q += std::string( ".ads-" ) + d;
+   std::error_code e;
+   if( ! std::filesystem::exists( q , e ) && ! e ) {
+    f_path = std::move( q );
+    return;
+    }
+   }
+  throw( PersistError( "ADS: " + p.string() +
+		       ": no free name for the file being written" ) );
+  }
+
+ PersistTempFile( const PersistTempFile & ) = delete;
+ PersistTempFile & operator=( const PersistTempFile & ) = delete;
+
+ ~PersistTempFile() {
+  if( ! f_path.empty() ) {
+   std::error_code e;
+   std::filesystem::remove( f_path , e );
+   }
+  }
+
+ /// the path of the new file
+ [[nodiscard]] const std::filesystem::path & path( void ) const {
+  return( f_path );
+  }
+
+ /// the new file renamed to the target, which it replaces
+ void commit( void ) {
+  std::error_code e;
+  std::filesystem::rename( f_path , f_target , e );
+  if( e )
+   throw( PersistError( "ADS: " + f_target.string() +
+			": cannot replace the file: " + e.message() ) );
+  f_path.clear();
+  }
+
+ private:
+ std::filesystem::path f_target;  ///< the file to make or replace
+ std::filesystem::path f_path;    ///< the new file, empty once renamed
+ };
+
+}  // end( namespace detail )
+
 template< Persistent T >
 inline void store( const T & x , const std::filesystem::path & p ,
 		   ByteOrder o )
 {
- std::ofstream s( p , std::ios::binary | std::ios::trunc );
- if( ! s )
-  throw( PersistError( "ADS: " + p.string() + ": cannot write the file" ) );
- try {
-  store( x , s , o );
+ detail::PersistTempFile t( p );
+ {
+  std::ofstream s( t.path() , std::ios::binary | std::ios::trunc );
+  if( ! s )
+   throw( PersistError( "ADS: " + p.string() + ": cannot write the file" ) );
+  try {
+   store( x , s , o );
+   s.close();
+   if( ! s )
+    throw( PersistError( "the stream refused the bytes written" ) );
+   }
+  catch( const PersistError & e ) {
+   throw( PersistError( "ADS: " + p.string() +
+			": cannot write the file: " + e.what() ) );
+   }
   }
- catch( const PersistError & ) {
-  throw( PersistError( "ADS: " + p.string() + ": cannot write the file" ) );
-  }
+ t.commit();
  }
 
 /*--------------------------------------------------------------------------*/

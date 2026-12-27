@@ -1969,6 +1969,8 @@ engineered_biconnectivity  biconnected-boost        visita e FAST-BCC contro Boo
 engineered_external  record-file-empty          file assente, vuoto, tolto
 engineered_external  record-file-append         accodati a pezzi, letti a buffer
 engineered_external  record-writer              buffer di un record e spostato
+engineered_external  record-writer-mixed        emplace e push, mai più di b record
+engineered_external  record-writer-lost         record non scritti contati da lost()
 engineered_external  record-writer-emplace      record riempiti sul posto, padding 0
 engineered_external  record-writer-many-files   3000 scrittori aperti insieme
 engineered_external  record-file-large-records  record più grandi del buffer
@@ -1977,6 +1979,8 @@ engineered_external  record-file-errors         percorsi che non si scrivono
 engineered_external  record-file-partial-record un record a metà in coda
 engineered_external  record-file-contracts      buffer nulli, copie
 engineered_external  mapped-file                file vuoti, mancanti, copie
+engineered_external  mapped-file-adoption       adozione finita all'ultimo elemento
+engineered_external  external-sort-extremes     conteggi degli ordinamenti agli estremi
 
 # the engineered allocators of the size classes, beyond the book
 engineered_memory  pool-resource              classi di 16 byte su ObjectPool
@@ -2556,6 +2560,10 @@ complexity  ch25  ordinamento parallelo
 # the persistence of the static structures, beyond the book [see
 # include/ADS/external/Persistence.h]
 engineered_persistence  persistence-format  il formato, i rifiuti e i messaggi
+engineered_persistence  persistence-layout  campi di più larghezze, versione 1
+engineered_persistence  persistence-store-replace  file sostituito solo se completo
+engineered_persistence  persistence-float-range  float fuori dal loro intervallo
+engineered_persistence  persistence-empty-items  elementi che non occupano byte
 engineered_persistence  persistence-byte-order  il carico nell'altro ordine dei byte
 engineered_persistence  persistence-mapped  i file mappati, viste senza copia
 engineered_persistence  persistence-succinct  bit, rank e select, Elias-Fano, LA-vector

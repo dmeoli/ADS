@@ -15,7 +15,9 @@
  *   them in order through a buffer, `readAll()` loads them, `clear()`
  *   empties the file and `remove()` deletes it;
  * - `RecordWriter` appends to a `RecordFile` through a buffer of records,
- *   which it writes when it is full and at `flush()` or at its destruction;
+ *   which it writes when it is full and at `flush()` or at its destruction,
+ *   and never holds more than its \f$ b \f$ records (a `push()` after an
+ *   `emplace()` that filled the buffer writes it first, since 0.2.0);
  *   `push()` copies a record into the buffer, `emplace()` gives one of
  *   bytes 0 to fill in place, so that the padding of `T` goes to the file
  *   as 0 and not as the bytes that the memory of the caller held there;
@@ -32,7 +34,12 @@
  * contiguous piece of the file, which is what a disk (or an SSD) does at
  * its best throughput [see `theory_external`]. An error of the file system
  * (a file that cannot be opened, a disk that is full) throws
- * `std::runtime_error` with the name of the file.
+ * `std::runtime_error` with the name of the file. An `append()` that fails
+ * after writing some of its records cuts the file back to its size before
+ * the call (since 0.2.0), so that a writer whose `flush()` threw, and
+ * which keeps its buffer, may flush it again with no record written twice;
+ * the records that a writer cannot write at its destruction, where it
+ * throws nothing, are counted by `lost()` of the file (since 0.2.0).
  *
  * The contracts [see `Contract.h`]: a buffer of at least one record; a
  * pointer to the records to append unless there are none; the size of a
@@ -112,7 +119,8 @@ class RecordFile
  /// the \f$ n \f$ records of `src` appended at the end of the file, which
  /// is made if it does not exist, after its last whole record (the bytes
  /// of a record left partial by a write interrupted, which `size()` and
- /// the scans do not count, are dropped)
+ /// the scans do not count, are dropped); if the writing fails, the file
+ /// is cut back to its whole records before the call, and the call throws
  /// \pre `src` is not null unless \f$ n = 0 \f$
  /// \post `size()` grows by \f$ n \f$
  ADS_LEVEL_TAG void append( const T * src , std::size_t n );
@@ -135,10 +143,19 @@ class RecordFile
  /// \post `empty()`
  ADS_LEVEL_TAG void remove( void );
 
+ /// the records that the writers of this object could not write at their
+ /// destruction (since 0.2.0)
+ [[nodiscard]] std::size_t lost( void ) const { return( f_lost ); }
+
 /*--------------------------------------------------------------------------*/
 
  private:
+ template< class U >
+  requires std::is_trivially_copyable_v< U >
+ friend class RecordWriter;
+
  std::filesystem::path f_path;  ///< where the file is
+ std::size_t f_lost = 0;        ///< the records lost by the writers
 
  };  // end( class RecordFile )
 
@@ -173,8 +190,9 @@ class RecordWriter
  /// no copy, since the records of the buffer would be written twice
  RecordWriter & operator=( const RecordWriter & ) = delete;
 
- /// `flush()`, an error of the file system being dropped: a program that
- /// must see it calls `flush()` before
+ /// `flush()`, an error of the file system not thrown but counted: the
+ /// records not written are added to `lost()` of the file; a program that
+ /// must see the error calls `flush()` before
  ~RecordWriter();
 
  /// appends \f$ x \f$, writing the buffer when it is full
@@ -183,8 +201,11 @@ class RecordWriter
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{push}( x ) \cr
- /// 2 & \quad \text{append } x \text{ to the buffer} \cr
- /// 3 & \quad \textbf{if}\ \text{the buffer holds } b \text{ records}
+ /// 2 & \quad \textbf{if}\ \text{the buffer holds } b \text{ records}
+ ///     \ \textbf{then}\ \mathrm{flush}()\quad \triangleright\
+ ///     \text{filled by } \mathrm{emplace}() \cr
+ /// 3 & \quad \text{append } x \text{ to the buffer} \cr
+ /// 4 & \quad \textbf{if}\ \text{the buffer holds } b \text{ records}
  ///     \ \textbf{then}\ \mathrm{flush}()\quad \triangleright\ \text{open }
  ///     \text{the file, append the buffer, close the file}
  /// \end{array}}
@@ -215,7 +236,9 @@ class RecordWriter
  ADS_LEVEL_TAG [[nodiscard]] T & emplace( void )
   requires std::is_default_constructible_v< T >;
 
- /// the records of the buffer written to the file
+ /// the records of the buffer written to the file; if the writing fails,
+ /// the file is as before the call and the buffer is kept, so that a
+ /// later `flush()` writes each record once
  /// \post `pending()` is 0
  ADS_LEVEL_TAG void flush( void );
 

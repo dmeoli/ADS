@@ -810,8 +810,9 @@ time instead.
 
 `PageHeap< C >` (in the namespace `ADS::detail`) keeps $C$ size classes of
 slots of $( c + 1 ) g$ bytes, $c = 0 , \ldots , C - 1$. It takes *segments* of
-$2^{21}$ bytes, aligned to their size so that they may lie on huge pages
-([§5.9](05-memory.md#sec-5-9)), and cuts them into *pages* of $2^{16}$ bytes.
+$2^{21}$ bytes, aligned to their size so that the system may give each of
+them a huge page ([§5.9](05-memory.md#sec-5-9)), which `PageHeap` does not
+ask for (no `madvise()`), and cuts them into *pages* of $2^{16}$ bytes.
 A page holds the slots of one class after a header of 64 bytes. The header
 keeps the free list of the page, its first slot never given, the end of its
 slots, the number of its slots given and not freed, its class and its
