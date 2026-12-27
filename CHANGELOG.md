@@ -2680,7 +2680,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   postconditions and invariants of `remove( x )` of the sets, hash tables,
   skip lists and search trees read x after the removal destroyed or
   overwrote it, which failed them (`s.remove( *s.find( 1 ) )` on an
-  `ArrayUSet`). Sections 1.7.1, 9.5,
+  `ArrayUSet`), and those of `FlatHashTable::remove( k )` read k freed with
+  the value of the pair removed when k lived there (the last copy of an
+  item of a `Bag`, removed by `find()`). Sections 1.7.1, 9.5,
   9.10, 9.11 and 10.4 of the manual say so, the tests of the program
   `aliasing` check it
 - `Pending::take()` empties its table of hashes key by key when the run

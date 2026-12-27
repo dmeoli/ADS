@@ -31,6 +31,7 @@
 #include "ADS/dictionary/ChainedHashTable.h"
 #include "ADS/dictionary/CuckooHashing.h"
 #include "ADS/dictionary/DenseHashMap.h"
+#include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/dictionary/IndexedSkipList.h"
 #include "ADS/dictionary/OpenHashTable.h"
 #include "ADS/dictionary/SkipList.h"
@@ -91,6 +92,14 @@ std::string word( int i )
  return( std::string( 4 - std::min< std::size_t >( s.size() , 4 ) , '0' ) + s +
 	  " is an item longer than a short string" );
  }
+
+/// a hash that gives every key the same value, so that the keys share their
+/// tag and their first group, and every search compares the key asked with
+/// the keys of the group whatever the seed of the process
+struct SameHash
+{
+ std::size_t operator()( const std::string & ) const noexcept { return( 0 ); }
+ };
 
 /// the n items 0 , ... , n - 1 in a random order of the seed
 std::vector< std::string > words( int n , std::uint32_t seed )
@@ -235,6 +244,32 @@ ADS_TEST( "usets" )
    CHECK( B.remove( *B.find( word( i ) ) ) );
    CHECK( ( B.find( word( i ) ) != nullptr ) == ( c < i % 3 ) );
    }
+ CHECK( B.size() == 0 );
+ }
+
+// a key removed by a reference into its own value: FlatHashTable destroyed
+// the pair and then compared the key, freed with the value, with those of
+// the group; the keys of SameHash share the group, so that the comparison
+// is made at each removal, and Bag, which keeps its items in the values,
+// removed its last copy so
+ADS_TEST( "keys-in-values" )
+{
+ using S = std::string;
+ const auto W = words( 40 , 41 );
+ ADS::detail::NativeFlatHashTable< S , std::vector< S > , SameHash > T;
+ for( const auto & w : W )
+  T.insert( w , std::vector< S >{ w } );
+ for( std::size_t i = 0 ; i < W.size() ; ++i ) {
+  CHECK( T.remove( T.find( W[ i ] )->front() ) );
+  CHECK( ( T.find( W[ i ] ) == nullptr ) && ( T.size() == W.size() - i - 1 ) );
+  }
+ Bag< S , SameHash > B;
+ for( const auto & w : W )
+  B.insert( w );
+ for( const auto & w : W ) {
+  CHECK( B.remove( *B.find( w ) ) );
+  CHECK( B.find( w ) == nullptr );
+  }
  CHECK( B.size() == 0 );
  }
 

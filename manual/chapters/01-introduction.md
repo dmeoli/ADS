@@ -1237,7 +1237,9 @@ evaluated, and the argument itself below it, where it costs nothing. The
 program `aliasing` calls the mutators of the dictionaries (by `findKey()`),
 of the sets (by `find()`), of the containers with iterators (by their first
 item) and of the heaps (by `min()`, `max()` and `key()`) with an item of the
-structure, under the sanitizer of addresses.
+structure, and `FlatHashTable::remove( k )` with k in the value of the pair
+removed (a `Bag` keeps its items in the values of a `FlatHashTable`), under
+the sanitizer of addresses.
 
 The level changes no layout, no base and no virtual function of a class, only
 the checks that its inline code makes (a member kept for the audits, e.g., the

@@ -316,7 +316,9 @@ bool ADS_FLAT_NATIVE::remove( const K & k )
  // depends only on the hash, while that of the byte j depends on the
  // control bytes just read; a later load can then pass the store before
  // the control bytes arrive, so that the removals of distinct keys overlap
- // their misses as the searches do
+ // their misses as the searches do; k may be the key removed or live in
+ // its value, which the checks after the removal would read
+ const detail::Kept k0( k );
  const std::uint64_t x = mix( k );
  const std::size_t g = home( x );
  Group & c = f_ctrl[ g ];
@@ -330,8 +332,7 @@ bool ADS_FLAT_NATIVE::remove( const K & k )
     vacate( c , j );
     ++f_deleted;  // see drop()
     --f_size;
-    // unless k was the key destroyed, which the check would read
-    ADS_POST( ( &k == &p[ j ].kv.first ) || ( locate( x , k ) == nullptr ) );
+    ADS_POST( locate( x , *k0 ) == nullptr );
     ADS_INVARIANT( consistent( x ) );
     return( true );
     }
@@ -345,7 +346,7 @@ bool ADS_FLAT_NATIVE::remove( const K & k )
   return( false );
  const std::size_t e = std::size_t( s - f_slot );  // the place of s
  drop( e + e / SLOTS );
- ADS_POST( ( &k == &s->kv.first ) || ( locate( x , k ) == nullptr ) );
+ ADS_POST( locate( x , *k0 ) == nullptr );
  ADS_INVARIANT( consistent( x ) );
  return( true );
  }

@@ -1849,6 +1849,7 @@ contract_tree         other-trees          B-albero, espressioni, cursori
 # the arguments that alias the container, under the sanitizer of addresses
 aliasing  keyed-dictionaries      chiavi dei dizionari per indirizzo
 aliasing  usets                   insiemi di Morin, Bag, insiemi su dizionari
+aliasing  keys-in-values          chiave rimossa per un riferimento al valore
 aliasing  front-removals          rimozione del primo elemento per riferimento
 aliasing  indexed-heap-push-key   push con la chiave di un altro id
 aliasing  minmax-heap-push-extreme push di min() e max() nei mucchi min-max
