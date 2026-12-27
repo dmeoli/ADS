@@ -2824,8 +2824,8 @@ inline thread_local ChannelHooks * t_channel = nullptr;
 [[nodiscard]] inline ChannelHooks * channelHooks( void ) noexcept
 {
  if constexpr( ADS::detail::runtime::kShared )
-  return( static_cast< ChannelHooks * >(
-    ADS::detail::runtime::threadState().channel ) );
+  return(
+    static_cast< ChannelHooks * >( ADS::detail::runtime::here().channel ) );
  else
   return( t_channel );
  }
@@ -2834,7 +2834,7 @@ inline thread_local ChannelHooks * t_channel = nullptr;
 inline void setChannelHooks( ChannelHooks * c ) noexcept
 {
  if constexpr( ADS::detail::runtime::kShared )
-  ADS::detail::runtime::threadState().channel = c;
+  ADS::detail::runtime::here().channel = c;
  else
   t_channel = c;
  }

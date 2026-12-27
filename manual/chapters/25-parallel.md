@@ -521,9 +521,9 @@ the executors that do not nest ([§25.4](25-parallel.md#sec-25-4)), the stack
 of the groups whose tasks a thread makes
 ([§25.16](25-parallel.md#sec-25-16)), the arena of oneTBB of a call, the
 hooks of the channel of modifications that a thread closes, and the state of a
-thread in the concurrent structures (the cache of its heap in a
-`ConcurrentPoolResource`, its bin of hazard pointers and its index in the
-inboxes, cf. [chapter 24](24-concurrent.md#ch-24)) are, by default, variables
+thread in the concurrent structures (its bin of hazard pointers and its index
+in the inboxes, cf. [chapter 24](24-concurrent.md#ch-24)) are, by default,
+variables
 `inline thread_local` of the headers, and the objects of the process that go
 with them (the domain of the hazard pointers, the indices of the inboxes, the
 pools of `ConcurrentPoolResource::global()` and the counters of the
@@ -544,9 +544,12 @@ shared library `ADS::runtime`, which exports `detail::runtime::threadState()`,
 a reference to one structure that holds all the state of the calling thread
 (the marks of the executors of a tag as the bits of a word, for at most 64
 tags), and the functions that give the objects of the process by their name
-and that run the returns of a thread when it ends; the headers then reach
-each field through that reference, at the price of one call to the library
-per access, and use no variable of the thread of their own. The default
+and that run the returns of a thread when it ends. Each module keeps the
+address of that structure, read at the first access of a thread, in a
+variable of the thread of its own, whose copies in the modules all point to
+the same state; an operation (a `bulk()`, a run, the run of a task of a group)
+reaches it once and keeps the reference, so that it pays one load more than
+with the variables of the headers (cf. the measures below). The default
 headers are unchanged, and pay nothing. In that mode the domain of the hazard
 pointers lives until the process ends and is never destroyed, so that the
 nodes still retired then are not freed. The test `runtime-modules` uses a pool
@@ -556,11 +559,27 @@ nested run, which must be refused, and a nested `bulk()` whose calls are made
 by the other library, and wait for a group inside one of its tasks: it fails
 with the state in the headers, which is the reason of the option, and passes
 with `ADS::runtime`. The other variables of the thread of the headers are
-caches whose copies in each module change no result (the keys of `FastHash`
-for a seed, the reservations of the nodes of `ConcurrentFlatTable`, which
-are kept per table identity, the blocks kept by `HugePageAllocator`, the
-stripe of the counters of a thread, the mark of the checks of `Sorted`), and
-stay in the headers in both modes.
+caches whose copies in each module change no result (the heap of a thread in
+a `ConcurrentPoolResource`, found again by the identity of the pool, which is
+of the process, the keys of `FastHash` for a seed, the reservations of the
+nodes of `ConcurrentFlatTable`, which are kept per table identity, the blocks
+kept by `HugePageAllocator`, the stripe of the counters of a thread, the mark
+of the checks of `Sorted`), and stay in the headers in both modes.
+
+The same copies split the static objects whose address marks something: the
+sentinel leaf of `SearchTree`, one for all the trees of a type
+([§8.5](08-tree.md#sec-8-5)), at which each walk of a tree stops. A tree
+made in one module and changed or searched by the code of another, whose
+symbols are hidden, would not stop at the leaves that the first module put,
+and with the state in the headers such a program must keep each tree in the
+module that made it. With `ADS_SHARED_RUNTIME` the leaf is an object of the
+process, named by the type of the tree, and the test `runtime-modules` fills
+one tree from the program and from both libraries. The others are told by
+their content, not by their address: the end of an empty `FlatHashTable` is
+taken from the groups of the table itself, which are those of the module that
+emptied it, the page of no slot of a `PageHeap` is the only one whose end is
+null, and the groups of an empty `DenseHashMap` are only read; they need
+nothing in either mode.
 
 ## 25.4 The executors of other runtimes {#sec-25-4}
 

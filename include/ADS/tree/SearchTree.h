@@ -106,6 +106,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/Iterators.h"
+#include "ADS/Runtime.h"
 #include "ADS/tree/JoinAlgorithms.h"
 
 #include <concepts>
@@ -113,6 +114,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <source_location>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -134,6 +136,10 @@ enum class Color : unsigned char {
  BLACK  ///< a black node
  };
 
+// the trees reach their sentinel in the namespace of the place of the
+// state of the runtime [see Runtime.h]
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
+
 template< std::totally_ordered K , class V , bool RB >
 class SearchTree;
 
@@ -141,10 +147,14 @@ class SearchTree;
 template< std::totally_ordered K , class V , bool RB >
 struct SearchTreeNodes;
 
+ADS_CONFIG_END
+
 /// the base of a binary search tree that is not balanced: no operation
 /// based on join, whose recursion would be as deep as the tree
 struct NotJoinable
 { };
+
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
 
 /// a binary search tree, balanced as a Red-Black tree if `RB`, and then
 /// with the operations based on join [see `Joinable`]
@@ -600,13 +610,22 @@ class SearchTree
 
 /*--------------------------------------------------------------------------*/
 
- /// the sentinel leaf, one for all the trees of the type, never written
+ /// the sentinel leaf, one for all the trees of the type, never written,
+ /// when the state is in the headers
  static Link s_nil;
 
- Link * f_root = &s_nil;  ///< the root, the sentinel if empty
- std::size_t f_size = 0;  ///< the number of keys
+ /// the sentinel leaf: `s_nil`, or with `ADS_SHARED_RUNTIME` the one of
+ /// the process in `ADS::runtime` [see `Runtime.h`], so that a tree made
+ /// in a module and used by another, which would have its own `s_nil`,
+ /// still ends at the same leaf
+ [[nodiscard]] static Link * sentinel( void ) noexcept;
+
+ Link * f_root = sentinel();  ///< the root, the sentinel if empty
+ std::size_t f_size = 0;      ///< the number of keys
 
  };  // end( class SearchTree )
+
+ADS_CONFIG_END
 
 /*--------------------------------------------------------------------------*/
 

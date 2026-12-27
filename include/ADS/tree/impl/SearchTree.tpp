@@ -17,10 +17,29 @@
 namespace ADS
 {
 
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
+
 template< std::totally_ordered K , class V , bool RB >
 typename SearchTree< K , V , RB >::Link SearchTree< K , V , RB >::s_nil{
  &s_nil , &s_nil , &s_nil , Color::BLACK , 0
  };
+
+template< std::totally_ordered K , class V , bool RB >
+inline auto SearchTree< K , V , RB >::sentinel( void ) noexcept -> Link *
+{
+ if constexpr( detail::runtime::kShared ) {
+  static Link * const r =
+    static_cast< Link * >( detail::runtime::processObject(
+      std::source_location::current().function_name() , []( void ) -> void * {
+       Link * l = new Link{ nullptr , nullptr , nullptr , Color::BLACK , 0 };
+       l->left = l->right = l->parent = l;
+       return( l );
+       } ) );
+  return( r );
+  }
+ else
+  return( &s_nil );
+ }
 
 template< std::totally_ordered K , class V , bool RB >
 SearchTree< K , V , RB >::SearchTree( void )
@@ -322,7 +341,7 @@ bool SearchTree< K , V , RB >::valid( void ) const
 template< std::totally_ordered K , class V , bool RB >
 auto SearchTree< K , V , RB >::nil( void ) const -> Link *
 {
- return( &s_nil );
+ return( sentinel() );
  }
 
 template< std::totally_ordered K , class V , bool RB >
@@ -622,7 +641,7 @@ struct SearchTreeNodes
  using Value = V;
  using Rank = int;  // the black height
 
- static Node * nil( void ) { return( &T::s_nil ); }
+ static Node * nil( void ) { return( T::sentinel() ); }
  static Node * left( const Node * t ) { return( t->left ); }
  static Node * right( const Node * t ) { return( t->right ); }
  static const K & key( const Node * t ) {
@@ -705,6 +724,8 @@ struct SearchTreeNodes
 			  v } );
   }
  };
+
+ADS_CONFIG_END
 
 /*--------------------------------------------------------------------------*/
 

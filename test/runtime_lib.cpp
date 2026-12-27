@@ -86,6 +86,26 @@ int RUNTIME_LIB( GroupWait )( ADS::ThreadPool::task_group & g )
  return( kNestNotRefused );
  }
 
+const void * RUNTIME_LIB( TreeNil )( void )
+{
+ return( ADS::SearchTreeNodes< int , int , true >::nil() );
+ }
+
+int RUNTIME_LIB( Tree )( RuntimeLibTree & t , const void * nil , int b ,
+			 int n )
+{
+ // a leaf of the program that is not that of the library: its walks
+ // would not stop at the leaves of the tree
+ if( nil != RUNTIME_LIB( TreeNil )() )
+  return( kNestSplit );
+ for( int k = b ; k < b + n ; ++k )
+  t.insert( k , -k );
+ for( int k = b ; k < b + n ; ++k )
+  if( ! t.contains( k ) )
+   return( kTreeWrong );
+ return( t.contains( b + n ) ? kTreeWrong : kNestOk );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*------------------------ End File runtime_lib.cpp ------------------------*/
 /*--------------------------------------------------------------------------*/

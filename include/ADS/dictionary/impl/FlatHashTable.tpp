@@ -456,8 +456,11 @@ typename ADS_FLAT_NATIVE::const_iterator ADS_FLAT_NATIVE::begin( void ) const
 template< class K , class V , class H , class Eq , class A >
 typename ADS_FLAT_NATIVE::const_iterator ADS_FLAT_NATIVE::end( void ) const
 {
- return( const_iterator( f_cap ? f_ctrl + f_mask + 1 : s_none + 2 ,
-			  f_slot + f_cap , FIRST ) );
+ // a place-less table ends at the sentinel of its own `s_none`, the one
+ // of the module that emptied it, so that its end is the same in every
+ // module of a program that hides its symbols
+ return( const_iterator( f_ctrl + ( f_cap ? f_mask + 1 : 2 ) , f_slot + f_cap ,
+			  FIRST ) );
  }
 
 template< class K , class V , class H , class Eq , class A >

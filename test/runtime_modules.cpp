@@ -10,12 +10,14 @@
  * must be refused, and a nested `bulk()` whose calls are made by the
  * library B, which asks `isRunCaller()` again; a `bulk()` of this program
  * whose calls are made by B; and the wait of a group inside a task of that
- * group, made by A, which must be refused. With `ADS_SHARED_RUNTIME` 0
- * each library reads its own copy of the state of the threads, and the
- * test fails (the caller of the run is not seen by the libraries), which is
- * the reason of `ADS::runtime`; with 1 it passes. The nested calls that a
- * split state would make wait forever are not tried where the split cannot
- * be seen.
+ * group, made by A, which must be refused; a Red-Black tree of this program
+ * filled by A, by B and here, whose sentinel leaf must be the same in the
+ * three modules. With `ADS_SHARED_RUNTIME` 0 each library reads its own
+ * copy of the state of the threads, and the test fails (the caller of the
+ * run is not seen by the libraries, and the leaves of the tree differ),
+ * which is the reason of `ADS::runtime`; with 1 it passes. The nested calls
+ * that a split state would make wait forever are not tried where the split
+ * cannot be seen.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -72,10 +74,30 @@ int main( void )
  g.run( [ & ] { wait = runtimeLibAGroupWait( g ); } );
  g.wait();
 
+ // a tree of this program filled by A, then by B, then here, and emptied
+ // here of the keys of A
+ RuntimeLibTree t;
+ const void * nil = ADS::SearchTreeNodes< int , int , true >::nil();
+ const int treeA = runtimeLibATree( t , nil , 0 , 100 );
+ const int treeB = runtimeLibBTree( t , nil , 100 , 100 );
+ int tree = ( treeA != kNestOk ) ? treeA : treeB;
+ if( tree == kNestOk ) {
+  for( int k = 200 ; k < 300 ; ++k )
+   t.insert( k , -k );
+  for( int k = 0 ; k < 100 ; ++k )
+   t.remove( k );
+  for( int k = 0 ; k < 300 ; ++k )
+   if( t.contains( k ) != ( k >= 100 ) )
+    tree = kTreeWrong;
+  if( t.size() != 200 )
+   tree = kTreeWrong;
+  }
+
  const bool shared = ADS::detail::runtime::kShared;
  const bool ok =
    ( split == 0 ) && ( probe.split == 0 ) && ( status[ kNestSplit ] == 0 ) &&
    ( status[ kNestNotRefused ] == 0 ) && ( status[ kNestBulkShort ] == 0 ) &&
+   ( tree == kNestOk ) &&
    ( ! shared || ( ( status[ kNestOk ] == 4 ) &&
 		   ( probe.calls == 64 + 4 * 8 ) && ( wait == kNestOk ) ) );
  std::cout << "shared runtime " << shared << ": isRunCaller split in " << split
@@ -85,7 +107,7 @@ int main( void )
 	   << status[ kNestSkipped ] << ", not refused "
 	   << status[ kNestNotRefused ] << ", bulk short "
 	   << status[ kNestBulkShort ] << "; wait of the group " << wait
-	   << "\n"
+	   << "; tree across the modules " << tree << "\n"
 	   << ( ok ? "PASSED" : "FAILED" ) << " runtime-modules" << std::endl;
  return( ok ? 0 : 1 );
  }

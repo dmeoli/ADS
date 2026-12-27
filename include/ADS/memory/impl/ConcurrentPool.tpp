@@ -63,30 +63,10 @@ std::atomic< std::uint64_t > & ConcurrentPoolResource< M >::ids( void )
  }
 
 template< std::size_t M >
-inline void ConcurrentPoolResource< M >::cache( std::uint64_t id ,
-						Heap * h ) noexcept
-{
- if constexpr( detail::runtime::kShared ) {
-  detail::runtime::ThreadState & t = detail::runtime::threadState();
-  t.poolId = id;
-  t.poolHeap = h;
-  }
- else {
-  s_cache.id = id;
-  s_cache.heap = h;
-  }
- }
-
-template< std::size_t M >
 inline typename ConcurrentPoolResource< M >::Heap *
 ConcurrentPoolResource< M >::mine( void )
 {
- if constexpr( detail::runtime::kShared ) {
-  const detail::runtime::ThreadState & t = detail::runtime::threadState();
-  if( t.poolId == f_id ) [[likely]]
-   return( static_cast< Heap * >( t.poolHeap ) );
-  }
- else if( s_cache.id == f_id ) [[likely]]
+ if( s_cache.id == f_id ) [[likely]]
   return( s_cache.heap );
  return( find() );
  }
@@ -108,7 +88,8 @@ ConcurrentPoolResource< M >::find( void )
     h->link , h , std::memory_order_release , std::memory_order_acquire ) ) {
    }
   }
- cache( f_id , h );
+ s_cache.id = f_id;
+ s_cache.heap = h;
  return( h );
  }
 

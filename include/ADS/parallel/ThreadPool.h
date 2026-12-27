@@ -493,7 +493,7 @@ class ThreadPool
  /// its field in `ADS::runtime` with `ADS_SHARED_RUNTIME` [see `Runtime.h`]
  [[nodiscard]] static Self & top( void ) noexcept {
   if constexpr( detail::runtime::kShared )
-   return( detail::runtime::threadState().pools );
+   return( detail::runtime::here().pools );
   else
    return( tl_self );
   }

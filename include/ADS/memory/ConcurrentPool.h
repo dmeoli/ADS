@@ -122,8 +122,8 @@ namespace ADS
 /*---------------------- CLASS ConcurrentPoolResource ----------------------*/
 /*--------------------------------------------------------------------------*/
 
-// the pool reaches the cache of the thread and the counter of its
-// identities, in the namespace of their place [see Runtime.h]
+// the pool reaches the counter of its identities and the pools of
+// `global()` in the namespace of their place [see Runtime.h]
 ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
 
 /// pools of the size classes of 8 bytes up to \f$ M \f$, a heap per thread,
@@ -328,8 +328,10 @@ class ConcurrentPoolResource
  /// frees a slot of the class c
  ADS_LEVEL_TAG void give( void * p , std::size_t c );
 
- /// the cache of the thread and the counter of the identities, when the
- /// state is in the headers
+ /// the cache of the thread, in each module that uses the resource: the
+ /// identities are of the process [see `ids()`], so that a copy of a module
+ /// finds again, by `find()`, the heap of the thread, and the counter of
+ /// the identities, when the state is in the headers
  inline static thread_local Cache s_cache;
  inline static std::atomic< std::uint64_t > s_ids{ 0 };
 
@@ -337,10 +339,6 @@ class ConcurrentPoolResource
  /// `ADS::runtime` with `ADS_SHARED_RUNTIME` [see `Runtime.h`], which
  /// every `M` shares
  [[nodiscard]] static std::atomic< std::uint64_t > & ids( void );
-
- /// the identity and the heap of the cache of the thread set, in
- /// `s_cache` or in `ADS::runtime`
- static void cache( std::uint64_t id , Heap * h ) noexcept;
 
  const std::uint64_t f_id;                  ///< never 0, never reused
  std::atomic< Heap * > f_heaps{ nullptr };  ///< the last heap made

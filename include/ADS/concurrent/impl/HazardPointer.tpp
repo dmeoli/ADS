@@ -199,7 +199,7 @@ inline auto HazardDomain::home( void ) -> Bin &
  HazardDomain & d = global();
  if constexpr( detail::runtime::kShared ) {
   // the bin in the state of the thread, given back when the thread ends
-  void *& b = detail::runtime::threadState().hazardBin;
+  void *& b = detail::runtime::here().hazardBin;
   if( ! b ) {
    b = d.acquireBin();
    detail::runtime::atThreadExit(

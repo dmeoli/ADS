@@ -333,7 +333,7 @@ inline thread_local bool tl_runCaller = false;
 [[nodiscard]] inline bool & runCallerMark( void ) noexcept
 {
  if constexpr( runtime::kShared )
-  return( runtime::threadState().runCaller );
+  return( runtime::here().runCaller );
  else
   return( tl_runCaller );
  }
@@ -346,18 +346,43 @@ class RunCaller
 {
  public:
  /// the mark set to `b`, the previous one kept
- explicit RunCaller( bool b = true ) : f_old( runCallerMark() ) {
-  runCallerMark() = b;
-  }
+ explicit RunCaller( bool b = true ) : f_old( init() ) { mark() = b; }
  /// no copy
  RunCaller( const RunCaller & ) = delete;
  /// no copy
  RunCaller & operator=( const RunCaller & ) = delete;
  /// the previous mark back
- ~RunCaller() { runCallerMark() = f_old; }
+ ~RunCaller() { mark() = f_old; }
 
  private:
- bool f_old;  ///< the mark before
+ /// where the mark is kept with `ADS_SHARED_RUNTIME`, nothing otherwise:
+ /// the variable of the thread of the header, which the code of the class
+ /// does not reach through it
+ struct None
+ {
+  None & operator=( bool * ) noexcept { return( *this ); }
+  bool & operator*( void ) const noexcept { return( tl_runCaller ); }
+  };
+ using Where = std::conditional_t< runtime::kShared , bool * , None >;
+
+ /// the mark before, its place kept with `ADS_SHARED_RUNTIME`, so that
+ /// the state of the thread is reached once
+ bool init( void ) {
+  if constexpr( runtime::kShared )
+   f_where = &runCallerMark();
+  return( mark() );
+  }
+
+ /// the mark of the thread
+ [[nodiscard]] bool & mark( void ) {
+  if constexpr( runtime::kShared )
+   return( *f_where );
+  else
+   return( tl_runCaller );
+  }
+
+ ADS_NO_UNIQUE_ADDRESS Where f_where{};  ///< the place of the mark
+ bool f_old;                             ///< the mark before
  };
 
 /// the mark of the caller of a run that a task takes from the frame that
@@ -453,7 +478,7 @@ class InsideCall
  /// the mark of the thread
  [[nodiscard]] static bool get( void ) {
   if constexpr( runtime::kShared )
-   return( ( runtime::threadState().inside >> tag() ) & 1 );
+   return( ( runtime::here().inside >> tag() ) & 1 );
   else
    return( tl_inside );
   }
@@ -461,7 +486,7 @@ class InsideCall
  /// the mark of the thread set to `b`
  static void set( bool b ) {
   if constexpr( runtime::kShared ) {
-   std::uint64_t & w = runtime::threadState().inside;
+   std::uint64_t & w = runtime::here().inside;
    const std::uint64_t m = std::uint64_t( 1 ) << tag();
    w = b ? ( w | m ) : ( w & ~m );
    }
@@ -860,7 +885,7 @@ class TaskGroupCore
  /// `tl_frame`, or its field in `ADS::runtime` with `ADS_SHARED_RUNTIME`
  [[nodiscard]] static const Frame *& frames( void ) noexcept {
   if constexpr( runtime::kShared )
-   return( runtime::threadState().groups );
+   return( runtime::here().groups );
   else
    return( tl_frame );
   }

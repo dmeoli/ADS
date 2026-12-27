@@ -102,7 +102,7 @@ class InboxTicket
 inline std::size_t inboxIndex( void )
 {
  if constexpr( runtime::kShared ) {
-  runtime::ThreadState & t = runtime::threadState();
+  runtime::ThreadState & t = runtime::here();
   if( t.inboxIndex == std::size_t( -1 ) ) [[unlikely]] {
    t.inboxIndex = inboxTakeIndex();
    if( ! t.inboxGone )

@@ -6,12 +6,11 @@
  * each thread (the stack of the pools of threads on which it runs, the mark
  * of the caller of a run, the stack of the groups of tasks whose tasks it
  * makes, the marks of the calls of the executors, the hooks of the channel
- * of modifications that it closes, the cache of its heap in a pool of size
- * classes, its bin of hazard pointers and its index in the inboxes) and the
- * objects of the whole process (the domain of the hazard pointers, the
- * indices of the inboxes, the pools of size classes of `global()` and the
- * counters that give the identities of the pools and of the concurrent
- * tables).
+ * of modifications that it closes, its bin of hazard pointers and its index
+ * in the inboxes) and the objects of the whole process (the domain of the
+ * hazard pointers, the indices of the inboxes, the pools of size classes of
+ * `global()` and the counters that give the identities of the pools and of
+ * the concurrent tables).
  *
  * By default (`ADS_SHARED_RUNTIME` 0) each of them is an `inline
  * thread_local` variable, or a static object of an inline function, of the
@@ -32,12 +31,16 @@
  * always a shared library (a static copy in each module would split the
  * state again), which the targets `ADS::ADS` and `ADS::core` link and
  * which exports the functions below: `threadState()`, a reference to the
- * one `ThreadState` of the calling thread, by which a header reaches each
- * of its fields with one call, `tagIndex()` for the marks of the
- * executors of a tag, `processObject()` for the objects of the process and
- * `atThreadExit()` for what a thread gives back when it ends. The headers
- * then reach the state only through them, and define no `thread_local`
- * and no static object of the runtime that is used. The macro is the same
+ * one `ThreadState` of the calling thread, `tagIndex()` for the marks of
+ * the executors of a tag, `processObject()` for the objects of the process
+ * and `atThreadExit()` for what a thread gives back when it ends. The
+ * headers then reach the state only through them: each module keeps, in a
+ * variable of the thread of its own, the address of the `ThreadState`
+ * [see `here()`], whose copies all point to the one state, and keeps no
+ * other variable of the thread nor static object of the runtime that is
+ * used, but the caches whose copies change no result (the heap of a thread
+ * in a pool of size classes, found again by the identity of the pool,
+ * which is of the process). The macro is the same
  * in every unit of a program: the classes whose code depends on it (the
  * pool of threads, the executors, the marks of the calls, the groups of
  * tasks, the pools of size classes and the hazard pointers) are in the
@@ -117,8 +120,8 @@ struct GroupEntry
  };
 
 /// the state of a thread, one for the whole process in `ADS::runtime`: a
-/// header reaches a field by one call of `threadState()`; every field is
-/// made by constant initialization and has no destructor
+/// header reaches it by `here()`, once per operation; every field is made
+/// by constant initialization and has no destructor
 struct ThreadState
 {
  PoolEntry pools{ nullptr , 0 , nullptr };  ///< the top of the pools
@@ -129,8 +132,6 @@ struct ThreadState
  std::uint64_t inside = 0;    ///< the marks of the tags, bit `tagIndex()`
  void * arena = nullptr;      ///< the arena of `TBBExecutor` running
  void * channel = nullptr;    ///< the hooks of the channel being closed
- std::uint64_t poolId = 0;    ///< the pool of size classes of the cache
- void * poolHeap = nullptr;   ///< the heap of the thread in that pool
  void * hazardBin = nullptr;  ///< the bin of the hazard pointers
  /// the index of the thread in the inboxes, none until its first push
  std::size_t inboxIndex = std::size_t( -1 );
@@ -142,6 +143,19 @@ inline constexpr unsigned kTags = 64;
 /// the state of the calling thread, the same in every module (in
 /// `ADS::runtime` only)
 [[nodiscard]] ADS_RUNTIME_API ThreadState & threadState( void ) noexcept;
+
+/// the state of the calling thread, `threadState()` read once per thread
+/// and per module and kept in a variable of the thread of the module: the
+/// copies that the modules hold of that variable all point to the one
+/// state of the thread, so that a module pays for an access what it pays
+/// for its own variables of the thread, plus one load
+[[nodiscard]] inline ThreadState & here( void ) noexcept
+{
+ thread_local ThreadState * s = nullptr;
+ if( s == nullptr ) [[unlikely]]
+  s = &threadState();
+ return( *s );
+ }
 
 /// the index, smaller than `kTags`, of the tag named `name`, the same in
 /// every module: the first call with a name gives it the next one (in

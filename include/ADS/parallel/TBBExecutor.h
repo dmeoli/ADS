@@ -315,8 +315,8 @@ class TBBExecutor
  /// [see `Runtime.h`]
  [[nodiscard]] static tbb::task_arena * threadArena( void ) noexcept {
   if constexpr( detail::runtime::kShared )
-   return( static_cast< tbb::task_arena * >(
-     detail::runtime::threadState().arena ) );
+   return(
+     static_cast< tbb::task_arena * >( detail::runtime::here().arena ) );
   else
    return( tl_arena );
   }
@@ -324,7 +324,7 @@ class TBBExecutor
  /// the arena of the running thread set to `a`
  static void setThreadArena( tbb::task_arena * a ) noexcept {
   if constexpr( detail::runtime::kShared )
-   detail::runtime::threadState().arena = a;
+   detail::runtime::here().arena = a;
   else
    tl_arena = a;
   }

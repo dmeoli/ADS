@@ -362,7 +362,7 @@ class FastFlowExecutor
  /// `ADS_SHARED_RUNTIME` [see `Runtime.h`]
  [[nodiscard]] static bool & inside( void ) noexcept {
   if constexpr( detail::runtime::kShared )
-   return( detail::runtime::threadState().farmInside );
+   return( detail::runtime::here().farmInside );
   else
    return( tl_inside );
   }

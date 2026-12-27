@@ -29,6 +29,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/parallel/ThreadPool.h"
+#include "ADS/tree/SearchTree.h"
 #include "RuntimeLibExport.h"
 
 #include <atomic>
@@ -44,8 +45,12 @@ enum RuntimeLibNest : int {
  kNestSplit = 1 ,       ///< `isRunCaller()` not that of the caller
  kNestSkipped = 2 ,     ///< not tried: a split state would wait forever
  kNestNotRefused = 3 ,  ///< the nested run not refused
- kNestBulkShort = 4    ///< the nested bulk() did not make all its calls
+ kNestBulkShort = 4 ,   ///< the nested bulk() did not make all its calls
+ kTreeWrong = 5        ///< a key of the tree missing, or one too many
  };
+
+/// the tree that the program and the libraries fill in turn
+using RuntimeLibTree = ADS::RedBlackTree< int , int >;
 
 /// the state of the calls of `runtimeLibBProbe()`: the `isRunCaller()` of
 /// the main program, the calls and those whose `isRunCaller()` differs
@@ -64,14 +69,21 @@ using RuntimeLibProbe = void ( * )( void * , std::size_t );
 /// bulk() whose calls call `probe( ctx , i )`, unless the library does not
 /// see the call of the caller (`caller` is the `isRunCaller()` of the main
 /// program); the wait of a group inside a task of that group, which must
-/// be refused (0, 3 if it is not, 2 if not tried)
+/// be refused (0, 3 if it is not, 2 if not tried); the sentinel leaf of
+/// the trees of the library, and the keys \f$ [ b , b + n ) \f$ put into a
+/// tree of the program and found, the key \f$ b + n \f$ not found, unless
+/// the leaf of the program, `nil`, is not that of the library, which
+/// would walk past it (0, 5 if a key is wrong, 1 if not tried)
 #define RUNTIME_LIB_DECLARE( X )                                              \
  RUNTIME_LIB_API bool runtimeLib##X##Caller( void );                          \
  RUNTIME_LIB_API int runtimeLib##X##Nest(                                     \
    ADS::ThreadPool & p, bool caller, RuntimeLibProbe probe, void * ctx );     \
  RUNTIME_LIB_API void runtimeLib##X##Probe( void * ctx, std::size_t i );      \
  RUNTIME_LIB_API int runtimeLib##X##GroupWait(                                \
-   ADS::ThreadPool::task_group & g );
+   ADS::ThreadPool::task_group & g );                                         \
+ RUNTIME_LIB_API const void * runtimeLib##X##TreeNil( void );                 \
+ RUNTIME_LIB_API int runtimeLib##X##Tree( RuntimeLibTree & t,                 \
+					  const void * nil, int b, int n );
 
 RUNTIME_LIB_DECLARE( A )
 RUNTIME_LIB_DECLARE( B )
