@@ -5697,6 +5697,22 @@ reaches 2 and no more, and the mean of the drawn thresholds stays within
 $e / ( e - 1 ) + 0.06$ at each $r$, while `reopt-metered` checks that a
 decrease that settles every node again is abandoned in flight.
 
+The ratios of [Theorem 14.6](14-graph.md#thm-14-6) bound the worst case,
+and on a given sequence of batches `CompetitivePolicy` may cost more than
+`RatioPolicy`. The latter abandons a repair as soon as its damage passes
+$\ell / 2$, before any extraction, while the threshold $\ell$ lets a repair
+whose damage is between $\ell / 2$ and $\ell$ run until its work reaches
+$\ell$; if the repair does not end there, the query costs about $2 \ell$
+against $\lvert A \rvert + \ell$. On the shortest paths of $G( 10^4 , 4
+\cdot 10^4 )$, after batches of $10^4$ random changes of the weights, every
+repair loses about $0.7 n$ nodes and is abandoned under both policies: the
+work of a query is $2 n$ against about $1.7 n$, and the instructions of a
+round are 29% more than with `RatioPolicy`, more than the work, since an
+extraction of the repair (with its reinsertions) costs more than a node
+settled by a computation from scratch. The overhead of the generic layer
+itself (the work counted, the test of the saturation at each event) is 1% to
+3% of a round with the default policy.
+
 At large batches the events are coalesced by the queue of the observer only
 to be thrown away by a computation from scratch. With `saturate` (set by
 `CompetitivePolicy`, off in `RatioPolicy`, since 0.2.0) the queue stops at
@@ -5707,7 +5723,15 @@ next query computes from scratch, correctly by [Lemma
 14.68](14-graph.md#lem-14-68)), but the cause of that query is
 `SCRATCH_BY_SIZE`. A batch whose net events would fall back below the
 threshold by later events (e.g., a change undone) is then computed from
-scratch all the same, which is why the default does not saturate.
+scratch all the same, which is why the default does not saturate. Only the
+observers whose computation from scratch reads the graph alone saturate,
+i.e., the shortest paths and the assignment (which reads its costs again
+from the graph above the threshold anyway); the forest and the maximum flow
+keep a copy of the graph, to which a large batch applies its events before
+Kruskal or the flow from zero, while after a `Rebuilt` the copy is built
+again from the graph, which costs more (24% more instructions per round on
+the forest of $G( 10^4 , 4 \cdot 10^4 )$ at $k = 4 \cdot 10^4$ changes,
+when it saturated).
 
 On floating weights the total weight of the forest, kept by additions and
 subtractions, drifts: after $k$ terms a plain sum has an error of the order

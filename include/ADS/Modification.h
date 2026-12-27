@@ -89,8 +89,9 @@
  * again periodically or by `NeumaierSum`; `CompetitivePolicy` abandons a
  * repair by the rule of ski rental on its work so far, 2 times the work of
  * an oracle at most, \f$ e / ( e - 1 ) \f$ in expectation with a seed, or
- * by a prediction learned from the repairs that ended, and saturates the
- * queue of the observer past its threshold. When an observer models
+ * by a prediction learned from the repairs that ended, and saturates past
+ * its threshold the queue of an observer whose computation from scratch
+ * reads the graph alone. When an observer models
  * `with_policy` and its policy asks it at the close of a batch, the
  * subject sends it `Rebuilt` instead of the events.
  *
@@ -348,7 +349,8 @@ struct RatioPolicy
  double period = 1;         ///< the changes between two sums, in units
 			    ///< of the size, 0 never
  bool compensated = false;  ///< whether the sums are compensated
- bool saturate = false;     ///< whether the queue of an observer stops
+ bool saturate = false;     ///< whether the queue of an observer whose
+			    ///< scratch reads the graph alone stops
 			    ///< taking events past the threshold of
 			    ///< `scratch()` (since 0.2.0)
 
@@ -423,11 +425,15 @@ struct RatioPolicy
 /// of a repair, the damage included, with the work so far (a policy that
 /// is not is polled where the fixed thresholds were, with the work at the
 /// start). From scratch at once, \f$ \rho \f$, \f$ \beta \f$, `early`,
-/// `period` and `compensated` as in `RatioPolicy`, and the queue of the
-/// observer stops taking events past the threshold of `scratch()`
-/// (`saturate`). The bounds hold up to one unit, and leave out the
-/// \f$ O( k ) \f$ of the tests of the \f$ k \f$ events against the
-/// certificate, which every policy pays.
+/// `period` and `compensated` as in `RatioPolicy`, and the queue of an
+/// observer whose computation from scratch reads the graph alone stops
+/// taking events past the threshold of `scratch()` (`saturate`). The
+/// bounds hold up to one unit, and leave out the \f$ O( k ) \f$ of the
+/// tests of the \f$ k \f$ events against the certificate, which every
+/// policy pays; they are bounds on the worst case, and a repair that a
+/// damage beyond \f$ \ell / 2 \f$ dooms costs about \f$ 2 \ell \f$ here
+/// against \f$ \lvert A \rvert + \ell \f$ with `RatioPolicy`, which
+/// abandons it at the damage.
 struct CompetitivePolicy : RatioPolicy
 {
  std::uint64_t seed = 0;  ///< the seed of the randomized threshold, 0 the

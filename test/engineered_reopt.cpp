@@ -777,8 +777,10 @@ ADS_TEST( "reopt-saturate" )
  ( void )sp.distance( 1 );
  ( void )sf.weight();
  ( void )mf.value();
- // the net events of more than a tenth of the edges: the queues stop at
- // the threshold, later events dropped, then a scratch by size
+ // the net events of more than a tenth of the edges: the queue of the
+ // shortest paths, whose scratch reads the graph alone, stops at the
+ // threshold, later events dropped, then a scratch by size; those of the
+ // forest and of the flow, which keep a copy of the graph, take them all
  {
   auto b = og.batch();
   for( std::size_t i = 0 ; i < m / 2 ; ++i ) {
@@ -786,8 +788,9 @@ ADS_TEST( "reopt-saturate" )
    og.setWeight( u , v , w + 1 + static_cast< long long >( rng() % 9 ) );
    }
   }
- CHECK( ( sp.pending() == 0 ) && ( sf.pending() == 0 ) &&
-	( mf.pending() == 0 ) );
+ CHECK( ( sp.pending() == 0 ) &&
+	( sf.pending() > sp.policy().saturation( m ) ) &&
+	( mf.pending() > sp.policy().saturation( m ) ) );
  // no saturation by default: past the threshold
  CHECK( plain.pending() > sp.policy().saturation( m ) );
  og.setWeight( std::get< 0 >( E0[ 1 ] ) , std::get< 1 >( E0[ 1 ] ) , 3 );

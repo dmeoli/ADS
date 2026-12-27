@@ -297,7 +297,7 @@ void ShortestPathsObserver< G , P >::answer( void )
   return;  // nothing to do
  const auto C = this->take();
  const long long m = detail::edgesOf( f_g );
- const bool many = this->tooMany( C.size() , m );
+ const bool many = this->tooMany( C.size() , m , true );
  if( many || f_R.negativeCycle ) {
   scratch( f_R.negativeCycle ? Frontier::QUEUE : f_how );
   this->done( many ? Reopt::SCRATCH_BY_SIZE : Reopt::SCRATCH_BY_EVENT ,
@@ -1268,7 +1268,7 @@ void AssignmentObserver< G , P >::answer( void )
  // when it says that the events are too many for the k^2 costs
  f_A.policy() = this->f_policy;
  const long long k2 = static_cast< long long >( f_k ) * f_k;
- const bool many = ! rebuilt && this->tooMany( E.size() , k2 );
+ const bool many = ! rebuilt && this->tooMany( E.size() , k2 , true );
  for( const auto & e : E ) {
   int u , v;
   std::optional< Weight > w0 , w1;

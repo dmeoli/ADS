@@ -68,6 +68,13 @@ the reoptimization benchmark:
 - A saturated queue is stale: it takes no event until the next query,
   which computes from scratch with the cause `SCRATCH_BY_SIZE`; the
   threshold of saturation is that of the last query (the size of then).
+  Only the observers whose scratch reads the graph alone saturate (the
+  shortest paths, the assignment: `tooMany( k , m , true )`); the forest
+  and the maximum flow keep a copy of the graph, which a scratch after
+  `Rebuilt` builds again from the graph, at more cost than the events of
+  a large batch applied to it (the forest saturating cost 24% more
+  instructions per round at k = m = 40000, the same as `RatioPolicy` once
+  it stopped).
 - A policy that is not metered is polled at the points and with the values
   of before (the tests of the causes are unchanged, and the counts of the
   causes of the benchmark are equal on the base and on the branch).
@@ -124,6 +131,17 @@ struct CompetitivePolicy : RatioPolicy {
 double work( void ) const; double totalWork( void ) const;
 ```
 
+The cost of the competitive threshold on a given sequence: on the
+shortest paths of G(10^4, 4 10^4) with batches of 10^4 random weights,
+every repair loses about 0.7 n nodes and is abandoned; `RatioPolicy`
+abandons at the damage (work about 1.7 n), the threshold `l` only after `l`
+units (2 n), hence 29% more instructions per round, more than the work since
+an extraction of the repair costs more than a node settled by the scratch.
+This is the price of the bound 2 against 3 on the worst case, not overhead
+of the generic layer (1% to 3% of a round with the default policy). The
+prediction does not help there, since it learns only from the repairs that
+end, and none does.
+
 The default policy of the observers stays `RatioPolicy` with its values:
 switching it to `CompetitivePolicy` changes the counts of the causes (the
 lemma of the fixed thresholds) and is left to a separate decision.
@@ -133,7 +151,14 @@ lemma of the fixed thresholds) and is left to a separate decision.
 - Thresholds per observer written by `bench/summary.py --crossover` and
   read from a file.
 - The metering of the warm runs of the maximum flow and of the minimum cost
-  flow (their engines count no work yet).
+  flow. Their work is done inside the engine (`f_engine.warm()`, an
+  engine of ADS or of the bridge to LEMON, and the warm start of the
+  minimum cost flow of the bridge), so a unit and a poll per unit need a
+  counter and a hook in the loop of each engine, and a scratch whose work
+  is known in the same unit; the observer now records the arcs changed as
+  the work of a warm run, which no metered policy can compare with `l`.
+  This is a change of the engines, larger than the policy, and is left to
+  a work package of its own.
 - The classification of the events by their damage before the decision
   (U35): a policy with `rho` = 1 repairs the large batches and pays 2 times
   the oracle there, so the scratch by size stays; the learned ratio rho*

@@ -410,15 +410,21 @@ class EventQueue
   }
 
  /// whether the policy wants \f$ k \f$ events on \f$ m \f$ edges from
- /// scratch, with the effects of the events of the last `take()`; the
- /// threshold of saturation of the queue taken from the policy for
- /// \f$ m \f$ edges, if it has one [see `RatioPolicy::saturation()`]
- [[nodiscard]] bool tooMany( std::size_t k , long long m ) {
+ /// scratch, with the effects of the events of the last `take()`; with
+ /// `saturable`, i.e., for an observer whose computation from scratch
+ /// reads the graph alone, the threshold of saturation of the queue taken
+ /// from the policy for \f$ m \f$ edges, if it has one [see
+ /// `RatioPolicy::saturation()`]; an observer that keeps a copy of the
+ /// graph needs the events, since building the copy again costs more than
+ /// applying them to it
+ [[nodiscard]] bool tooMany( std::size_t k , long long m ,
+			     bool saturable = false ) {
   ReoptStats s = stats( k , m );
   s.effects = f_sum.effects;
   s.byEffect = f_sum.byEffect;
   if constexpr( requires( const P & p ) { p.saturation( s.size ); } )
-   f_satAt = f_policy.saturation( s.size );
+   if( saturable )
+    f_satAt = f_policy.saturation( s.size );
   return( bool( f_policy.scratch( s ) ) );
   }
 

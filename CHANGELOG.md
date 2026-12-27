@@ -18,16 +18,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Kumar on a prediction of the repair learned by `record()` from the
   repairs that ended (`perEvent()`, `learnedRatio()`); it is `metered`,
   i.e., the observers poll it at each unit of the work of a repair, the
-  damage included, with the work so far, and it saturates the queues.
+  damage included, with the work so far, and it saturates the queues of
+  the observers whose computation from scratch reads the graph alone.
   `ReoptStats::running`, `RatioPolicy::saturate` and `saturation()`, and
   `work()` and `totalWork()` of the observers of `Reoptimization.h`, the
   work of a query and of all of them, that of a repair abandoned included.
-  With `saturate` the queue of an observer stops at the threshold of the
-  policy, drops the later events and computes from scratch at the next
-  query, with the cause `SCRATCH_BY_SIZE`. Theorem 14.6 and section 14.13.4
-  of the manual, the theory page of the graphs, appendix B.7 and the
-  glossary say so, and the tests `reopt-competitive`, `reopt-metered` and
-  `reopt-saturate` check it (since 0.2.0)
+  With `saturate` the queue of the shortest paths or of the assignment
+  stops at the threshold of the policy, drops the later events and
+  computes from scratch at the next query, with the cause
+  `SCRATCH_BY_SIZE`; the forest and the maximum flow, which keep a copy of
+  the graph, take every event, since building the copy again costs more.
+  Theorem 14.6 and section 14.13.4 of the manual, the theory page of the
+  graphs, appendix B.7 and the glossary say so, and the tests
+  `reopt-competitive`, `reopt-metered` and `reopt-saturate` check it
+  (since 0.2.0)
 - `ADS::core`, the headers with the threads, libatomic and Highway alone, none
   of the optional backends (GMP, the CBLAS, Boost, Hurchalla, hwloc, libsais)
   that `ADS::ADS` links when they are found: Highway is linked as by `ADS::ADS`

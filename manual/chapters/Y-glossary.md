@@ -2107,7 +2107,8 @@ the largest that fits as that largest value, and counts the values clamped
 ([§22.7](22-succinct.md#sec-22-7)).
 
 **Saturated batch.** A batch of events past which the queue of an observer
-takes no event, since the next query computes from scratch anyway
+whose computation from scratch reads the graph alone takes no event, since
+the next query computes from scratch anyway
 ([§14.13.4](14-graph.md#sec-14-13-4)).
 
 **Scapegoat.** The ancestor of a deep new node whose subtree a scapegoat
