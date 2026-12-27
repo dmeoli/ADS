@@ -2490,6 +2490,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a scan per key, $\Theta( n^2 )$ before; the order of the groups changes
   for such a hash. Section 25.6 of the manual says so, the test
   `complexity.ch25` counts the comparisons of the keys at two sizes
+- the double hashing of `OpenHashTable` with a `PlaceHash` takes its step
+  from the bits of the hash that follow those of the place (the high bits
+  of `h( k )` when the hash is also a function of the key, as
+  `MultiplicativeHash` and `TabulationHash`, else the place of the key in
+  a table of $m^2$ places), where the step came from the place alone and
+  was 1 for every key, so that the double hashing was the linear
+  inspection with its primary clustering; the places of the inspections of
+  such a table change. The test `ch07.sec7.3.place-hash` counts the
+  places of $10^5$ unsuccessful searches at the load 0.45, and section
+  7.5 of the manual says so
 ### Deprecated
 
 - the aliases `Assign`, `Insert`, `Erase` and `BulkErase` of the events of

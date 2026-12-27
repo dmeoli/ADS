@@ -328,8 +328,25 @@ bool OpenHashTable< K , V , H >::is( std::size_t i , const K & k ) const
 template< class K , class V , class H >
 std::size_t OpenHashTable< K , V , H >::hashOf( const K & k ) const
 {
- if constexpr( PlaceHash< H , K > )
-  return( f_h.place( k , f_T.size() ) );
+ if constexpr( PlaceHash< H , K > ) {
+  // the place p on m = 2^d places, and above it the d bits of the hash
+  // that follow those of the place, from which Probing::step() takes the
+  // step of the double hashing [see stride()]: p + 2^d s modulo 2^64,
+  // whose remainder modulo m is p, and whose quotient is s modulo
+  // 2^( 64 - d ); the shifts are defined also for d = 0, where s = 0
+  const std::size_t m = f_T.size();
+  const std::size_t p = f_h.place( k , m );
+  if( f_probe.kind() != Probing::Kind::DOUBLE )
+   return( p );  // the other inspections read p alone
+  const int d = std::countr_zero( m );
+  std::uint64_t s;
+  if constexpr( std::is_invocable_r_v< std::uint64_t , const H & ,
+				       const K & > )
+   s = ( ( std::uint64_t( f_h( k ) ) << d ) >> ( 63 - d ) ) >> 1;
+  else  // the places of the table of m^2 places, or of 2^63
+   s = f_h.place( k , d < 32 ? m * m : std::size_t( 1 ) << 63 ) % m;
+  return( p + std::size_t( s << d ) );
+  }
  else
   return( f_h( k ) );
  }

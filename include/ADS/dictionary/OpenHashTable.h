@@ -87,10 +87,16 @@
  * \f$ H_0( k ) \f$ itself on a table of \f$ 2^d \f$ places, e.g., the
  * tabulation hashing of section 5.2.3 of Morin's book [see `TabulationHash`
  * in `RandomHashing.h`], with which the table with the linear inspection
- * and the restructuring is the `LinearHashTable` of the book; the other
- * places of the inspection come from \f$ H_0( k ) \f$ alone, so that the
- * double hashing degenerates into the linear inspection with such a
- * hash. The places of an inspection are computed with exact products
+ * and the restructuring is the `LinearHashTable` of the book. The step of
+ * the double hashing comes from the \f$ d \f$ bits of the hash that
+ * follow the \f$ d \f$ of the place (since 0.2.0), the high bits of
+ * \f$ h( k ) \f$ when the hash is also a function of the key, as
+ * `MultiplicativeHash` and `TabulationHash` are, else those of the place
+ * of \f$ k \f$ in a table of \f$ m^2 \f$ places, so that it is the double
+ * hashing and not the linear inspection with steps 1. Such a table grows
+ * by powers of two only, and refuses an inspection that does not work with
+ * all of them, i.e., the quadratic one and a linear one of even step. The
+ * places of an inspection are computed with exact products
  * modulo \f$ m \f$ (by `mulMod()` past \f$ 2^{32} \f$), so that they do
  * not wrap on a table of \f$ 2^{32} \f$ places or more.
  *
@@ -145,13 +151,16 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <numeric>
 #include <optional>
 #include <random>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -483,7 +492,10 @@ class OpenHashTable
  /// insertion of a key that is not there, the first deleted place met
  ADS_LEVEL_TAG std::size_t scan( const K & k , bool insert ) const;
 
- /// the hash \f$ h( k ) \f$, or `h.place( k , m )` for a `PlaceHash`
+ /// the hash \f$ h( k ) \f$, or for a `PlaceHash` on \f$ m = 2^d \f$
+ /// places \f$ p \f$ = `h.place( k , m )`, and
+ /// \f$ p + m s \bmod 2^{64} \f$ for the double hashing, with \f$ s \f$
+ /// the next \f$ d \f$ bits of the hash, its step
  [[nodiscard]] std::size_t hashOf( const K & k ) const;
 
  /// the first place of the inspection of \f$ k \f$ that holds it, with no

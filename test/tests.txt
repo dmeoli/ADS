@@ -112,6 +112,7 @@ ch07  sec7.1.uniformity  uniformità semplice, test del chi quadrato
 ch07  sec7.2.deleted     Figura 7.6, celle cancellate
 ch07  sec7.2.against-map tabelle hash contro std::map
 ch07  sec7.3.complexity  sezione 7.3, I(alpha) e S(alpha) misurati
+ch07  sec7.3.place-hash  sezione 7.3, doppio hashing con hash moltiplicativo
 ch07  sec7.4.restructure sezione 7.4, ristrutturazione e costo ammortizzato
 ch07  ex7.1              Esercizio 7.1, ispezione lineare con cancellazioni
 ch07  ex7.2              Esercizio 7.2, ispezione quadratica
