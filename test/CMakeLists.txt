@@ -353,8 +353,8 @@ add_test(NAME abi-units COMMAND abi_units)
 # and config_units.cpp], the first without the vectors of Highway at the
 # level 0 of the contracts, the second at the level 3 and, with Boost, with
 # the SmallVector and the FlatHashTable of Boost: the classes shared, those
-# of a backend distinct, the same hashes and the same files, and no weak
-# symbol of a class of a backend outside its namespace [see
+# of a backend distinct, the same hashes and the same files, and no symbol
+# that the linker merges of a class of a backend outside its namespace [see
 # config_symbols.py]; where the PointerTable of ADS::ADS is on Boost, a unit
 # on ADS::core that calls a function of it must fail to link [see
 # config_link.cpp]
@@ -371,7 +371,7 @@ if (ADS_USE_BOOST)
 endif ()
 target_link_libraries(config_unit_full PRIVATE ADS::ADS)
 # the code of the inline functions kept out of line, so that the two
-# objects hold the weak symbols that the linker merges
+# objects hold the symbols that the linker merges
 foreach (t config_unit_core config_unit_full)
     target_compile_options(${t} PRIVATE
                            $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-O0>)
@@ -384,7 +384,7 @@ foreach (t config_unit_core config_unit_full config_units)
     target_compile_options(${t} PRIVATE ${ADS_TEST_WARNINGS})
 endforeach ()
 add_test(NAME config-units COMMAND config_units)
-if (Python3_FOUND AND CMAKE_NM AND NOT MSVC AND NOT APPLE)
+if (Python3_FOUND AND CMAKE_NM AND NOT MSVC)
     add_test(NAME config-symbols
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/config_symbols.py ${CMAKE_NM}

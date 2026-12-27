@@ -27,12 +27,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   checks of its own level; `cmake/ads_level_tag.py` writes it and checks,
   in the job `checks` of the CI, that every such function carries it.
   Section 1.7.1 of the manual describes it
-- the tests `config-symbols`, which reads by nm the weak symbols that the
-  two units of `config-units` share and finds no class of a backend
+- the tests `config-symbols`, which reads by nm the external symbols that both
+  units of `config-units` define, those that the linker merges whatever the
+  format of the objects (ELF, Mach-O, COFF), and finds no class of a backend
   outside its inline namespace, and `simd-dispatch-units` (`make
-  test-dispatch`), which links a unit with the kernels chosen when the
-  program runs and one with those of the flags of the compiler, sharing a
-  `FastHash` and a `FlatHashTable< std::string , int >`
+  test-dispatch`), which links a unit with the kernels chosen when the program
+  runs and one with those of the flags of the compiler, sharing a `FastHash`
+  and a `FlatHashTable< std::string , int >`
 - the label `complexity` of `ctest`: the program `complexity`, one test
   per chapter of the manual, checks by counts the bounds that a count can
   show (the comparisons of the search trees, the skip list, the heaps, the
