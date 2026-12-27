@@ -53,12 +53,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   checks of its own level; `cmake/ads_level_tag.py` writes it and checks,
   in the job `checks` of the CI, that every such function carries it.
   Section 1.7.1 of the manual describes it
-- the tests `config-symbols`, which reads by nm the weak symbols that the
-  two units of `config-units` share and finds no class of a backend
+- the tests `config-symbols`, which reads by nm the external symbols that both
+  units of `config-units` define, those that the linker merges whatever the
+  format of the objects (ELF, Mach-O, COFF), and finds no class of a backend
   outside its inline namespace, and `simd-dispatch-units` (`make
-  test-dispatch`), which links a unit with the kernels chosen when the
-  program runs and one with those of the flags of the compiler, sharing a
-  `FastHash` and a `FlatHashTable< std::string , int >`
+  test-dispatch`), which links a unit with the kernels chosen when the program
+  runs and one with those of the flags of the compiler, sharing a `FastHash`
+  and a `FlatHashTable< std::string , int >`
 - the label `complexity` of `ctest`: the program `complexity`, one test
   per chapter of the manual, checks by counts the bounds that a count can
   show (the comparisons of the search trees, the skip list, the heaps, the
@@ -3152,9 +3153,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the same counter set only from a count below p, stay at the level 3, and
   `check()` throws at every level; the level is an argument of the
   template of the witness, so that all the calls of a run arrive at the
-  level of the run. Section 25.5 of the manual
-  says so, the test `contract-units` (two units at the levels 3 and 0, `make
-  test-contracts`) checks it
+  level of the run. The wait spins, then sleeps 100 microseconds at a
+  time: spinning for the whole wait, it took a processor from the calls
+  that it waited for where the threads outnumbered the processors (the
+  test `engineered_runtime.run-witness` used 41 s of processor in 20 s, and
+  hung on Windows with MSVC under the other tests). Section 25.5 of the
+  manual says so, the test `contract-units` (two units at the levels 3 and
+  0, `make test-contracts`) checks it
 - `ThreadPool::run( p , f )` with p > 1 called inside a call of the same
   pool (on a worker, or in a call of `bulk()`, `invoke()` or `run()` not
   returned), which could wait forever for the workers held by the enclosing

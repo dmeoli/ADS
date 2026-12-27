@@ -2,16 +2,19 @@
 ###############################################################################
 #                              config_symbols.py                              #
 #                                                                             #
-# The weak symbols that the two units of config_units.cpp share [see          #
-# config_unit.cpp]: the symbols that the linker merges, read by nm from the   #
-# two objects and demangled. A class of a backend must appear in them only    #
+# The symbols that the two units of config_units.cpp share [see               #
+# config_unit.cpp]: the external symbols that both objects define, read by nm #
+# and demangled, which are those that the linker merges, since the program    #
+# links (weak on ELF, coalesced on Mach-O, COMDAT on COFF, whose nm write     #
+# them with different letters). A class of a backend must appear in them only #
 # inside the inline namespace of its configuration (PointerTable,             #
 # SmallVector, Xoshiro256T and the mapping of MappedFile), so that two units  #
 # that differ in the backend never merge the code of two layouts, and the     #
 # ThreadPool that the two units share (in the namespace of the place of the   #
-# state of the threads, the same in both [see Runtime.h]) must be among them. #
-# It prints the counts and exits with 1 on a symbol of a class of a backend   #
-# outside its namespace.                                                      #
+# state of the threads, the same in both [see Runtime.h]) must be among them, #
+# so that a reading of nm that finds nothing fails. It prints the counts and  #
+# exits with 1 on a symbol of a class of a backend outside its namespace or   #
+# on no symbol of the ThreadPool.                                             #
 #                                                                             #
 # Usage: python3 config_symbols.py NM OBJECT OBJECT                           #
 ###############################################################################
@@ -31,21 +34,21 @@ SHARED = {"ThreadPool": "::ThreadPool::",
           "NativeFlatHashTable": "ADS::NoObservers>::"}
 
 
-def weak(nm, obj):
-    """The demangled weak symbols that the object `obj` defines."""
-    out = subprocess.run([nm, "--defined-only", "-C", obj],
+def defined(nm, obj):
+    """The demangled external symbols that the object `obj` defines."""
+    out = subprocess.run([nm, "-g", "--defined-only", "-C", obj],
                          capture_output=True, text=True, check=True).stdout
     names = set()
     for line in out.splitlines():
-        m = re.match(r"^\S*\s+([WVu])\s+(.*)$", line)
-        if m:
+        m = re.match(r"^\S*\s+([A-Za-z])\s+(.*)$", line)
+        if m and m.group(1) not in "Uw":
             names.add(m.group(2))
     return names
 
 
 def main():
     nm, a, b = sys.argv[1:4]
-    common = weak(nm, a) & weak(nm, b)
+    common = defined(nm, a) & defined(nm, b)
     bad = []
     for s in common:
         for cls, ns in KEYED.items():
@@ -55,7 +58,7 @@ def main():
                     bad.append(s)
     counts = {k: sum(1 for s in common if v in s)
               for k, v in SHARED.items()}
-    print(f"{len(common)} weak symbols shared; " +
+    print(f"{len(common)} symbols shared; " +
           ", ".join(f"{k} {n}" for k, n in counts.items()))
     for s in sorted(set(bad))[:20]:
         print(f"a class of a backend outside its namespace: {s}")

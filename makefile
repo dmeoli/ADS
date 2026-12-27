@@ -230,10 +230,11 @@ test-abi: | $(BUILD)
 # the units of one program on ADS::core and on ADS::ADS, not in tests.txt
 # [see ADS/Namespace.h and test/config_units.cpp]: test/config_unit.cpp
 # compiled with the headers alone at the level 0 of the contracts and with
-# the backends found at the level 3 (with Boost, also the SmallVector and
+# the backends found at the level 3 whatever ADS_TEST_CONTRACTS, whose -D
+# in INC the -U takes away (with Boost, also the SmallVector and
 # the FlatHashTable of Boost), out of line, the classes shared, those of a
-# backend distinct, the same hashes and the same files, and no weak symbol
-# of a class of a backend outside its namespace [see
+# backend distinct, the same hashes and the same files, and no symbol that
+# the linker merges of a class of a backend outside its namespace [see
 # test/config_symbols.py]
 CONFIGBOOST = $(if $(filter 1,$(ADSBOOSTON)),-DADS_SMALLVECTOR_BOOST=1 \
               -DADS_FLATHASH_BOOST=1)
@@ -241,7 +242,8 @@ test-config: | $(BUILD)
 	$(CXX) $(CXXFLAGS) -O0 -I$(ADSSDR)/include $(ADSRTINC) -DADS_CORE_ONLY \
 	 -DADS_CONTRACTS=0 -DADS_CONFIG_UNIT=Core \
 	 -c -o $(BUILD)/config_unit_core.o test/config_unit.cpp
-	$(CXX) $(CXXFLAGS) -O0 $(INC) -DADS_CONTRACTS=3 $(CONFIGBOOST) \
+	$(CXX) $(CXXFLAGS) -O0 $(INC) -UADS_CONTRACTS -DADS_CONTRACTS=3 \
+	 $(CONFIGBOOST) \
 	 -DADS_CONFIG_UNIT=Full -c -o $(BUILD)/config_unit_full.o \
 	 test/config_unit.cpp
 	$(CXX) $(CXXFLAGS) $(INC) -o $(BUILD)/config_units$(ADSEXE) \

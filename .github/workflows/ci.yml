@@ -1681,8 +1681,11 @@ jobs:
     # running their tests four at a time, the longest tests first (gcov
     # merges the counters of the processes of one program under a lock),
     # the cases there for their scale alone made smaller by ADS_TEST_SMALL
-    # [see ADSTest.h]; Coveralls merges the three reports; the list against
-    # the programs is checked by the other jobs
+    # [see ADSTest.h]; the counters updated atomically, since the threads
+    # of a parallel test run the same arcs, and counts that lose updates
+    # break the balance of the arcs from which gcov derives the counts of
+    # the lines, which then come out negative; Coveralls merges the three
+    # reports; the list against the programs is checked by the other jobs
     name: coverage (${{ matrix.shard }}/3)
     strategy:
       fail-fast: false
@@ -1699,7 +1702,7 @@ jobs:
           awk '/^[a-z]/{print $1}' test/tests.txt | sort -u |
             awk '( NR - 1 ) % 3 == ${{ matrix.shard }}' > programs
           make -j4 BUILD=build-cov CXXFLAGS="-std=c++20 -O0 -g --coverage \
-               -Wall -Wextra -DADS_TEST_SMALL" \
+               -fprofile-update=atomic -Wall -Wextra -DADS_TEST_SMALL" \
                $(sed 's|^|build-cov/|' programs)
           awk 'NR == FNR { p[ $1 ] ; next } /^[a-z]/ && ( $1 in p ) {
                  print $1, $2 }' programs test/tests.txt > tests
