@@ -3,7 +3,7 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * The operations of ThreadPool [see ThreadPool.h]: the workers, the jobs of
- * bulk() and the tasks of invoke().
+ * bulk(), the tasks of invoke() and the list of the groups of tasks.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -274,6 +274,59 @@ inline bool ThreadPool::claim( void )
  return( true );
  }
 
+inline void ThreadPool::groupFilled( void * c ,
+				     detail::TaskGroupCore * g ) noexcept
+{
+ auto & p = *static_cast< ThreadPool * >( c );
+ g->f_prev = p.f_groupTail;
+ g->f_next = nullptr;
+ if( p.f_groupTail != nullptr )
+  p.f_groupTail->f_next = g;
+ else
+  p.f_groupHead = g;
+ p.f_groupTail = g;
+ p.f_groupAny.store( true , std::memory_order_release );
+ }
+
+inline void ThreadPool::groupEmptied( void * c ,
+				      detail::TaskGroupCore * g ) noexcept
+{
+ auto & p = *static_cast< ThreadPool * >( c );
+ if( g->f_prev != nullptr )
+  g->f_prev->f_next = g->f_next;
+ else
+  p.f_groupHead = g->f_next;
+ if( g->f_next != nullptr )
+  g->f_next->f_prev = g->f_prev;
+ else
+  p.f_groupTail = g->f_prev;
+ g->f_prev = g->f_next = nullptr;
+ p.f_groupAny.store( p.f_groupHead != nullptr , std::memory_order_release );
+ }
+
+inline bool ThreadPool::groupTask( void )
+{
+ detail::TaskGroupCore * g;
+ detail::GroupTask * t;
+ {
+  std::lock_guard< std::mutex > l( f_groupLock );
+  g = f_groupHead;
+  if( g == nullptr )
+   return( false );
+  t = g->popLocked();  // the group out of the list if it has no task left
+  if( ( f_groupHead == g ) && ( g->f_next != nullptr ) ) {  // then last
+   f_groupHead = g->f_next;
+   f_groupHead->f_prev = nullptr;
+   g->f_prev = f_groupTail;
+   g->f_next = nullptr;
+   f_groupTail->f_next = g;
+   f_groupTail = g;
+   }
+  }
+ g->execute( t );  // the last access to the group
+ return( true );
+ }
+
 template< class P >
 bool ThreadPool::lookFor( P & ready ,
 			  std::chrono::steady_clock::time_point t0 ,
@@ -313,13 +366,17 @@ inline void ThreadPool::loop( std::size_t s )
  auto opened = clock::now();
  for( ; ; ) {
   Task * t = nullptr;
-  bool open = false;
+  bool open = false , group = false;
   auto ready = [ & ] {
    // a call of a run first: only an idle worker takes one
    if( ( open = f_runOpen.load( std::memory_order_acquire ) ) )
     return( true );
-   t = find( s );
-   return( ( t != nullptr ) || f_stop.load( std::memory_order_acquire ) );
+   if( ( t = find( s ) ) != nullptr )
+    return( true );
+   // then a task of a group, which only an idle worker takes
+   if( ( group = f_groupAny.load( std::memory_order_acquire ) ) )
+    return( true );
+   return( f_stop.load( std::memory_order_acquire ) );
    };
   if( ! ready() ) {  // a gap: look for its budget, then sleep
    const auto t0 = clock::now();
@@ -347,9 +404,15 @@ inline void ThreadPool::loop( std::size_t s )
    claim();
    continue;
    }
-  if( ! t )
-   return;
-  t->run( t );
+  if( t ) {
+   t->run( t );
+   continue;
+   }
+  if( group ) {  // taken meanwhile by another thread, if none is found
+   groupTask();
+   continue;
+   }
+  return;  // stopped
   }
  }
 

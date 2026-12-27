@@ -143,6 +143,9 @@ set_tests_properties(engineered_runtime.worker-run-nested
                      engineered_runtime.tbb-run-together
                      engineered_runtime.run-witness
                      engineered_runtime.stealing-frontier-rerun
+                     engineered_runtime.task-group-cancel
+                     engineered_runtime.task-group-nested-wait
+                     engineered_runtime.task-group-isolation
                      PROPERTIES LABELS hangs)
 
 # the bounds of the manual checked by counts [see complexity.cpp]: the

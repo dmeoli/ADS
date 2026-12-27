@@ -71,6 +71,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
+#include <memory>
 #include <stdexcept>
 
 /*--------------------------------------------------------------------------*/
@@ -289,10 +290,64 @@ class OpenMPExecutor
   error.rethrow();
   }
 
+ /// a group of tasks on the team [see the concept `TaskExecutor` in
+ /// `Executor.h`]: inside a region, each task handed to it makes a task of
+ /// OpenMP that makes the first task of the group left to make, if any;
+ /// outside a region, the thread that waits makes them all (since 0.2.0)
+ class task_group;
+
 /*--------------------------------------------------------------------------*/
  private:
  std::size_t f_p;  ///< the threads, 0 for those of OpenMP
  };  // end( class OpenMPExecutor )
+
+/*--------------------------------------------------------------------------*/
+/*-------------------- CLASS OpenMPExecutor::task_group --------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// a group of tasks on the threads of OpenMP: `run( f )` puts the task
+/// last in the list of the group and, inside a region, makes a task of
+/// OpenMP (`omp task`) that makes the first task of the group left to
+/// make, if any, which a thread of the team takes at a point of
+/// scheduling (e.g., the barrier at the end of an `omp single`); the
+/// thread that waits makes the tasks left in the list and waits for those
+/// running by a pause, never at a point of scheduling, so that it takes no
+/// task of another job. The tasks of OpenMP share the state of the group,
+/// which the last of them frees, so that a group may end before them.
+/// Outside a region, and on an executor of one thread, no task of OpenMP
+/// is made, and the thread that waits makes all the tasks
+class OpenMPExecutor::task_group
+    : public detail::TaskGroupFace< OpenMPExecutor::task_group >
+{
+ public:
+ /// a group on the executor
+ explicit task_group( OpenMPExecutor & ex )
+     : f_core( std::make_shared< detail::TaskGroupCore >() ) ,
+       f_par( ex.concurrency() > 1 ) { }
+
+ /// the tasks not begun dropped, those running waited for and their
+ /// exceptions dropped: a group is waited for before its end, to see them
+ ~task_group() { f_core->finish(); }
+
+ private:
+ friend class detail::TaskGroupFace< task_group >;
+
+ detail::TaskGroupCore & core( void ) { return( *f_core ); }
+ const detail::TaskGroupCore & core( void ) const { return( *f_core ); }
+
+ /// inside a region, a task of OpenMP that makes the first task of the
+ /// group left to make, if any
+ void ticket( void ) {
+  if( f_par && omp_in_parallel() ) {
+   std::shared_ptr< detail::TaskGroupCore > c = f_core;
+   #pragma omp task firstprivate( c )
+   c->runOne();
+   }
+  }
+
+ std::shared_ptr< detail::TaskGroupCore > f_core;  ///< the state, shared
+ bool f_par;                                       ///< more than one thread
+ };  // end( class OpenMPExecutor::task_group )
 
 /*--------------------------------------------------------------------------*/
 
