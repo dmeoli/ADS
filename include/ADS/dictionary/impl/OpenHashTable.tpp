@@ -187,8 +187,10 @@ OpenHashTable< K , V , H >::OpenHashTable( std::size_t m , Probing probe ,
       f_h( h )
 {
  ADS_PRE( ( m > 0 ) && f_probe.works( m ) );
+ // a place( k , m ) needs a power of two, and so does every size that the
+ // table grows to, which the inspection must then work with as well
  if constexpr( PlaceHash< H , K > )
-  ADS_PRE( is_pow2( m ) );
+  ADS_PRE( is_pow2( m ) && f_probe.works( 2 * m ) );
  if( f_probe.kind() == Probing::Kind::LINEAR )
   f_linear = f_probe.stride( 0 , m );
  f_probe.prepare( m );  // the const lookups only read it

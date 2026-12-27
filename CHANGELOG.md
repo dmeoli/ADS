@@ -3479,6 +3479,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in $O( \log n )$ rounds, where a tree was added up on one thread in some
   $2 n / 64$ steps. The test `engineered_parallel.parallel-sort` has the
   heavy key
+- `OpenHashTable` with a `PlaceHash` refuses by its precondition an
+  inspection that does not work with the double of its size, i.e., the
+  quadratic one and a linear one of even step, which the constructor took
+  on 1 or 2 places and whose first restructuring went to a prime size,
+  where `place( k , m )` violates its precondition and, without contracts,
+  puts every key in the place 0; the test
+  `contract_dictionary.open-hash-table` checks it, and section 7.5 of the
+  manual says so
 ## [0.1.0] - 2026-11-18
 
 ### Added

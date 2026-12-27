@@ -94,20 +94,20 @@
  * modulo \f$ m \f$ (by `mulMod()` past \f$ 2^{32} \f$), so that they do
  * not wrap on a table of \f$ 2^{32} \f$ places or more.
  *
- * The contracts [see `Contract.h`]: \f$ m > 0 \f$ and an inspection that
- * works with \f$ m \f$ (a linear step coprime with \f$ m \f$, a prime
- * \f$ m \f$ for the quadratic one, a power of two for the triangular one, a
- * prime or a power of two for the double hashing, any \f$ m \f$ for the
- * pseudo-random one), a full place for `keyAt()`; after `insert()` the key
- * is in the table and after `remove()` it is not; the invariant is that the
- * first place of the inspection of each key that holds it is its own place,
- * with no nil before it, and that `size()` and the deleted places are
- * counted right. On a table of more than 1024 places the invariant is
- * checked on the inspection of the key of the operation only, up to its
- * first nil, so that a long sequence of operations at the level 3 stays
- * linear; the checks do not change `probes()`. An insertion whose
- * inspection finds no place, which a quadratic inspection allows while some
- * place is free, is not a fault of the caller and throws
+ * The contracts [see `Contract.h`]: \f$ m > 0 \f$ and an inspection that works
+ * with \f$ m \f$ (a linear step coprime with \f$ m \f$, a prime \f$ m \f$ for
+ * the quadratic one, a power of two for the triangular one, a prime or a power
+ * of two for the double hashing, any \f$ m \f$ for the pseudo-random one),
+ * with a `PlaceHash` a power of two that the inspection works with and its
+ * double, a full place for `keyAt()`; after `insert()` the key is in the table
+ * and after `remove()` it is not; the invariant is that the first place of the
+ * inspection of each key that holds it is its own place, with no nil before
+ * it, and that `size()` and the deleted places are counted right. On a table
+ * of more than 1024 places the invariant is checked on the inspection of the
+ * key of the operation only, up to its first nil, so that a long sequence of
+ * operations at the level 3 stays linear; the checks do not change `probes()`.
+ * An insertion whose inspection finds no place, which a quadratic inspection
+ * allows while some place is free, is not a fault of the caller and throws
  * `std::overflow_error`. The operations are defined in `OpenHashTable.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, sections 7.2-7.4,
@@ -300,7 +300,9 @@ class OpenHashTable
 
  /// the empty table of size m with the given inspection, which
  /// restructures itself or not
- /// \pre \f$ m > 0 \f$ and `probe.works( m )`
+ /// \pre \f$ m > 0 \f$ and `probe.works( m )`; for a `PlaceHash`, also
+ ///      \f$ m \f$ a power of two and `probe.works( 2 * m )`, i.e., an
+ ///      inspection that works with every larger power of two (since 0.2.0)
  ADS_LEVEL_TAG OpenHashTable( std::size_t m , Probing probe ,
 			      bool restructure = false , H h = H() );
 

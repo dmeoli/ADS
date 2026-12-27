@@ -248,6 +248,19 @@ ADS_TEST( "open-hash-table" )
  CHECK_THROWS( ( Open( 12 , Probing::double_hashing() ) ) ,
 	       contract_violation );
  CHECK_THROWS( ( Open( 12 , Probing::triangular() ) ) , contract_violation );
+ // with a PlaceHash, an inspection that the doubled size refuses: the
+ // quadratic one on 2 places would grow to a prime, a linear step of 2 on
+ // 1 place too
+ using Placed = OpenHashTable< std::uint64_t , int , MultiplicativeHash<> >;
+ CHECK_THROWS( ( Placed( 2 , Probing::quadratic( 1 , 1 ) ) ) ,
+	       contract_violation );
+ CHECK_THROWS( ( Placed( 1 , Probing::linear( 2 ) ) ) , contract_violation );
+ CHECK_THROWS( ( Placed( 12 , Probing::double_hashing() ) ) ,
+	       contract_violation );
+ Placed P( 2 , Probing::double_hashing() , true );
+ for( std::uint64_t k = 0 ; k < 1000 ; ++k )
+  P.insert( k , int( k ) );
+ CHECK( is_pow2( P.capacity() ) && P.size() == 1000 && P.lookup( 999 ) );
  CHECK( Probing::linear( 3 ).works( 8 ) && ! Probing::linear( 2 ).works( 8 ) );
  CHECK_THROWS( ( void )Probing::linear().at( 1 , 0 , 0 ) ,
 	       contract_violation );
