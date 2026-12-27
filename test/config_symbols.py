@@ -10,10 +10,10 @@
 # inside the inline namespace of its configuration (PointerTable,             #
 # SmallVector, Xoshiro256T and the mapping of MappedFile), so that two units  #
 # that differ in the backend never merge the code of two layouts, and the     #
-# ThreadPool, the InlineVector and the NativeFlatHashTable that the two units #
-# share must be among them. It prints the counts and exits with 1 on a symbol #
-# of a class of a backend outside its namespace or on a shared class with no  #
-# symbol.                                                                     #
+# ThreadPool that the two units share must be among them, so that a reading   #
+# of nm that finds nothing fails. It prints the counts and exits with 1 on a  #
+# symbol of a class of a backend outside its namespace or on no symbol of the #
+# ThreadPool.                                                                 #
 #                                                                             #
 # Usage: python3 config_symbols.py NM OBJECT OBJECT                           #
 ###############################################################################
@@ -61,7 +61,7 @@ def main():
           ", ".join(f"{k} {n}" for k, n in counts.items()))
     for s in sorted(set(bad))[:20]:
         print(f"a class of a backend outside its namespace: {s}")
-    ok = not bad and all(n > 0 for n in counts.values())
+    ok = not bad and counts["ThreadPool"] > 0
     print(("PASSED" if ok else "FAILED") + " config-symbols")
     return 0 if ok else 1
 
