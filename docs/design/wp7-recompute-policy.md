@@ -1,0 +1,132 @@
+<!-- Design note, not part of the manual: the competitive recompute policy
+     of the observers (Modification.h, graph/Reoptimization.h). Section
+     14.13.4 of the manual holds the lemmas; appendix B.7 the measures. -->
+
+# The recompute policy: one unit of work, a competitive abandon, saturating
+batches
+
+## 1. What was there
+
+An observer that keeps a solution (`ShortestPathsObserver`,
+`SpanningForestObserver`, `MaxFlowObserver`, `AssignmentObserver`) asks its
+policy, a model of `ReoptPolicy`, `scratch( s )` before a repair,
+`abandon( s , w )` while the repair runs and `record( c , w )` after it.
+The default `RatioPolicy` computes from scratch when the net events exceed
+`rho` = 1/4 of the size, and abandons a repair whose work exceeds `alpha`
+= 1/2 of the work `l` of a scratch. Three defects, found by the counts of
+the reoptimization benchmark:
+
+- the shortest paths set the work of the repair once, to the damage |A|
+  (the nodes whose distance is lost), and polled `abandon()` at the
+  reinsertions only, with that same value: with `beta` = 0 a repair that
+  grows never stopped, whatever its work;
+- the threshold `alpha l` with `alpha` = 1/2 costs 3 times the oracle
+  min(r, l) on a repair of `l / 2 + 1` units, while 2 is possible;
+- at large batches every event is coalesced by the queue and then thrown
+  away by a scratch, and the forest rebuilt its tree of the edges off F by
+  one insertion per edge (26% of a round at k = 16384).
+
+## 2. Structure
+
+- `ReoptStats::running` (new): set by an observer for the polls made while
+  the repair runs; the argument `w` is then the work so far, `s.work` the
+  work at the start.
+- `RatioPolicy` (unchanged answers): while `running` it compares `s.work`,
+  so that its answers are those of the fixed thresholds of the observers
+  (Lemma 14.67 still holds); new member `saturate` (false) and
+  `saturation( n )`.
+- `CompetitivePolicy : RatioPolicy` (new): `rho` = 1, `alpha` = 1,
+  `saturate` = true; `seed` (0: deterministic), `lambda` (0: no
+  prediction), `decay` (weight of the last repair in the learned mean);
+  `threshold( s )` drawn once per query, at its first poll, and reset by
+  `record()`; `perEvent()` and `learnedRatio( l , n )` give what it
+  learned.
+- `EventQueue` (the base of the observers): `work()` and `totalWork()`, the
+  work of the last solve and of all of them (that of an abandoned repair
+  included); the saturation of the queue (`saturated()`, `freshCause()`).
+- `ShortestPathsObserver::repair()`: one unit per node extracted, added to
+  the damage, polled at every extraction.
+- `SpanningForestObserver::scratch()`: the edges off F sorted and built
+  into the `std::set` in linear time.
+- `AssignmentObserver`: the policy of its `Assignment` copied back after
+  each solve, so that what it learns and its draws are kept.
+
+## 3. Invariants
+
+- The unit: one node handled (lost, extracted, extracted again) for the
+  shortest paths; a scratch settles at most n of them, `l` = n.
+- A query costs r (the repair ends) or w + l (abandoned at w), and w is at
+  most the threshold plus one unit.
+- `f_theta` of `CompetitivePolicy` is negative between two queries and
+  fixed within one: every poll of a query compares the same threshold.
+- A saturated queue is stale: it takes no event until the next query,
+  which computes from scratch with the cause `SCRATCH_BY_SIZE`; the
+  threshold of saturation is that of the last query (the size of then).
+- `RatioPolicy` answers as before at every poll (the tests of the causes
+  are unchanged).
+
+## 4. The competitive ratio
+
+Ski rental (Karlin, Manasse, Rudolph and Sleator 1988; Karlin, Manasse,
+McGeoch and Owicki 1994): renting costs 1 per day, buying costs l, the
+number of days r is unknown. Here renting is repairing (one unit of work at
+a time) and buying is the scratch.
+
+- Deterministic, threshold `alpha l`: if r <= alpha l the cost is r = OPT;
+  otherwise the cost is alpha l + l (plus one unit) and OPT = min(r, l) >=
+  min(alpha l, l). Hence the ratio is (1 + alpha) / alpha for alpha <= 1
+  and 1 + alpha for alpha >= 1, least at alpha = 1, where it is 2; no
+  deterministic rule does better (the adversary stops the repair one unit
+  after the threshold).
+- Randomized, threshold x l with x of density e^x / (e - 1) on [0, 1]
+  (drawn by the inverse of its distribution, x = ln(1 + u (e - 1))): for r
+  >= l, E[cost] = l * int_0^1 (1 + x) e^x / (e - 1) dx = e l / (e - 1); for
+  r = rho l < l, E[cost] = l (rho e^rho + rho (e - e^rho)) / (e - 1) = e r /
+  (e - 1). Hence e / (e - 1) ~ 1.582 times OPT in expectation against an
+  oblivious adversary (one that does not know the seed); the seed makes the
+  runs reproducible.
+- With a prediction y of r and a trust lambda in (0, 1) (Purohit, Svitkina
+  and Kumar, NeurIPS 2018, deterministic algorithm): threshold lambda l if
+  y >= l, l / lambda otherwise; the ratio is at most min{(1 + lambda) /
+  lambda, (1 + lambda) + eta / ((1 - lambda) OPT)}, eta = |y - r|. The
+  prediction is k w̄, k the events and w̄ the mean work per event of the
+  repairs that ended (an exponential mean with weight `decay`); its
+  inverse, rho* = l / (n w̄), is the ratio of the events to the size at
+  which a repair is predicted to cost a scratch.
+
+The bounds leave out the O(k) tests of the k events against the
+certificate, which every policy pays, and hold up to one unit (the
+granularity of the polls).
+
+## 5. API
+
+```cpp
+struct ReoptStats { ... bool running = false; };
+struct RatioPolicy { ... bool saturate = false;
+  std::size_t saturation( std::size_t n ) const; };
+struct CompetitivePolicy : RatioPolicy {
+  std::uint64_t seed = 0; double lambda = 0; double decay = 0.25;
+  CompetitivePolicy( void );
+  bool scratch( const ReoptStats & s );
+  bool abandon( const ReoptStats & s , double w );
+  void record( int c , double w );
+  double threshold( const ReoptStats & s );
+  double perEvent( void ) const;
+  double learnedRatio( double l , std::size_t n ) const; };
+// EventQueue, hence every observer
+double work( void ) const; double totalWork( void ) const;
+```
+
+The default policy of the observers stays `RatioPolicy` with its values:
+switching it to `CompetitivePolicy` changes the counts of the causes (the
+lemma of the fixed thresholds) and is left to a separate decision.
+
+## 6. Left out
+
+- Thresholds per observer written by `bench/summary.py --crossover` and
+  read from a file.
+- The metering of the warm runs of the maximum flow and of the minimum cost
+  flow (their engines count no work yet).
+- The classification of the events by their damage before the decision
+  (U35) is obtained by `rho` = 1 in `CompetitivePolicy` (the scratch by
+  size only past the size), not by a new test per observer.
