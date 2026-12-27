@@ -338,7 +338,9 @@ filled, if it can.
 
 --8<-- "generated/Sudoku-check.pseudo.md"
 
-Its tree has depth $n^4$ and at most $N$ children per node. For the classic
+Its tree has depth $n^4$ and at most $N$ children per node, and its
+recursion, one call per square, is as deep, so that the stack of the
+thread bounds $n$ (since 0.2.0). For the classic
 $n = 3$ the cost is therefore bounded by a constant (a "huge" one), and it
 presumably grows superpolynomially with $n$, since the completion of a
 Sudoku of side $n^2$ is known to be NP-complete. In practice the
@@ -653,7 +655,9 @@ By [Lemma 19.1](19-backtrack.md#lem-19-1) and
 tree has at most $2^n$ leaves for $n$ variables. It is fair to remark,
 however, that the propagation of `dpll()` scans all the clauses at each
 pass, and possibly $n$ passes per node. The procedure is thus simple and
-slow, and it serves as a reference.
+slow, and it serves as a reference. Its recursion is one call per
+branching variable, at most $n + 1$ deep, so that the stack of the thread
+bounds $n$ (since 0.2.0).
 
 **Conflict-driven clause learning.** `BasicCdcl` is the method of the
 modern solvers ([Marques-Silva and Sakallah

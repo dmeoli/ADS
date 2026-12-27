@@ -223,6 +223,10 @@ struct Piece
 /// 8 & \quad \textbf{return}\ ( d , \text{the pieces} )
 /// \end{array}}
 /// \f]
+/// In floating point the sum of the times is rounded, so that the
+/// processors filled to \f$ d \f$ may leave a piece of about
+/// \f$ m n 2^{-53} d \f$: the last processor takes it, and the \f$ d \f$
+/// returned is the latest end, at least the bound of line 2 (since 0.2.0).
 /// \pre \f$ m \ge 1 \f$ and \f$ t \f$ is not negative
 /// \post each program runs for its time within \f$ [ 0 , d ] \f$, never on
 ///       two processors at once

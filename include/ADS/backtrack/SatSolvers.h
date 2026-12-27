@@ -118,6 +118,8 @@ namespace ADS
 ///      \ \textbf{return false}
 /// \end{array}}
 /// \f]
+/// The recursion is one call per branching variable, at most \f$ n + 1 \f$
+/// deep, so that the stack of the thread bounds \f$ n \f$ (since 0.2.0).
 /// \pre \f$ n \ge 0 \f$ and the literals of \f$ F \f$ are variables of
 ///      \f$ [ 0 , n ) \f$
 /// \post a model returned passes `satCertificate()`

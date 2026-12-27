@@ -38,6 +38,14 @@
  * plus at most a comparison per symbol where a symbol of the code indexes a
  * table or a buffer.
  *
+ * The contracts that compare a result with its recomputation in another
+ * order (the value of a dynamic program with the sum of the solution read
+ * back, a fast product with the naive one) are exact on the exact types and
+ * hold within the rounding of the sums on the floating point ones, by
+ * `detail::sameValue()` (since 0.2.0): an algorithm templated on its values
+ * is exact on integers and checked within a stated tolerance on `float` and
+ * `double`, and one that indexes a table by a value takes integers only.
+ *
  * \see J. Berne, T. Doumler, A. Krzemienski et al., Contracts for C++,
  *      P2900R14, ISO/IEC JTC1/SC22/WG21, 2025
  * \see B. Meyer, Applying "design by contract", Computer 25(10), 40-51,
@@ -292,6 +300,41 @@ bool equal( const T & a , const T & b )
   return( ( a == b ) || ( ! ( a == a ) && ! ( b == b ) ) );
  else
   return( true );
+ }
+
+/// whether \f$ a \f$ and \f$ b \f$, two values of a sum of \f$ n \f$ terms
+/// computed in two orders (e.g., by a dynamic program and by its audit),
+/// agree: exactly when `T` is not a floating point type (the integers,
+/// `Rational`), and within the rounding of the sums when it is, i.e.,
+/// \f$ | a - b | \le 4 n \varepsilon s \f$, \f$ s \f$ the magnitude of the
+/// terms (the sum of their absolute values, of which each partial sum is
+/// at most), so that a correct result never violates a contract on
+/// floating values (since 0.2.0); two NaN agree, as in `equal()`
+template< class T >
+bool sameValue( const T & a , const T & b , std::size_t n , const T & s )
+{
+ if constexpr( std::is_floating_point_v< T > ) {
+  if( ( a == b ) || ( ( a != a ) && ( b != b ) ) )
+   return( true );  // the infinities, the NaN, the exact cases
+  const T d = a < b ? b - a : a - b;
+  return( d <= T( 4 ) * T( n ) * std::numeric_limits< T >::epsilon() *
+		  ( s < T( 0 ) ? -s : s ) );
+  }
+ else
+  return( equal( a , b ) );
+ }
+
+/// the same, the magnitude \f$ \max( | a | , | b | ) \f$, for the sums of
+/// terms of one sign (a cost, a profit, a length)
+template< class T >
+bool sameValue( const T & a , const T & b , std::size_t n = 1 )
+{
+ if constexpr( std::is_floating_point_v< T > ) {
+  const T x = a < T( 0 ) ? -a : a , y = b < T( 0 ) ? -b : b;
+  return( sameValue( a , b , n , x < y ? y : x ) );
+  }
+ else
+  return( equal( a , b ) );
  }
 
 /// the places (the keys, for the structures that have no places) up to

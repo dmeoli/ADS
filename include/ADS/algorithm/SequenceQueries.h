@@ -78,6 +78,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <numeric>
@@ -94,6 +95,19 @@
 
 namespace ADS
 {
+
+namespace detail
+{
+
+/// the type of the cost of `lineAssignment()` by default: `T` for a
+/// floating point or a 64-bit `T`, the integers of 64 bits of its sign for
+/// a narrower one
+template< class T >
+using AssignmentCost = std::conditional_t<
+  std::is_floating_point_v< T > || ( sizeof( T ) >= 8 ) , T ,
+  std::conditional_t< std::is_signed_v< T > , std::int64_t , std::uint64_t > >;
+
+}  // end( namespace detail )
 
 /// the counts \f$ c[ i ] \f$ of the places \f$ j > i \f$ with
 /// \f$ A[ j ] < A[ i ] \f$, by mergesort on the places; \f$ O( n \log n ) \f$
@@ -195,8 +209,12 @@ largestGap( std::vector< std::pair< T , T > > I );
 ///     \ \textstyle\sum_{i=0}^{n-1} | H[ i ] - L[ i ] |
 /// \end{array}}
 /// \f]
+/// The default `W` is `T` for a floating point or a 64-bit `T` and the
+/// integers of 64 bits, of the sign of `T`, for a narrower one, whose sum
+/// of \f$ n \f$ differences would overflow `T` (since 0.2.0); the sum must
+/// fit in `W`.
 /// \pre \f$ H \f$ and \f$ L \f$ have the same size
-template< class T , class W = T >
+template< class T , class W = detail::AssignmentCost< T > >
  requires std::is_arithmetic_v< T >
 ADS_LEVEL_TAG W lineAssignment( std::vector< T > H , std::vector< T > L );
 

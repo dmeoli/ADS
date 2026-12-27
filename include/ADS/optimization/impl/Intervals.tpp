@@ -93,9 +93,15 @@ inline std::vector< double > towers( std::vector< double > k , double d )
  ADS_PRE( d >= 0 );
  std::sort( k.begin() , k.end() );
  std::vector< double > S;
+ // a point is covered when x - t <= d, the expression of the audit, and a
+ // tower at x + d rounded up moves down to the double within d of x
  for( double x : k )
-  if( S.empty() || ( x > S.back() + d ) )
-   S.push_back( x + d );
+  if( S.empty() || ( x - S.back() > d ) ) {
+   double t = x + d;
+   while( t - x > d )
+    t = std::nextafter( t , x );
+   S.push_back( t );
+   }
  ADS_AUDIT( std::all_of( k.begin() , k.end() , [ & ]( double x ) {
   return( std::any_of( S.begin() , S.end() , [ & ]( double t ) {
    return( std::abs( x - t ) <= d );

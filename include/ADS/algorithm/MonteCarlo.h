@@ -25,7 +25,8 @@
  *
  * The contracts [see `Contract.h`]: \f$ K \ge 0 \f$ repetitions,
  * `zeroPolynomial()` needs a degree \f$ d \f$ whose \f$ 2 d \f$ is a `long`,
- * and `freivalds()` needs three \f$ n \times n \f$ matrices. The random signs
+ * and `freivalds()` needs three \f$ n \times n \f$ matrices of signed
+ * integers or of an exact type (since 0.2.0). The random signs
  * and bits are drawn by `std::bernoulli_distribution`, fair whatever the low
  * bit of the generator. The functions are defined in `MonteCarlo.tpp`.
  *
@@ -67,6 +68,7 @@
 #include <cstddef>
 #include <limits>
 #include <random>
+#include <type_traits>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -118,9 +120,17 @@ ADS_LEVEL_TAG bool zeroPolynomial( F && p , std::size_t n , long d , int K ,
 /// 5 & \quad \textbf{return true}
 /// \end{array}}
 /// \f]
+/// The bound \f$ 1 / 2 \f$ per run and the certainty of false hold in an
+/// arithmetic that is exact and where 2 is not a zero divisor: `T` is a
+/// signed integer, whose products and sums must not overflow, or an exact
+/// type (e.g., `Rational`); the floating point types, whose rounding makes
+/// \f$ A B \ne C \f$ look certain, and the unsigned ones, where
+/// \f$ 2^{31} ( x_1 + x_2 ) \equiv 0 \pmod{2^{32}} \f$ hides a difference
+/// whatever the signs, are refused at compile time (since 0.2.0).
 /// \pre \f$ A \f$, \f$ B \f$ and \f$ C \f$ are \f$ n \times n \f$, and
 ///      \f$ K \ge 0 \f$
 template< class T , class R >
+ requires( ! std::is_floating_point_v< T > && ! std::is_unsigned_v< T > )
 ADS_LEVEL_TAG bool freivalds( const std::vector< std::vector< T > > & A ,
 			      const std::vector< std::vector< T > > & B ,
 			      const std::vector< std::vector< T > > & C ,

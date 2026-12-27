@@ -2782,7 +2782,12 @@ extraction and the flag of a negative cycle. In it, `infinity< D >()` is the
 infinite distance of the type `D` (the infinity of a floating type, the largest
 value of an integral one). We remark that the distances are sums in `D` not
 checked for overflow; hence the cost of each path from $r$ must stay strictly
-within $\pm$`infinity< D >()`. The declarations are
+within $\pm$`infinity< D >()`. On a floating type the distances are sums
+rounded in the order of the relaxations, with no tolerance (stated since
+0.2.0): a cycle of weight 0 in exact arithmetic, as one of weights 0.1,
+0.2 and $-0.3$, may be found negative or not by the order of its sums, so
+that the weights whose sums must be exact are given in an integer or an
+exact type. The declarations are
 
 ```cpp
 // declarations of <ADS/graph/ShortestPaths.h>

@@ -24,13 +24,16 @@
  *   \f$ O( \mathit{nnz} + m \log \sigma ) \f$ time: the sort of each window
  *   by row length (stable, so that rows of equal length keep their order),
  *   the widths of the chunks, and the placement of the nonzeros; it takes
- *   \f$ 12 ( \mathit{nnz} + \mathit{pad} ) + 8 m / C + 4 m \f$ bytes: the
- *   values and the columns, the offset and the width of each chunk, and the
- *   permutation of the rows.
+ *   \f$ 12 ( \mathit{nnz} + \mathit{pad} ) + 8 m / C + 8 m \f$ bytes: the
+ *   values and the columns, the offset and the width of each chunk, the
+ *   permutation of the rows and the length of each row.
  * - `multiply()` is \f$ y = A x \f$: for each chunk, \f$ C \f$ sums in the
  *   lanes over the width of the chunk, then each sum written to its row;
  *   \f$ 2 ( \mathit{nnz} + \mathit{pad} ) \f$ operations, all of them in
- *   full vectors.
+ *   full vectors, those past the shortest row of the chunk masked by the
+ *   lengths of the rows, so that a place of padding adds nothing to its
+ *   lane, not even \f$ 0 \cdot \infty \f$, and \f$ y \f$ is that of CSR
+ *   also when \f$ x \f$ has infinite or NaN entries (since 0.2.0).
  *
  * The contracts [see `Contract.h`]: \f$ \sigma \ge 1 \f$ and
  * \f$ m < 2^{32} \f$; \f$ x \f$ has \f$ n \f$ entries and \f$ y \f$ \f$ m \f$
@@ -149,8 +152,10 @@ class SellMatrix
  /// 3 & \qquad s_0 , \ldots , s_{C-1} \gets 0 \cr
  /// 4 & \qquad \textbf{for}\ p \gets \mathit{start}[ c ] , \mathit{start}[ c
  ///     ] + C , \ldots < \mathit{start}[ c + 1 ]\ \textbf{do} \cr
- /// 5 & \qquad\quad \textbf{foreach}\ l < C\ \textbf{do}\ s_l \gets s_l +
- ///     \mathit{val}[ p + l ] \, x_{\mathit{col}[ p + l ]} \cr
+ /// 5 & \qquad\quad \textbf{foreach}\ l < C \text{ whose row has more than
+ ///     } ( p - \mathit{start}[ c ] ) / C \text{ nonzeros}\ \textbf{do}
+ ///     \ s_l \gets s_l + \mathit{val}[ p + l ] \, x_{\mathit{col}[ p + l
+ ///     ]} \cr
  /// 6 & \qquad \textbf{foreach}\ l < C \text{ of a real row}\ \textbf{do}
  ///     \ y_{\pi( c C + l )} \gets s_l
  /// \end{array}}
@@ -172,11 +177,13 @@ class SellMatrix
 			      std::size_t last , double * s ) const {
   ADS_PRE( ( first <= last ) && ( last <= f_val.size() ) &&
 	   ( first % C == 0 ) && ( last % C == 0 ) );
-  const std::uint32_t * col = f_col.data();
-  const double * val = f_val.data();
-  for( std::size_t p = first ; p < last ; p += C )
-   for( std::size_t l = 0 ; l < C ; ++l )
-    s[ l ] = detail::mulAdd( val[ p + l ] , x[ col[ p + l ] ] , s[ l ] );
+  if( first == last )
+   return;
+  const std::size_t c = std::size_t(  // the chunk of the places
+    std::upper_bound( f_start.begin() , f_start.end() , first ) -
+    f_start.begin() - 1 );
+  ADS_PRE( last <= f_start[ c + 1 ] );
+  lanes( x , c , first , last , s );
   }
 
  /// the row of the slot \f$ t \f$ (the lane \f$ t \bmod C \f$ of the
@@ -203,12 +210,42 @@ class SellMatrix
  multiply( const std::vector< double > & x ) const;
 
  private:
+ /// the sums of the lanes of the chunk \f$ c \f$ over its places
+ /// \f$ [ \mathit{first} , \mathit{last} ) \f$, added to \f$ s \f$: in
+ /// full vectors up to the shortest row of the chunk, masked by the lengths
+ /// of the rows past it
+ void lanes( const double * x , std::size_t c , std::size_t first ,
+	     std::size_t last , double * s ) const {
+  const std::uint32_t * col = f_col.data();
+  const double * val = f_val.data();
+  const std::uint32_t * len = f_len.data() + c * C;
+  const std::size_t b = f_start[ c ];
+  std::uint32_t lo = len[ 0 ];
+  for( std::size_t l = 1 ; l < C ; ++l )
+   lo = std::min( lo , len[ l ] );
+  const std::size_t full =
+    std::min( last , std::max( first , b + std::size_t( lo ) * C ) );
+  std::size_t p = first;
+  for( ; p < full ; p += C )
+   for( std::size_t l = 0 ; l < C ; ++l )
+    s[ l ] = detail::mulAdd( val[ p + l ] , x[ col[ p + l ] ] , s[ l ] );
+  for( ; p < last ; p += C ) {
+   const std::size_t k = ( p - b ) / C;  // the nonzeros before p
+   for( std::size_t l = 0 ; l < C ; ++l ) {
+    const double t = detail::mulAdd( val[ p + l ] , x[ col[ p + l ] ] ,
+				     s[ l ] );
+    s[ l ] = k < len[ l ] ? t : s[ l ];
+    }
+   }
+  }
+
  std::size_t f_m ,  ///< the rows
    f_n ,            ///< the columns
    f_nnz;          ///< the nonzeros
  /// the `chunks() + 1` offsets of the chunks in the places
  std::vector< std::size_t > f_start;
  std::vector< std::uint32_t > f_perm;  ///< the row of each slot
+ std::vector< std::uint32_t > f_len;   ///< the nonzeros of each slot
  std::vector< std::uint32_t > f_col;   ///< the column of each place
  std::vector< double > f_val;          ///< its value, 0 for padding
  };  // end( class SellMatrix )

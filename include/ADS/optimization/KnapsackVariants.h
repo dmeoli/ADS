@@ -53,8 +53,13 @@
  * The contracts [see `Contract.h`]: the capacities and the amounts are not
  * negative, the volumes, the weights and the values of the coins positive,
  * the items of `subsetSumCount()` not negative; the pieces of `rodCutting()`
- * and the copies of `unboundedKnapsack()` fit and give the value found. The
- * functions are defined in `KnapsackVariants.tpp`.
+ * and the copies of `unboundedKnapsack()` fit and give the value found,
+ * exactly on integers and within the rounding of the sums on floating
+ * values [see `detail::sameValue()` of `Contract.h`]. The volumes, the
+ * weights, the coins and the items that index the tables are integers
+ * (`std::integral`, since 0.2.0), so that a fractional volume, which the
+ * table would truncate to 0, is refused at compile time. The functions are
+ * defined in `KnapsackVariants.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 13.6 and the
  *      Esercizi Programmazione dinamica, exercises B4 of 01/02/2012,
@@ -89,6 +94,7 @@
 #include "ADS/Contract.h"
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -158,7 +164,7 @@ rodCutting( const std::vector< T > & price , std::size_t L );
 /// \f]
 /// \pre \f$ |p| = |v| \f$, \f$ v_i > 0 \f$, \f$ C \ge 0 \f$
 /// \post the copies fit and give the profit (audit)
-template< class T , class V >
+template< class T , std::integral V >
 ADS_LEVEL_TAG std::pair< T , std::vector< std::size_t > >
 unboundedKnapsack( const std::vector< T > & p , const std::vector< V > & v ,
 		   V C );
@@ -183,7 +189,7 @@ unboundedKnapsack( const std::vector< T > & p , const std::vector< V > & v ,
 /// \end{array}}
 /// \f]
 /// \pre \f$ |w| = |v| \f$, \f$ w_i > 0 \f$, \f$ W \ge 0 \f$
-template< class T , class V >
+template< class T , std::integral V >
 ADS_LEVEL_TAG std::optional< T >
 minValueExactWeight( const std::vector< V > & w , const std::vector< T > & v ,
 		     V W );
@@ -208,7 +214,7 @@ minValueExactWeight( const std::vector< V > & w , const std::vector< T > & v ,
 /// \end{array}}
 /// \f]
 /// \pre \f$ T \ge 0 \f$ and the coins positive
-template< class C = std::uint64_t , class V >
+template< class C = std::uint64_t , std::integral V >
 ADS_LEVEL_TAG C coinChangeWays( const std::vector< V > & coins , V T );
 
 /// the number of subsets of the places of \f$ A \f$ whose items sum to
@@ -228,7 +234,7 @@ ADS_LEVEL_TAG C coinChangeWays( const std::vector< V > & coins , V T );
 /// \end{array}}
 /// \f]
 /// \pre \f$ k \ge 0 \f$ and \f$ A \f$ not negative
-template< class C = std::uint64_t , class V >
+template< class C = std::uint64_t , std::integral V >
 ADS_LEVEL_TAG C subsetSumCount( const std::vector< V > & A , V k );
 
 /// the fewest squares of positive integers summing to \f$ n \f$

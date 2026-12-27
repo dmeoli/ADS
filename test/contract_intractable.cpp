@@ -32,6 +32,7 @@
 #include "ADS/intractable/Pseudopolynomial.h"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <numeric>
 #include <random>
@@ -536,6 +537,47 @@ ADS_TEST( "other-intractable" )
 	bottino( {} ) );
  CHECK( mcNaughton( {} , 1 ).first == 0 &&
 	mcNaughton( { 0.0 } , 1 ).first == 0 );
+ }
+
+// the schedules and the local search on floating values: mcNaughton() on
+// 10^6 programs and 100 processors, where the rounding of the sum of the
+// times left a last piece of about 10^-8 d, beyond the tolerance of the
+// postcondition, now on the last processor; twoOpt() on doubles k / 10
+// ends within the n^3 moves that bound a search whose cost decreases at
+// every move by more than the rounding, each move lowering the cost
+ADS_TEST( "floating-values" )
+{
+ std::mt19937 g( 8 );
+ std::uniform_real_distribution< double > U( 0 , 1 );
+ std::vector< double > T( test::scaled( 1000000 , 20000 ) );
+ for( auto & x : T )
+  x = U( g );
+ const auto [ d , P ] = mcNaughton( T , 100 );
+ std::vector< double > done( T.size() , 0 );
+ for( const auto & q : P )
+  for( const Piece & p : q ) {
+   done[ std::size_t( p.program ) ] += p.end - p.start;
+   CHECK( p.end <= d );
+   }
+ double worst = 0;  // the largest time of a program not scheduled
+ for( std::size_t i = 0 ; i < T.size() ; ++i )
+  worst = std::max( worst , std::abs( done[ i ] - T[ i ] ) );
+ CHECK( worst <= 1e-9 * d );
+ for( int t = 0 ; t < 50 ; ++t ) {
+  const int n = 4 + int( g() % 12 );
+  std::vector< std::vector< double > > D( n , std::vector< double >( n ) );
+  for( int i = 0 ; i < n ; ++i )
+   for( int j = 0 ; j < i ; ++j )
+    D[ i ][ j ] = D[ j ][ i ] = double( 1 + g() % 99 ) / 10;
+  Nodes pi( n );
+  std::iota( pi.begin() , pi.end() , 0 );
+  std::shuffle( pi.begin() , pi.end() , g );
+  std::vector< double > trace;
+  ( void )twoOpt( D , pi , &trace );
+  CHECK( trace.size() <= std::size_t( n ) * n * n );
+  for( std::size_t i = 1 ; i < trace.size() ; ++i )
+   CHECK( trace[ i ] < trace[ i - 1 ] );
+  }
  }
 
 }  // end( namespace )

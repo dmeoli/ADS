@@ -181,6 +181,17 @@ class Rational
  /// the opposite \f$ - u / u' \f$
  Rational operator-( void ) const;
 
+ /// \f$ a \gets a + b \f$, so that the algorithms templated on their
+ /// values, which accumulate by `+=`, run on fractions (since 0.2.0)
+ Rational & operator+=( const Rational & b ) { return( *this = *this + b ); }
+ /// \f$ a \gets a - b \f$ (since 0.2.0)
+ Rational & operator-=( const Rational & b ) { return( *this = *this - b ); }
+ /// \f$ a \gets a b \f$ (since 0.2.0)
+ Rational & operator*=( const Rational & b ) { return( *this = *this * b ); }
+ /// \f$ a \gets a / b \f$ (since 0.2.0)
+ /// \pre \f$ b \ne 0 \f$
+ Rational & operator/=( const Rational & b ) { return( *this = *this / b ); }
+
  /// true if the two fractions are equal, i.e., their terms are
  friend bool operator==( const Rational & a , const Rational & b ) = default;
  /// the order of \f$ a \f$ and \f$ b \f$, by the signs and then by

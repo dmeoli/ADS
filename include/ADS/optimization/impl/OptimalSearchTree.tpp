@@ -101,7 +101,11 @@ OptimalSearchTree< T > optimalSearchTree( const std::vector< T > & p ,
   for( int i = 0 ; i < n ; ++i )
    if( order[ i ] != i )
     return( false );
-  return( ( int( order.size() ) == n ) && ( c == B.cost ) );
+  // the cost of the DP is a sum of 4 terms per subtree, each of them a
+  // difference of prefix sums, at most n + 1 levels deep
+  return( ( int( order.size() ) == n ) &&
+	   detail::sameValue(
+	     c , B.cost , 4 * std::size_t( n + 1 ) * std::size_t( n + 1 ) ) );
   }() );
  return( B );
  }

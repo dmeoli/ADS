@@ -17,13 +17,25 @@
 namespace ADS
 {
 
+namespace detail
+{
+
+/// \f$ x \f$, or the integer within \f$ 10^{-12} \f$ of it: an exponent
+/// computed in floating point that is an integer in exact arithmetic
+/// (\f$ \log_{10} 1000 \f$ is 2.9999999999999996)
+inline double snapExponent( double x )
+{
+ const double r = std::round( x );
+ return( std::abs( x - r ) < 1e-12 ? r : x );
+ }
+
+}  // end( namespace detail )
+
 inline Growth master( double a , double b , double beta , double k )
 {
  ADS_PRE( ( a >= 1 ) && ( b > 1 ) );
  const double eps = 1e-12;
- double alpha = std::log( a ) / std::log( b );        // e.g., log_10 1000 is
- if( std::abs( alpha - std::round( alpha ) ) < eps )  // 2.9999999999999996
-  alpha = std::round( alpha );
+ const double alpha = detail::snapExponent( std::log( a ) / std::log( b ) );
  Growth g;
  if( beta < alpha - eps )
   g.p = alpha;

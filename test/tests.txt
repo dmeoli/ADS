@@ -1700,6 +1700,7 @@ contract_algorithm    binary-counter       contatore binario, sezione 4.2.1
 contract_algorithm    hanoi                torri di Hanoi, sezione 4.4
 contract_algorithm    master               ricorrenze lineari, capitolo 2
 contract_algorithm    monte-carlo          Monte Carlo, capitolo 17
+contract_algorithm    floating-values      valori in virgola mobile, tipi stretti
 contract_algorithm    subsequences         sottosequenze, capitoli 1 e 13
 contract_algorithm    segments             segmenti massimi, assegnamento
 
@@ -1763,6 +1764,7 @@ contract_intractable  fifteen-puzzle       gioco del quindici, capitolo 19
 contract_intractable  heuristics           euristiche, capitolo 19
 contract_intractable  pseudopolynomial     pseudopolinomiali, capitolo 19
 contract_intractable  other-intractable    approssimazione, euristiche
+contract_intractable  floating-values      McNaughton e 2-opt in virgola mobile
 
 contract_mfset        mfset                MFSET, sezione 10.2
 
@@ -1772,6 +1774,7 @@ contract_numeric      matrix               prodotti di matrici, sezione 12.3
 contract_numeric      matrix-chain         catena di matrici, capitolo 13
 contract_numeric      number-theory        teoria dei numeri, capitolo 17
 contract_numeric      polynomial           polinomi, capitolo 12
+contract_numeric      floating-values      prodotti, SELL e campionamento sui double
 contract_numeric      rsa                  RSA, capitolo 17
 contract_numeric      other-numeric        interi grandi, generatori
 
@@ -1782,6 +1785,8 @@ contract_optimization knapsack             zaino, capitolo 13
 contract_optimization table-size           tabelle di C + 1 posti, al limite
 contract_optimization sjf-weighted-intervals intervalli pesati, capitolo 13
 contract_optimization other-optimization   griglie, zaini, partizioni
+contract_optimization floating-values      programmi dinamici in virgola mobile
+contract_optimization exact-against-double Rational contro double, stesse istanze
 
 contract_priority     fibonacci-heap-priority-queue capitolo 11
 contract_priority     heap-priority-queue  su heap, sezione 10.1

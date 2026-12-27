@@ -164,7 +164,32 @@ Matrix< T > strassen( const Matrix< T > & A , const Matrix< T > & B ,
  R.resize( n );
  for( auto & r : R )
   r.resize( n );
- ADS_AUDIT( R == multiplyNaive( A , B ) );
+ ADS_AUDIT( ( [ & ] {
+  // on floating values, within the bound of Higham on the rounding of
+  // Strassen, ( ( N / c )^{log_2 12} ( c^2 + 5 c ) ) u max | A | max | B |,
+  // N the padded size and c the cutoff [see sameValue() of Contract.h]
+  const auto C = multiplyNaive( A , B );
+  T m = T( 0 );
+  std::size_t k = 1;
+  if constexpr( std::is_floating_point_v< T > ) {
+   T a = T( 0 ) , b = T( 0 );
+   for( std::size_t i = 0 ; i < n ; ++i )
+    for( std::size_t j = 0 ; j < n ; ++j ) {
+     a = std::max( a , A[ i ][ j ] < T( 0 ) ? -A[ i ][ j ] : A[ i ][ j ] );
+     b = std::max( b , B[ i ][ j ] < T( 0 ) ? -B[ i ][ j ] : B[ i ][ j ] );
+     }
+   m = a * b;
+   const double c = double( std::min( N , cutoff < 1 ? 1 : cutoff ) );
+   k = std::size_t( std::pow( double( N ) / c , std::log2( 12.0 ) ) *
+		    ( c * c + 5 * c ) ) +
+       1;
+   }
+  for( std::size_t i = 0 ; i < n ; ++i )
+   for( std::size_t j = 0 ; j < n ; ++j )
+    if( ! detail::sameValue( R[ i ][ j ] , C[ i ][ j ] , k , m ) )
+     return( false );
+  return( true );
+  }() ) );
  return( R );
  }
 

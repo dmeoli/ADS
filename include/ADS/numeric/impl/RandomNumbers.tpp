@@ -335,9 +335,10 @@ std::vector< std::size_t > selectionSampling( std::size_t n , std::size_t N ,
  ADS_PRE( n <= N );
  std::vector< std::size_t > out;
  for( std::size_t t = 0 ; out.size() < n ; ++t ) {  // t seen, m chosen
-  const double U =                                // in [ 0 , 1 ), whatever the
-    std::generate_canonical< double , 53 >( g );   // width of g
-  if( double( N - t ) * U < double( n - out.size() ) )
+  // t taken with probability ( n - m ) / ( N - t ), by an integer uniform
+  // in [ 0 , N - t ): exact, and certain once n - m = N - t, so that the
+  // loop ends at t = N at the latest whatever the generator
+  if( detail::uniformIndex( g , std::uint64_t( N - t ) ) < n - out.size() )
    out.push_back( t );
   }
  return( out );

@@ -105,6 +105,32 @@ std::vector< T > multiplySame( std::vector< T > p , std::vector< T > q ,
  return( r );
  }
 
+/// \f$ r \f$ and \f$ s \f$, two products of \f$ p \f$ and \f$ q \f$,
+/// agree: exactly on the exact types and, on the floating point ones, each
+/// coefficient within \f$ 4 ( |p| + |q| ) \varepsilon \f$ times
+/// \f$ \| p \|_1 \| q \|_1 \f$, which bounds the rounding of the naive
+/// product and of the recursive ones [see `sameValue()` of `Contract.h`]
+template< class T >
+bool sameProduct( const std::vector< T > & r , const std::vector< T > & s ,
+		  const std::vector< T > & p , const std::vector< T > & q )
+{
+ if( r.size() != s.size() )
+  return( false );
+ T m = T( 0 );
+ if constexpr( std::is_floating_point_v< T > ) {
+  T a = T( 0 ) , b = T( 0 );
+  for( const T & x : p )
+   a += x < T( 0 ) ? -x : x;
+  for( const T & x : q )
+   b += x < T( 0 ) ? -x : x;
+  m = a * b;
+  }
+ for( std::size_t i = 0 ; i < r.size() ; ++i )
+  if( ! sameValue( r[ i ] , s[ i ] , p.size() + q.size() , m ) )
+   return( false );
+ return( true );
+ }
+
 }  // end( namespace detail )
 
 template< class T >
@@ -112,7 +138,7 @@ std::vector< T > multiplyFour( const std::vector< T > & p ,
 			       const std::vector< T > & q , long * mults )
 {
  auto r = detail::multiplySame( p , q , false , mults );
- ADS_AUDIT( r == multiplyNaive( p , q ) );
+ ADS_AUDIT( detail::sameProduct( r , multiplyNaive( p , q ) , p , q ) );
  return( r );
  }
 
@@ -122,7 +148,7 @@ std::vector< T > multiplyKaratsuba( const std::vector< T > & p ,
 				    long * mults )
 {
  auto r = detail::multiplySame( p , q , true , mults );
- ADS_AUDIT( r == multiplyNaive( p , q ) );
+ ADS_AUDIT( detail::sameProduct( r , multiplyNaive( p , q ) , p , q ) );
  return( r );
  }
 

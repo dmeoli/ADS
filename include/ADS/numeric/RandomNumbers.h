@@ -321,8 +321,8 @@ void shuffle( std::vector< T > & A , R & g );
 /// 1 & \textbf{function}\ \mathrm{selectionSampling}( n , N , g ) \cr
 /// 2 & \quad O \gets \text{the empty list};\ t \gets 0 \cr
 /// 3 & \quad \textbf{while}\ |O| < n\ \textbf{do} \cr
-/// 4 & \qquad U \gets \text{a uniform of } [ 0 , 1 ) \cr
-/// 5 & \qquad \textbf{if}\ ( N - t ) U < n - |O|\ \textbf{then}
+/// 4 & \qquad U \gets \text{an integer uniform in } [ 0 , N - t ) \cr
+/// 5 & \qquad \textbf{if}\ U < n - |O|\ \textbf{then}
 ///     \ \text{append } t \text{ to } O \cr
 /// 6 & \qquad t \gets t + 1 \cr
 /// 7 & \quad \textbf{return}\ O

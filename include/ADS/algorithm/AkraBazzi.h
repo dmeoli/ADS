@@ -121,6 +121,9 @@ akraBazziExponent( const std::vector< std::pair< double , double > > & ab );
 /// 7 & \quad \textbf{return}\ \Theta( n^p \log^{k+1} n )
 /// \end{array}}
 /// \f]
+/// A \f$ p \f$ within \f$ 10^{-12} \f$ of an integer is taken as that
+/// integer, as \f$ \log_b a \f$ in `master()`, so that the two give the
+/// same `Growth` on the same recurrence (since 0.2.0).
 /// \pre at least one term, \f$ a_i > 0 \f$ and \f$ 0 < b_i < 1 \f$
 inline Growth akraBazzi( const std::vector< std::pair< double ,
 						       double > > & ab ,

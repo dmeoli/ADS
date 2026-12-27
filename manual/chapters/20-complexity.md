@@ -824,7 +824,12 @@ fraction $C_i / T_i$ of each period, which succeeds if and only if $C_i \le
 T_i$ for each $i$ and $\sum_i C_i / T_i \le m$. Schedules are lists of
 `Piece`s, each the program and the interval $[ \mathit{start} ,
 \mathit{end} )$ in which it runs, and the contracts check them as a
-postcondition.
+postcondition. In floating point the sum of the times, and hence $d$, is
+rounded, and the processors filled to $d$ may leave a last piece of about
+$m n 2^{-53} d$; `mcNaughton()` gives it to the last processor, and the
+$d$ it returns is the latest end of a piece, at least the bound (20.6)
+(since 0.2.0), so that no piece is dropped, as the loop of line 5 did when
+it ran out of processors.
 
 <span id="alg-20-14"></span>**Algorithm 20.14.** The rule of McNaughton,
 and REAL-TIME SCHEDULING ([Montresor 2025, exercises 19.3 and

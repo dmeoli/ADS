@@ -55,21 +55,22 @@ rodCutting( const std::vector< T > & price , std::size_t L )
  std::vector< std::size_t > pieces;
  for( std::size_t l = L ; l > 0 ; l -= cut[ l ] )
   pieces.push_back( cut[ l ] );
- ADS_POST( [ & ] {
+ ADS_POST( ( [ & ] {
   std::size_t s = 0;
-  T g = T( 0 );
+  T g = T( 0 ) , a = T( 0 );  // the sum and its magnitude
   for( std::size_t t : pieces ) {
    s += t;
    g += price[ t - 1 ];
+   a += price[ t - 1 ] < T( 0 ) ? -price[ t - 1 ] : price[ t - 1 ];
    }
-  return( ( s == L ) && ( g == R[ L ] ) );
-  }() );
+  return( ( s == L ) && detail::sameValue( g , R[ L ] , pieces.size() , a ) );
+  }() ) );
  return( std::pair( R[ L ] , pieces ) );
  }
 
 /*--------------------------------------------------------------------------*/
 
-template< class T , class V >
+template< class T , std::integral V >
 std::pair< T , std::vector< std::size_t > >
 unboundedKnapsack( const std::vector< T > & p , const std::vector< V > & v ,
 		   V C )
@@ -99,21 +100,24 @@ unboundedKnapsack( const std::vector< T > & p , const std::vector< V > & v ,
    ++copies[ last[ c ] ];
    c -= static_cast< std::size_t >( v[ last[ c ] ] );
    }
- ADS_POST( [ & ] {
+ ADS_POST( ( [ & ] {
   V vol = V( 0 );
-  T gain = T( 0 );
+  T gain = T( 0 ) , a = T( 0 );  // the profit and its magnitude
+  std::size_t k = n;            // the terms of the profit of the DP
   for( std::size_t i = 0 ; i < n ; ++i ) {
    vol += V( copies[ i ] ) * v[ i ];
    gain += T( copies[ i ] ) * p[ i ];
+   a += T( copies[ i ] ) * ( p[ i ] < T( 0 ) ? -p[ i ] : p[ i ] );
+   k += copies[ i ];
    }
-  return( ( vol <= C ) && ( gain == P[ cap ] ) );
-  }() );
+  return( ( vol <= C ) && detail::sameValue( gain , P[ cap ] , k , a ) );
+  }() ) );
  return( std::pair( P[ cap ] , copies ) );
  }
 
 /*--------------------------------------------------------------------------*/
 
-template< class T , class V >
+template< class T , std::integral V >
 std::optional< T > minValueExactWeight( const std::vector< V > & w ,
 					const std::vector< T > & v , V W )
 {
@@ -135,7 +139,7 @@ std::optional< T > minValueExactWeight( const std::vector< V > & w ,
 
 /*--------------------------------------------------------------------------*/
 
-template< class C , class V >
+template< class C , std::integral V >
 C coinChangeWays( const std::vector< V > & coins , V T )
 {
  ADS_PRE( T >= V( 0 ) );
@@ -154,7 +158,7 @@ C coinChangeWays( const std::vector< V > & coins , V T )
 
 /*--------------------------------------------------------------------------*/
 
-template< class C , class V >
+template< class C , std::integral V >
 C subsetSumCount( const std::vector< V > & A , V k )
 {
  ADS_PRE( k >= V( 0 ) );

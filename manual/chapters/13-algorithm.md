@@ -170,6 +170,13 @@ Bazzi by bisection, and the order of the recurrence.
 
 --8<-- "generated/AkraBazzi-akraBazzi.pseudo.md"
 
+The bisection of a root that is an integer may stop one ulp below it (with
+the single term $( 2 , 1 / 2 )$ it gives $p = 1 - 2^{-52}$), and a `Growth`
+compares its exponents exactly; `akraBazzi()` therefore takes a $p$ within
+$10^{-12}$ of an integer as that integer, as `master()` takes $\log_b a$
+(since 0.2.0), so that the two return the same `Growth` on a recurrence
+that both solve.
+
 Recurrences that decrease the size by a constant, $T( n ) =
 \sum_{i=1}^h a_i T( n - i ) + \Theta( n^\beta )$, unfold instead into a
 tree of depth $\Theta( n )$.
@@ -605,6 +612,20 @@ sum by the least prefix sum.
 
 --8<-- "generated/MaximumSegments-maxSumSegmentPrefix.pseudo.md"
 
+On floating point items the form (13.7) is a difference of two rounded
+prefix sums, whose error grows with the magnitude of the prefix and not
+with that of the segment: with $D = ( -10^{16} , 1 , 1 )$ every prefix
+after the first rounds to $-10^{16}$, and `maxSumSegmentPrefix()` returns a
+segment of sum 0 where Kadane's scan of `maxSumSegment()`, which adds the
+items of the segment themselves, returns 2. The variants on the prefix
+sums below share this bound, and their audits compare the sum of a segment
+with that of its items within $4 ( s + 1 ) \varepsilon$ times the sum of
+$| D[ k ] |$ for $k \le s$ (since 0.2.0); on such items `maxSumSegment()`
+is the one to use. On unsigned items `longestSegmentAverageAtLeast()`, whose
+items $q D[ k ] - p$ would wrap, is refused at compile time, and the
+products of `maxDensitySegment()` do not overflow while $n < 2^{31}$ for an
+integer type of at most 32 bits and $n < 2^{63}$ for a wider one.
+
 **Segments of bounded length.** With the length of the segment bounded to
 $[ L , U ]$, $1 \le L \le U$, the minimum of (13.7) is taken over the
 window of the starts $x \in [ i - U , i - L ]$ of the segments $D[ x .. i -
@@ -755,6 +776,7 @@ Segment< T > maxSumSegmentLength( const std::vector< T > & D , std::size_t L ,
 template< class T >
 Segment< T > longestSegmentAtLeast( const std::vector< T > & D , T t );
 template< class T >
+ requires( ! std::unsigned_integral< T > )
 Segment< T > longestSegmentAverageAtLeast( const std::vector< T > & D , T p ,
                                            T q );
 template< class T >
@@ -1018,7 +1040,9 @@ is a hash table per object (a `ChainedHashTable` of
 table per object, instead of one table of key $i ( C + 1 ) + c$, avoids the
 overflow of that key for large capacities. If a pointer `solved` is given,
 the function counts there the subproblems that it solves, which a test uses
-to compare them with the $n C$ entries of the full table.
+to compare them with the $n C$ entries of the full table. The recursion is
+$n + 1$ calls deep, so that the stack of the thread bounds $n$ (since
+0.2.0).
 
 <span id="alg-13-24"></span>**Algorithm 13.24.** The 0-1 knapsack by
 memoization ([Montresor 2025, §13.6](Z-bibliography.md#ref-montresor2025)),
@@ -1228,27 +1252,35 @@ otherwise. Each test of a square is a binary search of $O( \log n )$ steps
 on the bits of the root, and line 6 makes at most $\sqrt n$ of them.
 $\square$
 
-The functions of the section are declared as follows, the counters
-being of the type `C`:
+The volumes, the weights, the coins and the items that index a table are
+integers (`std::integral V`, since 0.2.0): a volume of 0.5 would be
+truncated to 0 by the index of the table, and each capacity would then add
+its profit for free, so that `unboundedKnapsack()` would never end its
+reading back; the profits and the values `T` may be floating, and the
+postconditions of `rodCutting()` and `unboundedKnapsack()`, which add the
+pieces read back in another order than the table, then compare within the
+rounding of the sums [see §1.7.1](01-introduction.md#sec-1-7-1). The
+functions of the section are declared as follows, the counters being of the
+type `C`:
 
 ```cpp
 // declarations of <ADS/optimization/KnapsackVariants.h>
 //                  <ADS/optimization/CoinChange.h>
-template< class T , class V >
+template< class T , std::integral V >
 std::pair< T , std::vector< std::size_t > >
 unboundedKnapsack( const std::vector< T > & p , const std::vector< V > & v ,
                    V C );
 template< class T >
 std::pair< T , std::vector< std::size_t > >
 rodCutting( const std::vector< T > & price , std::size_t L );
-template< class T , class V >
+template< class T , std::integral V >
 std::optional< T > minValueExactWeight( const std::vector< V > & w ,
                                         const std::vector< T > & v , V W );
 std::optional< long > optimalChange( const std::vector< long > & coins ,
                                      long c );
-template< class C = std::uint64_t , class V >
+template< class C = std::uint64_t , std::integral V >
 C coinChangeWays( const std::vector< V > & coins , V T );
-template< class C = std::uint64_t , class V >
+template< class C = std::uint64_t , std::integral V >
 C subsetSumCount( const std::vector< V > & A , V k );
 int minimumSquares( std::int64_t n );
 ```
@@ -1927,6 +1959,14 @@ For the towers, some tower must serve the first house, and moving it to
 $k_0 + d$ serves a superset of the houses that it served among those
 to its right. $\square$
 
+In floating point the test of a house is the distance $x - t > d$ that the
+audit computes, not $x > t + d$, whose sum rounds, and a tower $k_0 + d$
+that rounds to more than $d$ from $k_0$ moves down to the double within
+$d$ of it (since 0.2.0); every house is then within $d$ of a tower as the
+distances are computed, and a house at $k_0 + 2 d$ up to a rounding may
+open a tower that exact arithmetic would not ($k = ( 0.9 , 1.12 )$ and $d =
+0.11$ give two towers).
+
 **The cover of a segment.** `minimumIntervalCover()` of `IntervalCover.h` finds
 the fewest closed intervals $[ a_i , b_i ]$ whose union contains the segment $[
 \mathit{lo} , \mathit{hi} ]$, e.g., the sprinklers at $D_i$ of radius $R_i$, of
@@ -2059,6 +2099,11 @@ two sets of points on a line.
 
 --8<-- "generated/SequenceQueries-lineAssignment.pseudo.md"
 
+The sum is taken in the type `W`, by default `T` itself for a floating
+point or a 64-bit `T` and the integers of 64 bits of the sign of `T` for a
+narrower one (since 0.2.0), since $n$ differences of two `int` overflow an
+`int` already for $n = 1$.
+
 **Where the greedy choice fails.** For the change with the fewest coins
 (`CoinChange.h`, the introduction of [Montresor 2025, chapter
 14](Z-bibliography.md#ref-montresor2025)), `greedyChange()` takes the largest
@@ -2127,7 +2172,7 @@ template< class T , class W >
 auto weightedCompletion( const std::vector< T > & t ,
                          const std::vector< W > & w ,
                          const std::vector< std::size_t > & A );
-template< class T , class W = T >
+template< class T , class W = detail::AssignmentCost< T > >
  requires std::is_arithmetic_v< T >
 W lineAssignment( std::vector< T > H , std::vector< T > L );
 std::optional< std::vector< long > > greedyChange( std::vector< long > coins ,
@@ -2193,6 +2238,14 @@ is 0; hence $M x = 0$ with probability at most $1 / 2$. A run makes three
 products of a matrix by a vector. $\square$
 
 Hence, the test costs $O( K n^2 )$, against the product of two matrices.
+The proof needs an arithmetic that is exact and in which $2 m_j \ne 0$, so
+that `freivalds()` takes the signed integers, whose products and sums must
+not overflow, and the exact types (e.g., `Rational`), and refuses at
+compile time the floating point types, whose rounding makes a difference
+appear where there is none and hide one where there is, and the unsigned
+ones, where $2 m_j$ may be 0 modulo $2^{32}$: with $A = I$, $B = 0$ and the
+first row of $C$ equal to $( 2^{31} , 2^{31} )$, every run answers that $A
+B = C$ (since 0.2.0).
 The signs of $x$, and the assignments of `halfSatisfiable()` below, are drawn
 by `std::bernoulli_distribution` (since 0.2.0), which takes fair bits from
 any uniform random bit generator, whereas the lowest bit of a draw is
@@ -2236,6 +2289,7 @@ on a generator with an odd number of values (e.g., 0, 1 and 2) a run of
 template< class F , class R >
 bool zeroPolynomial( F && p , std::size_t n , long d , int K , R & rng );
 template< class T , class R >
+ requires( ! std::is_floating_point_v< T > && ! std::is_unsigned_v< T > )
 bool freivalds( const std::vector< std::vector< T > > & A ,
                 const std::vector< std::vector< T > > & B ,
                 const std::vector< std::vector< T > > & C , int K , R & rng );
