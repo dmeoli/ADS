@@ -1596,7 +1596,10 @@ when the hash is also a function of the key, as `MultiplicativeHash` and
 places. Hence, the double hashing keeps its $1 / ( 1 - \alpha )$ places per
 unsuccessful search, against the $( 1 + 1 / ( 1 - \alpha )^2 ) / 2$ of the
 linear inspection, as the test `ch07.sec7.3.place-hash` checks at
-$\alpha = 0.45$. Since such a table grows by powers of 2 only, its
+$\alpha = 0.45$. The step and the test of the kind of the inspection cost
+about 6 instructions per operation, i.e., about 4 % more instructions on a
+table that stays in the cache, with the linear inspection as well. Since such
+a table grows by powers of 2 only, its
 constructor refuses an inspection that does not work with every one of them
 (the quadratic one, a linear one of even step) by its precondition
 `probe.works( 2 * m )`. The table with the linear inspection, the tabulation
