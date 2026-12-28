@@ -16,8 +16,9 @@
 # site, the groups of its Topics and the input filters that put each header   #
 # in its group; a second run with them writes the HTML and the XML that       #
 # Breathe reads. It prints the warnings of the three steps, and fails if one  #
-# of them gives a warning, or if a link between the theory pages, the         #
-# headers, the manual and the Doxygen site is broken [see docs/linkcheck.py]. #
+# of them gives a warning, if a comment ///< is given to another declaration  #
+# in the XML, or if a link between the theory pages, the headers, the manual  #
+# and the Doxygen site is broken [see docs/linkcheck.py].                     #
 #                                                                             #
 #   bash docs/build.sh --xml     only the first run of Doxygen, whose XML     #
 #                                gives the links of the manual to the classes #
@@ -98,6 +99,12 @@ for log in build-docs/doxygen1.log build-docs/doxygen2.log \
  grep -- "$w" "$log" | grep -v 'is not documented' || true
  n=$(( n + k ))
 done
+# a comment ///< that Doxygen gave to the declaration after its own, whose
+# description then begins with "<" [see docs/doxygen/autobrief.py]
+k=$( grep -c '<para>&lt; ' build-docs/xml/*.xml | grep -vc ':0$' || true )
+echo "build-docs/xml: $k files with a trailing comment misplaced"
+grep -l '<para>&lt; ' build-docs/xml/*.xml || true
+n=$(( n + k ))
 test "$n" = 0
 
 python3 docs/linkcheck.py --doxygen build-docs/html/doxygen
