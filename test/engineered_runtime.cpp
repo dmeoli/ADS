@@ -1990,7 +1990,7 @@ void channelsTraffic( std::size_t p , std::uint64_t seed , A... args )
    };
   std::size_t k = 0;
   std::vector< Msg > batch;
-  while( k < N ) {
+  while( ( k < N ) && ! bad.load() ) {
    // a batch of 0 to 7 messages to the destination of the next one
    const std::uint32_t to = dest[ me ][ k ];
    const std::size_t b = std::size_t( g() % 8 );
@@ -1999,18 +1999,27 @@ void channelsTraffic( std::size_t p , std::uint64_t seed , A... args )
     batch.push_back( Msg{ std::uint32_t( me ) , to , seq[ to ]++ } );
     ++k;
     }
+   // a worker that finds nothing to push nor to drain leaves its processor
+   // to the receiver it waits for, which with more workers than processors
+   // may not be running, and stops when another has failed, whose inbox
+   // nobody drains any more
    std::size_t sent = 0;
-   while( sent < batch.size() ) {
-    sent +=
+   unsigned spin = 0;
+   while( ( sent < batch.size() ) && ! bad.load() ) {
+    const std::size_t j =
       c.tryPush( me , to , std::span< const Msg >( batch ).subspan( sent ) );
-    c.drain( me , take );
+    sent += j;
+    if( ( c.drain( me , take ) == 0 ) && ( j == 0 ) )
+     detail::longPause( spin );
+    else
+     spin = 0;
     }
    if( b == 0 )
     c.drain( me , take );
    }
   const auto end =
     std::chrono::steady_clock::now() + std::chrono::seconds( 20 );
-  while( got < expect[ me ] ) {
+  while( ( got < expect[ me ] ) && ! bad.load() ) {
    if( c.drain( me , take ) == 0 ) {
     if( std::chrono::steady_clock::now() > end ) {
      bad.store( true );
