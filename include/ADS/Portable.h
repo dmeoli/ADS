@@ -21,8 +21,13 @@
  * and ignores it), so that an empty member takes no storage with every
  * compiler; and `ADS_COLD_PATH`, a function that is never inlined and is
  * laid out away from the hot code (`[[gnu::cold, gnu::noinline]]`, the
- * `noinline` of MSVC), which keeps the rare path of an operation, e.g.,
- * the notification of its observers, out of the code of the common one.
+ * `noinline` of MSVC), which keeps the rare path of an operation out of
+ * the code of the common one. The path of an operation when someone
+ * listens, which builds and tells its events, is `ADS_TOLD_PATH`, never
+ * inlined but not cold (since 0.2.0): `gnu::cold` compiles a function for
+ * size, and the probe of a hash table inlined into it ran at a third of
+ * its speed, while a program that attaches an observer takes that path at
+ * every change.
  * Under the sanitizer of addresses, `ADS_POISON( p , n )` and
  * `ADS_UNPOISON( p , n )` mark the \f$ n \f$ bytes from \f$ p \f$ as
  * forbidden and allowed again, so that a pool which drops its objects at
@@ -106,6 +111,11 @@
 #else
  #define ADS_COLD_PATH ADS_NOINLINE
 #endif
+
+/// a function of the path of an operation when someone listens: never
+/// inlined, but compiled for speed as the hot code is, since a program
+/// with observers takes it at every change
+#define ADS_TOLD_PATH ADS_NOINLINE
 
 /// the \f$ n \f$ bytes from \f$ p \f$ forbidden, and allowed again, under
 /// the sanitizer of addresses, by the macros of its interface, which the

@@ -16,6 +16,7 @@
 
 #include <cerrno>
 #include <fstream>
+#include <memory>
 #include <new>
 #include <string>
 #include <system_error>
@@ -55,44 +56,47 @@ namespace detail
 // MappedFile stays one class for both
 ADS_CONFIG_BEGIN( mappedfile_boost , ADS_MAPPEDFILE_BOOST )
 
-/// gives the region \f$ r \f$ of `MappedFile`, of `r->size` bytes, the bytes
-/// of the file \f$ p \f$, mapped by Boost where it is there and otherwise
-/// read into a block aligned to `Page`, and the function that releases
-/// them; on a failure it deletes \f$ r \f$ and throws by `fail`
+/// gives the region \f$ r \f$ of `MappedFile` the bytes of the file
+/// \f$ p \f$, of `r.size` bytes when they are read, mapped by Boost where
+/// it is there (their number then that of the mapping) and otherwise read
+/// into a block aligned to `Page`, and the function that releases them;
+/// on a failure \f$ r \f$ holds nothing to release, and `fail` throws
 template< std::size_t Page , class R , class F >
-void mapRegion( R * r , const std::filesystem::path & p , const F & fail )
+void mapRegion( R & r , const std::filesystem::path & p , const F & fail )
 {
 #if ADS_MAPPEDFILE_BOOST
  namespace bi = boost::interprocess;
  try {  // the mapping outlives the handle of the file
   const bi::file_mapping f( p.string().c_str() , bi::read_only );
-  auto * m = new bi::mapped_region( f , bi::copy_on_write );
-  r->base = static_cast< std::byte * >( m->get_address() );
-  r->system = true;
-  r->handle = m;
-  r->drop = []( R & q ) {
+  std::unique_ptr< bi::mapped_region > m(
+    new bi::mapped_region( f , bi::copy_on_write ) );
+  r.base = static_cast< std::byte * >( m->get_address() );
+  r.size = m->get_size();  // the file as mapped, not as it was measured
+  r.system = true;
+  r.drop = []( R & q ) {
    delete static_cast< bi::mapped_region * >( q.handle );
    };
+  r.handle = m.release();
   }
  catch( const bi::interprocess_exception & e ) {
-  delete r;
   throw( PersistError( "ADS: " + p.string() +
 		       ": cannot map the file: " + e.what() ) );
   }
  ( void )fail;
 #else
  std::ifstream in( p , std::ios::binary );
- r->base = static_cast< std::byte * >(
-   ::operator new( r->size , std::align_val_t( Page ) ) );
- r->drop = []( R & q ) {
+ std::unique_ptr< std::byte , void ( * )( std::byte * ) > b(
+   static_cast< std::byte * >(
+     ::operator new( r.size , std::align_val_t( Page ) ) ) ,
+   []( std::byte * q ) { ::operator delete( q ,
+					    std::align_val_t( Page ) ); } );
+ if( ! in.read( reinterpret_cast< char * >( b.get() ) ,
+		std::streamsize( r.size ) ) )
+  fail( "cannot read the file" , EIO );
+ r.base = b.release();
+ r.drop = []( R & q ) {
   ::operator delete( q.base , std::align_val_t( Page ) );
   };
- if( ! in.read( reinterpret_cast< char * >( r->base ) ,
-		std::streamsize( r->size ) ) ) {
-  r->drop( *r );
-  delete r;
-  fail( "cannot read the file" , EIO );
-  }
 #endif
  }
 
@@ -114,11 +118,13 @@ inline MappedFile::MappedFile( const std::filesystem::path & p )
  const auto n = std::filesystem::file_size( p , ec );
  if( ec )
   fail( "cannot open the file" , ec.value() );
- auto * r = new Region;
+ // the region owned until it holds its bytes, so that a failure, or a
+ // bad_alloc, leaks nothing
+ auto r = std::make_unique< Region >();
  r->size = std::size_t( n );
  if( r->size > 0 )
-  detail::mapRegion< kPage >( r , p , fail );
- f_r = r;
+  detail::mapRegion< kPage >( *r , p , fail );
+ f_r = r.release();
  }
 
 /*--------------------------------------------------------------------------*/
@@ -222,7 +228,33 @@ inline void * MappedFile::take( std::size_t m ) const
 {
  if( ( ! f_r ) || ( ! f_r->offered ) || ( f_r->offeredSize != m ) )
   return( nullptr );
+ f_r->adopted = static_cast< std::byte * >( f_r->offered );
+ f_r->adoptedEnd = f_r->adopted + m;
  return( std::exchange( f_r->offered , nullptr ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+inline bool MappedFile::adopting( const void * p , std::size_t s ) const
+{
+ if( ( ! f_r ) || ( ! f_r->adopted ) )
+  return( false );
+ const auto * b = static_cast< const std::byte * >( p );
+ if( ( b < f_r->adopted ) || ( b >= f_r->adoptedEnd ) )
+  return( false );
+ if( b + s >= f_r->adoptedEnd )  // the last item: the adoption ends
+  f_r->adopted = f_r->adoptedEnd = nullptr;
+ return( true );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+inline void MappedFile::withdraw( void ) const noexcept
+{
+ if( f_r ) {
+  f_r->offered = nullptr;
+  f_r->adopted = f_r->adoptedEnd = nullptr;
+  }
  }
 
 /*--------------------------------------------------------------------------*/

@@ -244,7 +244,7 @@ class ArrayGraph : public mod::Observed< ArrayGraph< W , Policy > >
  ADS_LEVEL_TAG bool assign( int u , int v , const W & w );
 
  /// setWeight() when someone listens, out of the hot code
- ADS_COLD_PATH bool setWeightCold( int u , int v , const W & w );
+ ADS_TOLD_PATH bool setWeightCold( int u , int v , const W & w );
 
  bool f_directed;           ///< oriented or not
  std::vector< int > f_off;  ///< the adjacent nodes of u from f_off[ u ]

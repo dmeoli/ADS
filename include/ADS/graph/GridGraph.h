@@ -421,7 +421,7 @@ class GridGraph : public mod::Observed< GridGraph< W , C , Policy > >
  void recount( void );
 
  /// setCost() when someone listens, out of the hot code
- ADS_COLD_PATH void tellCold( const CellChanged & e ) {
+ ADS_TOLD_PATH void tellCold( const CellChanged & e ) {
   f_sub.emit( e );
   f_sub.audit( *this );
   }

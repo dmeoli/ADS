@@ -83,8 +83,10 @@ inline void RecordFile< T >::append( const T * src , std::size_t n )
  // so that the records appended start where those of the file end
  std::error_code ec;
  const auto bytes = std::filesystem::file_size( f_path , ec );
- if( ( ! ec ) && ( bytes % sizeof( T ) ) ) {
-  std::filesystem::resize_file( f_path , bytes - bytes % sizeof( T ) , ec );
+ const bool there = ! ec;
+ const auto whole = there ? bytes - bytes % sizeof( T ) : 0;
+ if( there && ( bytes != whole ) ) {
+  std::filesystem::resize_file( f_path , whole , ec );
   if( ec )
    throw( std::runtime_error( "ADS::RecordFile::append: cannot write " +
 			      f_path.string() ) );
@@ -94,9 +96,16 @@ inline void RecordFile< T >::append( const T * src , std::size_t n )
   out.write( reinterpret_cast< const char * >( src ) ,
 	     std::streamsize( n * sizeof( T ) ) );
  out.close();
- if( ! out )
+ if( ! out ) {
+  // the records that reached the file before the failure cut away, so
+  // that the caller may write them again with none twice in the file
+  if( ! there )
+   std::filesystem::remove( f_path , ec );
+  else
+   std::filesystem::resize_file( f_path , whole , ec );
   throw( std::runtime_error( "ADS::RecordFile::append: cannot write " +
 			     f_path.string() ) );
+  }
  ADS_POST( size() == before + n );
  }
 
@@ -188,12 +197,13 @@ template< class T >
  requires std::is_trivially_copyable_v< T >
 inline RecordWriter< T >::~RecordWriter()
 {
- try {
-  if( f_file )
+ if( f_file && ! f_buf.empty() )
+  try {
    flush();
-  }
- catch( ... ) {
-  }  // a destructor does not throw
+   }
+  catch( ... ) {  // a destructor does not throw: the loss is counted
+   f_file->f_lost += f_buf.size();
+   }
  }
 
 /*--------------------------------------------------------------------------*/
@@ -202,6 +212,8 @@ template< class T >
  requires std::is_trivially_copyable_v< T >
 inline void RecordWriter< T >::push( const T & x )
 {
+ if( f_buf.size() >= f_cap )
+  flush();  // filled by emplace()
  if( f_buf.capacity() < f_cap )
   f_buf.reserve( f_cap );  // the buffer at the first push
  f_buf.push_back( x );

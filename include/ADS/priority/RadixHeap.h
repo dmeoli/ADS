@@ -340,8 +340,8 @@ class RadixHeap : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
  T popTold( void );  ///< as pushTold()
 
  /// the changes when someone listens, out of the hot code
- ADS_COLD_PATH void pushCold( const T & x , K k ) { pushTold( x , k ); }
- ADS_COLD_PATH T popCold( void ) { return( popTold() ); }
+ ADS_TOLD_PATH void pushCold( const T & x , K k ) { pushTold( x , k ); }
+ ADS_TOLD_PATH T popCold( void ) { return( popTold() ); }
 
  static constexpr unsigned W = std::numeric_limits< U >::digits;
  static constexpr unsigned ROWS = ( W + B - 1 ) / B;

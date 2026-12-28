@@ -12,7 +12,12 @@
  * round trip, by a buffer, a stream, a file and a mapping, of every
  * persistent structure: the succinct ones, the indexes of texts and the
  * learned ones, the filters, the sketches of streams, the perfect hash
- * functions, and the graphs and the matrices in CSR form. With
+ * functions, and the graphs and the matrices in CSR form; the blocks of
+ * fields of several widths, swapped each in its width, and the files of
+ * their old version; a file replaced by store() only once complete, the
+ * old one left by a failure and still read through a mapping of it; the
+ * floats of a file in their range; the arrays of items that take no byte.
+ * With
  * `ADS_WITH_CEREAL`, the same
  * structures in the archives of cereal, and a `BitVector` in the layout of
  * the `bit_vector` of sdsl-lite. At the level 3 of the contracts.
@@ -92,14 +97,18 @@
 #endif
 
 #include <algorithm>
+#include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <random>
 #include <span>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -677,6 +686,62 @@ std::string stringQuery( unsigned q )
  return( s );
  }
 
+/// a structure whose writing throws midway if `fail`, its array on the
+/// allocator of the views of a mapping
+struct Flaky
+{
+ static constexpr std::string_view persistName = "Flaky";
+ std::vector< std::uint64_t , MappableAllocator< std::uint64_t > > v;
+ bool fail = false;
+
+ template< class A >
+ void persist( A & a ) {
+  a( v );
+  if constexpr( ! A::loading )
+   if( fail )
+    throw( std::runtime_error( "midway" ) );
+  }
+ };
+
+/// a number written as a double, and the same read as a float
+struct Wide
+{
+ static constexpr std::string_view persistName = "Real";
+ double x = 0;
+ template< class A >
+ void persist( A & a ) {
+  a( x );
+  }
+ };
+struct Narrow
+{
+ static constexpr std::string_view persistName = "Real";
+ float x = 0;
+ template< class A >
+ void persist( A & a ) {
+  a( x );
+  }
+ };
+
+/// an item with no member, which takes no byte of a file
+struct Nil
+{
+ template< class A >
+ void persist( A & ) { }
+ };
+
+/// many of them, and a number after them
+struct Nils
+{
+ static constexpr std::string_view persistName = "Nils";
+ std::vector< Nil > v;
+ std::uint64_t tail = 0;
+ template< class A >
+ void persist( A & a ) {
+  a( v , tail );
+  }
+ };
+
 }  // end( namespace )
 
 /*--------------------------------------------------------------------------*/
@@ -746,6 +811,148 @@ ADS_TEST( "persistence-format" )
  CHECK( all.value() == parts.value() );
  roundTrip< BitVector , RankSelect >( randomBits( 5000 , 3 , 1 ) ,
 				     std::equal_to<>() );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "persistence-layout" )
+{
+ // the blocks of a VectorQuotientFilter, words of metadata and slots of
+ // F, each number swapped in its own width in a file of the other order
+ std::mt19937_64 g( 57 );
+ std::vector< std::uint64_t > keys( 2000 );
+ for( auto & k : keys )
+  k = g();
+ const auto check = [ & ]< class F >( F ) {
+  using Q = VectorQuotientFilter< std::uint64_t , F >;
+  Q q( keys.size() );
+  for( const auto k : keys )
+   ( void )q.insert( k );
+  const auto same = [ & ]( const Q & a ) {
+   bool r = true;
+   for( std::size_t i = 0 ; i < keys.size() ; ++i )
+    r = r && a.maybe( keys[ i ] ) &&
+	( a.maybe( keys[ i ] ^ 0x5555 ) == q.maybe( keys[ i ] ^ 0x5555 ) );
+   return( r && ( a.size() == q.size() ) );
+   };
+  const auto L = store( q , ByteOrder::little ) ,
+    B = store( q , ByteOrder::big );
+  CHECK( L.size() == B.size() );
+  // the blocks from the byte 192, after the size and the width of the
+  // array; S the bytes of a slot, W the words of the metadata
+  constexpr std::size_t S = sizeof( F ) , W = S == 1 ? 2 : 1;
+  const std::size_t n = std::size_t( detail::loadLittle( L.data() + 128 ) );
+  CHECK( n > 0 );
+  auto old = B;  // as the writer of the version 1 made it
+  bool swapped = true;
+  for( std::size_t b = 0 ; b < n ; ++b ) {
+   const std::size_t o = 192 + 64 * b;
+   for( std::size_t i = 0 ; i < 64 ; ++i ) {
+    const std::size_t w = i < 8 * W ? 8 : S;  // the width of its number
+    swapped = swapped && ( B[ o + i ] == L[ o + i / w * w + w - 1 - i % w ] );
+    if( i < 8 * W )
+     old[ o + i ] = L[ o + i / S * S + S - 1 - i % S ];
+    }
+   }
+  CHECK( swapped );
+  CHECK( same( restore< Q >( std::span< const std::byte >( L ) ) ) );
+  CHECK( same( restore< Q >( std::span< const std::byte >( B ) ) ) );
+  // the files of the version 1: of the other order, swapped as that
+  // version swapped them, and of the same order, as they are
+  const auto version1 = []( std::vector< std::byte > & f ) {
+   f[ 12 ] = std::byte( 1 );
+   detail::PersistChecksum c;
+   c.update( f.data() , f.size() - 32 );
+   detail::storeLittle( f.data() + f.size() - 24 , c.value() );
+   };
+  auto same1 = L;
+  version1( old );
+  version1( same1 );
+  CHECK( same( restore< Q >( std::span< const std::byte >( old ) ) ) );
+  CHECK( same( restore< Q >( std::span< const std::byte >( same1 ) ) ) );
+  CHECK( std::to_integer< int >( store( q )[ 12 ] ) == 2 );
+  };
+ check( std::uint8_t() );
+ check( std::uint16_t() );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "persistence-store-replace" )
+{
+ // a file replaced only once the new one is complete: a mapping of the
+ // old one keeps reading it, and a writing that throws leaves it
+ TempDirectory d;
+ const auto p = d.path() / "f.ads";
+ Flaky a;
+ a.v.assign( 1000 , 3 );
+ store( a , p );
+ Flaky b;
+ b.v.assign( 5000 , 7 );
+ {
+  const Flaky m = restoreMapped< Flaky >( p );
+  store( b , p );  // while the old file is mapped
+  CHECK( ( m.v.size() == 1000 ) &&
+	 std::all_of( m.v.begin() , m.v.end() ,
+		      []( std::uint64_t x ) { return( x == 3 ); } ) );
+  }
+ Flaky c;
+ c.v.assign( 10 , 9 );
+ c.fail = true;
+ CHECK_THROWS( store( c , p ) , std::runtime_error );
+ const Flaky r = restore< Flaky >( p );
+ CHECK( ( r.v.size() == 5000 ) && ( r.v[ 4999 ] == 7 ) );
+ std::size_t files = 0;  // nothing left beside the file
+ for( const auto & e : std::filesystem::directory_iterator( d.path() ) ) {
+  ( void )e;
+  ++files;
+  }
+ CHECK( files == 1 );
+ CHECK( message( [ & ] { store( a , d.path() / "no" / "f.ads" ); } )
+	  .find( "cannot write the file" ) != std::string::npos );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "persistence-float-range" )
+{
+ // a float is read only if its number is in its range, an infinity or a
+ // NaN; a double past the range is a corrupted file
+ Wide w;
+ const auto narrow = [ & ]( double x ) {
+  w.x = x;
+  return( restore< Narrow >( std::span< const std::byte >( store( w ) ) ).x );
+  };
+ CHECK( narrow( 1.5 ) == 1.5f );
+ CHECK( narrow( -double( std::numeric_limits< float >::max() ) ) ==
+	-std::numeric_limits< float >::max() );
+ CHECK( std::isinf( narrow( std::numeric_limits< double >::infinity() ) ) );
+ CHECK( std::isnan( narrow( std::numeric_limits< double >::quiet_NaN() ) ) );
+ CHECK( message( [ & ] { ( void )narrow( 1e300 ); } )
+	  .find( "out of the range of its type" ) != std::string::npos );
+ CHECK( message( [ & ] { ( void )narrow( -1e39 ); } )
+	  .find( "out of the range of its type" ) != std::string::npos );
+ w.x = 1e300;
+ CHECK( restore< Wide >( std::span< const std::byte >( store( w ) ) ).x ==
+	1e300 );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+ADS_TEST( "persistence-empty-items" )
+{
+ // 100000 items that take no byte, more than the bytes left, read back
+ // by a buffer and by a stream
+ Nils x;
+ x.v.resize( 100000 );
+ x.tail = 9;
+ const auto b = store( x );
+ const Nils r = restore< Nils >( std::span< const std::byte >( b ) );
+ CHECK( ( r.v.size() == 100000 ) && ( r.tail == 9 ) );
+ std::stringstream s;
+ store( x , s );
+ const Nils t = restore< Nils >( s );
+ CHECK( ( t.v.size() == 100000 ) && ( t.tail == 9 ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -1480,6 +1687,30 @@ ADS_TEST( "persistence-cereal" )
   CHECK( w[ 0 ] == 1 && g == 1.5f && n == b.size() );
   CHECK( std::memcmp( w.data() + 13 , b.words().data() ,
 		      w.size() - 13 ) == 0 );
+  }
+ // the blocks of a VectorQuotientFilter by their fields, in a portable
+ // archive of the other byte order
+ {
+  using Q = VectorQuotientFilter< std::uint64_t , std::uint16_t >;
+  Q q( keys.size() );
+  for( const auto k : keys )
+   ( void )q.insert( k );
+  using PO = cereal::PortableBinaryOutputArchive;
+  using PI = cereal::PortableBinaryInputArchive;
+  const bool big = std::endian::native == std::endian::little;
+  std::stringstream s;
+  {
+   PO a( s , big ? PO::Options::BigEndian() : PO::Options::LittleEndian() );
+   a( q );
+   }
+  PI a( s );  // which swaps by the order that the archive names
+  Q q2;
+  a( q2 );
+  bool same = q2.size() == q.size();
+  for( const auto k : keys )
+   same = same && q2.maybe( k ) &&
+	  ( q2.maybe( k ^ 0x5555 ) == q.maybe( k ^ 0x5555 ) );
+  CHECK( same );
   }
  // two sketches of streams in a binary archive
  {

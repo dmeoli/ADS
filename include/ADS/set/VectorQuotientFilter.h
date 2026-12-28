@@ -122,6 +122,7 @@
 #include "ADS/succinct/BitVector.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -271,6 +272,13 @@ class VectorQuotientFilter
  /// the name of the structure in a file [see `Persistence.h`]
  static constexpr std::string_view persistName = "VectorQuotientFilter";
 
+ /// the version of the layout in a file: 2 (since 0.2.0) swaps the words
+ /// of the metadata of a block as words in the other byte order, where 1
+ /// swapped them as slots of \f$ F \f$, and reads the files of 1
+ static constexpr std::uint32_t persistVersion = 2;
+ /// the oldest version read
+ static constexpr std::uint32_t persistOldestVersion = 1;
+
  /// the parameters of the layout, in a file
  [[nodiscard]] static constexpr std::uint64_t persistTag( void ) {
   return(
@@ -302,8 +310,18 @@ class VectorQuotientFilter
  struct alignas( 64 ) Block
  {
   F v[ 64 / sizeof( F ) ];
-  using persist_unit = F;  ///< 64 bytes in a file
+  using persist_unit = F;  ///< 64 bytes in an archive of cereal as text
+  /// in a file, the words of the metadata, then the slots
+  static constexpr std::array< PersistField , 2 > persist_layout = {
+   PersistField{ 0 , 8 , kWords } ,
+   PersistField{ 8 * kWords , sizeof( F ) , 64 / sizeof( F ) - kHead }
+   };
   };
+
+ /// the metadata of the block \f$ B \f$ of a file of the version 1 in the
+ /// other byte order, which swapped its words as slots, as that version
+ /// read it: the slots of each word in the reverse order
+ static void persistLegacy( Block & B );
 
  /// the metadata of a block, words of 64 bits
  struct Meta

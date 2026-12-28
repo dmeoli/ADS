@@ -2883,7 +2883,14 @@ whatever it holds. With `NoObservers`, and with static observers that do not
 want $E$, the first test is false at compile time; hence, the change is the
 code of the plain structure. With `Dynamic<>` and nobody attached, the change
 costs a load and a test of the union of the masks, since the path that sends
-the event is a cold function out of line. We check both claims with the script
+the event is a function out of line, `ADS_TOLD_PATH`. That function is never
+inlined but, since 0.2.0, not marked cold either: `gnu::cold` makes GCC
+compile it for size, and with one observer attached, a program that takes
+that path at every change, an insertion and an erasure of a `DenseHashMap`
+of $2 \cdot 10^5$ keys cost 767 instructions instead of 449 on the scalar
+code, and 284 instead of 262 with Highway; the rare paths
+(the failure of a contract, the deferred events of a batch) stay cold,
+`ADS_COLD_PATH`. We check both claims with the script
 `bench/zerocost.py`, by the instructions that callgrind counts and by the code
 of the changes, compared byte for byte (a jump or a call by its target, an
 instruction of the function or another function, since its bytes depend on

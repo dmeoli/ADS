@@ -255,7 +255,7 @@ class DisjointSets : public mod::Observed< DisjointSets< L , C , Policy > >
  ADS_LEVEL_TAG void linkTold( int x , int y );
 
  /// the link when someone listens, out of the hot code
- ADS_COLD_PATH void linkCold( int x , int y ) { linkTold( x , y ); }
+ ADS_TOLD_PATH void linkCold( int x , int y ) { linkTold( x , y ); }
 
  /// a forest of `count()` trees, the roots holding minus their sizes (or
  /// minus one less their ranks, or themselves with `REM`, every other

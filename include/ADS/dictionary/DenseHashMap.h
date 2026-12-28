@@ -135,6 +135,7 @@
 #include "ADS/Abi.h"
 #include "ADS/Contract.h"
 #include "ADS/Modification.h"
+#include "ADS/Portable.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/memory/AllocatorAware.h"
@@ -504,15 +505,15 @@ class DenseHashMap
 
  /// the changes when someone listens, out of the hot code
  template< class KK , class VV >
- ADS_COLD_PATH bool putCold( KK && k , VV && v ) {
+ ADS_TOLD_PATH bool putCold( KK && k , VV && v ) {
   return( putTold( std::forward< KK >( k ) , std::forward< VV >( v ) ) );
   }
  template< class KK , class... Args >
- ADS_COLD_PATH std::pair< V * , bool > emplaceCold( KK && k , Args &&... a ) {
+ ADS_TOLD_PATH std::pair< V * , bool > emplaceCold( KK && k , Args &&... a ) {
   return(
     emplaceTold( std::forward< KK >( k ) , std::forward< Args >( a )... ) );
   }
- ADS_COLD_PATH bool removeCold( const K & k ) { return( removeTold( k ) ); }
+ ADS_TOLD_PATH bool removeCold( const K & k ) { return( removeTold( k ) ); }
 
  /// `Cleared` and `Rebuilt` to whoever wants them, with no audit
  void tellCleared( void ) noexcept;

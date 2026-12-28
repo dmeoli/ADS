@@ -615,8 +615,8 @@ class BucketQueue
  ADS_LEVEL_TAG T popPlain( void );  ///< as pushPlain()
 
  /// the changes when someone listens, out of the hot code
- ADS_COLD_PATH void pushCold( const T & x , K f , K g );
- ADS_COLD_PATH T popCold( void );  ///< as pushCold()
+ ADS_TOLD_PATH void pushCold( const T & x , K f , K g );
+ ADS_TOLD_PATH T popCold( void );  ///< as pushCold()
 
  /// the layer of the least f, its topG moved to its largest dense g if
  /// it has no run

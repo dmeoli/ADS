@@ -51,7 +51,16 @@
  * The payload is in the byte order of the machine that wrote it (or in the
  * one asked of `store()`), and a reader of the other order swaps the bytes
  * of each number; a file mapped on a machine of its order is read in
- * place, one of the other order is copied. Since an array starts on a
+ * place, one of the other order is copied. The item of an array written as
+ * its bytes is a number, or a block of numbers of one type, `persist_unit`,
+ * whose bytes are swapped a unit at a time, or a block of numbers of
+ * several widths, whose `persist_layout` lists its fields (since 0.2.0): an
+ * array of `PersistField`, each \f$ c \f$ numbers of \f$ w \f$ bytes from
+ * the byte \f$ o \f$ of the block, in the order of the offsets and
+ * covering the block with no gap, from which a reader of the other order
+ * swaps each number in its own width (the words of the metadata of a
+ * `VectorQuotientFilter` [see `VectorQuotientFilter.h`] and its slots of
+ * 8 or 16 bits, say). Since an array starts on a
  * multiple of 64 bytes of the file, and a mapping on a page, the views of
  * a mapped file are aligned to the lines of the cache, as the words of a
  * `BitVector` are.
@@ -69,6 +78,17 @@
  * an invariant throws `PersistError` with a message that says which, and
  * no member is ever read past the end of the payload.
  *
+ * `store()` to a path writes a file of a name not taken in the directory
+ * of the target and renames it to the target once it is complete (since
+ * 0.2.0), so that a failure, an exception of the structure or the end of
+ * the process while it writes leaves the old file as it was, and a
+ * process that has the old file mapped by `restoreMapped()` keeps reading
+ * it: the rename replaces the name, not the bytes. Where the system cannot
+ * replace a file that is open (a target mapped on Windows), the old file
+ * stays, the new one is removed, and `store()` throws. The files are not
+ * forced to the disk (`fsync()` has no portable form): the replacement is
+ * atomic for the processes, not against the loss of the power.
+ *
  * A size read from a file is trusted by nothing: an array, a string or a
  * vector of bits takes no more bytes of memory than the payload has left
  * (a small multiple of them, for the arrays of structures), which a
@@ -78,7 +98,10 @@
  * between the sizes of the members and the counts that they hold, that the
  * structures require on a reading, is checked in exact arithmetic by
  * `persistCount()`, so that no huge count wraps to the size of a small
- * array. These checks take \f$ O( 1 ) \f$ time per member, beyond the
+ * array (an array of items that take no byte in the file, structures with
+ * no member, is the exception: its size is bounded by the memory alone,
+ * since nothing in the file backs it). These checks take \f$ O( 1 ) \f$
+ * time per member, beyond the
  * reading itself. They do not cover the items (the offsets of an array of
  * places, a sequence that must increase, the ids that must be below a
  * count), which a file with a right checksum may still hold wrong, since
@@ -148,6 +171,16 @@ enum class ByteOrder : std::uint8_t {
  big = 2 ,     ///< the most significant byte first
  /// the order of the machine
  native = std::endian::native == std::endian::big ? 2 : 1
+ };
+
+/// a field of a block written as its bytes [see `persist_layout`]:
+/// `count` numbers of `width` bytes, 1, 2, 4 or 8, from the byte `offset`
+/// of the block (since 0.2.0)
+struct PersistField
+{
+ std::size_t offset;  ///< the first byte
+ std::size_t width;   ///< the bytes of a number
+ std::size_t count;   ///< the numbers
  };
 
 namespace detail
@@ -268,6 +301,12 @@ struct PersistFormat
 /// place
 template< class E >
 void persistSwap( E * p , std::size_t n );
+
+/// the bytes of the \f$ n \f$ items of an array at \f$ p \f$ swapped,
+/// each number in its width: by the fields of the `persist_layout` of
+/// \f$ E \f$ if it has one, else by its `persist_unit`, else as a number
+template< class E >
+void persistSwapItems( std::byte * p , std::size_t n );
 
 /// an empty \f$ T \f$, to be read: its `persistEmpty()` if it has one,
 /// else the one of its default constructor
@@ -479,6 +518,10 @@ class PersistReader
  /// `detail::PersistFormat::oldest` and `detail::PersistFormat::version`
  [[nodiscard]] std::uint16_t format( void ) const { return( f_format ); }
 
+ /// whether the payload is in the other byte order, its numbers swapped
+ /// as they are read (since 0.2.0)
+ [[nodiscard]] bool foreign( void ) const { return( f_swap ); }
+
 /*--------------------------------------------------------------------------*/
  private:
  friend struct detail::PersistIO;  // which reads the header and trailer
@@ -565,8 +608,10 @@ template< Persistent T >
 void store( const T & x , std::ostream & s , ByteOrder o = ByteOrder::native );
 
 /// the structure \f$ x \f$ written to the file \f$ p \f$, made or
-/// replaced, its payload in the order \f$ o \f$
-/// \throws PersistError if the file cannot be written
+/// replaced, its payload in the order \f$ o \f$: written to a new file
+/// of the same directory, then renamed to \f$ p \f$, so that a failure
+/// leaves the old file as it was
+/// \throws PersistError if the file cannot be written, or replaced
 template< Persistent T >
 void store( const T & x , const std::filesystem::path & p ,
 	    ByteOrder o = ByteOrder::native );

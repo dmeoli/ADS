@@ -341,12 +341,26 @@ template< class A >
 inline void VectorQuotientFilter< T , F , H >::persist( A & a )
 {
  a( f_B , f_R , f_n );
+ if constexpr( A::loading && requires { a.foreign() && a.version(); } )
+  if( a.foreign() && ( a.version() < 2 ) )
+   for( Block & B : f_B )
+    persistLegacy( B );
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
  a.require( ( f_B.size() >= 1 ) && ( f_R % kBuckets == 0 ) ,
 	    "the blocks of a VectorQuotientFilter" );
  a.requireSize( f_B.size() , persistCount( f_R , 1 , kBuckets ) ,
 		"the blocks of a VectorQuotientFilter" );
+ }
+
+template< class T , class F , class H >
+void VectorQuotientFilter< T , F , H >::persistLegacy( Block & B )
+{
+ constexpr std::size_t S = sizeof( F ) , P = 8 / S;  // the slots of a word
+ auto * b = reinterpret_cast< unsigned char * >( B.v );
+ for( unsigned w = 0 ; w < kWords ; ++w , b += 8 )
+  for( std::size_t i = 0 ; i < P / 2 ; ++i )
+   std::swap_ranges( b + i * S , b + ( i + 1 ) * S , b + ( P - 1 - i ) * S );
  }
 
 template< class T , class F , class H >

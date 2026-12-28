@@ -209,6 +209,17 @@ ADS_TEST( "btree-map-counts" )
 // the tree inserted again, and a key not sorted in build()
 ADS_TEST( "btree-map" )
 {
+ // the nodes of the default 512 bytes in 8 lines, the header included:
+ // 30 pairs or keys of 64 bits, the counts of R on top
+ using M64 = BTreeMap< std::uint64_t , std::uint64_t >;
+ static_assert( ( M64::L == 30 ) && ( M64::I == 30 ) );
+ static_assert(
+   ( BTreeMap< std::uint64_t , std::uint64_t , std::less< std::uint64_t > ,
+	       512 ,
+	       true >::I == 30 ) );
+ static_assert( ( BTreeMap< int , int >::L == 61 ) &&
+		( BTreeMap< int , int >::I == 40 ) );
+ static_assert( BTreeMap< int , int , std::less< int > , 16 >::L == 4 );
  std::mt19937 g( 31 );
  against< BTreeMap< int , int , std::less< int > , 16 > >( g , 20000 , 50 );
  against< BTreeMap< int , int , std::less< int > , 16 > >( g , 20000 , 5000 );

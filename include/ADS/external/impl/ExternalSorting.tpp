@@ -32,10 +32,39 @@ inline double log2Binomial( double M , double B )
  return( log2Factorial( M ) - log2Factorial( B ) - log2Factorial( M - B ) );
  }
 
-/// the smallest integer not below x, with a margin for the rounding
+/// the smallest integer not below x, with a margin for the rounding,
+/// \f$ 2^{64} - 1 \f$ if it is not below \f$ 2^{64} \f$ (or a NaN), where
+/// the conversion would be undefined
 inline std::uint64_t ceilUp( double x )
 {
- return( x <= 0 ? 0 : std::uint64_t( std::ceil( x - 1e-9 ) ) );
+ constexpr double TOP = 18446744073709551616.0;  // 2^64
+ if( x <= 0 )
+  return( 0 );
+ const double c = std::ceil( x - 1e-9 );
+ return( c < TOP ? std::uint64_t( c )
+		  : std::numeric_limits< std::uint64_t >::max() );
+ }
+
+/// \f$ \lceil a / b \rceil \f$, \f$ b \ge 1 \f$, with no overflow
+inline std::uint64_t ceilDiv( std::uint64_t a , std::uint64_t b )
+{
+ return( a / b + std::uint64_t( a % b != 0 ) );
+ }
+
+/// \f$ a b \f$, or \f$ 2^{64} - 1 \f$ if it does not fit
+inline std::uint64_t satMul( std::uint64_t a , std::uint64_t b )
+{
+ return( ( b != 0 ) && ( a > std::numeric_limits< std::uint64_t >::max() / b )
+	    ? std::numeric_limits< std::uint64_t >::max()
+	    : a * b );
+ }
+
+/// \f$ a + b \f$, or \f$ 2^{64} - 1 \f$ if it does not fit
+inline std::uint64_t satAdd( std::uint64_t a , std::uint64_t b )
+{
+ return( a > std::numeric_limits< std::uint64_t >::max() - b
+	    ? std::numeric_limits< std::uint64_t >::max()
+	    : a + b );
  }
 
 /// a and b hold the same items in the same order, by less
@@ -272,36 +301,42 @@ inline std::uint64_t mergeSortIOs( std::size_t n , std::size_t M ,
  ADS_PRE( ( B >= 1 ) && ( M >= B ) && ( k >= 2 ) );
  if( n == 0 )
   return( 0 );
- const std::uint64_t NB = ( n + B - 1 ) / B , R = M / B * B ,
-		     r = ( n + R - 1 ) / R;
+ const std::uint64_t NB = detail::ceilDiv( n , B ) , R = M / B * B ,
+		     r = detail::ceilDiv( n , R );
+ // the levels of the merges, \lceil log_k r \rceil, x = k^passes never
+ // past r, so that it does not wrap however large r k is
  std::uint64_t passes = 0;
- for( std::uint64_t x = 1 ; x < r ; x *= k )
-  ++passes;
- return( 2 * NB * ( 1 + passes ) );
+ for( std::uint64_t x = 1 ; x < r ; ++passes ) {
+  if( x >= detail::ceilDiv( r , k ) )  // x k >= r
+   x = r;
+  else
+   x *= k;
+  }
+ return( detail::satMul( detail::satMul( 2 , NB ) , 1 + passes ) );
  }
 
 inline std::uint64_t sortingLowerBound( std::size_t n , std::size_t M ,
 					std::size_t B )
 {
  ADS_PRE( ( B >= 1 ) && ( M >= 2 * B ) );
- const std::uint64_t NB = ( n + B - 1 ) / B;
+ const std::uint64_t NB = detail::ceilDiv( n , B );
  const double need = detail::log2Factorial( double( n ) ) -
 		     double( NB ) * detail::log2Factorial( double( B ) );
  const std::uint64_t reads =
    detail::ceilUp( need / detail::log2Binomial( double( M ) , double( B ) ) );
- return( NB + std::max( NB , reads ) );
+ return( detail::satAdd( NB , std::max( NB , reads ) ) );
  }
 
 inline std::uint64_t permutingLowerBound( std::size_t n , std::size_t M ,
 					  std::size_t B )
 {
  ADS_PRE( ( B >= 1 ) && ( M >= 2 * B ) );
- const std::uint64_t NB = ( n + B - 1 ) / B;
+ const std::uint64_t NB = detail::ceilDiv( n , B );
  const double need = detail::log2Factorial( double( n ) ) -
 		     double( NB ) * detail::log2Factorial( double( B ) );
  const double per = std::log2( double( n ) + 1 ) +
 		    detail::log2Binomial( double( M ) , double( B ) );
- return( std::max( 2 * NB , detail::ceilUp( need / per ) ) );
+ return( std::max( detail::satMul( 2 , NB ) , detail::ceilUp( need / per ) ) );
  }
 
 template< class T , class C >

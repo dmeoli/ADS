@@ -522,15 +522,15 @@ class IndexedDaryHeap
  ADS_LEVEL_TAG Entry popTold( void );                     ///< as pushTold()
 
  /// the changes when someone listens, out of the hot code
- ADS_COLD_PATH void pushCold( int id , const K & k ) { pushTold( id , k ); }
- ADS_COLD_PATH void decreaseCold( int id , const K & k ) {
+ ADS_TOLD_PATH void pushCold( int id , const K & k ) { pushTold( id , k ); }
+ ADS_TOLD_PATH void decreaseCold( int id , const K & k ) {
   decreaseTold( id , k );
   }
- ADS_COLD_PATH void increaseCold( int id , const K & k ) {
+ ADS_TOLD_PATH void increaseCold( int id , const K & k ) {
   increaseTold( id , k );
   }
- ADS_COLD_PATH void eraseCold( int id ) { eraseTold( id ); }
- ADS_COLD_PATH Entry popCold( void ) { return( popTold() ); }
+ ADS_TOLD_PATH void eraseCold( int id ) { eraseTold( id ); }
+ ADS_TOLD_PATH Entry popCold( void ) { return( popTold() ); }
 
  /// no place
  static constexpr std::size_t npos = std::size_t( -1 );

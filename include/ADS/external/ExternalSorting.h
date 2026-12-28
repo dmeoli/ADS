@@ -140,6 +140,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -155,7 +156,8 @@ namespace ADS
 /// the I/Os of a mergesort of fan-in at most \f$ k \f$,
 /// \f$ 2 \lceil n / B \rceil ( 1 + \lceil \log_k \lceil n / R \rceil \rceil )
 /// \f$ with \f$ R = \lfloor M / B \rfloor B \f$: a pass that forms the runs
-/// and one per level of the merges, each reading and writing every block
+/// and one per level of the merges, each reading and writing every block;
+/// \f$ 2^{64} - 1 \f$ if the count does not fit in 64 bits (since 0.2.0)
 /// \pre \f$ B \ge 1 \f$, \f$ M \ge B \f$ and \f$ k \ge 2 \f$
 ADS_LEVEL_TAG [[nodiscard]] inline std::uint64_t
 mergeSortIOs( std::size_t n , std::size_t M , std::size_t B , std::size_t k );
@@ -167,7 +169,8 @@ mergeSortIOs( std::size_t n , std::size_t M , std::size_t B , std::size_t k );
 /// The reads are the smallest \f$ t \f$ with
 /// \f$ t \log_2 \binom{M}{B} \ge \log_2 n! - \lceil n / B \rceil
 /// \log_2 B! \f$, the logarithms of the factorials computed by the
-/// function \f$ \Gamma \f$.
+/// function \f$ \Gamma \f$. A count that does not fit in 64 bits is
+/// \f$ 2^{64} - 1 \f$ (since 0.2.0), as in `permutingLowerBound()`.
 /// \pre \f$ B \ge 1 \f$ and \f$ M \ge 2 B \f$
 ADS_LEVEL_TAG [[nodiscard]] inline std::uint64_t
 sortingLowerBound( std::size_t n , std::size_t M , std::size_t B );

@@ -676,17 +676,17 @@ class JoinTree
  /// insert() when someone listens
  void insertTold( const K & k , const V & v );
  /// insert() when someone listens, out of the hot code
- ADS_COLD_PATH void insertCold( const K & k , const V & v ) {
+ ADS_TOLD_PATH void insertCold( const K & k , const V & v ) {
   insertTold( k , v );
   }
  /// remove() when someone listens
  void removeTold( const K & k );
  /// remove() when someone listens, out of the hot code
- ADS_COLD_PATH void removeCold( const K & k ) { removeTold( k ); }
+ ADS_TOLD_PATH void removeCold( const K & k ) { removeTold( k ); }
  /// assign() when someone listens
  bool assignTold( const K & k , const V & v );
  /// assign() when someone listens, out of the hot code
- ADS_COLD_PATH bool assignCold( const K & k , const V & v ) {
+ ADS_TOLD_PATH bool assignCold( const K & k , const V & v ) {
   return( assignTold( k , v ) );
   }
  /// clear() when someone listens

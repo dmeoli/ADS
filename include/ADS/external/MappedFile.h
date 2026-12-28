@@ -21,10 +21,21 @@
  *
  * An allocator that holds a mapping takes the bytes that the reader of a
  * file offers it, `offer()`, at its next allocation of that size, `take()`,
- * instead of new memory, constructs nothing over them, and gives back
- * nothing that lies in the mapping, `holds()`: a vector is thus made over
- * the bytes of the file in \f$ O( 1 ) \f$ time, with no copy. The offer is
- * one at a time, made and taken by the thread that reads the file.
+ * instead of new memory, constructs nothing over them while it adopts them,
+ * `adopting()`, and gives back nothing that lies in the mapping, `holds()`:
+ * a vector is thus made over the bytes of the file in \f$ O( 1 ) \f$ time,
+ * with no copy. The offer is one at a time, made and taken by the thread
+ * that reads the file, and the adoption ends with the construction of the
+ * last item of the bytes taken (since 0.2.0), so that an item constructed
+ * later over the mapping, by a `resize()` after a `clear()`, say, is
+ * value-initialized as on any other memory, not left with the bytes of the
+ * file.
+ *
+ * The bytes are those of the file when it is mapped: their number is that
+ * of the mapping, not that of a `file_size()` taken before it (since
+ * 0.2.0), and a file that another process shortens while it is mapped is
+ * the risk of every mapping (a signal at the access of a page past its
+ * end), which ADS does not guard.
  * `MappableAllocator` is such an allocator, which is `std::allocator`
  * when it holds no mapping (the vectors of the filters and of the perfect
  * hash functions are on it), and `detail::LineAllocator` of `BitVector.h`
@@ -140,8 +151,17 @@ class MappedFile
  /// \pre there is a file, which holds \f$ p \f$
  ADS_LEVEL_TAG void offer( void * p , std::size_t m ) const;
 
- /// the bytes offered, if \f$ m \f$ of them, taken; else null
+ /// the bytes offered, if \f$ m \f$ of them, taken, and adopted until
+ /// their last item is constructed; else null
  [[nodiscard]] void * take( std::size_t m ) const;
+
+ /// whether the item of \f$ s \f$ bytes at \f$ p \f$ lies in the bytes
+ /// taken last, and is to be left as the file has it; the adoption ends
+ /// at the last item of them (since 0.2.0)
+ [[nodiscard]] bool adopting( const void * p , std::size_t s ) const;
+
+ /// the offer, and an adoption not ended, withdrawn (since 0.2.0)
+ void withdraw( void ) const noexcept;
 
  /// whether the two are copies of the same mapping
  friend bool operator==( const MappedFile & a , const MappedFile & b ) {
@@ -164,6 +184,8 @@ class MappedFile
   void ( *drop )( Region & ) = nullptr;  ///< which releases it
   void * offered = nullptr;              ///< the bytes offered
   std::size_t offeredSize = 0;           ///< how many
+  std::byte * adopted = nullptr;         ///< the bytes taken, adopted
+  std::byte * adoptedEnd = nullptr;      ///< their end
   };
 
  /// the mapping released if this is its last copy
@@ -283,13 +305,14 @@ class MappableAllocator
   std::allocator< T >().deallocate( p , n );
   }
 
- /// an item constructed with no argument over the mapping is left as the
- /// file has it (an item of a mapped array is trivially copyable, and
- /// there by the bytes of the file), any other one as \f$ V \f$ asks
+ /// an item constructed with no argument over the bytes of the file that
+ /// a vector adopts is left as the file has it (an item of a mapped array
+ /// is trivially copyable, and there by the bytes of the file), any other
+ /// one as \f$ V \f$ asks
  template< class U , class... A >
  void construct( U * p , A &&... a ) {
   if constexpr( ( sizeof...( A ) == 0 ) && std::is_trivially_copyable_v< U > )
-   if( f_map && f_map.holds( p ) )
+   if( f_map && f_map.adopting( p , sizeof( U ) ) )
     return;
   if constexpr( ( sizeof...( A ) == 0 ) && ! V )
    ::new( static_cast< void * >( p ) ) U;
