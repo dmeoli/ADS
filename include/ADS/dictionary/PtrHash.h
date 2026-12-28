@@ -9,7 +9,8 @@
  * keys of a static set \f$ S \f$ onto \f$ \{ 0 , \ldots , n - 1 \} \f$ with
  * no collision in about \f$ 8 / \lambda \f$ bits per key plus those of the
  * remap, whose query reads one byte of an array and, for about
- * \f$ 1 - \alpha \f$ of the keys, one item of the remap.
+ * \f$ 1 - \alpha \f$ of the keys, one item of the remap (one read with
+ * `PtrHashRemap::Array`, a select with `PtrHashRemap::EliasFano`).
  *
  * A key with the hash \f$ h \f$ of 64 bits goes to the part
  * \f$ \pi( h ) = \lfloor P h / 2^{64} \rfloor \f$ of \f$ P \f$ parts, each of

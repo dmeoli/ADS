@@ -44,9 +44,12 @@
  * \f$ w = \lfloor 64 / b \rfloor \f$ codes of
  * \f$ b = \lceil \log_2 ( \sigma + 1 ) \rceil \f$ bits of the
  * \f$ \sigma \f$ bytes of \f$ T \f$ (the packing of the alphabet of the
- * distributed constructions of Kurpicz et al. and of Haag et al.), and every
- * sort is the stable `integerSort()` [see `ParallelPrimitives.h`], the
- * small segments each on one thread and the large ones on all the threads.
+ * distributed constructions of Kurpicz et al. and of Haag et al.); the
+ * first round and the large segments are sorted on all the threads by the
+ * stable `integerSort()` [see `ParallelPrimitives.h`], and the segments of
+ * fewer than \f$ \max\{ 2^{14} , n / ( 4 p ) \} \f$ suffixes, \f$ p \f$ the
+ * threads, each on one thread, by insertion up to 16 suffixes and by
+ * `std::sort()` above.
  * The arrays of \f$ n \f$ items (the words of the first round, the ranks,
  * the keys and the buffer of the radix sort) are left uninitialized, so that
  * their pages are first touched by the threads that write them: zeroed on
@@ -54,9 +57,11 @@
  * over some 70 bytes per symbol, of the order of the whole first round on
  * many threads, which bounds the speedup by the law of Amdahl; for the same
  * reason the segments are found by a pack of the starts of the runs of two
- * places or more, with no array of all the runs. Below
- * `suffixDoublingThreads` threads (16) the function is the sequential SA-IS,
- * for the reason given there.
+ * places or more, with no array of all the runs. Only the suffix array
+ * returned, a `std::vector` of \f$ n \f$ indices, is still zeroed on the
+ * calling thread, a sequential pass of \f$ O( n ) \f$. Below
+ * `suffixDoublingThreads` threads (16), or below \f$ 2^{15} \f$ symbols,
+ * the function is the sequential SA-IS, for the reason given there.
  * The work is \f$ O( n \log n ) \f$ in the worst case (a text of one
  * repeated symbol) and close to linear when the suffixes drop out early, as
  * on most texts, the depth that of \f$ O( \log n ) \f$ rounds of sorts and

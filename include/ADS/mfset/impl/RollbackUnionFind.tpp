@@ -17,6 +17,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <limits>
+#include <stdexcept>
+#include <string>
 #include <unordered_map>
 #include <utility>
 
@@ -27,15 +30,27 @@ namespace ADS
 /*------------------------ CLASS RollbackUnionFind -------------------------*/
 /*--------------------------------------------------------------------------*/
 
-inline RollbackUnionFind::RollbackUnionFind( int n )
+template< std::integral I >
+int RollbackUnionFind::checked( I n , const char * where )
+{
+ ADS_PRE( std::cmp_greater_equal( n , 0 ) );
+ if( std::cmp_greater( n , std::numeric_limits< int >::max() ) )
+  throw( std::length_error( std::string( where ) +
+			    ": more than 2^31 - 1 elements" ) );
+ return( int( n ) );
+ }
+
+template< std::integral I >
+inline RollbackUnionFind::RollbackUnionFind( I n )
 {
  reset( n );
  }
 
-inline void RollbackUnionFind::reset( int n )
+template< std::integral I >
+inline void RollbackUnionFind::reset( I n )
 {
- ADS_PRE( n >= 0 );
- const std::size_t m = std::size_t( n );
+ const std::size_t m = std::size_t( checked( n ,
+					     "RollbackUnionFind::reset" ) );
  f_p.resize( m );
  for( std::size_t x = 0 ; x < m ; ++x )
   f_p[ x ] = int( x );
@@ -43,6 +58,28 @@ inline void RollbackUnionFind::reset( int n )
  f_size.assign( m , 1 );
  f_stack.clear();
  f_count = int( m );
+ }
+
+template< std::integral I >
+int RollbackUnionFind::grow( I k )
+{
+ ADS_PRE( std::cmp_greater_equal( k , 0 ) );
+ const int n = this->n();
+ if( std::cmp_greater( k , std::numeric_limits< int >::max() - n ) )
+  throw( std::length_error( "RollbackUnionFind::grow: more than 2^31 - 1 "
+			    "elements" ) );
+ const std::size_t m = std::size_t( n ) + std::size_t( k );
+ // the steps that may throw first, so that a failure leaves it as it was
+ f_p.reserve( m );
+ f_rank.reserve( m );
+ f_size.reserve( m );
+ for( int x = n ; std::size_t( x ) < m ; ++x )
+  f_p.push_back( x );
+ f_rank.resize( m , 0 );
+ f_size.resize( m , 1 );
+ f_count += int( m ) - n;
+ ADS_INVARIANT( forest() );
+ return( n );
  }
 
 inline int RollbackUnionFind::find( int x ) const

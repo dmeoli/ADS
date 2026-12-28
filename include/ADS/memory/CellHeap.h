@@ -14,8 +14,9 @@
  * needs no stack, which a collector cannot count on when the memory is
  * exhausted, and takes time linear in the cells reached. A recursive
  * marking with a stack is kept for the comparison. The sweep reads every
- * cell, so that a collection costs \f$ O( n ) \f$ time on a heap of
- * \f$ n \f$ cells, whatever the cells reached.
+ * cell, so that a collection costs \f$ O( n + r ) \f$ time on a heap of
+ * \f$ n \f$ cells with \f$ r \f$ occurrences of roots, whatever the cells
+ * reached.
  *
  * The contracts [see `Contract.h`]: an address is a cell of the heap, and
  * the cell read, written or made a root is not free; `cons()` needs a free

@@ -308,12 +308,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `grow( k )`, which append singletons to the union-find (an online Kruskal
   over a growing graph, the closed set of a search), and `Union::REM`, the
   splicing of Rem as a policy of `DisjointSets` on its `int` elements, with
-  `add()` and `grow()`; the hashed `UniqueQueue< T , D , Hash >`, which
+  `add()` and `grow()`, and the same `add()` and `grow( k )` in
+  `RollbackUnionFind`, whose constructor and `reset()` take a size of any
+  integer type checked against 2^31 - 1, and in `RemUnionFind`, whose
+  constructor checks the size before it allocates; the hashed
+  `UniqueQueue< T , D , Hash >`, which
   keeps the position of each item in a `FlatHashTable`, so that
   `enqueue()`, `contains()` and `dequeue()` take O(1) expected time instead
   of a scan; the move assignment of `SkipList`. Sections 4.6, 7.9.1, 11.4
   and 14.10.3 of the manual describe them, the tests
-  `engineered_graph.union-find-grows`, `beyond.unique-queue-hashed`,
+  `engineered_graph.union-find-grows`, `ordered.rem-union-find`,
+  `engineered_dynamic.rollback-union-find`, `beyond.unique-queue-hashed`,
   `ods_trees.ods4.2.skiplist-sset` and `contract_graph.max-flow-rebalance`
   check them
 - the correctness arguments of the second pass of the insertion of
@@ -2863,7 +2868,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   large array is a view of the file, and the comparisons of the natural
   merge sort of a list and of `lowerBound()`; the test `complexity`
   counts those of `listSort()`, `lowerBound()`, `insertionSort()` and the
-  places of a cuckoo table after removals
+  places of a cuckoo table after removals. The counter of the moves of
+  `listInsertionSort()` gives $2 n$ on a store other than a vector, where
+  it gave $n$
 - The filters and the perfect hash functions of strings read the files
   written under another standard library: their `persistTag()` counted
   the size of `std::string`, 32 bytes in libstdc++ and in the library of
@@ -2910,9 +2917,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   generator, constant for some of them, and the majority of the latter
   could overflow; the stamps of the observer of the spanning forest
   wrapped; `ConsensusRecSplit` with an overhead too large for its K stored
-  fragments of more than 63 bits; `scaleFrequencies()` took any number of
-  bits, and the files of `MinimalPerfectHash` and `GrafiteFilter` widths
-  that their shifts cannot take
+  fragments of more than 63 bits, whose bits are now capped at 63, so that
+  every overhead $0 < \varepsilon \le 1$ builds for every K;
+  `scaleFrequencies()` took any number of bits, and the files of
+  `MinimalPerfectHash` and `GrafiteFilter` widths that their shifts cannot
+  take
 - the exceptions of the sequential structures: `MinStack::push()`,
   `MinQueue`, `MinDeque::deal()`, `ArrayStack::push()` (counted after the
   assignment) and `CubishArrayStack` (a leaf kept for each middle block of

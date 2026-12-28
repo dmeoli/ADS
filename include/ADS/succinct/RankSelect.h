@@ -21,7 +21,9 @@
  * \f$ 2^z z \log z \f$ bits is affordable only with
  * \f$ z = \log m / 2 \f$, while the sum of 64 bits is one instruction); one
  * access to the directory and one to the bits, no branch, \f$ O( 1 ) \f$
- * time, with \f$ 64 / 256 = 25 \% \f$ of \f$ m \f$ bits more. The classical
+ * time, with \f$ 64 / 256 = 25 \% \f$ of \f$ m \f$ bits more for the rank
+ * alone (the inventories of select, which the constructor builds by
+ * default, add more, see below). The classical
  * analysis sets \f$ Z = \log^2 m \f$ and \f$ z = \log m / 2 \f$, so that
  * the directory takes \f$ o( m ) \f$ bits with the rank in \f$ O( 1 ) \f$
  * time; with constant blocks it takes a constant fraction, the trade of
@@ -186,9 +188,11 @@ struct RankSelectOptions
   };
  };
 
-/// a static vector of bits with rank and select in \f$ O( 1 ) \f$ time, the
-/// inventories of select built in the constructor if not `Lazy`, and at the
-/// first select of each value if `Lazy`
+/// a static vector of bits with rank in \f$ O( 1 ) \f$ time and select in
+/// \f$ O( 1 ) \f$ time where the bits are spread evenly, and in
+/// \f$ O( \log( m / 256 ) ) \f$ in a sparse group, the inventories of
+/// select built in the constructor if not `Lazy`, and at the first select
+/// of each value if `Lazy`
 template< bool Lazy >
 class BasicRankSelect : public RankSelectOptions
 {

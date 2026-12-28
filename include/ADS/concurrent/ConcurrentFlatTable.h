@@ -135,8 +135,10 @@
  *
  * `clear()` writes 0 to every place, in \f$ O( 2^l ) \f$ time, unless the
  * policy `C` of the table is `EpochClear< S >`, which makes it
- * \f$ O( 1 ) \f$ for a table cleared often and filled little in between
- * (the restarts of an incremental search): each group of 8 places has a
+ * \f$ O( 1 + 2^l / 2^{|S|} ) \f$ amortized, i.e., \f$ O( 1 ) \f$ when
+ * \f$ 2^{|S|} \f$ is at least about the capacity, for a table cleared
+ * often and filled little in between (the restarts of an incremental
+ * search): each group of 8 places has a
  * stamp of the type \f$ S \f$ (32 bits by default, half a byte per place),
  * and the group is in use only if its stamp is the epoch of the table,
  * which `clear()` raises, so that all the groups fall out of use at once.
@@ -152,7 +154,10 @@
  * have the epoch. When the epoch would reach the mark, the
  * largest value of \f$ S \f$, `clear()` writes 0 to the whole vector and
  * starts again from the epoch 1, once per \f$ 2^{|S|} - 2 \f$ clears, so
- * that no stamp left from an old epoch can equal a new one. The epochs need
+ * that no stamp left from an old epoch can equal a new one; this write
+ * gives the amortized bound above (\f$ O( 1 ) \f$ with the default
+ * \f$ S \f$ of 32 bits, but not, e.g., with `EpochClear< std::uint8_t >` on
+ * \f$ 2^{20} \f$ places). The epochs need
  * keys and values trivially destructible, since the pairs of a table
  * neither `packed` nor `inlined` are dropped with their nodes, which the
  * insertions of the next epoch reuse, with no destructor called; with the
@@ -271,7 +276,8 @@ ADS_CONFIG_BEGIN( flat_cas16 , ADS_FLAT_CAS16 )
 struct ZeroingClear
 { };
 
-/// the `clear()` of `ConcurrentFlatTable` in \f$ O( 1 ) \f$ by epochs: a
+/// the `clear()` of `ConcurrentFlatTable` by epochs, in
+/// \f$ O( 1 + c / 2^{|S|} ) \f$ amortized time for \f$ c \f$ places: a
 /// stamp of the unsigned type \f$ S \f$ per group of 8 places, the group in
 /// use only if its stamp is the epoch that `clear()` raises
 template< std::unsigned_integral S = std::uint32_t >
@@ -319,8 +325,9 @@ concept FlatClear =
 /*--------------------------------------------------------------------------*/
 
 /// a DICTIONARY shared by threads, by linear probing on atomic words, that
-/// grows while they work and never removes; cleared in \f$ O( 1 ) \f$ by
-/// the policy `EpochClear`, its insertions told by phases through the
+/// grows while they work and never removes; cleared in
+/// \f$ O( 1 + c / 2^{|S|} ) \f$ amortized time for \f$ c \f$ places by the
+/// policy `EpochClear< S >`, its insertions told by phases through the
 /// policy `P`
 template< class K , class V , class H = DefaultHash< K > ,
 	  class Eq = std::equal_to< K > , class C = ZeroingClear ,
@@ -348,7 +355,8 @@ class ConcurrentFlatTable
  using Value = V;  ///< the type of the values
  using Clear = C;  ///< the policy of `clear()`
 
- /// true if `clear()` is \f$ O( 1 ) \f$, by the epochs of `EpochClear`
+ /// true if `clear()` goes by the epochs of `EpochClear`, in
+ /// \f$ O( 1 + c / 2^{|S|} ) \f$ amortized time for \f$ c \f$ places
  static constexpr bool epochs = detail::ClearStamps< C >::epochs;
 
  static_assert( ! epochs || ( std::is_trivially_destructible_v< K > &&
@@ -594,10 +602,11 @@ class ConcurrentFlatTable
  void reserve( std::size_t n );
 
  /// removes every pair, keeping the capacity; with no other operation
- /// running. Linear in the capacity by default, \f$ O( 1 ) \f$ amortized
- /// with `EpochClear` (the vectors replaced by the growths are freed in
- /// both, and once per \f$ 2^{|S|} - 2 \f$ clears the vector is written
- /// whole)
+ /// running. Linear in the capacity \f$ c \f$ by default,
+ /// \f$ O( 1 + c / 2^{|S|} ) \f$ amortized with `EpochClear< S >`, i.e.,
+ /// \f$ O( 1 ) \f$ when \f$ 2^{|S|} \f$ is at least about \f$ c \f$
+ /// (the vectors replaced by the growths are freed in both, and once per
+ /// \f$ 2^{|S|} - 2 \f$ clears the vector is written whole)
  void clear( void );
 
  /// the epoch of the table, raised by each `clear()` and back to 1 after

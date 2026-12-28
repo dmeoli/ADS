@@ -27,12 +27,13 @@
  * moves on, so that the two finds and the link of the union by rank become
  * one interleaved walk. `find( x )` climbs with the halving of the path,
  * every other node on the way made a child of its grandparent, in one
- * pass. The link by index is the naive link, which with the splicing or
- * the halving takes \f$ O( m \log_{1 + m / n} n ) \f$ time for \f$ m \f$
- * operations in the worst case (Tarjan and van Leeuwen), and
- * \f$ O( m \alpha( m , n ) ) \f$ expected time, the bound of the union by
- * rank, when the elements are numbered in a random order (Goel, Khanna,
- * Larkin and Tarjan).
+ * pass. The link by index is the naive link, which with the halving takes
+ * \f$ O( m \log_{1 + m / n} n ) \f$ time for \f$ m \f$ operations in the
+ * worst case when roots are linked to roots (Tarjan and van Leeuwen); the
+ * splicing hangs a root under a node that may not be one, and no
+ * worst-case bound is known for it. When the elements are numbered in a
+ * random order, the expected time is \f$ O( m \alpha( m , n ) ) \f$, the
+ * bound of the union by rank (Goel, Khanna, Larkin and Tarjan).
  *
  * The contracts [see `Contract.h`]: the elements are in \f$ [ 0 , n ) \f$,
  * \f$ n < 2^{32} \f$; `find()` gives a root and after `merge()` \f$ x \f$
@@ -99,6 +100,19 @@ class RemUnionFind
  /// the \f$ n \f$ sets \f$ \{ 0 \} , \ldots , \{ n - 1 \} \f$
  /// \throw std::length_error if \f$ n \ge 2^{32} \f$
  explicit RemUnionFind( std::size_t n = 0 );
+
+ /// appends the \f$ k \f$ sets \f$ \{ n \} , \ldots , \{ n + k - 1 \} \f$
+ /// and returns \f$ n \f$, the first of them, in \f$ O( k ) \f$ amortized
+ /// time (since 0.2.0); as roots of the largest indices they keep every
+ /// parent not smaller than its child
+ /// \throw std::length_error if \f$ n + k \ge 2^{32} \f$, the structure
+ /// left as it was
+ ADS_LEVEL_TAG std::uint32_t grow( std::size_t k );
+
+ /// appends the set \f$ \{ n \} \f$ and returns \f$ n \f$, in
+ /// \f$ O( 1 ) \f$ amortized time (since 0.2.0)
+ /// \throw std::length_error if \f$ n = 2^{32} - 1 \f$
+ std::uint32_t add( void ) { return( grow( 1 ) ); }
 
  /// the number of the elements
  [[nodiscard]] std::size_t n( void ) const;

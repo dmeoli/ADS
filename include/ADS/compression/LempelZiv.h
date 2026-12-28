@@ -15,7 +15,7 @@
  *   text), and the parse moves \f$ |\alpha| + 1 \f$ symbols; the decoder
  *   copies one symbol at a time, which is right on an overlapping copy too.
  *   Among the longest prefixes the closest is chosen. A search over the
- *   window takes \f$ O( w \ell ) \f$ time for a phrase of length
+ *   window takes \f$ O( w ( \ell + 1 ) ) \f$ time for a phrase of length
  *   \f$ \ell \f$, hence \f$ O( n w ) \f$ in the worst case;
  * - LZSS, `lzssParse()`: the variant of Storer and Szymanski emits either a
  *   copy \f$ \langle d , \ell \rangle \f$ or a literal

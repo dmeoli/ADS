@@ -23,7 +23,10 @@
  *   left in \f$ s \f$, reaches a marked row in \f$ t < \mu \f$ steps, the
  *   place being that of the marked row plus \f$ t \f$; this gives
  *   \f$ O( \mu ) \f$ steps per occurrence and
- *   \f$ O( ( n / \mu ) \log n ) \f$ bits of samples;
+ *   \f$ O( ( n / \mu ) \log n ) \f$ bits of samples, and the places are
+ *   returned in increasing order, sorted in
+ *   \f$ O( \mathit{occ} \log \mathit{occ} ) \f$ time more for
+ *   \f$ \mathit{occ} \f$ occurrences;
  * - `extract( i , j )` gives \f$ s[ i , j ) \f$ from the row of the first
  *   sampled suffix at or after \f$ j \f$, by \f$ j - i + O( \mu ) \f$ steps
  *   of the LF-mapping.

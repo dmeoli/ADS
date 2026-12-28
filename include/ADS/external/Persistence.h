@@ -8,8 +8,12 @@
  * buffer by `store()`, and read back by `restore()`, or opened in place by
  * `restoreMapped()`, which maps the file [see `MappedFile.h`] and makes
  * the large arrays of the structure views over its bytes, with no copy and
- * no parsing, so that an index of any size is opened in \f$ O( 1 ) \f$
- * time and its pages are read from the disk at their first access.
+ * no parsing: with `ADS_WITH_BOOST` and on a file of the byte order of the
+ * machine, a structure whose arrays are all on allocators that make views
+ * (and whose invariants read sizes and single numbers) is opened in time
+ * that does not grow with its size, and its pages are read from the disk
+ * at their first access; the other arrays (on `std::allocator`) are
+ * copied, in time linear in their length.
  *
  * A structure is `Persistent` when it names itself, `persistName` (with a
  * `persistVersion`, 1 if absent, raised when its layout changes, the

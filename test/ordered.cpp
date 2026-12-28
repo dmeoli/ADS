@@ -877,6 +877,14 @@ ADS_TEST( "rem-union-find" )
  CHECK( Z.count() == 0 );
  CHECK_THROWS( U.find( 4 ) , contract_violation );
  CHECK_THROWS( U.merge( 0 , 4 ) , contract_violation );
+ // grow() and add() append roots, which keep p[ x ] >= x (U307)
+ CHECK( U.merge( 0 , 3 ) && ( U.grow( 3 ) == 4 ) && ( U.add() == 7 ) );
+ CHECK( ( U.n() == 8 ) && ( U.count() == 7 ) && ( U.grow( 0 ) == 8 ) );
+ CHECK( U.merge( 7 , 0 ) && U.merge( 4 , 6 ) && U.same( 3 , 7 ) );
+ CHECK( ( U.count() == 5 ) && ! U.same( 4 , 5 ) );
+ for( std::uint32_t x = 0 ; x < 8 ; ++x )
+  CHECK( U.parent( x ) >= x );
+ CHECK( Z.add() == 0 && Z.count() == 1 );
  }
 
 // the boolean vector on words against std::set: the dimensions around the

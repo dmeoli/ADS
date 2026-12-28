@@ -20,7 +20,9 @@
  * \f$ d > 2 \f$). Beyond the book, the items come from an `ObjectPool` [see
  * `ObjectPool.h`] of the queue, which takes back the item of `deleteMin()`
  * for the next `insert()`, so that an item costs no call to the allocator
- * and the items in use stay close in memory.
+ * once the pool has grown to the largest size of the queue (it takes its
+ * blocks, of doubling sizes, as it grows), and the items in use stay close
+ * in memory.
  *
  * The contracts [see `Contract.h`]: `min()`, `minPriority()` and
  * `deleteMin()` need a queue that is not empty, `insert()` one that is not

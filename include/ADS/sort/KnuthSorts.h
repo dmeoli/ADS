@@ -120,7 +120,9 @@ ADS_LEVEL_TAG void binaryInsertionSort( Store && A , C less = C() );
 template< class T , class C = std::less<> >
 void binaryInsertionSort( std::vector< T > & A , C less = C() );
 
-/// the list insertion sort; the moves of the items go to `*moves`, if given
+/// the list insertion sort; the moves of the items go to `*moves`, if
+/// given: \f$ n \f$ on a `std::vector`, whose buffer takes the items in
+/// their order, \f$ 2 n \f$ on any other store, which gets them back
 ///
 /// In pseudocode (Algorithm 5.2.1L of Knuth, beyond the book), \f$ L \f$ the
 /// links of a list whose head is \f$ L[ 0 ] \f$, the item \f$ A[ j ] \f$ its

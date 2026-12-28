@@ -54,12 +54,16 @@
  * `takeFirst()`, `merge()` and `mergeSort()` (3.13). The operations that
  * move cells from a list to another relink them when the cells come from
  * `new` (`Pooled` false), as Morin's do; between pooled lists a cell cannot
- * change pool, so that `truncate()`, `deal()`, `takeFirst()` and `merge()`
- * move the items into cells of the other list (in time linear in the items
- * moved), while `absorb()` takes the pool of the other list along with its
- * cells [see `ObjectPool::adopt()`], in \f$ O( \log n ) \f$, and
- * `mergeSort()` and `reverse()` relink the cells of one list in both
- * cases.
+ * change pool, so that `truncate()`, `deal()` and `takeFirst()` move the
+ * items into cells of the other list (in time linear in the items moved),
+ * while `absorb()` and `merge()` take the pool of the other list along with
+ * its cells [see `ObjectPool::adopt()`] and relink them, `merge()` in
+ * \f$ O( n_1 + n_2 ) \f$ time for lists of \f$ n_1 \f$ and \f$ n_2 \f$
+ * items; the adoption adds a time linear in the number of the blocks of the
+ * pool that adopts (of the other pool when the first one keeps the blocks
+ * of a `clear()`), which depends on the largest sizes of the pools and not
+ * on \f$ n_1 \f$ and \f$ n_2 \f$. `mergeSort()` and `reverse()` relink the
+ * cells of one list in both cases.
  *
  * The guarantees when a copy or an allocation throws (since 0.2.0): an
  * insertion gives the strong guarantee, the cell made before it is linked;

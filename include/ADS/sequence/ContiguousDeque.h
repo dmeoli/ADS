@@ -18,7 +18,8 @@
  * removal at the rank \f$ i \f$ moves the items of the shorter side, in
  * \f$ O( 1 + \min\{ i , n - i \} ) \f$ amortized time. A vector with more
  * than \f$ 9 n + 24 \f$ places after a removal is rebuilt with
- * \f$ 3 n + 8 \f$, so that the space stays \f$ O( n ) \f$. The rebuild is
+ * \f$ 3 n + 8 \f$, so that the space is \f$ O( n ) \f$ after a removal;
+ * `clear()` keeps all the places, until the next removal. The rebuild is
  * not spread over the operations: keeping the one contiguous piece in use
  * while another is filled would need copies of the items and two pieces
  * at once (see \ref theory_sequence_ods).

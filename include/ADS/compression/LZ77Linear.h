@@ -29,8 +29,10 @@
  * \f$ \ell + 1 \f$ comparisons each, which sum to \f$ O( n ) \f$ over the
  * phrases. Hence \f$ O( n ) \f$ time with the suffix array of the engineered
  * SA-IS [see `SuffixSorting.h`], of 32 bits a place below \f$ 2^{31} - 1 \f$
- * bytes, and two arrays of \f$ n \f$ integers of 32 bits besides the text and
- * the suffix array, which is freed before the parse; the source found is the
+ * bytes, and three arrays of up to \f$ n \f$ integers of 32 bits besides the
+ * text and the suffix array, which is freed before the parse (the third is
+ * the stack, which reaches \f$ n \f$ places when the suffix array
+ * increases, e.g., on \f$ a^{n-1} b \f$); the source found is the
  * previous or the next smaller value, not the closest one of the same chapter,
  * with the same lengths.
  *

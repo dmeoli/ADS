@@ -6,9 +6,11 @@
  * \f$ S[ 0 .. n - 1 ] \f$ of integers of \f$ w \f$ bits, i.e., on the
  * alphabet \f$ [ 0 , 2^w ) \f$, in \f$ n w \f$ bits plus the directories of
  * rank and select [see `RankSelect.h`], with access, rank and select of any
- * symbol in \f$ O( w ) \f$ time, and the queries on a range of places that a
- * sequence of integers needs (the \f$ k \f$-th smallest item of a range, the
- * items below a value), also in \f$ O( w ) \f$ time.
+ * symbol in \f$ O( w ) \f$ time (the select in
+ * \f$ O( w \log( n / 256 ) ) \f$ if the groups of the selects of the levels
+ * are sparse), and the queries on a range of places that a sequence of
+ * integers needs (the \f$ k \f$-th smallest item of a range, the items
+ * below a value), also in \f$ O( w ) \f$ time.
  *
  * The level \f$ \ell = 0 , \ldots , w - 1 \f$ is a vector of bits
  * \f$ B_\ell \f$ that holds the bit \f$ w - 1 - \ell \f$ (from the most
@@ -28,7 +30,8 @@
  * - `select( c , k )`, the place of the \f$ k \f$-th \f$ c \f$, goes down to
  *   the place of the \f$ k \f$-th \f$ c \f$ at the last level and back up by
  *   select, \f$ \mathrm{select}_0 \f$ or \f$ \mathrm{select}_1 \f$ as the
- *   bit of \f$ c \f$ at each level;
+ *   bit of \f$ c \f$ at each level, \f$ O( 1 ) \f$ each when its group is
+ *   not sparse and \f$ O( \log( n / 256 ) ) \f$ otherwise;
  * - `quantile( i , j , k )`, the \f$ k \f$-th smallest item of
  *   \f$ S[ i .. j - 1 ] \f$, goes down the levels with the range, to the 0s
  *   if the range has more than \f$ k \f$ of them and to the 1s otherwise,
@@ -113,7 +116,8 @@ namespace ADS
 /*--------------------------------------------------------------------------*/
 
 /// a static sequence of integers of \f$ w \f$ bits with access, rank, select
-/// and the range quantiles in \f$ O( w ) \f$ time
+/// and the range quantiles in \f$ O( w ) \f$ time (the select in
+/// \f$ O( w \log( n / 256 ) ) \f$ if its groups are sparse)
 class WaveletMatrix
 {
 

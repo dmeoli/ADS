@@ -59,8 +59,10 @@
  * a function of \f$ m \f$ alone, so that the code of a seed takes fewer
  * than \f$ \log_2 ( 1 / p ) + 1.563 \f$ bits in expectation, and a tree of
  * \f$ m \f$ keys with \f$ t \f$ nodes at most
- * \f$ 1.563 t + m \log_2 e \f$ bits. The \f$ r( p ) \f$ low
- * bits of all the seeds of a bucket come first, then all their unary parts;
+ * \f$ 1.563 t + m \log_2 e \f$ bits in expectation (a model for the
+ * leaves, whose seeds the rotations below make only approximately
+ * geometric). The \f$ r( p ) \f$ low bits of all the seeds of a bucket come
+ * first, then all their unary parts;
  * a table of the sizes \f$ m < 4096 \f$, computed once for each \f$ \ell \f$,
  * gives \f$ r \f$, the low bits of a subtree and its number of nodes, so
  * that a subtree is skipped by moving a pointer on the low bits and by a
@@ -70,7 +72,9 @@
  * codes, and both less \f$ i \f$ times their least gap, which leaves to
  * their low bits only the deviations from the average; each keeps the place
  * of every 64th 1 of its high bits, 64 bits per 64 buckets, so that a query
- * costs two selects of one or two words each instead of the searches of a
+ * costs two selects, \f$ O( 1 ) \f$ expected time each (a select starts
+ * from the inventory and scans up to 63 more 1s, three words or more at a
+ * density of the 1s near \f$ 1 / 2 \f$) instead of the searches of a
  * general select, the numbers of keys before the bucket and before the next
  * one coming from the same select; the select in a word, there and in the
  * unary parts, is the broadword select of `selectInWord()`.
@@ -89,12 +93,15 @@
  * build at \f$ \ell = 16 \f$ is already slow).
  *
  * An evaluation computes the two hashes and the bucket, reads the three
- * values of the Elias-Fano sequences (three select) and descends the
+ * values of the two Elias-Fano sequences (two selects) and descends the
  * \f$ O( \log ( b / \ell ) ) \f$ levels of the tree, each one a read of
  * the low bits, a scan of the unary part and, to skip the earlier
  * siblings, a select in a word or a few; the build takes expected
- * \f$ O( n \, e^\ell / ( \ell \sqrt{ \ell } ) ) \f$ time. For a key out
- * of \f$ S \f$ the result is some place below \f$ n \f$.
+ * \f$ O( n \, ( e^\ell / ( \ell \sqrt{ \ell } ) + \sqrt{ b } + \log b ) ) \f$
+ * time (the leaves, the splittings of the upper levels, each of which
+ * tries \f$ \Theta( \sqrt{ m } ) \f$ seeds on \f$ m \f$ keys, and the
+ * sorting of the buckets). For a key out of \f$ S \f$ the result is some
+ * place below \f$ n \f$.
  *
  * The keys are hashed by `h( k )`, taken as it is if `H` declares
  * `is_avalanching` [see `FastHash.h`] and mixed by `hashWord()` otherwise;

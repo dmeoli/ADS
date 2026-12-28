@@ -12,7 +12,9 @@
  * bits. The \f$ k \f$-th 0 is the \f$ k \f$-th node by levels, and the
  * children of the \f$ k \f$-th node are the 0s after the \f$ ( k + 1 ) \f$-th
  * 1, the 1 of the dummy root counting first; hence, with rank and select [see
- * `RankSelect.h`], in \f$ O( 1 ) \f$ time:
+ * `RankSelect.h`], in \f$ O( 1 ) \f$ time when the groups of the selects
+ * are not sparse, and in the \f$ O( \log( n / 128 ) ) \f$ of a binary
+ * search otherwise:
  *
  * - \f$ \mathrm{degree}( x ) = \mathrm{select}_1( x + 1 ) -
  *   \mathrm{select}_1( x ) - 1 \f$;

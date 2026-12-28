@@ -2488,13 +2488,14 @@ letters, 7 of a text of all the 256 bytes), where ParlayLib takes 12 bytes in
 two words. This packing of the alphabet is also that of the distributed prefix
 doubling and DCX of [Kurpicz, Mehnert, Sanders and Schimek
 2024](Z-bibliography.md#ref-kurpicz2024) and [Haag, Kurpicz, Sanders and
-Schimek 2025](Z-bibliography.md#ref-haag2025). Second, all the sorts are the
-stable `integerSort()` of [§25.6](25-parallel.md#sec-25-6), on the $w b$ bits
-of the first round and on the $\lceil \log_2 ( n + 1 ) \rceil$ bits of a rank
-afterwards, where ParlayLib sorts the pairs by comparisons. Third, the segments
-of fewer than $\max\{ 2^{14} , n / ( 4 p ) \}$ suffixes are sorted each on one
-thread (by insertion up to 16 suffixes), all of them in one parallel loop; only
-the larger ones are sorted on all the threads. A scan on one thread finds the
+Schimek 2025](Z-bibliography.md#ref-haag2025). Second, the sorts on all the
+threads are the stable `integerSort()` of [§25.6](25-parallel.md#sec-25-6), on
+the $w b$ bits of the first round and on the $\lceil \log_2 ( n + 1 ) \rceil$
+bits of a rank afterwards, where ParlayLib sorts the pairs by comparisons.
+Third, the segments of fewer than $\max\{ 2^{14} , n / ( 4 p ) \}$ suffixes
+are sorted each on one thread (by insertion up to 16 suffixes, by
+`std::sort` above), all of them in one parallel loop; only the larger ones are
+sorted on all the threads. A scan on one thread finds the
 ranks and the new segments of a small segment, and a scan by $\max$ and two
 packs those of a large one ([Algorithm 25.26](25-parallel.md#alg-25-26)). We
 take as ranks the first places of the segments in $\mathit{SA}$, which order

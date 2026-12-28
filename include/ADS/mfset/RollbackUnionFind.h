@@ -75,6 +75,7 @@
 
 #include "ADS/Contract.h"
 
+#include <concepts>
 #include <cstddef>
 #include <vector>
 
@@ -96,14 +97,37 @@ class RollbackUnionFind
 
 /*--------------------------------------------------------------------------*/
  public:
+ /// no element
+ RollbackUnionFind( void ) : RollbackUnionFind( 0 ) { }
+
  /// the \f$ n \f$ components \f$ \{ 0 \} , \ldots , \{ n - 1 \} \f$, no
- /// merge done
+ /// merge done, from any integer type (since 0.2.0, an `int` before)
  /// \pre \f$ n \ge 0 \f$
- explicit RollbackUnionFind( int n = 0 );
+ /// \throw std::length_error if \f$ n > 2^{31} - 1 \f$
+ template< std::integral I >
+ explicit RollbackUnionFind( I n );
 
  /// back to the \f$ n \f$ components, no merge done
  /// \pre \f$ n \ge 0 \f$
- ADS_LEVEL_TAG void reset( int n );
+ /// \throw std::length_error if \f$ n > 2^{31} - 1 \f$, the structure
+ /// left as it was
+ template< std::integral I >
+ void reset( I n );
+
+ /// appends the \f$ k \f$ components \f$ \{ n \} , \ldots ,
+ /// \{ n + k - 1 \} \f$ and returns \f$ n \f$, the first of them, in
+ /// \f$ O( k ) \f$ amortized time (since 0.2.0); the merges done stay,
+ /// and an `undo()` or a `rollback()` keeps the new elements
+ /// \pre \f$ k \ge 0 \f$
+ /// \throw std::length_error if \f$ n + k > 2^{31} - 1 \f$, the structure
+ /// left as it was
+ template< std::integral I >
+ ADS_LEVEL_TAG int grow( I k );
+
+ /// appends the component \f$ \{ n \} \f$ and returns \f$ n \f$, in
+ /// \f$ O( 1 ) \f$ amortized time (since 0.2.0)
+ /// \throw std::length_error if \f$ n = 2^{31} - 1 \f$
+ int add( void ) { return( grow( 1 ) ); }
 
  /// the number of elements
  [[nodiscard]] int n( void ) const { return( int( f_p.size() ) ); }
@@ -200,6 +224,11 @@ class RollbackUnionFind
   int parent;  ///< the other root
   bool grew;   ///< whether its rank grew
   };
+
+ /// \f$ n \f$ as an `int`, checked
+ /// \throw std::length_error if \f$ n > 2^{31} - 1 \f$
+ template< std::integral I >
+ ADS_LEVEL_TAG [[nodiscard]] static int checked( I n , const char * where );
 
  /// a forest of `count()` trees, each of height at most the rank of its
  /// root and of the size it holds

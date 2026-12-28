@@ -31,7 +31,9 @@
  * toehold, from the samples of \f$ \mathit{SA} \f$ at the end of each
  * interval, with the interval of \f$ \phi \f$ of each), and then lists the
  * occurrences by \f$ \mathit{e} - \mathit{s} \f$ steps of \f$ \phi \f$, each
- * in \f$ O( 1 ) \f$ time.
+ * in \f$ O( 1 ) \f$ time, and sorts them in increasing order, in
+ * \f$ O( \mathit{occ} \log \mathit{occ} ) \f$ time more for
+ * \f$ \mathit{occ} \f$ occurrences.
  *
  * The symbols of \f$ L \f$ are the bytes plus 1, the end of the text being 0;
  * the transform comes from the suffix array of SA-IS [see

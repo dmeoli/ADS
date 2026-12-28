@@ -264,25 +264,29 @@ ADS_TEST( "cqf-count-saturates" )
  CHECK( F.merge( G ) && F.maybe( 7 ) );
  }
 
-// the overhead of ConsensusRecSplit bounded by K: the fragments of the
-// largest nodes must fit in 63 bits (D220)
+// the overhead of ConsensusRecSplit above what a word takes for its K:
+// the bits of a split are capped at 63, and the function is still minimal
+// perfect (D220)
 ADS_TEST( "consensus-epsilon-limit" )
 {
- std::vector< std::uint64_t > K( 5000 );
+ std::vector< std::uint64_t > K( 20000 );
  std::iota( K.begin() , K.end() , std::uint64_t( 1 ) );
- CHECK_THROWS( ( ConsensusRecSplit< std::uint64_t , 4096 >( K , 1.0 ) ) ,
-	       std::length_error );
- CHECK_THROWS( ( ConsensusRecSplit< std::uint64_t , 65536 >( K , 0.05 ) ) ,
-	       std::length_error );
- const ConsensusRecSplit< std::uint64_t , 4096 > H( K , 0.37 );
- std::vector< bool > hit( K.size() , false );
- for( const auto k : K ) {
-  const std::size_t v = H( k );
-  CHECK( ( v < K.size() ) && ! hit[ v ] );
-  hit[ v ] = true;
-  }
- const ConsensusRecSplit< std::uint64_t , 1024 > G( K , 1.0 );
- CHECK( G( K[ 0 ] ) < K.size() );
+ auto perfect = [ & ]( const auto & H ) {
+  std::vector< bool > hit( K.size() , false );
+  for( const auto k : K ) {
+   const std::size_t v = H( k );
+   if( ( v >= K.size() ) || hit[ v ] )
+    return( false );
+   hit[ v ] = true;
+   }
+  return( true );
+  };
+ const ConsensusRecSplit< std::uint64_t , 4096 > H( K , 1.0 );
+ CHECK( perfect( H ) );
+ const ConsensusRecSplit< std::uint64_t , 16384 > G( K , 1.0 );
+ CHECK( perfect( G ) );
+ const ConsensusRecSplit< std::uint64_t , 1024 > F( K , 1.0 );
+ CHECK( perfect( F ) );
  }
 
 // the Monte Carlo algorithms on a generator whose low bit is constant: the

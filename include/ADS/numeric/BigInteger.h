@@ -6,8 +6,12 @@
  * a vector of digits (limbs) in base \f$ b = 2^{64} \f$, the least
  * significant first, with no leading zero, the first two in place in the
  * number, so that the numbers of one or two digits are made with no
- * allocation, and the longer ones in a block of the heap that grows by
- * doubling (`detail::Limbs`).
+ * allocation, and the longer ones in a block of the heap whose capacity at
+ * least doubles when it grows (`detail::Limbs`). The result of an operation
+ * is made with no allocation when its working buffer, sized for the worst
+ * case before the result is trimmed, fits the two places: \f$ a + 1 \f$
+ * digits for a sum on \f$ a \f$ digits and \f$ a + b \f$ for a product,
+ * so that a sum or a product of two digits may take one allocation.
  *
  * With `ADS_WITH_GMP` defined (by the option of CMake of the same name,
  * which defines it whenever GMP is found, by the makefile, which does the

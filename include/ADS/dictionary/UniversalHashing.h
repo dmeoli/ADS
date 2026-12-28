@@ -9,10 +9,12 @@
  * and \f$ c \f$-universal if under at most \f$ c | H | / m \f$; a function
  * drawn at random from it gives every set of keys the expected lists of
  * length \f$ 1 + \alpha \f$ of the simple uniform hashing,
- * \f$ \alpha = n / m \f$, and the longest of them is
- * \f$ O( \log n / \log \log n ) \f$ in expectation when
- * \f$ m = \Theta( n ) \f$, whatever the keys, while for every fixed
- * function there are \f$ n \f$ keys that fall in one list. The classes are
+ * \f$ \alpha = n / m \f$. When \f$ m = \Theta( n ) \f$, whatever the keys,
+ * the longest of them is \f$ O( \sqrt{n} ) \f$ in expectation for a
+ * universal class, and \f$ O( \log n / \log \log n ) \f$ only for a class of
+ * \f$ \Theta( \log n / \log \log n ) \f$-wise independent functions, while
+ * for every fixed function there are \f$ n \f$ keys that fall in one list.
+ * The classes are
  *
  * - `CarterWegmanHash`,
  *   \f$ h_{a,b}( k ) = ( ( a k + b ) \bmod p ) \bmod m \f$ with \f$ p \f$ a

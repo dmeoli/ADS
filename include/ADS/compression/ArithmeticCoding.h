@@ -52,8 +52,11 @@
  * and makes the model follow a text whose statistics change. The
  * cumulative counts are in a tree of Fenwick, where an increment, a prefix
  * sum and the search of the symbol of a count take
- * \f$ O( \log |\Sigma| ) \f$ time; so a symbol costs
- * \f$ O( \log |\Sigma| ) \f$ time and the code \f$ O( n \log |\Sigma| ) \f$.
+ * \f$ O( \log |\Sigma| ) \f$ time. The tree is built at the start in
+ * \f$ O( |\Sigma| ) \f$, and a halving rebuilds it in \f$ O( |\Sigma| ) \f$
+ * after at least \f$ |\Sigma| \f$ symbols; so a symbol costs
+ * \f$ O( \log |\Sigma| ) \f$ amortized time and the code
+ * \f$ O( n \log |\Sigma| + |\Sigma| ) \f$.
  *
  * The contracts [see `Contract.h`]: the probabilities are positive and sum
  * to 1, the counts are positive with a total of at most \f$ M / 4 \f$,

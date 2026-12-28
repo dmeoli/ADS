@@ -62,16 +62,17 @@
  * with fewer than half of its places full either merges it with a sibling,
  * if the two fit in one node, or takes from the sibling half of the
  * difference, so that the two end up balanced; a merge may leave the parent
- * short in turn, and a root with a single child gives way to it. Hence every
- * node but those of the leftmost and of the rightmost paths, and those the
- * removals have not touched since a split, is at least half full, so that,
- * but for the two nodes of each level on those paths, a level of internal
- * nodes has at least \f$ \lceil I / 2 \rceil + 1 \f$ times the nodes of the
- * level above and the leaves hold at least \f$ \lceil L / 2 \rceil \f$ pairs
- * each: the height of a tree of \f$ n \f$ pairs is about
- * \f$ 1 + \log_{\lceil I / 2 \rceil + 1}( n / \lceil L / 2 \rceil ) \f$ at
- * worst (5 levels for a million pairs of 64 bits, \f$ L = I = 30 \f$), and
- * all the operations take \f$ O( ( L + I ) \log n ) \f$ time, a few lines of
+ * short in turn, and a root with a single child gives way to it. Hence,
+ * with \f$ \ell = \lfloor L / 2 \rfloor \f$ and
+ * \f$ a = \lfloor I / 2 \rfloor + 1 \f$, every leaf holds at least one
+ * pair and every leaf but the first and the last of its level (the edge
+ * ones, on the leftmost and the rightmost paths) at least \f$ \ell \f$
+ * pairs; every internal node holds at least one key and every one but the
+ * root and the edge ones at least \f$ a - 1 \f$ keys. A tree of
+ * \f$ n \ge 2 \f$ pairs has then at most
+ * \f$ 2 + \log_a( 1 + ( a - 1 ) ( n - 2 ) / ( 2 \ell ) ) \f$ levels (6 for
+ * a million pairs of 64 bits, \f$ L = I = 30 \f$), and all the operations
+ * take \f$ O( ( L + I ) \log n ) \f$ time, a few lines of
  * cache per level. `build()` loads a sorted sequence bottom up in
  * \f$ O( n ) \f$, the nodes as full and as even as they can be.
  *

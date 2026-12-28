@@ -9,7 +9,9 @@
  * repetitive text (the versions of a document, the genomes of a species),
  * where \f$ r \f$ is far smaller than \f$ n \f$, takes far less;
  * `count( P )` takes \f$ O( p ) \f$ steps of rank on the runs, and
- * `locate( P )` \f$ O( p + \mathit{occ} ) \f$ more of predecessor searches.
+ * `locate( P )` \f$ O( p + \mathit{occ} ) \f$ more of predecessor searches,
+ * plus \f$ O( \mathit{occ} \log \mathit{occ} ) \f$ time to return the
+ * places in increasing order.
  *
  * \f$ L \f$ is kept as its runs: the start of each run in an Elias-Fano
  * sequence [see `EliasFano.h`], the symbol of each run (its head) in a

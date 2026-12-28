@@ -47,7 +47,9 @@
  *   (the removal of the vertices of degree 1, `labelByPeeling()`), and
  *   \f$ c > 1.23 \f$ is enough, i.e., \f$ 1.23 n \f$ values instead of
  *   \f$ 3 n \f$. It stores no key: \f$ O( m' ) \f$ words, \f$ O( 1 ) \f$ time
- *   to evaluate, \f$ O( n ) \f$ expected time to build; unlike a trie [see
+ *   to evaluate an integer key (\f$ O( r | k | ) \f$ for a string, which
+ *   `StringHash` reads once per function), \f$ O( n ) \f$ expected time to
+ *   build; unlike a trie [see
  *   `PatriciaTrie.h`] it gives nothing meaningful for a key out of
  *   \f$ S \f$, but its space does not depend on the length of the keys.
  *
@@ -67,8 +69,10 @@
  * no success throws `std::runtime_error`, which for distinct keys has a
  * probability below \f$ 3^{-1000} \f$ for the first level and, for
  * \f$ r = 2 \f$ and \f$ c = 3 \f$, one that tends to
- * \f$ ( 1 - 1 / \sqrt{3} )^{1000} \f$ for the graphs. The functions are
- * defined in `PerfectHashing.tpp`.
+ * \f$ ( 1 - 1 / \sqrt{3} )^{1000} \f$ for the graphs; the second level of
+ * `PerfectHashTable` draws with no limit, so that two equal keys, which the
+ * contract excludes, make its build run forever. The functions are defined
+ * in `PerfectHashing.tpp`.
  *
  * \see P. Ferragina, Pearls of Algorithm Engineering, Cambridge University
  *      Press, 2023, chapter 8, The Dictionary Problem,
