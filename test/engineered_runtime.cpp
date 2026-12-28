@@ -2125,21 +2125,34 @@ ADS_TEST( "channels-inbox-lazy" )
   const std::size_t N =
     ADS::test::scaled( std::size_t( 2000 ) , std::size_t( 200 ) );
   std::vector< std::uint64_t > got( p , 0 );
+  std::atomic< bool > bad{ false };
   ThreadPool pool( p );
   pool.run( p , [ & ]( std::size_t me ) {
    const std::size_t to = ( me + 1 ) % p;
-   for( std::size_t k = 0 ; k < N ; ++k ) {
+   auto take = [ & ]( Msg && ) { ++got[ me ]; };
+   // a refused push with nothing to drain leaves the processor to the
+   // receiver, and a worker stops once another has given up its wait
+   for( std::size_t k = 0 ; ( k < N ) && ! bad.load() ; ++k ) {
     const Msg x{ std::uint32_t( me ) , std::uint32_t( to ) , k };
-    while( c.tryPush( me , to , std::span< const Msg >( &x , 1 ) ) == 0 ) {
-     }
-    c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } );
+    unsigned spin = 0;
+    while( ( c.tryPush( me , to , std::span< const Msg >( &x , 1 ) ) == 0 ) &&
+	   ! bad.load() )
+     if( c.drain( me , take ) == 0 )
+      detail::longPause( spin );
+     else
+      spin = 0;
+    c.drain( me , take );
     }
    const auto end =
      std::chrono::steady_clock::now() + std::chrono::seconds( 20 );
-   while( ( got[ me ] < N ) && ( std::chrono::steady_clock::now() < end ) )
-    if( c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } ) == 0 )
+   while( ( got[ me ] < N ) && ! bad.load() )
+    if( c.drain( me , take ) == 0 ) {
+     if( std::chrono::steady_clock::now() > end )
+      bad.store( true );
      std::this_thread::yield();
+     }
    } );
+  CHECK( ! bad.load() );
   for( std::size_t i = 0 ; i < p ; ++i ) {
    CHECK( got[ i ] == N );
    CHECK( ( c.lanes( i ) >= 1 ) && ( c.lanes( i ) <= p ) );
@@ -2175,21 +2188,34 @@ ADS_TEST( "channels-mesh-lazy" )
   const std::size_t N =
     ADS::test::scaled( std::size_t( 2000 ) , std::size_t( 200 ) );
   std::vector< std::uint64_t > got( p , 0 );
+  std::atomic< bool > bad{ false };
   ThreadPool pool( p );
   pool.run( p , [ & ]( std::size_t me ) {
    const std::size_t to = ( me + 1 ) % p;
-   for( std::size_t k = 0 ; k < N ; ++k ) {
+   auto take = [ & ]( Msg && ) { ++got[ me ]; };
+   // a refused push with nothing to drain leaves the processor to the
+   // receiver, and a worker stops once another has given up its wait
+   for( std::size_t k = 0 ; ( k < N ) && ! bad.load() ; ++k ) {
     const Msg x{ std::uint32_t( me ) , std::uint32_t( to ) , k };
-    while( c.tryPush( me , to , std::span< const Msg >( &x , 1 ) ) == 0 )
-     c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } );
-    c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } );
+    unsigned spin = 0;
+    while( ( c.tryPush( me , to , std::span< const Msg >( &x , 1 ) ) == 0 ) &&
+	   ! bad.load() )
+     if( c.drain( me , take ) == 0 )
+      detail::longPause( spin );
+     else
+      spin = 0;
+    c.drain( me , take );
     }
    const auto end =
      std::chrono::steady_clock::now() + std::chrono::seconds( 20 );
-   while( ( got[ me ] < N ) && ( std::chrono::steady_clock::now() < end ) )
-    if( c.drain( me , [ & ]( Msg && ) { ++got[ me ]; } ) == 0 )
+   while( ( got[ me ] < N ) && ! bad.load() )
+    if( c.drain( me , take ) == 0 ) {
+     if( std::chrono::steady_clock::now() > end )
+      bad.store( true );
      std::this_thread::yield();
+     }
    } );
+  CHECK( ! bad.load() );
   for( std::size_t i = 0 ; i < p ; ++i )
    CHECK( got[ i ] == N );
   CHECK( c.queues() == p );
