@@ -493,7 +493,7 @@
  the two concepts, since their teams are fixed when the region or the farm
  starts.
 
- `ContextExecutor<E>` wraps any executor and carries a context from the
+ `ContextExecutor< E >` wraps any executor and carries a context from the
  frame that hands a task to the task: the stack of the scopes, whole for
  `bulk()`, `invoke()` and `run()`, whose frame outlives their calls, and
  its top for a task of a group, which may outlive the frame; and an opaque
