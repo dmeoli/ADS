@@ -47,7 +47,11 @@
  #define __ADS_Namespace
 /* self-identification: #endif constant */
 
+/// the name `cfg_< T >< B >`, its arguments not expanded [see
+/// ADS_CONFIG_SPELL]
 #define ADS_CONFIG_PASTE( T, B ) cfg_##T##B
+/// the name `cfg_< T >< B >` of the inline namespace of a configuration,
+/// the macro \f$ B \f$ expanded to its value
 #define ADS_CONFIG_SPELL( T, B ) ADS_CONFIG_PASTE( T, B )
 
 /// opens the inline namespace `cfg_< tag ><b>` of a configuration, \f$ b \f$

@@ -60,8 +60,8 @@
 #include <cstdint>
 #include <type_traits>
 
-// the swap of bytes of Boost.Core, which knows the one of each compiler
-// (boost::core::byteswap, taken from Boost 1.83 on)
+/// the swap of bytes of Boost.Core, which knows the one of each compiler
+/// (boost::core::byteswap, taken from Boost 1.83 on)
 #if __has_include( <boost/version.hpp> )
  #include <boost/version.hpp>
 #endif
@@ -124,9 +124,11 @@
 #if __has_include( <sanitizer/asan_interface.h> )
  #include <sanitizer/asan_interface.h>
  #define ADS_POISON( p, n ) ASAN_POISON_MEMORY_REGION( ( p ), ( n ) )
+ /// the bytes allowed again [see ADS_POISON]
  #define ADS_UNPOISON( p, n ) ASAN_UNPOISON_MEMORY_REGION( ( p ), ( n ) )
 #else
  #define ADS_POISON( p, n ) ( ( void )( p ), ( void )( n ) )
+ /// the bytes allowed again [see ADS_POISON]
  #define ADS_UNPOISON( p, n ) ( ( void )( p ), ( void )( n ) )
 #endif
 

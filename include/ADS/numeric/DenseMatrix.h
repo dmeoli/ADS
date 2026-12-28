@@ -121,11 +121,11 @@
 #include <utility>
 #include <vector>
 
-// the backend of a CBLAS, with ADS_WITH_BLAS: the products of double and
-// float go to its cblas_dgemm() and cblas_sgemm(),
-// with ADS_BLAS_ACCELERATE from the header of the CBLAS of vecLib alone,
-// since that of the whole Accelerate brings the names of the old types of
-// macOS (e.g., Point) into the global namespace
+/// the backend of a CBLAS, with ADS_WITH_BLAS: the products of double and
+/// float go to its cblas_dgemm() and cblas_sgemm(),
+/// with ADS_BLAS_ACCELERATE from the header of the CBLAS of vecLib alone,
+/// since that of the whole Accelerate brings the names of the old types of
+/// macOS (e.g., Point) into the global namespace
 #if defined( ADS_WITH_BLAS ) && ! defined( ADS_GEMM_BLAS )
  #define ADS_GEMM_BLAS 1
 #endif

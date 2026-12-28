@@ -61,9 +61,9 @@
 #include <utility>
 #include <vector>
 
-// the overloads of the sorts on a vector, each one call of the sort on its
-// storage, inlined into the caller, so that a call on a vector runs the code
-// it ran before the sorts took spans and views
+/// the overloads of the sorts on a vector, each one call of the sort on its
+/// storage, inlined into the caller, so that a call on a vector runs the code
+/// it ran before the sorts took spans and views
 #define ADS_SORT_FORWARD ADS_ALWAYS_INLINE
 
 /*--------------------------------------------------------------------------*/

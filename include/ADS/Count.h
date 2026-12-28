@@ -41,8 +41,11 @@ namespace ADS
 /// increments are no operation
 struct NoCount
 {
+ /// the assignment of a count, no operation
  constexpr NoCount & operator=( long long ) noexcept { return( *this ); }
+ /// the increment, no operation
  constexpr NoCount & operator++( void ) noexcept { return( *this ); }
+ /// the addition of a count, no operation
  constexpr NoCount & operator+=( long long ) noexcept { return( *this ); }
  };
 

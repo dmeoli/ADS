@@ -8,7 +8,10 @@
 # ends at its first dot followed by a space, which cuts the ranges, as        #
 # A[ i .. j ], the ellipses, and the e.g. and the et al. in the middle of a   #
 # sentence. The dots of the formulae, of the code and of the verbatim blocks  #
-# stay as they are, and so does the code out of the comments.                 #
+# stay as they are, and so does the code out of the comments. The comment     #
+# ///< of an alias of one line goes before it as a /** */ on the same line,   #
+# since after the definition of a concept Doxygen 1.17 gives that of each     #
+# alias of the file to the declaration that follows it.                       #
 ###############################################################################
 
 import re
@@ -19,6 +22,8 @@ OPEN = re.compile(r'\\f\$|\\f\[|\\f\{|\\code\b|\\verbatim\b|`')
 # the comments of a \cond or an \endcond, which take no \ingroup: Doxygen
 # would put it in the type of the declaration that follows
 COND = re.compile(r'[\\@](?:end)?cond\b')
+# an alias of one line with a comment ///< after it
+ALIAS = re.compile(r'^(\s*)(using\s+\w+\s*=[^;]*;)\s*///<\s?(.*)$')
 CLOSE = {'\\f$': '\\f$', '\\f[': '\\f]', '\\f{': '\\f}',
          '\\code': '\\endcode', '\\verbatim': '\\endverbatim', '`': '`'}
 
@@ -128,6 +133,11 @@ def main():
     if group:
         text = ingroup(text, group)
     lines = text.split('\n')
+    for k, line in enumerate(lines):
+        m = ALIAS.match(line)
+        if m and '*/' not in m.group(3):
+            lines[k] = '%s/** %s */ %s' % (m.group(1), m.group(3).rstrip(),
+                                           m.group(2))
     block, state = False, [None]
     for k, line in enumerate(lines):
         if block:

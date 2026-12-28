@@ -193,7 +193,10 @@ checked by rereading the page as rendered, not the source.
   and `///` before a function: the tables of Doxygen show an empty cell for
   the ones that have none. The documented members with an empty
   description are found in the XML of Doxygen (a `memberdef` or an
-  `enumvalue` with an empty `briefdescription` and `detaileddescription`).
+  `enumvalue` with an empty `briefdescription` and `detaileddescription`),
+  and those with no comment by a run of Doxygen with `EXTRACT_ALL = NO` and
+  `WARN_IF_UNDOCUMENTED = YES`, whose warnings "is not documented" name
+  them; a macro that a program may define has its comment too.
 - The constants, the sentinels and the enumerators named in the prose are
   code (`INF`, `NIL`, `NEWEST`, `DINIC`, `QUEUE` when it is the value of
   `Frontier`), while the abstract data types of the book in capitals

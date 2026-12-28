@@ -175,8 +175,8 @@
 #include <utility>
 #include <vector>
 
-// xoshiro256++ and xoshiro256** of Boost.Random (Boost 1.86 or later), with
-// ADS_WITH_BOOST
+/// xoshiro256++ and xoshiro256** of Boost.Random (Boost 1.86 or later), with
+/// ADS_WITH_BOOST
 #if defined( ADS_WITH_BOOST ) && ! defined( ADS_RANDOM_BOOST )
  #include <boost/version.hpp>
  #if BOOST_VERSION >= 108600

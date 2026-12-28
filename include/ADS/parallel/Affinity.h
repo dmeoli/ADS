@@ -66,6 +66,8 @@
 #include <thread>
 #include <vector>
 
+/// 1 when the processors and their topology come from hwloc, with
+/// ADS_WITH_HWLOC, else 0
 #if defined( ADS_WITH_HWLOC )
  #include <hwloc.h>
  #define ADS_AFFINITY_HWLOC 1

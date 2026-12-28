@@ -83,8 +83,10 @@ copybutton_prompt_is_regexp = True
 source_suffix = {'.rst': 'restructuredtext', '.md': 'markdown'}
 myst_enable_extensions = ['dollarmath', 'colon_fence']
 myst_heading_anchors = 3
-# STYLE.md is the guide of the documentation for its authors, not a page
-exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store', 'STYLE.md']
+# STYLE.md is the guide of the documentation for its authors, and design
+# holds the notes of design of the work packages: neither is a page
+exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store', 'STYLE.md',
+                    'design']
 
 breathe_projects = {'ADS': os.path.join(ROOT, 'build-docs', 'xml')}
 breathe_default_project = 'ADS'

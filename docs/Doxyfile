@@ -58,13 +58,20 @@ ALIASES                = "manual{3}=<a href=\"https://dmeoli.github.io/ADS/manua
 FILE_PATTERNS          = *.h \
                          *.dox
 RECURSIVE              = YES
-# the definitions of the templates, and the helpers that are not part of
-# the interface
+# the definitions of the templates, the helpers that are not part of the
+# interface, and the macros of other libraries that the headers set before
+# they include them (MPI, FastFlow, Highway)
 EXCLUDE_PATTERNS       = */impl/*
 EXCLUDE_SYMBOLS        = detail \
                          detail::* \
                          ADS::detail \
-                         ADS::detail::*
+                         ADS::detail::* \
+                         OMPI_SKIP_MPICXX \
+                         MPICH_SKIP_MPICXX \
+                         NO_DEFAULT_MAPPING \
+                         NUM_CORES \
+                         NUM_REAL_CORES \
+                         HWY_COMPILE_ONLY_STATIC
 # the macros of the attributes, of inlining and of the members without an
 # address of their own, which would come into the signatures, where Breathe
 # cannot parse them

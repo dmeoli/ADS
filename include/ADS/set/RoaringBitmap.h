@@ -180,8 +180,8 @@
 #include <utility>
 #include <vector>
 
-// the containers of CRoaring as the default engine of RoaringBitmap, only
-// when asked (the code of ADS stays the default), and then with its library
+/// the containers of CRoaring as the default engine of RoaringBitmap, only
+/// when asked (the code of ADS stays the default), and then with its library
 #ifndef ADS_ROARING_CROARING
  #define ADS_ROARING_CROARING 0
 #endif

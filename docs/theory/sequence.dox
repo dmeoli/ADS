@@ -457,11 +457,12 @@
  in \f$ O( n ) \f$ time (\manual{02-sequence,lem-2-41,Lemma 2.41}).
  `SegmentedVector` keeps its items in segments of \f$ 2^K \f$ that never
  move, reached by handles of 32 bits, with tombstones in bitmaps and a
- compaction that reports its moves (\manual{02-sequence,lem-2-42,Lemma
- 2.42}), and `KeptTree` keeps on it a forest with links of 32 bits, whose
- visit skips the subtree of each node that a monotone test rejects and
- whose leaves are ordered by a bound (\manual{02-sequence,lem-2-43,Lemma
- 2.43}, in \manual{02-sequence,sec-2-18,section 2.18}).
+ compaction that reports its moves
+ (\manual{02-sequence,lem-2-42,Lemma 2.42}), and `KeptTree` keeps on it a
+ forest with links of 32 bits, whose visit skips the subtree of each node
+ that a monotone test rejects and whose leaves are ordered by a bound
+ (\manual{02-sequence,lem-2-43,Lemma 2.43}, in
+ \manual{02-sequence,sec-2-18,section 2.18}).
 
  \section theory_sequence_fenwick Prefix aggregates of an observable array
 

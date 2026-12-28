@@ -2948,6 +2948,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the reference of the API documents the public names that had no comment
+  of Doxygen: the macros of the backends and of the options
+  (`ADS_FLAT_CAS16`, `ADS_FLATHASH_BOOST`, `ADS_BWT_LIBSAIS`,
+  `ADS_BIGINT_GMP`, `ADS_RATIONAL_GMP`, `ADS_GEMM_BLAS`, `ADS_NT_HURCHALLA`,
+  `ADS_RANDOM_BOOST`, `ADS_BYTESWAP_BOOST`, `ADS_AFFINITY_HWLOC`,
+  `ADS_SMALLVECTOR_BOOST`, `ADS_ROARING_CROARING`, `ADS_RUNTIME_API`,
+  `ADS_SORT_FORWARD`, `ADS_UNPOISON`) and those that spell the levels and
+  the configurations, three tags of the queries of `Capabilities.h`, the
+  operators of `NoCount`, `rebind`, `allocate()`, `deallocate()` and the
+  converting constructor of `MappableAllocator`, `bound()`, `hasNode()`
+  and `V()` of `StaticGraph`, the counts of `VisitCounts`, the constructor
+  of `DfsSchema`, the arithmetic of the iterators of `Iterators.h` and of
+  `TieredVector`, `AssemblyWorkspace::Vector` and
+  `SparseMatrix::const_iterator`; the macros of MPI, FastFlow and Highway
+  that the headers set are left out of it. The comment `///<` of an alias
+  in a file that defines a concept went, under Doxygen 1.17, to the
+  declaration after the alias (e.g., `ConcurrentFlatTable::Key`, the
+  `result_type` of the generators, `Xoshiro256`, `Philox4x32`,
+  `PackedMemoryArray::key_type`): `docs/doxygen/autobrief.py` writes it
+  before the alias, and `docs/build.sh` fails if the XML still has one
+  misplaced; the base of `exact_associative`, a condition that Breathe
+  could not read, is a function of `detail`, and the notes of design of
+  `docs/design` are no pages of the Sphinx site, which warned on both;
+  and `docs/linkcheck.py` finds no broken link: two `\manual` of
+  `sequence.dox` on one line each, `ObservedMap` in the table of the
+  observers of chapter 1, and `BoostPlaces`, `ConstMap` and `JumpTrie`
+  among the names of `manual/build/hooks.py` that are not of the reference
 - the reclamations of `Reclaim.h` free a node only after a sequentially
   consistent fence that follows its unlink, so that an unlink of any order
   (e.g., a compare-and-swap with `acq_rel`) no longer lets a reader that

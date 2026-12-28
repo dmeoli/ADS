@@ -117,8 +117,9 @@ namespace ADS
  #endif
 #endif
 
-// the level as a string literal, for ADS_LEVEL_TAG
+/// the argument as a string literal, not expanded [see ADS_LEVEL_STR]
 #define ADS_LEVEL_STR2( l ) #l
+/// the level as a string literal, for ADS_LEVEL_TAG, its macros expanded
 #define ADS_LEVEL_STR( l ) ADS_LEVEL_STR2( l )
 
 /// the level of the contracts in the name of an inline function whose body
