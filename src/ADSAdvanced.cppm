@@ -126,6 +126,7 @@ using ADS::WalkIterator;
 // Modification.h
 using ADS::Batch;
 using ADS::Channel;
+using ADS::CompetitivePolicy;
 using ADS::Dynamic;
 using ADS::DynamicTranslator;
 using ADS::EffectsPolicy;

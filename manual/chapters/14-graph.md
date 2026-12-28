@@ -5523,13 +5523,22 @@ the queue keeps as they arrive (`effects()`), so that a policy of the user may
 decide by them too. Thus, the shortest paths consult `abandon()` with
 $w = \lvert A \rvert$ of [Lemma 14.62](14-graph.md#lem-14-62) and $\ell = n$,
 the nodes that a computation from scratch settles at most, when $A$ is not
-empty, and again whenever a node is extracted twice or more. In the forest,
+empty, and again whenever a node is extracted twice or more, with the same
+$w$. A policy that declares itself `metered`, as `CompetitivePolicy` below
+(since 0.2.0), is polled instead at each node added to $A$ and at each
+extraction of the repair, with the work so far, one unit per node lost or
+extracted, so that a repair that grows is abandoned as soon as its work
+passes the threshold (with the polls of the fixed thresholds, a repair with
+$A = \emptyset$ and $\beta = 0$ is never abandoned, whatever its work). In
+the forest,
 $w$ is the cuts times the mean work of its replacements so far, and $\ell$ is
 the nodes plus the edges off $F$, which is the work of the join of the trees
 (done, on a yes, in place of the replacements one at a time). For the
 assignment $w = \lvert D_r \rvert + \lvert D_c \rvert$ and $\ell = n$, while
 the maximum flow uses only `scratch()`. Also, each observer counts its queries
-by cause (`byCause( c )`): `CERTIFIED` and `WARM` as the outcomes,
+by cause (`byCause( c )`), and its work, that of the last query and the
+total (`work()` and `totalWork()`, since 0.2.0, the work of a repair
+abandoned included): `CERTIFIED` and `WARM` as the outcomes,
 `SCRATCH_BY_SIZE` after a yes of `scratch()`, `SCRATCH_BY_ABORT` after a yes
 of `abandon()`, and `SCRATCH_BY_EVENT` with no solution yet, after a `Rebuilt`
 or on a negative cycle. A last cause, `PARTIAL`, is for a repair stopped by a
@@ -5600,6 +5609,129 @@ $P$ were written (or which are read again from the graph after `Rebuilt`).
 In each case the solution is optimal by the correctness of the algorithm of
 the earlier sections, and its certificate is the one that the next query
 tests. $\square$
+
+A threshold of $\alpha \ell$ on the work of a repair is the rule of ski
+rental ([Karlin et al. 1988](Z-bibliography.md#ref-karlin1988)): a repair
+whose work $r$ is unknown is "rented" one unit at a time, and a computation
+from scratch of work $\ell$ is "bought" once the rent paid passes the
+threshold. `CompetitivePolicy` (since 0.2.0) is the policy that follows this
+rule with the least ratio to an oracle that knows $r$, in three forms: the
+threshold $\alpha \ell$ with $\alpha = 1$; with a `seed`, the threshold
+$x \ell$ with $x$ drawn anew at each query from the density $e^x / ( e - 1 )$
+on $[ 0 , 1 ]$, by the inverse of its distribution, $x = \ln( 1 + u ( e - 1 )
+)$ with $u$ uniform ([Karlin et al. 1994](Z-bibliography.md#ref-karlin1994));
+and, with a trust $\lambda \in ( 0 , 1 )$ once a repair has ended, the
+threshold $\lambda \ell$ if the prediction $y = k \bar{w}$ of the repair is at
+least $\ell$ and $\ell / \lambda$ otherwise ([Purohit, Svitkina and Kumar
+2018](Z-bibliography.md#ref-purohit2018)), where $k$ is the number of the
+events and $\bar{w}$ the mean work per event of the repairs that ended, which
+`record()` learns by an exponential mean (weight `decay` on the last one);
+`learnedRatio( l , n )`, i.e., $\ell / ( n \bar{w} )$, is then the ratio of
+the events to the size at which a repair is predicted to cost a scratch. The
+threshold is drawn at the first poll of a query and kept until `record()`,
+so that all the polls of one repair compare the same value, and the policy is
+`metered`, i.e., polled at each unit of the work; $\rho$, $\beta$, `early`,
+`period` and `compensated` are those of `RatioPolicy`, so that a batch above
+$\rho$ times the size is still computed from scratch at once.
+
+--8<-- "generated/Modification-CompetitivePolicy-threshold.pseudo.md"
+
+<span id="thm-14-6"></span>**Theorem 14.6.** *Let a query of an observer
+reach its repair, whose work is $r$ if it is not abandoned, let $\ell$ be the
+work of a computation from scratch in the same unit, and let the work of the
+query be $r$ if the repair ends and $w + \ell$ if it is abandoned after the
+work $w$, the policy being polled after each unit. Leaving out one unit and
+the tests of the events against the certificate, which every policy pays,
+the following hold.*
+*(i) With the threshold $\alpha \ell$, the work is at most $\max\{ ( 1 +
+\alpha ) / \alpha , 1 + \alpha \}$ times $\min( r , \ell )$, i.e., 3 times at
+$\alpha = 1 / 2$, the default of `RatioPolicy`, and 2 times at $\alpha = 1$,
+the least ratio of any threshold.*
+*(ii) With the threshold $x \ell$ of density $e^x / ( e - 1 )$ on $[ 0 , 1 ]$,
+drawn independently of $r$, its expectation is $e / ( e - 1 ) \min( r ,
+\ell )$, about $1.582$ times.*
+*(iii) With the prediction $y$ and the trust $\lambda \in ( 0 , 1 )$, the
+work is at most $( 1 + \lambda ) / \lambda$ times $\min( r , \ell )$
+whatever $y$, and at most $( 1 + \lambda ) \min( r , \ell ) + \lvert y - r
+\rvert / ( 1 - \lambda )$.*
+
+*Proof.* (i) If $r \le \alpha \ell$ the repair ends and costs $r = \min( r ,
+\ell )$. Otherwise it costs $\alpha \ell + \ell$, and $\min( r , \ell ) \ge
+\min( \alpha \ell , \ell )$, which is $\alpha \ell$ for $\alpha \le 1$ and
+$\ell$ for $\alpha \ge 1$; the ratio is thus at most $( 1 + \alpha ) /
+\alpha$ in the first case and $1 + \alpha$ in the second, and it is reached by
+a repair of $\alpha \ell$ and one unit. The first decreases and the second
+increases in $\alpha$, and both are 2 at $\alpha = 1$. (ii) Let $p( x ) =
+e^x / ( e - 1 )$, whose primitive of $( 1 + x ) p( x )$ is $x e^x / ( e - 1
+)$. If $r \ge \ell$ every threshold below $\ell$ is passed, and the
+expectation is $\ell \int_0^1 ( 1 + x ) p( x ) \, dx = e \ell / ( e - 1 )$.
+If $r = \sigma \ell$ with $\sigma < 1$, the repair is abandoned when $x <
+\sigma$ and ends otherwise, and the expectation is $\ell \int_0^\sigma ( 1 + x
+) p( x ) \, dx + r \int_\sigma^1 p( x ) \, dx = ( \sigma e^\sigma \ell + r ( e
+- e^\sigma ) ) / ( e - 1 ) = e r / ( e - 1 )$. (iii) If $y \ge \ell$ the
+threshold is $\lambda \ell$, and (i) with $\alpha = \lambda < 1$ gives $( 1 +
+\lambda ) / \lambda$. Otherwise it is $\ell / \lambda$: a repair that ends
+costs $r$, and one abandoned costs $( 1 + 1 / \lambda ) \ell$ against $\min(
+r , \ell ) = \ell$, the same ratio. For the second bound, let $\eta = \lvert
+y - r \rvert$, and recall that $( 1 + \lambda ) ( 1 - \lambda ) \le 1$. If $y
+\ge \ell$, a repair that ends costs $r$, and one abandoned costs $( 1 +
+\lambda ) \ell$, which is $( 1 + \lambda ) \min( r , \ell )$ if $r \ge \ell$
+and exceeds $( 1 + \lambda ) r$ by $( 1 + \lambda ) ( \ell - r ) \le ( 1 +
+\lambda ) \eta \le \eta / ( 1 - \lambda )$ otherwise. If $y < \ell$, a repair
+that ends costs $r$, which exceeds $\min( r , \ell )$ by $( r - \ell )^+ <
+\eta$, and one abandoned has $r > \ell / \lambda$, hence $\eta > ( 1 -
+\lambda ) \ell / \lambda$, and costs $( 1 + 1 / \lambda ) \ell$, which
+exceeds $( 1 + \lambda ) \ell$ by $( 1 - \lambda^2 ) \ell / \lambda \le \ell
+/ \lambda < \eta / ( 1 - \lambda )$. The bound is that of [Purohit,
+Svitkina and Kumar 2018](Z-bibliography.md#ref-purohit2018), with their
+days as the units of the repair and their purchase as the scratch.
+$\square$
+
+Of course, (ii) holds against changes chosen without knowledge of the seed,
+and a seed given makes the runs reproducible; (iii) gives nothing better than
+(i) when the repairs of a graph vary much from one batch to the next. The
+unit of the shortest paths is one node lost or extracted, and $\ell = n$; in
+`engineered_reopt.reopt-competitive` the three forms are run on the repairs
+of $1$ to $3 \ell$ units, where `RatioPolicy` reaches 3, the threshold $\ell$
+reaches 2 and no more, and the mean of the drawn thresholds stays within
+$e / ( e - 1 ) + 0.06$ at each $r$, while `reopt-metered` checks that a
+decrease that settles every node again is abandoned in flight.
+
+The ratios of [Theorem 14.6](14-graph.md#thm-14-6) bound the worst case,
+and on a given sequence of batches `CompetitivePolicy` may cost more than
+`RatioPolicy`. The latter abandons a repair as soon as its damage passes
+$\ell / 2$, before any extraction, while the threshold $\ell$ lets a repair
+whose damage is between $\ell / 2$ and $\ell$ run until its work reaches
+$\ell$; if the repair does not end there, the query costs about $2 \ell$
+against $\lvert A \rvert + \ell$. On the shortest paths of $G( 10^4 , 4
+\cdot 10^4 )$, after batches of $10^4$ random changes of the weights, every
+repair loses about $0.7 n$ nodes and is abandoned under both policies: the
+work of a query is $2 n$ against about $1.7 n$, and the instructions of a
+round are 29% more than with `RatioPolicy`, more than the work, since an
+extraction of the repair (with its reinsertions) costs more than a node
+settled by a computation from scratch. The overhead of the generic layer
+itself (the work counted, the test of the saturation at each event) is 1% to
+3% of a round with the default policy.
+
+At large batches the events are coalesced by the queue of the observer only
+to be thrown away by a computation from scratch. With `saturate` (set by
+`CompetitivePolicy`, off in `RatioPolicy`, since 0.2.0) the queue stops at
+the threshold of `scratch()`, `saturation( n )`, with $n$ the size of the
+last query: from the event that brings its net events there, the observer is
+as after a `Rebuilt` (the later events are dropped in $O( 1 )$ each, and the
+next query computes from scratch, correctly by [Lemma
+14.68](14-graph.md#lem-14-68)), but the cause of that query is
+`SCRATCH_BY_SIZE`. A batch whose net events would fall back below the
+threshold by later events (e.g., a change undone) is then computed from
+scratch all the same, which is why the default does not saturate. Only the
+observers whose computation from scratch reads the graph alone saturate,
+i.e., the shortest paths and the assignment (which reads its costs again
+from the graph above the threshold anyway); the forest and the maximum flow
+keep a copy of the graph, to which a large batch applies its events before
+Kruskal or the flow from zero, while after a `Rebuilt` the copy is built
+again from the graph, which costs more (24% more instructions per round on
+the forest of $G( 10^4 , 4 \cdot 10^4 )$ at $k = 4 \cdot 10^4$ changes,
+when it saturated).
 
 On floating weights the total weight of the forest, kept by additions and
 subtractions, drifts: after $k$ terms a plain sum has an error of the order
@@ -5683,6 +5815,7 @@ struct ReoptStats
  double lastScratch = 0;
  std::size_t reinsertions = 0;
  bool closing = false;
+ bool running = false;
  };
 
 template< class P >
@@ -5702,10 +5835,27 @@ struct RatioPolicy
  bool early = false;
  double period = 1;
  bool compensated = false;
+ bool saturate = false;
  [[nodiscard]] bool scratch( const ReoptStats & s ) const;
  [[nodiscard]] bool abandon( const ReoptStats & s , double w ) const;
  void record( int , double ) const;
+ [[nodiscard]] std::size_t saturation( std::size_t n ) const;
  [[nodiscard]] bool refresh( std::size_t c , std::size_t n ) const;
+ };
+
+struct CompetitivePolicy : RatioPolicy
+{
+ std::uint64_t seed = 0;
+ double lambda = 0;
+ double decay = 0.25;
+ static constexpr bool metered = true;
+ CompetitivePolicy( void );
+ [[nodiscard]] bool scratch( const ReoptStats & s );
+ [[nodiscard]] bool abandon( const ReoptStats & s , double w );
+ void record( int c , double w );
+ [[nodiscard]] double threshold( const ReoptStats & s );
+ [[nodiscard]] double perEvent( void ) const;
+ [[nodiscard]] double learnedRatio( double l , std::size_t n ) const;
  };
 
 template< class T >

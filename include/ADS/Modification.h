@@ -86,7 +86,12 @@
  * net events, abandons a repair whose work exceeds \f$ \alpha \f$ times
  * that of a scratch or that extracts an element more than \f$ \beta \f$
  * times again, and bounds the drift of the floating values by summing them
- * again periodically or by `NeumaierSum`. When an observer models
+ * again periodically or by `NeumaierSum`; `CompetitivePolicy` abandons a
+ * repair by the rule of ski rental on its work so far, 2 times the work of
+ * an oracle at most, \f$ e / ( e - 1 ) \f$ in expectation with a seed, or
+ * by a prediction learned from the repairs that ended, and saturates past
+ * its threshold the queue of an observer whose computation from scratch
+ * reads the graph alone. When an observer models
  * `with_policy` and its policy asks it at the close of a batch, the
  * subject sends it `Rebuilt` instead of the events.
  *
@@ -155,6 +160,15 @@
  * \see M. A. Hammer, K. Y. Phang, M. Hicks, J. S. Foster, Adapton:
  *      composable, demand-driven incremental computation, Proceedings of
  *      PLDI, 156-166, 2014, doi:10.1145/2594291.2594324
+ * \see A. R. Karlin, M. S. Manasse, L. Rudolph, D. D. Sleator, Competitive
+ *      snoopy caching, Algorithmica 3, 79-119, 1988,
+ *      doi:10.1007/BF01762111
+ * \see A. R. Karlin, M. S. Manasse, L. A. McGeoch, S. Owicki, Competitive
+ *      randomized algorithms for nonuniform problems, Algorithmica 11(6),
+ *      542-571, 1994, doi:10.1007/BF01189993
+ * \see M. Purohit, Z. Svitkina, R. Kumar, Improving online algorithms via
+ *      ML predictions, Advances in Neural Information Processing Systems
+ *      31 (NeurIPS), 2018
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -180,11 +194,13 @@
 #include "ADS/Runtime.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/dictionary/FlatHashTable.h"
+#include "ADS/dictionary/RandomHashing.h"
 #include "ADS/sequence/SmallVector.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -193,6 +209,7 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -282,6 +299,8 @@ struct ReoptStats
 				///< its first, in the repair
  bool closing = false;          ///< whether asked at the close of a batch,
 				///< before the events are queued
+ bool running = false;          ///< whether polled while the repair runs
+				///< (since 0.2.0)
  };
 
 /// a recompute policy: whether to compute from scratch before a repair,
@@ -295,6 +314,24 @@ concept ReoptPolicy =
    { p.abandon( s , w ) } -> std::convertible_to< bool >;
    p.record( outcome , w );
    };
+
+/// \cond
+namespace detail
+{
+
+/// whether the policy `P` declares itself `metered`, i.e., to be polled by
+/// an observer at each unit of the work of a repair with the work so far
+template< class P >
+inline constexpr bool metered = []( void )
+{
+ if constexpr( requires { P::metered; } )
+  return( bool( P::metered ) );
+ else
+  return( false );
+ }();
+
+}  // end( namespace detail )
+/// \endcond
 
 /// the default recompute policy: from scratch when the net events exceed
 /// \f$ \rho \f$ times the size, a repair abandoned when its work exceeds
@@ -313,6 +350,10 @@ struct RatioPolicy
  double period = 1;         ///< the changes between two sums, in units
 			    ///< of the size, 0 never
  bool compensated = false;  ///< whether the sums are compensated
+ bool saturate = false;     ///< whether the queue of an observer whose
+			    ///< scratch reads the graph alone stops
+			    ///< taking events past the threshold of
+			    ///< `scratch()` (since 0.2.0)
 
  /// whether to compute from scratch: \f$ e > \rho \max( n , 1 ) \f$, with
  /// \f$ e \f$ and \f$ n \f$ the events and the size of \f$ s \f$, and at
@@ -335,6 +376,17 @@ struct RatioPolicy
  /// nothing: this policy keeps no history
  void record( int , double ) const { }
 
+ /// the net events of an instance of size \f$ n \f$ past which the queue
+ /// of an observer takes no more of them, with `saturate`: the least
+ /// \f$ k \f$ with \f$ k > \rho \max( n , 1 ) \f$, for which `scratch()`
+ /// says yes; none (the largest `std::size_t`) without it (since 0.2.0)
+ [[nodiscard]] std::size_t saturation( std::size_t n ) const {
+  const double t = rho * double( n > 1 ? n : 1 );
+  if( ! saturate || ! ( t < 9.0e15 ) )
+   return( std::size_t( -1 ) );
+  return( std::size_t( t ) + 1 );
+  }
+
  /// whether the values that are not exact are to be summed again after
  /// \f$ c \f$ changes of an instance of size \f$ n \f$:
  /// \f$ c \ge \mathit{period} \max( n , 1 ) \f$
@@ -342,6 +394,148 @@ struct RatioPolicy
   const std::size_t m = n > 1 ? n : 1;
   return( ( period > 0 ) && ( double( c ) >= period * double( m ) ) );
   }
+ };
+
+/// the competitive recompute policy (since 0.2.0): the rule of ski rental,
+/// a repair of unknown work \f$ r \f$ abandoned for a computation from
+/// scratch of work \f$ \ell \f$ once its work so far passes a threshold
+/// \f$ \theta \f$, in the unit of \f$ \ell \f$, so that a query costs
+/// \f$ r \f$ if \f$ r \le \theta \f$ and \f$ \theta + \ell \f$ otherwise,
+/// against \f$ \min( r , \ell ) \f$ for an oracle; the threshold is
+///
+/// - \f$ \alpha \ell \f$, \f$ \alpha = 1 \f$ by default, which costs at
+///   most \f$ \max\{ ( 1 + \alpha ) / \alpha , 1 + \alpha \} \f$ times the
+///   oracle, 2 at \f$ \alpha = 1 \f$, the least ratio of a deterministic
+///   rule (against 3 for \f$ \alpha = 1 / 2 \f$ of `RatioPolicy`);
+/// - with a `seed`, \f$ x \ell \f$ with \f$ x \f$ drawn anew at each query
+///   from the density \f$ e^x / ( e - 1 ) \f$ on \f$ [ 0 , 1 ] \f$, which
+///   costs \f$ e / ( e - 1 ) \approx 1.582 \f$ times the oracle in
+///   expectation, against an adversary that does not know the seed;
+/// - with a trust \f$ \lambda \in ( 0 , 1 ) \f$, once a repair has ended,
+///   from the prediction \f$ y = k \bar{w} \f$ of the repair, \f$ k \f$ the
+///   events and \f$ \bar{w} \f$ the mean work per event of the repairs
+///   that ended (learned by `record()`, with the weight `decay` on the
+///   last one): \f$ \lambda \ell \f$ if \f$ y \ge \ell \f$, \f$ \ell /
+///   \lambda \f$ otherwise, which costs at most \f$ ( 1 + \lambda ) /
+///   \lambda \f$ times the oracle whatever the prediction, and
+///   \f$ ( 1 + \lambda ) + \eta / ( ( 1 - \lambda ) \min( r , \ell ) ) \f$
+///   times with the error \f$ \eta = | y - r | \f$ (Purohit, Svitkina and
+///   Kumar).
+///
+/// The policy is `metered`: an observer polls it at each unit of the work
+/// of a repair, the damage included, with the work so far (a policy that
+/// is not is polled where the fixed thresholds were, with the work at the
+/// start). From scratch at once, \f$ \rho \f$, \f$ \beta \f$, `early`,
+/// `period` and `compensated` as in `RatioPolicy`, and the queue of an
+/// observer whose computation from scratch reads the graph alone stops
+/// taking events past the threshold of `scratch()` (`saturate`). The
+/// bounds hold up to one unit, and leave out the \f$ O( k ) \f$ of the
+/// tests of the \f$ k \f$ events against the certificate, which every
+/// policy pays; they are bounds on the worst case, and a repair that a
+/// damage beyond \f$ \ell / 2 \f$ dooms costs about \f$ 2 \ell \f$ here
+/// against \f$ \lvert A \rvert + \ell \f$ with `RatioPolicy`, which
+/// abandons it at the damage.
+struct CompetitivePolicy : RatioPolicy
+{
+ std::uint64_t seed = 0;  ///< the seed of the randomized threshold, 0 the
+			  ///< deterministic one
+ double lambda = 0;       ///< the trust in the prediction, 0 none
+ double decay = 0.25;     ///< the weight of the last repair in the mean
+			  ///< work per event
+
+ /// polled at each unit of work [see `detail::metered`]
+ static constexpr bool metered = true;
+
+ /// \f$ \alpha = 1 \f$, saturating queues
+ CompetitivePolicy( void ) {
+  alpha = 1;
+  saturate = true;
+  }
+
+ /// as `RatioPolicy::scratch()`, the events of the query kept for the
+ /// learning
+ [[nodiscard]] bool scratch( const ReoptStats & s ) {
+  if( ! s.closing )
+   f_events = s.events;
+  return( RatioPolicy::scratch( s ) );
+  }
+
+ /// whether to abandon the repair after the work \f$ w \f$ so far:
+ /// \f$ w > \theta \f$, the threshold of the query, or more than
+ /// \f$ \beta > 0 \f$ reinsertions of one element
+ [[nodiscard]] bool abandon( const ReoptStats & s , double w ) {
+  if( ( beta > 0 ) && ( s.reinsertions > std::size_t( beta ) ) )
+   return( true );
+  return( w > threshold( s ) );
+  }
+
+ /// the end of a query of cause \f$ c \f$ and work \f$ w \f$: the work per
+ /// event of a repair learned, the threshold drawn again at the next query
+ void record( int c , double w ) {
+  if( ( c == Reopt::WARM ) && ( f_events > 0 ) ) {
+   const double x = w / double( f_events );
+   f_perEvent = f_perEvent < 0 ? x : ( 1 - decay ) * f_perEvent + decay * x;
+   }
+  f_theta = -1;
+  f_events = 0;
+  }
+
+ /// the threshold \f$ \theta \f$ of the query, drawn at its first poll
+ ///
+ /// In pseudocode (the ski rental of Karlin et al., beyond the book), the
+ /// threshold of a query, \f$ \ell \f$ the work of a scratch:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{threshold}( k , \ell ) \cr
+ /// 2 & \quad \textbf{if}\ \lambda > 0\ \textbf{and}\ \bar{w}\ \text{is
+ ///     known}\ \textbf{then} \cr
+ /// 3 & \qquad \textbf{if}\ k \bar{w} \ge \ell\ \textbf{then return}
+ ///     \ \lambda \ell\ \textbf{else return}\ \ell / \lambda \cr
+ /// 4 & \quad \textbf{if}\ \mathit{seed} \ne 0\ \textbf{then}\ u \gets
+ ///     \text{a uniform draw in } [ 0 , 1 );\ \textbf{return}\ \ln( 1 + u (
+ ///     e - 1 ) ) \ell \cr
+ /// 5 & \quad \textbf{return}\ \alpha \ell
+ /// \end{array}}
+ /// \f]
+ [[nodiscard]] double threshold( const ReoptStats & s ) {
+  if( f_theta >= 0 )
+   return( f_theta );
+  const double l = s.lastScratch;
+  if( s.events > 0 )
+   f_events = s.events;
+  if( ( lambda > 0 ) && ( f_perEvent >= 0 ) ) {
+   const double y =
+     f_perEvent * double( f_events > 0 ? f_events : std::size_t( 1 ) );
+   f_theta = y >= l ? lambda * l : l / lambda;
+   }
+  else if( seed != 0 ) {
+   const std::uint64_t r =
+     splitmix64( seed + 0x9e3779b97f4a7c15ULL * f_draws++ );
+   const double u = double( r >> 11 ) * 0x1.0p-53;
+   f_theta = std::log1p( u * ( std::numbers::e - 1 ) ) * l;
+   }
+  else
+   f_theta = alpha * l;
+  return( f_theta );
+  }
+
+ /// the mean work per event of the repairs that ended, negative if none
+ [[nodiscard]] double perEvent( void ) const { return( f_perEvent ); }
+
+ /// the ratio of the events to the size at which a repair is predicted to
+ /// cost a scratch of work \f$ \ell \f$ on an instance of size \f$ n \f$,
+ /// \f$ \rho^* = \ell / ( n \bar{w} ) \f$, negative if no repair ended
+ [[nodiscard]] double learnedRatio( double l , std::size_t n ) const {
+  if( f_perEvent <= 0 )
+   return( -1 );
+  return( l / ( double( n > 1 ? n : 1 ) * f_perEvent ) );
+  }
+
+ private:
+ double f_theta = -1;        ///< the threshold of the query, -1 to draw
+ double f_perEvent = -1;     ///< the mean work per event, -1 unknown
+ std::size_t f_events = 0;   ///< the events of the query
+ std::uint64_t f_draws = 0;  ///< the thresholds drawn
  };
 
 /// a recompute policy that decides at the close of a batch by the union of

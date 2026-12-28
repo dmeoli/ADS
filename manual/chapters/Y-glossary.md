@@ -513,6 +513,12 @@ comparisons makes on $n$ distinct items, whose $n!$ leaves give its lower
 bound of $\log_2 n! = \Omega( n \log n )$ comparisons; also called the
 decision tree ([§12.2](12-sort.md#sec-12-2)).
 
+**Competitive ratio.** The largest ratio, over the inputs, of the cost of
+an online algorithm, which decides without knowing the rest of its input, to
+that of an algorithm that knows it, in expectation for a randomized one
+against an input chosen without its random bits
+([§14.13.4](14-graph.md#sec-14-13-4)).
+
 **Complete binary tree.** A binary tree whose levels are full but for the
 last, whose nodes are as far to the left as possible; it is laid out in a
 vector without pointers ([§9.3](09-priority.md#sec-9-3)).
@@ -2004,6 +2010,11 @@ Melville) ([§4.9](04-queue.md#sec-4-9)).
 the length of the common prefix, the number of symbols to take off the end
 of the previous string ([§15.6.3](15-string.md#sec-15-6-3)).
 
+**Recompute policy.** The object of an observer that keeps a solution
+which decides, on counts of work, whether a query repairs the solution or
+computes it from scratch, and when a repair is abandoned
+([§14.13.4](14-graph.md#sec-14-13-4)).
+
 **Record low.** An item of a stack that is not larger than any item below
 it; the record lows of a stack, from the bottom up, are the minima that
 `MinStack` keeps ([§3.5](03-stack.md#sec-3-5)).
@@ -2134,6 +2145,11 @@ current partial assignment ([§19.7](19-backtrack.md#sec-19-7)).
 the largest that fits as that largest value, and counts the values clamped
 ([§22.7](22-succinct.md#sec-22-7)).
 
+**Saturated batch.** A batch of events past which the queue of an observer
+whose computation from scratch reads the graph alone takes no event, since
+the next query computes from scratch anyway
+([§14.13.4](14-graph.md#sec-14-13-4)).
+
 **Scapegoat.** The ancestor of a deep new node whose subtree a scapegoat
 tree rebuilds perfectly balanced ([§8.9.2](08-tree.md#sec-8-9-2)).
 
@@ -2243,6 +2259,12 @@ price of an internal one ([§5.6](05-memory.md#sec-5-6)).
 
 **Size-balanced.** Said of a binary tree whose two subtrees of each node
 differ by at most one node ([§8.4.4](08-tree.md#sec-8-4-4)).
+
+**Ski rental.** The online problem of renting at 1 per day or buying at
+$\ell$ for a number of days that is unknown, whose threshold rules are 2
+competitive (deterministic) and $e / ( e - 1 )$ competitive (randomized);
+the abandon of a repair for a computation from scratch is one
+([§14.13.4](14-graph.md#sec-14-13-4)).
 
 **Skip list.** A sorted linked list with express lanes, the lists $L_0
 \supseteq L_1 \supseteq \cdots$ obtained by tossing a coin for each key,

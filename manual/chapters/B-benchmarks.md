@@ -805,7 +805,15 @@ followed by the least $k$ at which `ADS reopt` is no faster than the
 scratch of ADS and than the library. The size at which the policy stops
 repairing (the rows `scratch by size`) can thus be read next to the size at
 which a repair stops paying, which is what a campaign on an idle machine
-should settle for each algorithm.
+should settle for each algorithm. The recompute policy itself is measured
+without a clock (since 0.2.0): each observer gives the work of its last
+query and of all of them in the unit of its policy (`work()` and
+`totalWork()`, [§14.13.4](14-graph.md#sec-14-13-4)), and an observer with a
+policy that never abandons, attached to the same graph, gives the work $r$
+of the repair of each round, hence the oracle $\min( r , \ell )$ of
+[Theorem 14.6](14-graph.md#thm-14-6). The ratio of the work of a policy to
+that of the oracle, summed over the rounds of a size $k$ and at its worst
+round, depends on no machine, and may thus be measured on a busy one.
 
 The structures of the concurrent and parallel chapters are also drawn, since
 their ranking may change with the threads. `bench/plots.py` reads the files of
