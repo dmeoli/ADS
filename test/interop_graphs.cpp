@@ -44,6 +44,8 @@
 #include <iostream>
 #include <random>
 #include <set>
+#include <span>
+#include <stdexcept>
 #include <tuple>
 #include <utility>
 #include <variant>
@@ -314,6 +316,45 @@ ADS_TEST( "csr-input" )
 	 ( J3.weights()[ k ] == a1.weightData()[ k ] ) );
  }
 
+// CsrInput::merge(): the parallel arcs of a StaticGraph made one, of the sum
+// of their weights or of their number, and nothing copied without them; a
+// weight copied into int that is not one of its values refused
+ADS_TEST( "csr-input-merge" )
+{
+ const StaticGraph< int > g( 3 ,
+			     std::vector< std::tuple< int , int , int > >{
+			       { 0 , 1 , 2 } , { 0 , 1 , 5 } ,
+			       { 1 , 2 , 4 } } ,
+			     false );
+ CsrInput< int > I( g );
+ CHECK( I.parallel() && ( I.heads() == g.heads() ) );
+ CHECK( I.merge() && I.copied().merged && ! I.parallel() );
+ const std::vector< int > off{ 0 , 1 , 3 , 4 } , head{ 1 , 0 , 2 , 1 } ,
+   w{ 7 , 7 , 4 , 4 };
+ CHECK( std::equal( off.begin() , off.end() , I.offsets() ) &&
+	std::equal( head.begin() , head.end() , I.heads() ) &&
+	std::equal( w.begin() , w.end() , I.weights() ) );
+ const StaticGraph<> gu(
+   3 ,
+   std::vector< std::pair< int , int > >{ { 0 , 1 } , { 0 , 1 } , { 1 , 2 } } ,
+   false );
+ CsrInput< int > J( gu );
+ CHECK( ( J.weights() == nullptr ) && J.merge() );
+ const std::vector< int > m{ 2 , 2 , 1 , 1 };
+ CHECK( std::equal( m.begin() , m.end() , J.weights() ) );
+ const StaticGraph< int > g0( 36 , gridEdges( 6 , 1 ) , false );
+ CsrInput< int > K( g0 );
+ CHECK( ! K.parallel() && ! K.merge() && ! K.copied().merged &&
+	( K.offsets() == g0.offsets() ) && ( K.heads() == g0.heads() ) );
+ using D = std::vector< std::tuple< int , int , double > >;
+ const StaticGraph< double > d1( 2 , D{ { 0 , 1 , 3.0 } } , false ) ,
+   d2( 2 , D{ { 0 , 1 , 0.5 } } , false ) ,
+   d3( 2 , D{ { 0 , 1 , 1e10 } } , false );
+ CHECK( CsrInput< int >( d1 ).weights()[ 0 ] == 3 );
+ CHECK_THROWS( CsrInput< int >( d2 ) , contract_violation );
+ CHECK_THROWS( CsrInput< int >( d3 ) , contract_violation );
+ }
+
 // METIS on the rows of StaticGraph: in place for the separate layout,
 // through a copy for the interleaved one and for the weights of another
 // type; the cut of METIS against that of the partition, the relabelling
@@ -386,6 +427,56 @@ ADS_TEST( "kahip-partition" )
  CHECK( validPartition( R , 400 , 4 ) &&
 	( R.cut == cutOf( gi , R.part , true ) ) );
  CHECK( kahip::partition( g , 1 ).cut == 0 );
+#else
+ notCompiled( "KaHIP" );
+#endif
+ }
+
+// METIS and KaHIP on a multigraph, which both forbid: a grid with every
+// edge doubled, whose parallel edges are merged into one of the sum of their
+// weights (or of their number), and the empty graph, whose partition is
+// empty; an input with parallel arcs refused by the audit
+ADS_TEST( "partition-multigraph" )
+{
+ auto E = gridEdges( 10 , 5 );
+ const auto F = E;
+ E.insert( E.end() , F.begin() , F.end() );
+ [[maybe_unused]] const StaticGraph< int > g( 100 , E , false );
+ [[maybe_unused]] const StaticGraph< int > e(
+   0 , std::vector< std::tuple< int , int , int > >() , false );
+#if defined( ADS_WITH_METIS )
+ {
+  const Partition P = metis::partition( g , 4 );
+  CHECK( validPartition( P , 100 , 4 ) &&
+	 ( P.cut == cutOf( g , P.part , true ) ) );
+  metis::Options o;
+  o.weights = false;
+  const Partition Q = metis::partition( g , 4 , o );
+  CHECK( validPartition( Q , 100 , 4 ) &&
+	 ( Q.cut == cutOf( g , Q.part , false ) ) );
+  const Partition Z = metis::partition( e , 1 );
+  CHECK( Z.part.empty() && ( Z.cut == 0 ) && ( Z.k == 1 ) );
+  const metis::Input I( g );
+  CHECK_THROWS( metis::partition( g , I , 4 ) , contract_violation );
+  }
+#else
+ notCompiled( "METIS" );
+#endif
+#if defined( ADS_WITH_KAHIP )
+ {
+  const Partition P = kahip::partition( g , 4 );
+  CHECK( validPartition( P , 100 , 4 ) &&
+	 ( P.cut == cutOf( g , P.part , true ) ) );
+  kahip::Options o;
+  o.weights = false;
+  const Partition Q = kahip::partition( g , 4 , o );
+  CHECK( validPartition( Q , 100 , 4 ) &&
+	 ( Q.cut == cutOf( g , Q.part , false ) ) );
+  const Partition Z = kahip::partition( e , 1 );
+  CHECK( Z.part.empty() && ( Z.cut == 0 ) && ( Z.k == 1 ) );
+  const kahip::Input I( g );
+  CHECK_THROWS( kahip::partition( g , I , 4 ) , contract_violation );
+  }
 #else
  notCompiled( "KaHIP" );
 #endif
@@ -552,6 +643,51 @@ ADS_TEST( "graphblas-graphs" )
 #endif
  }
 
+// a StaticGraph with parallel arcs, whose rows repeat a head: a view refused
+// without an operator for the duplicates, and with one a matrix that
+// GraphBLAS finds valid, of the entries merged by the operator
+ADS_TEST( "graphblas-multigraph" )
+{
+#if defined( ADS_WITH_GRAPHBLAS )
+ startGraphBLAS();
+ const StaticGraph<> g(
+   2 , std::vector< std::pair< int , int > >{ { 0 , 1 } , { 0 , 1 } } , true );
+ CHECK_THROWS( graphblas::view( g ) , std::runtime_error );
+ const graphblas::Matrix A = graphblas::view( g , GrB_LOR );
+ GrB_Index nv = 0;
+ graphblas::check( GrB_Matrix_nvals( &nv , A ) , "GrB_Matrix_nvals" );
+ CHECK( ( nv == 1 ) && ! readOnly( A ) );
+ CHECK( GxB_Matrix_fprint( A , "A" , GxB_SILENT , nullptr ) == GrB_SUCCESS );
+ const StaticGraph< int > w( 3 ,
+			     std::vector< std::tuple< int , int , int > >{
+			       { 0 , 1 , 3 } , { 0 , 1 , 4 } ,
+			       { 1 , 2 , 5 } } ,
+			     true );
+ const auto entry = []( const graphblas::Matrix & M , GrB_Index i ,
+			GrB_Index j ) {
+  std::int32_t x = 0;
+  graphblas::check( GrB_Matrix_extractElement_INT32( &x , M , i , j ) ,
+		    "GrB_Matrix_extractElement" );
+  return( x );
+  };
+ const graphblas::Matrix B = graphblas::view( w , GrB_PLUS_INT32 ) ,
+			 C = graphblas::view( w , GrB_MIN_INT32 );
+ graphblas::check( GrB_Matrix_nvals( &nv , B ) , "GrB_Matrix_nvals" );
+ CHECK( ( nv == 2 ) && ( entry( B , 0 , 1 ) == 7 ) &&
+	( entry( C , 0 , 1 ) == 3 ) && ( entry( B , 1 , 2 ) == 5 ) );
+ CHECK( GxB_Matrix_fprint( B , "B" , GxB_SILENT , nullptr ) == GrB_SUCCESS );
+ // a simple graph is still viewed in place
+ const StaticGraph< int > s(
+   3 ,
+   std::vector< std::tuple< int , int , int > >{ { 0 , 1 , 3 } ,
+						 { 1 , 2 , 5 } } ,
+   true );
+ CHECK( readOnly( graphblas::view( s ) ) );
+#else
+ notCompiled( "GraphBLAS" );
+#endif
+ }
+
 // the views of BasicCsrMatrix of the default types (offsets of 64 bits,
 // columns of 32) and of int: the products of GraphBLAS against those of
 // ADS, and the copy back
@@ -701,6 +837,54 @@ ADS_TEST( "networkit-mirror" )
  og.insertEdge( 0 , n - 1 );
  CHECK( m.told() == after );
  CHECK( m.graph().hasEdge( 0 , NetworKit::node( n - 1 ) ) );
+#else
+ notCompiled( "NetworKit" );
+#endif
+ }
+
+#if defined( ADS_WITH_NETWORKIT )
+
+namespace
+{
+
+/// a dynamic algorithm of NetworKit that refuses the removal of an edge
+struct Refuser final : NetworKit::DynAlgorithm
+{
+ /// throws on a removal of an edge
+ void update( NetworKit::GraphEvent e ) override {
+  if( e.type == NetworKit::GraphEvent::EDGE_REMOVAL )
+   throw( std::runtime_error( "refused" ) );
+  }
+ /// takes the batch
+ void updateBatch( std::span< const NetworKit::GraphEvent > ) override { }
+ };
+
+}  // end( namespace )
+
+#endif
+
+// an erasure that an algorithm attached to NetworKitMirror refuses: no
+// termination, a Rebuilt instead, after which the graph of NetworKit is
+// that of ADS again
+ADS_TEST( "networkit-mirror-throws" )
+{
+#if defined( ADS_WITH_NETWORKIT )
+ using G = ListGraph<>;
+ using M = networkit::NetworKitMirror< G >;
+ G g( 4 , false );
+ g.insertEdge( 0 , 1 );
+ g.insertEdge( 1 , 2 );
+ M m( g );
+ Refuser x;
+ m.attach( x );
+ ObservedGraph< G , Static< M > > og( g , m );
+ og.insertEdge( 2 , 3 );
+ CHECK( ( m.rebuilds() == 0 ) && ( m.graph().numberOfEdges() == 3 ) );
+ og.deleteEdge( 0 , 1 );
+ CHECK( ( m.rebuilds() == 1 ) && ! g.weight( 0 , 1 ) );
+ CHECK( ( m.graph().numberOfEdges() == 2 ) && ! m.graph().hasEdge( 0 , 1 ) );
+ og.insertEdge( 0 , 3 );
+ CHECK( m.graph().hasEdge( 0 , 3 ) && ( m.rebuilds() == 1 ) );
 #else
  notCompiled( "NetworKit" );
 #endif

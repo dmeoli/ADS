@@ -763,6 +763,7 @@ interop  dictionaries         viste di dizionari e insiemi
 interop  trees                viste di alberi e heap
 interop  nodes-and-graphs     alberi di nodi, grafi, MFSet, matrici, arena
 interop  dictionary-values    coppie per valore dei dizionari, ranges::to
+interop  key-iterator         chiavi per riferimento o per valore
 
 # the classic problems of the exams, promoted to the library
 lib_strings palindromic-substring sottostringa palindroma più lunga, Manacher
@@ -2084,12 +2085,16 @@ interop_parallel  structures-in-runtimes  strutture concorrenti nei cicli del pr
 interop_graphs  eigen-maps              DenseMatrix e CsrMatrix viste da Eigen
 interop_graphs  eigen-copies            CsrMatrix copiata in Eigen e ritorno
 interop_graphs  csr-input               righe di StaticGraph in loco o copiate
+interop_graphs  csr-input-merge         archi paralleli fusi, pesi non interi
 interop_graphs  metis-partition         partizioni di METIS, tagli, rietichette
 interop_graphs  kahip-partition         partizioni di kaffpa di KaHIP
+interop_graphs  partition-multigraph    METIS e KaHIP su multigrafi e su vuoto
 interop_graphs  graphblas-graphs        viste di StaticGraph in GraphBLAS
+interop_graphs  graphblas-multigraph    archi paralleli in GraphBLAS, dup
 interop_graphs  graphblas-matrices      viste di CsrMatrix in GraphBLAS
 interop_graphs  networkit-copies        StaticGraph e ListGraph in NetworKit
 interop_graphs  networkit-mirror        NetworKitMirror e componenti dinamiche
+interop_graphs  networkit-mirror-throws cancellazione rifiutata: Rebuilt
 
 # the examples of appendix C of the manual, beyond the book
 interop_examples  std-flat-map            std::flat_map su due TieredVector
@@ -2385,6 +2390,7 @@ engineered_interop  bgl-max-flows             flussi di Boost.Graph sui grafi di
 engineered_interop  bgl-list-graphs           ListGraph osservato da Boost.Graph
 engineered_interop  bgl-from-bgl              grafi di Boost.Graph come grafi di ADS
 engineered_interop  bgl-parallel              multigrafo di Boost.Graph: una sola copia cancellata
+engineered_interop  bgl-lemon-mirror-parallel mirror di abLEMON dopo la cancellazione di una copia
 engineered_interop  bgl-ads-queues            code di ADS nella visita di Boost.Graph
 engineered_interop  boost-heap-frontier       heap di Boost.Heap nei cammini di ADS
 engineered_interop  boost-iterator-traversal  attraversamento degli iteratori
@@ -2402,8 +2408,10 @@ engineered_lemon  lemon-monotone-heap    code monotone di ADS in Dijkstra
 engineered_lemon  lemon-maps             mappe di abLEMON su strutture di ADS
 engineered_lemon  lemon-static-digraph   StaticGraph come digrafo di abLEMON
 engineered_lemon  lemon-graph-view       digrafo di abLEMON come Graph di ADS
+engineered_lemon  lemon-graph-view-temporary mappa temporanea tenuta dalla vista
 engineered_lemon  lemon-tap              notificatore di abLEMON verso ADS
 engineered_lemon  lemon-mirror           ListDigraph allineato a un grafo ADS
+engineered_lemon  lemon-mirror-parallel  archi paralleli di StaticGraph nel mirror
 engineered_lemon  lemon-parallel         k Dijkstra di abLEMON su thread di ADS
 engineered_lemon  lemon-matching         abbinamenti, abLEMON o ADS
 engineered_lemon  lemon-perfect-matching abbinamento perfetto, Blossom V e abLEMON

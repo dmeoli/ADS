@@ -28,8 +28,12 @@
  * This header is of the set interop: no entry point of ADS includes it,
  * and it needs METIS 5, found by CMake when `ADS_WITH_METIS` is AUTO or ON
  * (the target `ADS::METIS`). The contracts [see `Contract.h`]: the graph
- * is unoriented, without loops, with positive integral weights if any;
- * \f$ 1 \le k \le n \f$; a failure of METIS throws `std::runtime_error`.
+ * is unoriented, without loops, with positive integral weights if any
+ * (checked where they are copied into `idx_t`); \f$ k \ge 1 \f$, and
+ * \f$ k \le n \f$ unless the graph is empty, whose partition is empty; a
+ * failure of METIS throws `std::runtime_error`. METIS forbids parallel
+ * edges, which a `StaticGraph` may have: `partition( g , k , o )` merges
+ * them into one edge of the sum of their weights (since 0.2.0).
  *
  * \see G. Karypis, V. Kumar, A fast and high quality multilevel scheme for
  *      partitioning irregular graphs, SIAM Journal on Scientific Computing
@@ -97,14 +101,20 @@ using Input = CsrInput< idx_t , idx_t >;
 
 /// the partition of the nodes of \f$ g \f$ into \f$ k \f$ parts by METIS,
 /// on the input \f$ I \f$ of \f$ g \f$ (whose arrays it reads in place, or
-/// the copies of `CsrInput`)
-/// \pre \f$ g \f$ unoriented, without loops, \f$ 1 \le k \le n \f$
+/// the copies of `CsrInput`), with the weights of \f$ I \f$ if `o.weights`
+/// or if \f$ I \f$ has merged parallel arcs; the empty graph has the empty
+/// partition
+/// \pre \f$ g \f$ unoriented, without loops, \f$ k \ge 1 \f$ and
+///      \f$ k \le n \f$ if \f$ n > 0 \f$, \f$ I \f$ without parallel arcs
+///      [see `CsrInput::merge()`]
 template< class G >
 ADS_LEVEL_TAG [[nodiscard]] Partition
 partition( const G & g , const Input & I , int k ,
 	   const Options & o = Options() )
 {
- ADS_PRE( ( ! g.directed() ) && ( k >= 1 ) && ( k <= g.n() ) );
+ ADS_PRE( ( ! g.directed() ) && ( k >= 1 ) &&
+	  ( ( g.n() == 0 ) || ( k <= g.n() ) ) );
+ ADS_AUDIT( ! I.parallel() );
  Partition P;
  P.k = k;
  if( g.n() == 0 )
@@ -119,7 +129,9 @@ partition( const G & g , const Input & I , int k ,
  // METIS reads the arrays and writes none of them
  auto * xadj = const_cast< idx_t * >( I.offsets() );
  auto * adjncy = const_cast< idx_t * >( I.heads() );
- auto * adjwgt = o.weights ? const_cast< idx_t * >( I.weights() ) : nullptr;
+ auto * adjwgt = ( o.weights || I.copied().merged )
+		   ? const_cast< idx_t * >( I.weights() )
+		   : nullptr;
  int r = METIS_OK;
  if( k > 1 )
   r = ( o.recursive ? METIS_PartGraphRecursive : METIS_PartGraphKway )(
@@ -135,13 +147,17 @@ partition( const G & g , const Input & I , int k ,
  }
 
 /// the partition of the nodes of \f$ g \f$ into \f$ k \f$ parts by METIS,
-/// on the rows of \f$ g \f$ read in place where the layouts agree
-/// \pre \f$ g \f$ unoriented, without loops, \f$ 1 \le k \le n \f$
+/// on the rows of \f$ g \f$ read in place where the layouts agree, copied
+/// with the parallel arcs of \f$ g \f$ merged into one, of the sum of their
+/// weights, since METIS forbids them [see `CsrInput::merge()`] (since 0.2.0)
+/// \pre \f$ g \f$ unoriented, without loops, \f$ k \ge 1 \f$ and
+///      \f$ k \le n \f$ if \f$ n > 0 \f$
 template< class G >
 [[nodiscard]] Partition partition( const G & g , int k ,
 				   const Options & o = Options() )
 {
- const Input I( g , o.weights );
+ Input I( g , o.weights );
+ I.merge();
  return( partition( g , I , k , o ) );
  }
 

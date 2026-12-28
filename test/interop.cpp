@@ -25,6 +25,7 @@
 
 #include "ADSTest.h"
 
+#include "ADS/Iterators.h"
 #include "ADS/dictionary/AdaptiveRadixTree.h"
 #include "ADS/dictionary/BinaryTrie.h"
 #include "ADS/dictionary/BitmapTrie.h"
@@ -108,6 +109,7 @@
 #include <set>
 #include <string>
 #include <tuple>
+#include <type_traits>
 #include <vector>
 #include <version>
 #if defined( __cpp_lib_format_ranges )
@@ -1088,6 +1090,29 @@ ADS_TEST( "dictionary-values" )
  CHECK( q.size() == 20 && q == h );
  for( int k = 0 ; k < 20 ; ++k )
   CHECK( q[ std::size_t( k ) ] == std::pair( 3 * k , k ) );
+ }
+
+// KeyIterator: the keys by reference over an iterator that reads a
+// reference, and by value over one that reads a temporary pair, which a
+// reference would outlive
+ADS_TEST( "key-iterator" )
+{
+ using P = std::pair< int , std::string >;
+ const std::vector< P > v{ { 3 , "c" } , { 1 , "a" } };
+ using I = std::vector< P >::const_iterator;
+ static_assert( std::is_same_v< KeyIterator< I >::reference , const int & > );
+ const KeyIterator< I > a( v.cbegin() );
+ CHECK( ( &*a == &v[ 0 ].first ) && ( *std::next( a ) == 1 ) );
+ auto T = std::views::iota( 0 , 4 ) | std::views::transform( []( int i ) {
+	   return( std::pair< long , int >( 10L * i , i ) );
+	   } );
+ using J = std::ranges::iterator_t< decltype( T ) >;
+ static_assert( std::is_same_v< KeyIterator< J >::reference , long > &&
+		std::bidirectional_iterator< KeyIterator< J > > );
+ std::vector< long > K;
+ for( KeyIterator< J > k( T.begin() ) , e( T.end() ) ; k != e ; ++k )
+  K.push_back( *k );
+ CHECK( K == std::vector< long >( { 0 , 10 , 20 , 30 } ) );
  }
 
 }  // end( namespace )

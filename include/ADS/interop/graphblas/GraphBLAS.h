@@ -12,9 +12,15 @@
  *   is an \f$ n \times n \f$ `GrB_Matrix` by rows whose offsets and
  *   columns are `offsets()` and `heads()`, and whose values are
  *   `weightData()`, or one value `true` of a matrix iso-valued (all its
- *   entries equal) if the graph is unweighted; the rows of an `ArrayGraph`,
- *   whose heads are in the order of its edges, are checked first, and the
- *   graph is copied by `copy( g )` if the heads of a row do not increase;
+ *   entries equal) if the graph is unweighted; the rows are checked first,
+ *   and the graph is copied by `copy( g , dup )` if the heads of a row do
+ *   not increase strictly, i.e., if they are out of order (an `ArrayGraph`,
+ *   whose heads are in the order of its edges) or if a row repeats a head
+ *   (a `StaticGraph` with parallel arcs), since a `GrB_Matrix` holds at
+ *   most one entry per place: the parallel arcs then become one entry by
+ *   the operator `dup` of GraphBLAS (e.g., `GrB_PLUS_FP64` sums their
+ *   weights, `GrB_MIN_FP64` keeps the least), and without one the view
+ *   throws (since 0.2.0);
  * - `view( A )` of a `BasicCsrMatrix< T , I , P >` is the
  *   \f$ m \times n \f$ `GrB_Matrix` by rows of its three arrays.
  *
@@ -276,15 +282,8 @@ template< class P , class I , class T >
  return( M );
  }
 
-/// true if the heads of each row of a `G` increase, as in a `StaticGraph`
-template< class G >
-inline constexpr bool kSortedRows = false;
-
-template< class W , ArcLayout L >
-inline constexpr bool kSortedRows< StaticGraph< W , L > > = true;
-
-/// whether the heads of each row of \f$ g \f$ increase, in
-/// \f$ O( n + a ) \f$ time
+/// whether the heads of each row of \f$ g \f$ increase strictly, i.e., are
+/// in order and without repeats, in \f$ O( n + a ) \f$ time
 template< class G >
 [[nodiscard]] bool increasingRows( const G & g )
 {
@@ -312,21 +311,24 @@ concept ArcRows = requires( const G & g )
 
 template< class G >
  requires( detail::ArcRows< G > )
-[[nodiscard]] Matrix copy( const G & g );
+[[nodiscard]] Matrix copy( const G & g , GrB_BinaryOp dup = nullptr );
 
 /// the \f$ n \times n \f$ matrix of the arcs of \f$ g \f$ by rows, its
 /// offsets, heads and weights read in place, iso-valued `true` if \f$ g \f$
-/// is unweighted; a graph whose rows are not known to be sorted (an
-/// `ArrayGraph`, in the order of its edges) is checked in
-/// \f$ O( n + a ) \f$ time, and copied by `copy()` if the heads of some
-/// row do not increase, since GraphBLAS reads the columns of a row of a
-/// matrix that is not jumbled in increasing order
+/// is unweighted; the rows are checked in \f$ O( n + a ) \f$ time, and
+/// \f$ g \f$ is copied by `copy( g , dup )` if the heads of some row do not
+/// increase strictly, since GraphBLAS reads the columns of a row of a
+/// matrix that is not jumbled in increasing order and holds no two entries
+/// in one place: the heads of an `ArrayGraph` are in the order of its
+/// edges, and a `StaticGraph` may have parallel arcs, which become one
+/// entry by \f$ \mathit{dup} \f$ (since 0.2.0)
+/// \throws std::runtime_error if two arcs have the same ends and
+///         \f$ \mathit{dup} \f$ is null
 template< CsrArrays G >
-[[nodiscard]] Matrix view( const G & g )
+[[nodiscard]] Matrix view( const G & g , GrB_BinaryOp dup = nullptr )
 {
- if constexpr( ! detail::kSortedRows< G > )
-  if( ! detail::increasingRows( g ) )
-   return( copy( g ) );
+ if( ! detail::increasingRows( g ) )
+  return( copy( g , dup ) );
  const std::size_t n = std::size_t( g.n() ) , a = std::size_t( g.arcs() );
  if constexpr( G::weighted )
   return( detail::csrView( n , n , a , g.offsets() , g.heads() ,
@@ -441,13 +443,15 @@ using Number = typename std::conditional_t<
   std::type_identity< T > ,
   IntOf< sizeof( T ) , std::is_signed_v< T > > >::type;
 
-/// the entries \f$ ( R_q , C_q , X_q ) \f$ of the new matrix \f$ A \f$
+/// the entries \f$ ( R_q , C_q , X_q ) \f$ of the new matrix \f$ A \f$,
+/// those of one place merged by \f$ \mathit{dup} \f$ (none if null)
 template< class T >
 [[nodiscard]] GrB_Info build( GrB_Matrix A , const GrB_Index * R ,
-			      const GrB_Index * C , const T * X , GrB_Index k )
+			      const GrB_Index * C , const T * X , GrB_Index k ,
+			      GrB_BinaryOp dup )
 {
  const auto * x = reinterpret_cast< const Number< T > * >( X );
- return( ADS_GRB_TYPED( GrB_Matrix_build , T , A , R , C , x , k , nullptr ) );
+ return( ADS_GRB_TYPED( GrB_Matrix_build , T , A , R , C , x , k , dup ) );
  }
 
 /// the entries of \f$ A \f$ into \f$ ( R_q , C_q , X_q ) \f$, \f$ k \f$ of
@@ -466,11 +470,15 @@ template< class T >
 
 /// the \f$ n \times n \f$ matrix of the arcs of \f$ g \f$, copied by
 /// `GrB_Matrix_build()` (for the layouts that `view()` does not take), of
-/// the weights of \f$ g \f$, or `true` if it is unweighted
-/// \pre no two arcs of \f$ g \f$ have the same ends
+/// the weights of \f$ g \f$, or `true` if it is unweighted; the parallel
+/// arcs, which have the same ends, become one entry by the operator
+/// \f$ \mathit{dup} \f$ of GraphBLAS (since 0.2.0)
+/// \throws std::runtime_error if two arcs have the same ends and
+///         \f$ \mathit{dup} \f$ is null, as `GrB_Matrix_build()` refuses
+///         them
 template< class G >
  requires( detail::ArcRows< G > )
-[[nodiscard]] Matrix copy( const G & g )
+[[nodiscard]] Matrix copy( const G & g , GrB_BinaryOp dup )
 {
  constexpr bool weighted = G::weighted;
  using T = std::conditional_t< weighted , typename G::Weight , bool >;
@@ -491,7 +499,8 @@ template< class G >
  check( GrB_Matrix_new( &A , type< T >() , GrB_Index( n ) , GrB_Index( n ) ) ,
 	"GrB_Matrix_new" );
  Matrix M( A );
- check( detail::build( A , R.data() , C.data() , X.get() , GrB_Index( a ) ) ,
+ check( detail::build( A , R.data() , C.data() , X.get() , GrB_Index( a ) ,
+		       dup ) ,
 	"GrB_Matrix_build" );
  return( M );
  }

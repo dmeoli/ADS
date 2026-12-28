@@ -159,8 +159,9 @@ class PreflowEngine
  ///      copy, it is the network copied with edges appended, the edges
  ///      copied having the same ends (checked in \f$ O( m ) \f$ time, as
  ///      much as the copy of the capacities takes)
- long long warm( FlowNetwork & net , int s , int t , Augment how ,
-		 long long ) {
+ ADS_LEVEL_TAG long long warm( FlowNetwork & net , int s , int t ,
+			       Augment how ,
+			       long long ) {
   if( ! f_pf || ( net.n() != f_n ) || ( s != f_s ) || ( t != f_t ) ||
       ( net.places() < 2 * int( f_arc.size() ) ) )
    return( scratch( net , s , t , how ) );

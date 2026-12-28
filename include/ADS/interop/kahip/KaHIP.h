@@ -25,8 +25,12 @@
  * and it needs KaHIP (3.0 or later), found by CMake when `ADS_WITH_KAHIP`
  * is AUTO or ON (the target `ADS::KaHIP`). The contracts [see
  * `Contract.h`]: the graph is unoriented, without loops, with positive
- * integral weights if any; \f$ 1 \le k \le n \f$; the library linked has
- * the `kahip_idx` of its header.
+ * integral weights if any (checked where they are copied into
+ * `kahip_idx`); \f$ k \ge 1 \f$, and \f$ k \le n \f$ unless the graph is
+ * empty, whose partition is empty; the library linked has the `kahip_idx`
+ * of its header. KaHIP forbids parallel edges, which a `StaticGraph` may
+ * have: `partition( g , k , o )` merges them into one edge of the sum of
+ * their weights (since 0.2.0).
  *
  * \see P. Sanders, C. Schulz, Think locally, act globally: highly balanced
  *      graph partitioning, Proc. SEA 2013, LNCS 7933, 164-175, 2013,
@@ -92,14 +96,21 @@ using Input = CsrInput< kahip_idx , kahip_idx >;
 
 /// the partition of the nodes of \f$ g \f$ into \f$ k \f$ parts by
 /// `kaffpa()`, on the input \f$ I \f$ of \f$ g \f$ (whose arrays it reads
-/// in place, or the copies of `CsrInput`)
-/// \pre \f$ g \f$ unoriented, without loops, \f$ 1 \le k \le n \f$
+/// in place, or the copies of `CsrInput`), with the weights of \f$ I \f$ if
+/// `o.weights` or if \f$ I \f$ has merged parallel arcs; the empty graph
+/// has the empty partition
+/// \pre \f$ g \f$ unoriented, without loops, \f$ k \ge 1 \f$ and
+///      \f$ k \le n \f$ if \f$ n > 0 \f$, \f$ I \f$ without parallel arcs
+///      [see `CsrInput::merge()`]
 template< class G >
-[[nodiscard]] Partition partition( const G & g , const Input & I , int k ,
-				   const Options & o = Options() )
+ADS_LEVEL_TAG [[nodiscard]] Partition
+partition( const G & g , const Input & I , int k ,
+	   const Options & o = Options() )
 {
- ADS_PRE( ( ! g.directed() ) && ( k >= 1 ) && ( k <= g.n() ) &&
+ ADS_PRE( ( ! g.directed() ) && ( k >= 1 ) &&
+	  ( ( g.n() == 0 ) || ( k <= g.n() ) ) &&
 	  ( kahip_sizeof_idx() == int( sizeof( kahip_idx ) ) ) );
+ ADS_AUDIT( ! I.parallel() );
  Partition P;
  P.k = k;
  P.part.assign( std::size_t( g.n() ) , 0 );
@@ -111,8 +122,9 @@ template< class G >
  // kaffpa() builds its graph from the arrays and writes none of them
  auto * xadj = const_cast< kahip_idx * >( I.offsets() );
  auto * adjncy = const_cast< kahip_idx * >( I.heads() );
- auto * adjcwgt =
-   o.weights ? const_cast< kahip_idx * >( I.weights() ) : nullptr;
+ auto * adjcwgt = ( o.weights || I.copied().merged )
+		    ? const_cast< kahip_idx * >( I.weights() )
+		    : nullptr;
  kaffpa( &n , nullptr , xadj , adjcwgt , adjncy , &parts , &eps , true ,
 	 o.seed ,
 	 o.mode , &cut , P.part.data() );
@@ -122,13 +134,17 @@ template< class G >
 
 /// the partition of the nodes of \f$ g \f$ into \f$ k \f$ parts by
 /// `kaffpa()`, on the rows of \f$ g \f$ read in place where the layouts
-/// agree
-/// \pre \f$ g \f$ unoriented, without loops, \f$ 1 \le k \le n \f$
+/// agree, copied with the parallel arcs of \f$ g \f$ merged into one, of the
+/// sum of their weights, since KaHIP forbids them [see
+/// `CsrInput::merge()`] (since 0.2.0)
+/// \pre \f$ g \f$ unoriented, without loops, \f$ k \ge 1 \f$ and
+///      \f$ k \le n \f$ if \f$ n > 0 \f$
 template< class G >
 [[nodiscard]] Partition partition( const G & g , int k ,
 				   const Options & o = Options() )
 {
- const Input I( g , o.weights );
+ Input I( g , o.weights );
+ I.merge();
  return( partition( g , I , k , o ) );
  }
 

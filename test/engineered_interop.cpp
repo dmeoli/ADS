@@ -122,6 +122,10 @@
  #include <boost/range/algorithm/max_element.hpp>
 #endif
 
+#if defined( ADS_WITH_BOOST ) && defined( ADS_WITH_LEMON )
+ #include "ADS/interop/lemon/Observers.h"
+#endif
+
 #if defined( ADS_WITH_GMP ) && __has_include( <gmpxx.h> )
  #include <gmpxx.h>
  #define ADS_TEST_GMPXX 1
@@ -610,6 +614,32 @@ ADS_TEST( "bgl-parallel" )
  ov.deleteEdge( 0 , 1 );
  CHECK( ( k.w == std::vector< double >{ 4. } ) &&
 	( out_degree( 0 , al ) == 1 ) && ( va.weight( 0 , 1 ) == 6. ) );
+#endif
+ }
+
+// LemonMirror on a multigraph of Boost.Graph: a deletion through the view
+// removes the copy that the pair names, and the pair then names the copy
+// left, which a change of weight reaches
+ADS_TEST( "bgl-lemon-mirror-parallel" )
+{
+#if defined( ADS_WITH_BOOST ) && defined( ADS_WITH_LEMON )
+ AL al( 2 );
+ add_edge( 0 , 1 , 4. , al );
+ add_edge( 0 , 1 , 6. , al );
+ using WA = decltype( get( boost::edge_weight , al ) );
+ using V = bgl::FromBGL< AL , WA >;
+ using M = lemon_interop::LemonMirror< V >;
+ V va( al , get( boost::edge_weight , al ) );
+ M m( va );
+ ObservedGraph< V , Static< M > > ov( va , m );
+ CHECK( m.weights()[ m.arc( 0 , 1 ) ] == 4. );
+ ov.deleteEdge( 0 , 1 );
+ CHECK( ( lemon::countArcs( m.digraph() ) == 1 ) &&
+	( m.arc( 0 , 1 ) != lemon::INVALID ) &&
+	( m.weights()[ m.arc( 0 , 1 ) ] == 6. ) );
+ ov.setWeight( 0 , 1 , 9. );
+ CHECK( ( va.weight( 0 , 1 ) == 9. ) &&
+	( m.weights()[ m.arc( 0 , 1 ) ] == 9. ) );
 #endif
  }
 

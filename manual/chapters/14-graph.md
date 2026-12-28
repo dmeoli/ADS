@@ -6061,8 +6061,10 @@ run on the graph of ADS, replacing the graph and the length map. Conversely,
 `GraphView< GR , LM >` is a GRAPH of ADS over a digraph of abLEMON and a
 length map, with no copy. Its nodes are named by the ids of abLEMON, and
 `bound()` is `maxNodeId() + 1`, so that the algorithms of this chapter run
-on it unchanged. `toStatic( g , l )` copies such a digraph into a
-`StaticGraph` once, in $\Theta( n + m )$ time, and the parallel shortest
+on it unchanged; it holds a length map given as an rvalue, such as the one
+that `weights()` of a `StaticDigraphView` gives by value (since 0.2.0), and
+refers to one given as an lvalue. `toStatic( g , l )` copies such a digraph
+into a `StaticGraph` once, in $\Theta( n + m )$ time, and the parallel shortest
 paths of [chapter 25](25-parallel.md#ch-25) take their fast path on its
 compressed rows.
 
@@ -6102,9 +6104,16 @@ vector maps the names of the nodes of ADS to those of abLEMON, and a
 `FlatHashTable` ([§7.6](07-dictionary.md#sec-7-6)) maps the key of an edge, the
 one by which the coalescing of [§14.13.1](14-graph.md#sec-14-13-1) finds the
 net state of an edge, to its arc, so that a change of a weight costs one probe,
-and an arc no allocation of its own. It also records the kinds of the events
-since the last `clearKinds()`, from which an algorithm of abLEMON that keeps a
-state learns whether it must be built again.
+and an arc no allocation of its own. On a graph with parallel arcs
+(`StaticGraph`, a multigraph of Boost.Graph through `FromBGL`) the mirror has
+an arc for each of them, and the key names the first, which is the one that
+`setWeight()` changes; a deletion through `FromBGL` removes that arc, and the
+key then names the first of those left, found in $O( \deg( u ) )$ time
+(since 0.2.0), so that the arcs are those of the graph, with their weights,
+and none is merged. A `Rebuilt` builds the mirror again at its next read. It
+also records the kinds of the events since the last `clearKinds()`, from which
+an algorithm of abLEMON that keeps a state learns whether it must be built
+again.
 
 ### 14.14.3 The solves delegated to abLEMON {#sec-14-14-3}
 
