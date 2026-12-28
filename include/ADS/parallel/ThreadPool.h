@@ -194,6 +194,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/Portable.h"
+#include "ADS/Runtime.h"
 #include "ADS/concurrent/EventCount.h"
 #include "ADS/concurrent/WorkStealingDeque.h"
 #include "ADS/memory/ConcurrentPool.h"
@@ -216,6 +217,10 @@
 
 namespace ADS
 {
+
+// the pool reaches the state of the thread, in the namespace of its place
+// [see Runtime.h]
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS ThreadPool ----------------------------*/
@@ -390,12 +395,7 @@ class ThreadPool
   };
 
  /// a pool on the stack of the running thread, and its slot there
- struct Self
- {
-  ThreadPool * pool;   ///< the pool, `nullptr` for the empty stack
-  std::size_t slot;    ///< the slot in the pool
-  const Self * below;  ///< the entry below, `nullptr` for none
-  };
+ using Self = detail::runtime::PoolEntry;
 
  /// the place of the calling thread in the pool for the time of a call:
  /// its own if the pool is on its stack, the p-th otherwise, or none if
@@ -405,7 +405,7 @@ class ThreadPool
  /// the entry of this pool on the stack of the running thread, `nullptr`
  /// if it is not on it
  [[nodiscard]] const Self * onStack( void ) const noexcept {
-  const Self * s = &tl_self;
+  const Self * s = &top();
   while( ( s != nullptr ) && ( s->pool != this ) )
    s = s->below;
   return( s );
@@ -484,9 +484,19 @@ class ThreadPool
  static constexpr std::int64_t kLongestSpin = std::int64_t( 1 ) << 58;
 
  /// the top of the stack of the pools of the running thread, `{ nullptr ,
- /// 0 , nullptr }` outside any; the entries below live in the frames of the
- /// calls, which put them back on return
+ /// 0 , nullptr }` outside any, when the state is in the headers; the
+ /// entries below live in the frames of the calls, which put them back on
+ /// return
  static inline thread_local Self tl_self{ nullptr , 0 , nullptr };
+
+ /// the top of the stack of the pools of the running thread: `tl_self`, or
+ /// its field in `ADS::runtime` with `ADS_SHARED_RUNTIME` [see `Runtime.h`]
+ [[nodiscard]] static Self & top( void ) noexcept {
+  if constexpr( detail::runtime::kShared )
+   return( detail::runtime::here().pools );
+  else
+   return( tl_self );
+  }
 
  std::vector< std::unique_ptr< Slot > > f_slot;  ///< one per thread
  std::vector< std::thread > f_thread;            ///< the workers
@@ -618,6 +628,8 @@ class ThreadPool::task_group
  ThreadPool & f_pool;           ///< the pool
  detail::TaskGroupCore f_core;  ///< the state of the group
  };  // end( class ThreadPool::task_group )
+
+ADS_CONFIG_END
 
 /*--------------------------------------------------------------------------*/
 

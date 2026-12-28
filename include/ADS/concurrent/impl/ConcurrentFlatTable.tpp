@@ -51,6 +51,26 @@ inline std::atomic< std::uint64_t > flatTableIds{ 0 };
 inline std::atomic< unsigned > flatThreadIds{ 0 };
 
 ADS_CONFIG_END
+
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
+
+/// the counter of the identities of the tables: `flatTableIds`, or the one
+/// of the process in `ADS::runtime` with `ADS_SHARED_RUNTIME` [see
+/// `Runtime.h`], so that a table made in a module and filled in another
+/// never shares its identity with a table of the latter
+[[nodiscard]] inline std::atomic< std::uint64_t > & flatIds( void )
+{
+ if constexpr( runtime::kShared ) {
+  static std::atomic< std::uint64_t > & r =
+    runtime::processWide< std::atomic< std::uint64_t > >(
+      "ADS::detail::flatTableIds" );
+  return( r );
+  }
+ else
+  return( flatTableIds );
+ }
+
+ADS_CONFIG_END
 }  // end( namespace detail )
 
 ADS_CONFIG_BEGIN( flat_cas16 , ADS_FLAT_CAS16 )
@@ -344,8 +364,8 @@ ConcurrentFlatTable< K , V , H , Eq , C ,
 		     P >::ConcurrentFlatTable( std::size_t n ,
 							       H h , Eq eq )
     : f_S( std::make_unique< Stripe[] >( kStripes ) ) ,
-      f_id( detail::flatTableIds.fetch_add( 1 , std::memory_order_relaxed ) +
-	    1 ) ,
+      f_id( detail::flatIds().fetch_add( 1 ,
+					 std::memory_order_relaxed ) + 1 ) ,
       f_h( h ) , f_eq( eq )
 {
  start( n );
@@ -359,8 +379,8 @@ ConcurrentFlatTable< K , V , H , Eq , C ,
 							       H h , Eq eq ,
 							       O &... o )
     : f_S( std::make_unique< Stripe[] >( kStripes ) ) ,
-      f_id( detail::flatTableIds.fetch_add( 1 , std::memory_order_relaxed ) +
-	    1 ) ,
+      f_id( detail::flatIds().fetch_add( 1 ,
+					 std::memory_order_relaxed ) + 1 ) ,
       f_h( h ) , f_eq( eq ) , f_sub( o... )
 {
  start( n );
@@ -1295,8 +1315,7 @@ void ConcurrentFlatTable< K , V , H , Eq , C , P >::clear( void )
  // the nodes again from the first, under a new identity, so that no
  // thread uses a reservation made before
  f_nodes.store( 0 , std::memory_order_relaxed );
- f_id.store( detail::flatTableIds.fetch_add( 1 , std::memory_order_relaxed ) +
-	       1 ,
+ f_id.store( detail::flatIds().fetch_add( 1 , std::memory_order_relaxed ) + 1 ,
 	     std::memory_order_relaxed );
  f_old.clear();
  if constexpr( told )  // the keys of the phase, gone with their pairs

@@ -1639,7 +1639,9 @@ The nodes of `SearchTree` are of two types: a `Link` holds the pointers to
 the parent and to the two children, the color (read only when `RB` holds)
 and the size of the subtree, and a `Node` adds to it the key and the value.
 All the leaves of the book are one sentinel `Link`, black and of size 0,
-shared by all the trees of the same type and never written. Hence two trees
+shared by all the trees of the same type and never written (one per module of
+a program whose modules hide their symbols, unless with `ADS::runtime`, cf.
+[§25.3](25-parallel.md#sec-25-3)). Hence two trees
 made by a split, or joined by two threads at once, may point to it at the
 same time; `isNil( u )` is true when $u$ is that sentinel (or the parent of
 the root, which is the sentinel too). From `root()` one can walk the nodes

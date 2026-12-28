@@ -94,6 +94,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/Portable.h"
+#include "ADS/Runtime.h"
 #include "ADS/concurrent/Reclaim.h"
 
 #include <array>
@@ -110,6 +111,10 @@
 
 namespace ADS
 {
+
+// the domain of the program and the bins of the threads are in the
+// namespace of the place of the state of the runtime [see Runtime.h]
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
 
 class hazard_pointer;
 
@@ -142,10 +147,20 @@ class HazardDomain
  ADS_LEVEL_TAG ~HazardDomain();
 
  /// the domain of `make_hazard_pointer()` and of `retire()`, for the
- /// whole program
+ /// whole program: a static object, or, with `ADS_SHARED_RUNTIME`, the
+ /// object of the process in `ADS::runtime` [see `Runtime.h`], one for
+ /// every module and never destroyed (the nodes retired when the process
+ /// ends are not freed)
  [[nodiscard]] static HazardDomain & global( void ) {
-  static HazardDomain d;
-  return( d );
+  if constexpr( detail::runtime::kShared ) {
+   static HazardDomain & d =
+     detail::runtime::processWide< HazardDomain >( "ADS::HazardDomain" );
+   return( d );
+   }
+  else {
+   static HazardDomain d;
+   return( d );
+   }
   }
 
  /// the slots made so far, \f$ H \f$
@@ -548,6 +563,8 @@ struct HazardPointers
  /// a guard protects only the nodes read by protect()
  static constexpr bool kRegions = false;
  };
+
+ADS_CONFIG_END
 
 /*--------------------------------------------------------------------------*/
 

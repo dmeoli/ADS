@@ -144,6 +144,51 @@ find_package(Threads REQUIRED)
 target_link_libraries(ADS INTERFACE Threads::Threads)
 target_link_libraries(ADS_core INTERFACE Threads::Threads)
 
+# ----- Shared runtime ------------------------------------------------------ #
+# The state of the threads of the runtime of ADS (the stack of the pools of
+# threads of each thread, the marks of the calls of the executors, the
+# stack of the groups of tasks, the caches of the pools of size classes,
+# the bins of the hazard pointers) and the objects of the process are by
+# default in the headers, one copy per shared library that hides them
+# (-fvisibility=hidden, a DLL of Windows); ADS_SHARED_RUNTIME (since 0.2.0)
+# puts them in ADS_runtime, exported as ADS::runtime, always a shared
+# library, which ADS::ADS and ADS::core link and whose macro of the exported
+# functions GenerateExportHeader writes, so that a pool of threads keeps
+# the protocol of its nested calls across the modules of a program [see
+# include/ADS/Runtime.h]. Every unit of a program has the same mode: the
+# classes that depend on it carry it in their names [see Namespace.h].
+option(ADS_SHARED_RUNTIME
+       "the state of the threads in the shared library ADS::runtime" OFF)
+if (ADS_SHARED_RUNTIME)
+    include(GenerateExportHeader)
+    add_library(ADS_runtime SHARED src/Runtime.cpp)
+    set_target_properties(ADS_runtime PROPERTIES
+            EXPORT_NAME runtime
+            OUTPUT_NAME ads_runtime
+            VERSION ${PROJECT_VERSION}
+            SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+            CXX_VISIBILITY_PRESET hidden
+            VISIBILITY_INLINES_HIDDEN ON)
+    generate_export_header(ADS_runtime
+            BASE_NAME ADS_RUNTIME
+            EXPORT_MACRO_NAME ADS_RUNTIME_API
+            EXPORT_FILE_NAME
+            ${CMAKE_CURRENT_BINARY_DIR}/include/ADS/RuntimeExport.h)
+    target_include_directories(ADS_runtime PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
+            $<INSTALL_INTERFACE:include>)
+    target_compile_features(ADS_runtime PUBLIC cxx_std_20)
+    target_compile_definitions(ADS_runtime PUBLIC ADS_SHARED_RUNTIME=1)
+    target_link_libraries(ADS_runtime PRIVATE Threads::Threads)
+    foreach (t IN ITEMS ADS ADS_core)
+        target_compile_definitions(${t} INTERFACE ADS_SHARED_RUNTIME=1)
+        target_link_libraries(${t} INTERFACE ADS_runtime)
+    endforeach ()
+    add_library(ADS::runtime ALIAS ADS_runtime)
+endif ()
+message(STATUS "ADS: shared runtime ${ADS_SHARED_RUNTIME}")
+
 # libatomic for the atomics wider than two words, which std::atomic_ref
 # reads and writes under a lock [see ConcurrentCuckooTable.h]: linked only
 # where the compiler calls it instead of building those atomics in (e.g.,
@@ -1216,6 +1261,17 @@ set(ADS_INSTALL_PKGCONFIGDIR ${CMAKE_INSTALL_DATADIR}/pkgconfig
 # Install the library, and ADS::core
 install(TARGETS ADS ADS_core EXPORT ADSTargets)
 
+# Install ADS::runtime, with ADS_SHARED_RUNTIME, and the header of the macro
+# of its exported functions
+if (ADS_SHARED_RUNTIME)
+    install(TARGETS ADS_runtime EXPORT ADSTargets
+            RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+            LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/include/ADS/RuntimeExport.h
+            DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/ADS)
+endif ()
+
 # Install the target of the interoperation with abLEMON, in a file of its own
 # that ADSConfig.cmake includes when abLEMON is found again
 if (ADS_USE_LEMON)
@@ -1258,10 +1314,16 @@ install(EXPORT ADSTargets
 configure_package_config_file(cmake/ADSConfig.cmake.in
         ${CMAKE_CURRENT_BINARY_DIR}/ADSConfig.cmake
         INSTALL_DESTINATION ${ADS_INSTALL_CMAKEDIR})
+# that version is of every architecture, but with ADS::runtime, a library
+# compiled for one
+set(ADS_ARCH_INDEPENDENT ARCH_INDEPENDENT)
+if (ADS_SHARED_RUNTIME)
+    set(ADS_ARCH_INDEPENDENT "")
+endif ()
 write_basic_package_version_file(
         ${CMAKE_CURRENT_BINARY_DIR}/ADSConfigVersion.cmake
         COMPATIBILITY SameMajorVersion
-        ARCH_INDEPENDENT)
+        ${ADS_ARCH_INDEPENDENT})
 
 # Install the package version and configuration files, with the modules of
 # GMP, of the CBLAS, of Boost, of Hurchalla, of hwloc, of libsais, of
@@ -1355,6 +1417,20 @@ if (ADS_USE_HIGHWAY)
         string(APPEND ADS_PC_CFLAGS " -DADS_SIMD_DISPATCH=1")
     endif ()
 endif ()
+# with ADS::runtime, ads-runtime.pc, required by ads.pc and ads-core.pc:
+# the define of the mode and the library
+if (ADS_SHARED_RUNTIME)
+    if (IS_ABSOLUTE "${CMAKE_INSTALL_LIBDIR}")
+        set(ADS_PC_LIBDIR "${CMAKE_INSTALL_LIBDIR}")
+    else ()
+        set(ADS_PC_LIBDIR "\${prefix}/${CMAKE_INSTALL_LIBDIR}")
+    endif ()
+    configure_file(cmake/ads-runtime.pc.in
+                   ${CMAKE_CURRENT_BINARY_DIR}/ads-runtime.pc @ONLY)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ads-runtime.pc
+            DESTINATION ${ADS_INSTALL_PKGCONFIGDIR})
+    string(APPEND ADS_PC_REQUIRES " ads-runtime")
+endif ()
 configure_file(cmake/ads.pc.in ${CMAKE_CURRENT_BINARY_DIR}/ads.pc @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ads.pc
         DESTINATION ${ADS_INSTALL_PKGCONFIGDIR})
@@ -1374,6 +1450,9 @@ if (ADS_USE_HIGHWAY)
     if (ADS_SIMD_DISPATCH)
         string(APPEND ADS_CORE_PC_CFLAGS " -DADS_SIMD_DISPATCH=1")
     endif ()
+endif ()
+if (ADS_SHARED_RUNTIME)
+    string(APPEND ADS_CORE_PC_REQUIRES " ads-runtime")
 endif ()
 set(ADS_CORE_PC_LIBS "")
 if (CMAKE_THREAD_LIBS_INIT)

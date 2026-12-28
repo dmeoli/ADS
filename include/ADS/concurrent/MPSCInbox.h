@@ -128,6 +128,7 @@
 /*--------------------------------------------------------------------------*/
 
 #include "ADS/Contract.h"
+#include "ADS/Runtime.h"
 #include "ADS/concurrent/EventCount.h"
 #include "ADS/concurrent/impl/Spin.tpp"
 

@@ -197,10 +197,26 @@ inline auto HazardDomain::home( void ) -> Bin &
  // the domain is made before the bin of the thread, and therefore
  // destroyed after it, also on the main thread
  HazardDomain & d = global();
- thread_local Home h;
- if( ! h.bin )
-  h.bin = d.acquireBin();
- return( *h.bin );
+ if constexpr( detail::runtime::kShared ) {
+  // the bin in the state of the thread, given back when the thread ends
+  void *& b = detail::runtime::here().hazardBin;
+  if( ! b ) {
+   b = d.acquireBin();
+   detail::runtime::atThreadExit(
+     []( void * p ) {
+      detail::runtime::threadState().hazardBin = nullptr;
+      HazardDomain::global().releaseBin( static_cast< Bin * >( p ) );
+      } ,
+     b );
+   }
+  return( *static_cast< Bin * >( b ) );
+  }
+ else {
+  thread_local Home h;
+  if( ! h.bin )
+   h.bin = d.acquireBin();
+  return( *h.bin );
+  }
  }
 
 /*------------------------------ THE RECORDS -------------------------------*/

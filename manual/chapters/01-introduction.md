@@ -2076,6 +2076,28 @@ at the level 0 of the contracts, the second at the level 3 with the vector and
 the table of Boost. The modules of
 [§1.10.5](01-introduction.md#sec-1-10-5) are compiled on `ADS::ADS` only.
 
+The option `ADS_SHARED_RUNTIME` (since 0.2.0, `OFF` by default; the variable
+of the same name of the makefile, 1 or 0, [§E.5](E-building.md#sec-E-5))
+builds `ADS::runtime`, always a shared library (`ads_runtime`, a DLL on
+Windows), which keeps the state of the threads of the runtime and the objects
+of the process that go with it, whose copies the headers would otherwise give
+to each shared library that hides its symbols (`-fvisibility=hidden`, every
+DLL of Windows), so that a pool of threads used by the code of several such
+modules keeps the protocol of its nested calls
+([§25.3](25-parallel.md#sec-25-3)). `ADS::ADS` and `ADS::core` link it and
+define `ADS_SHARED_RUNTIME=1` in every unit; the macro of its exported
+functions is in `ADS/RuntimeExport.h`, which GenerateExportHeader of CMake
+(or the makefile) writes; the package exposes it as the component `runtime`,
+and `ads-runtime.pc`, which `ads.pc` and `ads-core.pc` then require, gives its
+flags to pkg-config. The headers alone stay the default, and with it nothing
+changes. The two modes are not mixed in one program: the classes whose code
+reaches the state of the threads (`ThreadPool`, `Sequential`, the executors of
+FastFlow and of oneTBB, the marks of the calls of a run, the groups of tasks,
+`ConcurrentPoolResource`, the hazard pointers and the indices of the inboxes)
+are in the inline namespace `cfg_shared_runtime0` or `cfg_shared_runtime1`,
+so that a function of a unit of one mode that takes one of them from a unit of
+the other fails to link (the test `runtime-link`), as for the backends above.
+
 The packages of vcpkg (`ads`), conda-forge (`cpp-ads`), Homebrew, Debian and
 Ubuntu (`libads-dev`), Conan, Spack, Nix, the AUR, MSYS2 and xmake install the
 same files, from the recipes of `packaging/`. Without installing anything, a
@@ -2703,7 +2725,7 @@ only, by chapter.
 
 | Chapter | Headers of functions |
 |-----|-----------------------------------------------|
-| [1](01-introduction.md#ch-1) | `ADT.h`, `Abi.h`, `Portable.h`, `Simd.h`, `SimdInline.h`, `interop/boost/Heap.h`, `interop/boost/Iterator.h` |
+| [1](01-introduction.md#ch-1) | `ADT.h`, `Abi.h`, `Portable.h`, `Runtime.h`, `Simd.h`, `SimdInline.h`, `interop/boost/Heap.h`, `interop/boost/Iterator.h` |
 | [2](02-sequence.md#ch-2) | `sequence/IndexedList.h`, `sequence/ListSort.h`, `sequence/Rearrangements.h`, `sequence/SequenceAlgorithms.h` |
 | [3](03-stack.md#ch-3) | `stack/Expressions.h`, `stack/StackAlgorithms.h` |
 | [4](04-queue.md#ch-4) | `queue/QueueAlgorithms.h` |

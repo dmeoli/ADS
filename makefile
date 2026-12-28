@@ -104,7 +104,7 @@ INC      = $(ADSINC) $(ADSLEMONINC) -Itest \
            -DADS_CONTRACTS=$(ADS_TEST_CONTRACTS)
 LIBS     = $(ADSLIB) $(STACK)
 HEADERS  = $(ADSH) $(ADSLEMONH) test/ADSTest.h test/RoaringChecks.h \
-           test/CountedNew.h test/ThrowingTypes.h
+           test/CountedNew.h test/ThrowingTypes.h $(ADSRTDEP)
 PROGRAMS = $(shell awk '/^[a-z]/{print $$1}' test/tests.txt | sort -u)
 BINS     = $(addprefix $(BUILD)/,$(addsuffix $(ADSEXE),$(PROGRAMS)))
 
@@ -241,7 +241,7 @@ CONFIGBOOST = $(if $(filter 1,$(ADSBOOSTON)),-DADS_SMALLVECTOR_BOOST=1 \
               -DADS_FLATHASH_BOOST=1)
 test-config: | $(BUILD)
 	$(if $(HASPY),,$(error test-config needs $(PYTHON)))
-	$(CXX) $(CXXFLAGS) -O0 -I$(ADSSDR)/include -DADS_CORE_ONLY \
+	$(CXX) $(CXXFLAGS) -O0 -I$(ADSSDR)/include $(ADSRTINC) -DADS_CORE_ONLY \
 	 -DADS_CONTRACTS=0 -DADS_CONFIG_UNIT=Core \
 	 -c -o $(BUILD)/config_unit_core.o test/config_unit.cpp
 	$(CXX) $(CXXFLAGS) -O0 $(INC) -UADS_CONTRACTS -DADS_CONTRACTS=3 \
@@ -254,6 +254,38 @@ test-config: | $(BUILD)
 	$(BUILD)/config_units$(ADSEXE)
 	$(PYTHON) test/config_symbols.py $(NM) $(BUILD)/config_unit_core.o \
 	 $(BUILD)/config_unit_full.o
+
+# the state of the runtime across the modules of a program, not in
+# tests.txt [see ADS/Runtime.h and test/runtime_modules.cpp]: two shared
+# libraries of test/runtime_lib.cpp, their symbols hidden, used by one
+# program; with ADS_SHARED_RUNTIME=0 each library reads its own copy of the
+# state of the threads and the program must fail, with 1 it must pass, and
+# a unit with the state in the headers that calls a function of a library
+# must fail to link [see test/runtime_link.cpp]
+RTLIBDIR = $(BUILD)/runtime-test
+test-runtime: $(ADSRTDEP) | $(BUILD)
+	mkdir -p $(RTLIBDIR)
+	printf '%s\n' '/* written by the makefile */' \
+	 '#define RUNTIME_LIB_API __attribute__((visibility("default")))' \
+	 > $(RTLIBDIR)/RuntimeLibExport.h
+	for x in A B; do \
+	  $(CXX) $(CXXFLAGS) $(INC) -I$(RTLIBDIR) -fPIC -fvisibility=hidden \
+	   -fvisibility-inlines-hidden -shared -DRUNTIME_LIB_NAME=$$x \
+	   -o $(RTLIBDIR)/libruntime_lib_$$x.so test/runtime_lib.cpp $(LIBS) \
+	   || exit 1; \
+	done
+	$(CXX) $(CXXFLAGS) $(INC) -I$(RTLIBDIR) \
+	 -o $(BUILD)/runtime_modules$(ADSEXE) test/runtime_modules.cpp \
+	 $(RTLIBDIR)/libruntime_lib_A.so $(RTLIBDIR)/libruntime_lib_B.so \
+	 -Wl,-rpath,$(abspath $(RTLIBDIR)) $(LIBS)
+ifeq ($(ADS_SHARED_RUNTIME),1)
+	$(BUILD)/runtime_modules$(ADSEXE)
+	$(CXX) $(CXXFLAGS) -I$(ADSSDR)/include -I$(RTLIBDIR) -Itest \
+	 -o $(BUILD)/runtime_link$(ADSEXE) test/runtime_link.cpp \
+	 $(RTLIBDIR)/libruntime_lib_A.so -pthread 2>&1 | grep runtimeLibANest
+else
+	! $(BUILD)/runtime_modules$(ADSEXE)
+endif
 
 # the exhaustive tests, not in tests.txt [see test/exhaustive.cpp]: minutes
 # on a runner, so not in make test

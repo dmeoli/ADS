@@ -20,7 +20,7 @@ namespace ADS
 
 template< std::size_t M >
 ConcurrentPoolResource< M >::ConcurrentPoolResource( void )
-    : f_id( s_ids.fetch_add( 1 , std::memory_order_relaxed ) + 1 )
+    : f_id( ids().fetch_add( 1 , std::memory_order_relaxed ) + 1 )
 { }
 
 template< std::size_t M >
@@ -37,8 +37,29 @@ ConcurrentPoolResource< M >::~ConcurrentPoolResource()
 template< std::size_t M >
 ConcurrentPoolResource< M > & ConcurrentPoolResource< M >::global( void )
 {
- static ConcurrentPoolResource * r = new ConcurrentPoolResource();
- return( *r );
+ if constexpr( detail::runtime::kShared ) {
+  static ConcurrentPoolResource & r =
+    detail::runtime::processWide< ConcurrentPoolResource >(
+      std::source_location::current().function_name() );
+  return( r );
+  }
+ else {
+  static ConcurrentPoolResource * r = new ConcurrentPoolResource();
+  return( *r );
+  }
+ }
+
+template< std::size_t M >
+std::atomic< std::uint64_t > & ConcurrentPoolResource< M >::ids( void )
+{
+ if constexpr( detail::runtime::kShared ) {
+  static std::atomic< std::uint64_t > & r =
+    detail::runtime::processWide< std::atomic< std::uint64_t > >(
+      "ADS::ConcurrentPoolResource::ids" );
+  return( r );
+  }
+ else
+  return( s_ids );
  }
 
 template< std::size_t M >

@@ -27,14 +27,15 @@ class ThreadPool::Enter
 {
  public:
  explicit Enter( ThreadPool & p ) : f_pool( p ) {
-  if( tl_self.pool == &p ) {  // the pool on top, the usual case
-   f_slot = tl_self.slot;
+  Self & st = ThreadPool::top();
+  if( st.pool == &p ) {  // the pool on top, the usual case
+   f_slot = st.slot;
    return;
    }
-  if( tl_self.pool == nullptr ) {  // in no call of any pool
-   p.f_master.lock();              // the p-th, one at a time
+  if( st.pool == nullptr ) {  // in no call of any pool
+   p.f_master.lock();         // the p-th, one at a time
    f_how = kFirst;
-   tl_self.pool = &p;  // the empty stack has slot 0 and nothing below
+   st.pool = &p;  // the empty stack has slot 0 and nothing below
    return;
    }
   inside();
@@ -42,11 +43,11 @@ class ThreadPool::Enter
 
  ~Enter() {
   if( f_how == kFirst ) {
-   tl_self.pool = nullptr;
+   top().pool = nullptr;
    f_pool.f_master.unlock();
    }
   else if( ( f_how == kBelow ) || ( f_how == kAbove ) ) {
-   tl_self = f_saved;
+   top() = f_saved;
    if( f_how == kAbove )
     f_pool.f_master.unlock();
    }
@@ -74,8 +75,9 @@ class ThreadPool::Enter
     }
    f_how = kAbove;
    }
-  f_saved = tl_self;
-  tl_self = Self{ &f_pool , f_slot , &f_saved };
+  Self & st = ThreadPool::top();
+  f_saved = st;
+  st = Self{ &f_pool , f_slot , &f_saved };
   }
 
  /// how the caller entered: the pool on top of its stack, the p-th taken
@@ -358,8 +360,9 @@ bool ThreadPool::lookFor( P & ready ,
 inline void ThreadPool::loop( std::size_t s )
 {
  using clock = std::chrono::steady_clock;
- const Self below = tl_self;
- tl_self = Self{ this , s , &below };
+ Self & st = ThreadPool::top();
+ const Self below = st;
+ st = Self{ this , s , &below };
  // the longest gaps of the current window and of the one before
  const auto window = std::chrono::nanoseconds( 5 * f_maxSpin );
  std::int64_t cur = 0 , prev = 0;
@@ -543,7 +546,7 @@ void ThreadPool::run( std::size_t p , F && f )
 		    __FILE__ , __LINE__ );
  // a thread inside a call of another pool waits for no mutex: the calls
  // of a run may wait for each other, so that they cannot be made on it
- if( tl_self.pool == nullptr )
+ if( top().pool == nullptr )
   f_runOne.lock();
  else if( ! f_runOne.try_lock() )
   busy( __FILE__ , __LINE__ );

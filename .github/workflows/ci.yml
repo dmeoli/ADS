@@ -41,7 +41,10 @@
 # AVX-512) and with ADS_SIMD_SCALAR, which takes the scalar code on the same  #
 # Highway, and the select of AVX-512 VBMI2 at icelake-server; every test at   #
 # the levels 0 and 1 of the contracts, every warning an error; and every      #
-# test on a target of 32 bits, i386 by -m32.                                  #
+# test on a target of 32 bits, i386 by -m32. With ADS_SHARED_RUNTIME, the     #
+# state of the threads in the shared library ADS::runtime, it runs every test #
+# on Linux and the pool of a program used by two shared libraries with hidden #
+# symbols, on Linux and by DLLs of MSVC on Windows (the job runtime).         #
 # The adapters of the other libraries of include/ADS/interop (cereal, Eigen,  #
 # METIS, KaHIP, SuiteSparse:GraphBLAS, NetworKit, CRoaring, sdsl-lite 3 and   #
 # nanoarrow) are tested on Linux, macOS and MSYS2 with the libraries that the #
@@ -636,6 +639,57 @@ jobs:
                    concurrent-flat-table-find-key; do
             ./tsan16 $t
           done
+
+  # the state of the threads in the shared library ADS::runtime
+  # (ADS_SHARED_RUNTIME): on Linux every test, the pool of a program used by
+  # two shared libraries built with -fvisibility=hidden, the link of the two
+  # modes refused, the installed package and ads-runtime.pc, and the same by
+  # the makefile with the state in the library and in the headers; on
+  # Windows, with MSVC, the same pool used by two DLLs
+  runtime:
+    name: runtime (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest , windows-latest ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: CMake with ADS::runtime, every test on Linux
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+                -DADS_SHARED_RUNTIME=ON -DCMAKE_INSTALL_PREFIX="$PWD/inst" |
+            tee cmake.log
+          grep -q 'ADS: shared runtime ON' cmake.log
+          cmake --build build --parallel 4
+          ctest --test-dir build --parallel 4 --output-on-failure
+      - name: installed, found by find_package and pkg-config
+        if: runner.os == 'Linux'
+        run: |
+          cmake --install build
+          test -f inst/include/ADS/RuntimeExport.h
+          ls inst/lib*/libads_runtime.so*
+          PKG_CONFIG_PATH="$PWD/inst/share/pkgconfig" \
+            pkg-config --cflags --libs ads | grep -q ads_runtime
+          cmake -S packaging/test -B build-use -DCMAKE_PREFIX_PATH="$PWD/inst"
+          cmake --build build-use
+          LD_LIBRARY_PATH="$(echo "$PWD"/inst/lib*)" \
+            ctest --test-dir build-use --output-on-failure
+      - name: the makefile, with the state in the library and in the headers
+        if: runner.os == 'Linux'
+        run: |
+          make test-runtime ADS_SHARED_RUNTIME=1 BUILD=build-rt1
+          make test-runtime ADS_SHARED_RUNTIME=0 BUILD=build-rt0
+      - name: CMake with ADS::runtime, the pool used by two DLLs
+        if: runner.os == 'Windows'
+        run: |
+          cmake -S . -B build -DADS_SHARED_RUNTIME=ON
+          cmake --build build --config Release --parallel 4 \
+                --target runtime_modules config_units
+          ctest --test-dir build -C Release --output-on-failure \
+                -R '^(runtime-|config-units)'
 
   # the sort and the runtime over the processes of MPI on 1 to 4 processes,
   # by the makefile and by CMake, on Open MPI (with a program of Boost.MPI

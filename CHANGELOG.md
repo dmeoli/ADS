@@ -9,6 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ADS::runtime` (since 0.2.0), with the option `ADS_SHARED_RUNTIME` of CMake
+  (the variable of the makefile, `lib/makefile-runtime`), always a shared
+  library, which keeps the state of the threads of the runtime (the stack of
+  the pools of `ThreadPool`, the mark of the caller of a run, the marks of the
+  executors, the stack of the groups of tasks, the arena of `TBBExecutor`, the
+  hooks of a channel of modifications, the bin of the hazard pointers and the
+  index in the inboxes) and the objects of the process (the domain of the
+  hazard pointers, the indices of the inboxes, the pools of `global()`, the
+  counters of the identities of the pools and of `ConcurrentFlatTable`, the
+  sentinel leaf of `SearchTree`), which the headers would otherwise copy into
+  each shared library that hides its symbols and each DLL, so that a pool used
+  by several modules keeps the protocol of its nested calls and a tree made in
+  one module ends at the same leaf in another (`include/ADS/Runtime.h`,
+  `detail::runtime::threadState()`, whose address each module keeps in a
+  variable of the thread of its own, so that an operation reaches the state
+  once, and the functions of the process, the macro of the exports written by
+  GenerateExportHeader); the end of an empty `FlatHashTable` and the page of no
+  slot of `PageHeap` are told by their content instead of the address of a
+  static object, in both modes. `ADS::ADS` and `ADS::core` link it and define
+  `ADS_SHARED_RUNTIME=1`; it is installed and exported as the component
+  `runtime` and as `ads-runtime.pc`, which `ads.pc` and `ads-core.pc` then
+  require. The headers alone stay the default, unchanged in their cost; the
+  classes that reach the state are in the inline namespace
+  `cfg_shared_runtime0` or `cfg_shared_runtime1`, so that the two modes fail to
+  link together. The tests `runtime-modules` (a pool of the program used by two
+  shared libraries with hidden symbols, with a tree filled by the three, which
+  fails with the state in the headers and passes with `ADS::runtime`) and
+  `runtime-link` (`make test-runtime`), the job `runtime` of the CI on Linux
+  and on Windows with DLLs, sections 1.10.3, 8.5 and 25.3 and appendices D and
+  E of the manual, and the glossary say so
 - `ADS::core`, the headers with the threads, libatomic and Highway alone, none
   of the optional backends (GMP, the CBLAS, Boost, Hurchalla, hwloc, libsais)
   that `ADS::ADS` links when they are found: Highway is linked as by `ADS::ADS`

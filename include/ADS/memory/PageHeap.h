@@ -250,7 +250,8 @@ class alignas( 64 ) PageHeap
   Page * avail = nullptr;
   };
 
- /// the page of no slot, current of every class at the start
+ /// the page of no slot, current of every class at the start, the only
+ /// page whose end is `nullptr`; never written
  inline static Page s_none{ nullptr , nullptr , nullptr , nullptr ,
 			    nullptr , 0 ,       0 ,       true };
 
@@ -323,7 +324,9 @@ void * PageHeap< C >::more( std::size_t c )
    ++f_live;
    return( s );
    }
-  if( p != &s_none )  // exhausted: off the list
+  // exhausted: off the list, unless it is `s_none`, told by its end and
+  // not by its address, which is of the module that made the heap
+  if( p->end != nullptr )
    p->listed = false;
   if( Page * q = k.avail ) {
    k.avail = q->link;

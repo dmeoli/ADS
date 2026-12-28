@@ -231,6 +231,7 @@
 #include "ADS/Contract.h"
 #include "ADS/Modification.h"
 #include "ADS/Portable.h"
+#include "ADS/Runtime.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/memory/HugePageAllocator.h"
 

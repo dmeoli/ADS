@@ -17,7 +17,10 @@
 #    runtimes of the components ADS::StdPar, ADS::stdexec, ADS::Taskflow,     #
 #    ADS::Kokkos and ADS::BoostMPI [see ADSInterop.cmake]. It also defines    #
 #    ADS::core, the headers with the threads and Highway alone, which the     #
-#    component core asked alone finds without the other backends.             #
+#    component core asked alone finds without the other backends, and         #
+#    ADS::runtime, the shared library of the state of the threads that both   #
+#    link, when ADS was built with ADS_SHARED_RUNTIME (the component          #
+#    runtime).                                                                #
 #                                                                             #
 #    ADSTargets.cmake (to be found alongside this file) is the target import  #
 #    file that tells where the headers are.                                   #
@@ -283,6 +286,10 @@ set(ADS_BLAS_FOUND ${ADS_WITH_BLAS})
 set(ADS_Highway_FOUND ${ADS_WITH_HIGHWAY})
 # ADS::core, always there
 set(ADS_core_FOUND TRUE)
+# ADS::runtime, which ADS::ADS and ADS::core link, with ADS_SHARED_RUNTIME
+# [see Runtime.h]
+set(ADS_SHARED_RUNTIME @ADS_SHARED_RUNTIME@)
+set(ADS_runtime_FOUND ${ADS_SHARED_RUNTIME})
 unset(_ads_core_only)
 
 check_required_components(ADS)

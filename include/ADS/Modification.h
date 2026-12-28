@@ -177,6 +177,7 @@
 #include "ADS/Capabilities.h"
 #include "ADS/Contract.h"
 #include "ADS/Portable.h"
+#include "ADS/Runtime.h"
 #include "ADS/dictionary/FastHash.h"
 #include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/sequence/SmallVector.h"
@@ -2809,9 +2810,36 @@ struct ChannelHooks
   }
  };
 
+// the hooks of the channel of the thread are in the namespace of the place
+// of the state of the thread [see Runtime.h]
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
+
 /// the hooks of the channel of this thread that is closing its batches,
-/// null if none
+/// null if none, when the state is in the headers
 inline thread_local ChannelHooks * t_channel = nullptr;
+
+/// the hooks of the channel of this thread that is closing its batches,
+/// null if none: `t_channel`, or its field in `ADS::runtime` with
+/// `ADS_SHARED_RUNTIME`
+[[nodiscard]] inline ChannelHooks * channelHooks( void ) noexcept
+{
+ if constexpr( ADS::detail::runtime::kShared )
+  return(
+    static_cast< ChannelHooks * >( ADS::detail::runtime::here().channel ) );
+ else
+  return( t_channel );
+ }
+
+/// the hooks of the channel of this thread set to `c`
+inline void setChannelHooks( ChannelHooks * c ) noexcept
+{
+ if constexpr( ADS::detail::runtime::kShared )
+  ADS::detail::runtime::here().channel = c;
+ else
+  t_channel = c;
+ }
+
+ADS_CONFIG_END
 
 /// `begin()` of the group of the observer \f$ o \f$, whose `group_end()`
 /// is `end`, once per channel: true if the caller ends the group itself (no
@@ -2819,7 +2847,7 @@ inline thread_local ChannelHooks * t_channel = nullptr;
 template< class B >
 bool beginGroup( void * o , void ( *end )( void * ) , B && begin )
 {
- ChannelHooks * const c = t_channel;
+ ChannelHooks * const c = channelHooks();
  if( c == nullptr ) {
   begin();
   return( true );
@@ -6274,15 +6302,15 @@ class Channel
  /// closes the batches, abandoned if failing or after an exception, then
  /// ends the groups begun
  void finish( bool failing ) {
-  mod::detail::ChannelHooks * const outer = mod::detail::t_channel;
+  mod::detail::ChannelHooks * const outer = mod::detail::channelHooks();
   if( outer == nullptr )
-   mod::detail::t_channel = &f_hooks.hooks;
+   mod::detail::setChannelHooks( &f_hooks.hooks );
   std::exception_ptr first;
   std::apply( [ & ]( auto &... b ) { ( closeOne( b , failing , first ) ,
 				       ... ); } ,
 	      f_b );
   if( outer == nullptr ) {
-   mod::detail::t_channel = nullptr;
+   mod::detail::setChannelHooks( nullptr );
    for( std::size_t i = f_hooks.hooks.open.size() ; i-- > 0 ; )
     try {
      f_hooks.hooks.open[ i ].end( f_hooks.hooks.open[ i ].o );

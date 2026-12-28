@@ -25,6 +25,14 @@
  * one of them; the flags of the compiler change no layout but that of
  * `ConcurrentFlatTable` (`cfg_flat_cas16`), as `Abi.h` says.
  *
+ * The place of the state of the threads of the runtime, in the headers or
+ * in the shared library `ADS::runtime` (`ADS_SHARED_RUNTIME`), changes the
+ * code of the classes that reach it (the pool of threads, the executors,
+ * the marks of the calls of a run, the groups of tasks, the pools of size
+ * classes, the hazard pointers): they are in `cfg_shared_runtime< b >`, so
+ * that a unit of each mode never shares them (since 0.2.0) [see
+ * `Runtime.h`].
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n

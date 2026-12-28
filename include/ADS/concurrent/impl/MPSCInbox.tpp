@@ -20,6 +20,10 @@ namespace ADS
 namespace detail
 {
 
+// the indices of the threads are in the namespace of the place of the state
+// of the runtime [see Runtime.h]
+ADS_CONFIG_BEGIN( shared_runtime , ADS_SHARED_RUNTIME )
+
 /// the indices of the threads that push into the inboxes: the next one
 /// never given out and those given back, under a lock taken once per thread
 struct InboxIndices
@@ -29,11 +33,19 @@ struct InboxIndices
  std::vector< std::size_t > free;  ///< the indices given back
  };
 
-/// the indices, never destroyed, since a thread may end after the statics
+/// the indices, never destroyed, since a thread may end after the statics:
+/// those of the process in `ADS::runtime` with `ADS_SHARED_RUNTIME`
 inline InboxIndices & inboxIndices( void )
 {
- static InboxIndices * r = new InboxIndices;
- return( *r );
+ if constexpr( runtime::kShared ) {
+  static InboxIndices & r =
+    runtime::processWide< InboxIndices >( "ADS::detail::InboxIndices" );
+  return( r );
+  }
+ else {
+  static InboxIndices * r = new InboxIndices;
+  return( *r );
+  }
  }
 
 /// a new index, the smallest given back if any; the lock orders the pushes
@@ -53,9 +65,11 @@ ADS_LEVEL_TAG inline std::size_t inboxTakeIndex( void )
  return( t );
  }
 
-/// the index of the running thread, none until its first push
+/// the index of the running thread, none until its first push, when the
+/// state is in the headers
 inline thread_local std::size_t t_inboxIndex = std::size_t( -1 );
-/// whether the index of the running thread has been given back
+/// whether the index of the running thread has been given back, when the
+/// state is in the headers
 inline thread_local bool t_inboxGone = false;
 
 /// the index of the running thread, given back when the thread ends
@@ -82,19 +96,44 @@ class InboxTicket
  };
 
 /// the index of the running thread, taken at its first call; a thread whose
-/// index was given back takes one that it keeps
+/// index was given back takes one that it keeps; in the state of the thread
+/// in `ADS::runtime` with `ADS_SHARED_RUNTIME`, given back when the thread
+/// ends
 inline std::size_t inboxIndex( void )
 {
- if( t_inboxIndex == std::size_t( -1 ) ) [[unlikely]] {
-  if( t_inboxGone )
-   t_inboxIndex = inboxTakeIndex();
-  else {
-   static thread_local InboxTicket k;
-   t_inboxIndex = k.index();
+ if constexpr( runtime::kShared ) {
+  runtime::ThreadState & t = runtime::here();
+  if( t.inboxIndex == std::size_t( -1 ) ) [[unlikely]] {
+   t.inboxIndex = inboxTakeIndex();
+   if( ! t.inboxGone )
+    runtime::atThreadExit(
+      []( void * ) {
+       runtime::ThreadState & e = runtime::threadState();
+       const std::size_t i = e.inboxIndex;
+       e.inboxIndex = std::size_t( -1 );
+       e.inboxGone = true;
+       InboxIndices & r = inboxIndices();
+       std::lock_guard< std::mutex > g( r.m );
+       r.free.push_back( i );
+       } ,
+      nullptr );
    }
+  return( t.inboxIndex );
   }
- return( t_inboxIndex );
+ else {
+  if( t_inboxIndex == std::size_t( -1 ) ) [[unlikely]] {
+   if( t_inboxGone )
+    t_inboxIndex = inboxTakeIndex();
+   else {
+    static thread_local InboxTicket k;
+    t_inboxIndex = k.index();
+    }
+   }
+  return( t_inboxIndex );
+  }
  }
+
+ADS_CONFIG_END
 
 }  // end( namespace detail )
 
