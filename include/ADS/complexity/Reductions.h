@@ -74,7 +74,6 @@
 
 #include <array>
 #include <cstddef>
-#include <limits>
 #include <numeric>
 #include <tuple>
 #include <utility>
@@ -203,7 +202,9 @@ ADS_LEVEL_TAG inline Adjacency complement( const Adjacency & G );
 ///     ][ j ] = 1 \text{ on the edges of } G \text{ and } 2 \text{ elsewhere}
 /// \end{array}}
 /// \f]
-/// \pre \f$ G \f$ is unoriented, i.e., square and symmetric
+/// \pre \f$ G \f$ is unoriented, i.e., square and symmetric, with
+///      \f$ n \ge 3 \f$ nodes, since a circuit has 3 nodes at least while a
+///      tour of 0, 1 or 2 cities costs at most \f$ n \f$ (since 0.2.0)
 /// \post a square matrix of the size of \f$ G \f$
 ADS_LEVEL_TAG inline std::vector< std::vector< long > >
 hamiltonToTsp( const Adjacency & G );
@@ -235,8 +236,8 @@ ADS_LEVEL_TAG inline long halfSum( const std::vector< long > & A );
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{cycleToPath}( G )\quad \triangleright
-///     \ \text{the node } 0 \text{ split into a start } 0
-///     \text{ and an end } n \cr
+///     \ \text{the node } 0 \text{ split into a start } n
+///     \text{ and an end } 0 \cr
 /// 2 & \quad H \gets \text{the nodes } 0 , \ldots , n \text{ and no edge} \cr
 /// 3 & \quad \textbf{foreach}\ ( u , v ) \in E \text{ with } u \ne v
 ///     \ \textbf{do}\ \text{insert } ( n , v ) \text{ in } H \text{ if } u =
@@ -289,7 +290,9 @@ ADS_LEVEL_TAG inline Adjacency cycleToChain( const Adjacency & G );
 /// 2 & \quad \textbf{return}\ ( ( a_i , a_i^2 ) : i = 1 , \ldots , n )
 /// \end{array}}
 /// \f]
-/// \pre the squares of \f$ a \f$ fit in a `long`
+/// \pre \f$ | a_i | \le 31622 \f$, so that \f$ a_i^2 \le 10^9 \f$ is a
+///      coordinate that the hulls of `ConvexHull.h` take (since 0.2.0;
+///      before, the squares had only to fit in a `long`)
 /// \post one point per number
 ADS_LEVEL_TAG inline std::vector< Point >
 sortToHull( const std::vector< long > & a );

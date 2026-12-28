@@ -197,7 +197,7 @@ inline Adjacency complement( const Adjacency & G )
 inline std::vector< std::vector< long > >
 hamiltonToTsp( const Adjacency & G )
 {
- ADS_PRE( detail::symmetric( G ) );
+ ADS_PRE( detail::symmetric( G ) && ( G.size() >= 3 ) );
  const auto result = [ & ]( void ) -> std::vector< std::vector< long > > {
   const std::size_t n = G.size();
   std::vector< std::vector< long > > Dist( n , std::vector< long >( n , 0 ) );
@@ -271,29 +271,18 @@ inline Adjacency cycleToChain( const Adjacency & G )
 namespace detail
 {
 
-/// floor( sqrt( LONG_MAX ) ), by bisection: the largest x with x^2 in a
-/// long, 3037000499 where long has 64 bits and 46340 where it has 32
-constexpr long longRoot( void )
-{
- long lo = 0 , hi = std::numeric_limits< long >::max();
- while( lo < hi ) {
-  const long m = lo + ( hi - lo ) / 2 + 1;
-  if( m <= std::numeric_limits< long >::max() / m )
-   lo = m;
-  else
-   hi = m - 1;
-  }
- return( lo );
- }
-
-inline constexpr long kLongRoot = longRoot();  // computed at compile time
+/// floor( sqrt( 10^9 ) ): the largest x whose square is a coordinate that
+/// the hulls of ConvexHull.h take
+inline constexpr long kHullRoot = 31622;
+static_assert( ( kHullRoot * kHullRoot <= 1000000000L ) &&
+	       ( ( kHullRoot + 1 ) * ( kHullRoot + 1 ) > 1000000000L ) );
 
 }  // end( namespace detail )
 
 inline std::vector< Point > sortToHull( const std::vector< long > & a )
 {
  ADS_PRE( std::all_of( a.begin() , a.end() , []( long x ) {
-  return( ( x >= -detail::kLongRoot ) && ( x <= detail::kLongRoot ) );
+  return( ( x >= -detail::kHullRoot ) && ( x <= detail::kHullRoot ) );
   } ) );
  const auto result = [ & ]( void ) -> std::vector< Point > {
   std::vector< Point > P;

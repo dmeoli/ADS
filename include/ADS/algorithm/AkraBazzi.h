@@ -27,8 +27,14 @@
  *
  * `akraBazziExponent()` finds \f$ p \f$ by bisection: the function
  * \f$ f( p ) = \sum_i a_i b_i^p \f$ is strictly decreasing, so a bracket
- * found by doubling and 200 halvings give \f$ p \f$ to the precision of a
- * `double`; `akraBazzi()` then returns the order as a `Growth`.
+ * found by doubling and 200 halvings give the \f$ p \f$ where the computed
+ * \f$ f \f$ crosses 1, to one unit in the last place; `akraBazzi()` then
+ * returns the order as a `Growth`. The precision is that of the residual
+ * \f$ | f( p ) - 1 | \f$, not of \f$ p \f$: the distance of \f$ p \f$
+ * from the root is about the residual divided by
+ * \f$ | f'( p ) | = | \sum_i a_i b_i^p \ln b_i | \f$, large on an input
+ * where \f$ f \f$ is flat near the root, e.g., with every \f$ b_i \f$
+ * close to 1 (stated since 0.2.0).
  *
  * The contracts [see `Contract.h`]: at least one term, \f$ a_i > 0 \f$ and
  * \f$ 0 < b_i < 1 \f$; \f$ p \f$ is a root of the equation to \f$ 10^{-9} \f$.

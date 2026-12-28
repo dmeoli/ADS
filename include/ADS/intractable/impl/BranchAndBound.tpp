@@ -136,8 +136,8 @@ bbTspRun( const std::vector< std::vector< T > > & D , const Nodes & start ,
   Nodes minSol = start;
   if( generated )
    *generated = 1;
-  if( n <= 1 )
-   return( std::pair( T( 0 ) , Nodes( n , 0 ) ) );
+  if( n <= 1 )  // no city, or one whose tour is its loop D[ 0 ][ 0 ]
+   return( std::pair( n ? D[ 0 ][ 0 ] : T( 0 ) , Nodes( n , 0 ) ) );
   Nodes S( 1 , 0 );
   std::vector< bool > inS( n , false );
   inS[ 0 ] = true;
@@ -166,10 +166,8 @@ bbTspRun( const std::vector< std::vector< T > > & D , const Nodes & start ,
   rec( rec , 1 );
   return( std::pair( minCost , minSol ) );
   }();
- ADS_POST( ( D.size() < 2 ) ||
-	   detail::permutation( result.second , D.size() ) );
- ADS_POST( ( D.size() < 2 ) ||
-	   ( tourCost( D , result.second ) == result.first ) );
+ ADS_POST( D.empty() || detail::permutation( result.second , D.size() ) );
+ ADS_POST( D.empty() || ( tourCost( D , result.second ) == result.first ) );
  return( result );
  }
 
@@ -205,8 +203,8 @@ std::pair< T , Nodes > littleTsp( const std::vector< std::vector< T > > & D ,
   const T INF = std::numeric_limits< T >::max();
   if( generated )
    *generated = 1;
-  if( n <= 1 )
-   return( std::pair( T( 0 ) , Nodes( n , 0 ) ) );
+  if( n <= 1 )  // no city, or one whose tour is its loop D[ 0 ][ 0 ]
+   return( std::pair( n ? D[ 0 ][ 0 ] : T( 0 ) , Nodes( n , 0 ) ) );
 
   struct Node
   {
@@ -324,10 +322,8 @@ std::pair< T , Nodes > littleTsp( const std::vector< std::vector< T > > & D ,
    }
   return( std::pair( INF , Nodes() ) );
   }();
- ADS_POST( ( D.size() < 2 ) ||
-	   detail::permutation( result.second , D.size() ) );
- ADS_POST( ( D.size() < 2 ) ||
-	   ( tourCost( D , result.second ) == result.first ) );
+ ADS_POST( D.empty() || detail::permutation( result.second , D.size() ) );
+ ADS_POST( D.empty() || ( tourCost( D , result.second ) == result.first ) );
  return( result );
  }
 

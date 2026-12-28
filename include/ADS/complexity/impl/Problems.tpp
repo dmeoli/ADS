@@ -139,8 +139,8 @@ inline bool literals( const Cnf & F , std::size_t n )
 {
  for( const Clause & c : F )
   for( int l : c )
-   if( ( l == 0 ) || ( std::size_t( std::abs( l ) ) > n ) )
-    return( false );
+   if( ( l == 0 ) || ( std::size_t( std::llabs( l ) ) > n ) )
+    return( false );  // llabs(): the absolute value of INT_MIN fits
  return( true );
  }
 
@@ -404,7 +404,7 @@ inline std::optional< Nodes > independentSet( const Adjacency & G , int k )
    return( R );
   return( std::nullopt );
   }();
- ADS_POST( ! result || ( int( result->size() ) == k ) );
+ ADS_POST( ! result || ( int( result->size() ) == std::max( k , 0 ) ) );
  ADS_POST( ! result || detail::independent( G , *result ) );
  return( result );
  }
@@ -1001,6 +1001,7 @@ multiprocessorScheduling( const std::vector< long > & t , int m , long d )
 inline std::optional< Nodes >
 exactCover3( const std::vector< std::array< int , 3 > > & Y , int m )
 {
+ ADS_PRE( m >= 0 );
  ADS_PRE( std::all_of( Y.begin() , Y.end() , [ & ]( const auto & y ) {
   return( detail::triple( y , m ) );
   } ) );
@@ -1038,6 +1039,7 @@ inline std::optional< Nodes >
 threeDimensionalMatching( const std::vector< std::array< int , 3 > > & M ,
 			  int q )
 {
+ ADS_PRE( ( q >= 0 ) && ( q <= std::numeric_limits< int >::max() / 3 ) );
  ADS_PRE( std::all_of( M.begin() , M.end() , [ & ]( const auto & x ) {
   return( detail::coordinates( x , q ) );
   } ) );

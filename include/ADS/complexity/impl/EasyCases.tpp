@@ -61,17 +61,20 @@ inline std::optional< std::vector< bool > > twoSat( const Cnf & F , int n )
   return( ( c.size() == 1 ) || ( c.size() == 2 ) );
   } ) );
  const auto result = [ & ]( void ) -> std::optional< std::vector< bool > > {
-  ListGraph<> g( 2 * n );
-  std::set< std::pair< int , int > > E;  // each implication once
+  // the implications, a repeated one a parallel arc that changes no
+  // component: the graph in O( n + m ), with no lookup of the arcs
+  std::vector< std::tuple< int , int , std::monostate > > E;
+  E.reserve( 2 * F.size() );
   auto imply = [ & ]( int u , int v ) {
-   if( ( u != v ) && E.insert( { u , v } ).second )
-    g.insertEdge( u , v );
+   if( u != v )
+    E.emplace_back( u , v , std::monostate() );
    };
   for( const Clause & c : F ) {
    const int a = c[ 0 ] , b = c.size() > 1 ? c[ 1 ] : c[ 0 ];
    imply( literalNode( -a ) , literalNode( b ) );
    imply( literalNode( -b ) , literalNode( a ) );
    }
+  const ArrayGraph<> g( 2 * n , E );
   // the components in topological order of the condensation
   const auto S = topsort( g );
   const auto id = scc( g );

@@ -131,6 +131,14 @@ ADS_TEST( "problems" )
  CHECK_THROWS( exactCover3( { { 0 , 0 , 1 } } , 3 ) , contract_violation );
  CHECK_THROWS( threeDimensionalMatching( { { 0 , 1 , 2 } } , 2 ) ,
 	       contract_violation );
+ // a negative size (std::length_error before), and a q whose 3 q is no int
+ CHECK_THROWS( exactCover3( {} , -1 ) , contract_violation );
+ CHECK_THROWS( threeDimensionalMatching( {} , -1 ) , contract_violation );
+ CHECK_THROWS(
+   threeDimensionalMatching( {} , std::numeric_limits< int >::max() / 3 + 1 ) ,
+   contract_violation );
+ CHECK( exactCover3( {} , 0 )->empty() &&
+	threeDimensionalMatching( {} , 0 )->empty() );
  CHECK_THROWS( bribes( { 1 , 2 } , { true } ) , contract_violation );
  // the preconditions not yet violated, and each bound just inside: the
  // empty graph, k = 0, the nodes -1 , 0 , n - 1 , n, n = 0 variables
@@ -257,7 +265,18 @@ ADS_TEST( "reductions" )
  ( void )cycleToPath( { { false } } );
  ( void )cycleToChain( { { false } } );
  CHECK( complement( Adjacency() ).empty() && halfSum( {} ) == 0 );
- CHECK( hamiltonToTsp( Adjacency() ).empty() );
+ // a circuit has 3 nodes at least, while a tour of 0, 1 or 2 cities costs
+ // at most n: below 3 nodes the equivalence fails and the input is refused
+ CHECK_THROWS( hamiltonToTsp( Adjacency() ) , contract_violation );
+ CHECK_THROWS( hamiltonToTsp( { { false } } ) , contract_violation );
+ CHECK_THROWS( hamiltonToTsp( { { false , true } , { true , false } } ) ,
+	       contract_violation );
+ CHECK( hamiltonToTsp( Adjacency( 3 , std::vector< bool >( 3 ) ) ).size() ==
+	3 );
+ // the hulls take coordinates up to 10^9: a = 31622 in, 31623 out
+ CHECK( graham( sortToHull( { -31622 , 0 , 31622 } ) ).size() == 3 );
+ CHECK_THROWS( sortToHull( { 31623 } ) , contract_violation );
+ CHECK_THROWS( sortToHull( { -31623 } ) , contract_violation );
  CHECK_THROWS( sortToHull( { std::numeric_limits< long >::min() } ) ,
 	       contract_violation );
  std::mt19937 g( 2 );
@@ -272,7 +291,8 @@ ADS_TEST( "reductions" )
   const int m = 1 + int( g() % 6 );
   const auto G = random_graph( m , 50 , g );
   CHECK( complement( complement( G ) ) == G );
-  ( void )hamiltonToTsp( G );
+  if( m >= 3 )
+   ( void )hamiltonToTsp( G );
   ( void )cycleToChain( random_digraph( m , 50 , g ) );
   Longs A( g() % 6 );
   for( auto & a : A )
@@ -297,6 +317,9 @@ ADS_TEST( "easy-cases" )
  CHECK_THROWS( twoSat( Cnf() , -1 ) , contract_violation );
  CHECK_THROWS( twoSat( { {} } , 1 ) , contract_violation );  // an empty one
  CHECK_THROWS( twoSat( { { 0 } } , 1 ) , contract_violation );
+ // INT_MIN, whose std::abs() was undefined: a literal out of range
+ CHECK_THROWS( twoSat( { { std::numeric_limits< int >::min() } } , 1 ) ,
+	       contract_violation );
  CHECK( twoSat( Cnf() , 0 ) && twoSat( { { 1 } } , 1 ) &&
 	twoSat( { { -1 , -1 } } , 1 ) && ! twoSat( { { 1 } , { -1 } } , 1 ) );
  CHECK( literalNode( 1 ) != literalNode( -1 ) );

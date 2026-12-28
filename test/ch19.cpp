@@ -41,6 +41,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <future>
+#include <limits>
 #include <map>
 #include <numbers>
 #include <numeric>
@@ -197,6 +198,15 @@ ADS_TEST( "sec19.1.subset-sum" )
  CHECK( ! subsetSumDP( { 1 } , -1 ) );  // no subset sums below 0
  CHECK_THROWS( subsetSumDP( { -1 } , 1 ) , contract_violation );
  CHECK_THROWS( subsetSumSet( { -1 } , 1 ) , contract_violation );
+ // the rows appended to those already there (the postcondition failed on
+ // them before), and a k above the sum answered with no table of k bits
+ std::vector< std::vector< bool > > r1( 2 );
+ CHECK( subsetSumDP( { 1 } , 1 , &r1 ) && r1.size() == 4 );
+ CHECK( ! subsetSumDP( { 1 , 2 } , 4 , &r1 ) && r1.size() == 7 );
+ CHECK( ! subsetSumDP( { 1 , 2 } , -1 , &r1 ) && r1.size() == 10 );
+ CHECK( ! subsetSumDP( { 1 , 2 , 3 } , std::numeric_limits< long >::max() ) );
+ CHECK( subsetSumDP( { 1 , 2 , 3 } , 6 ) && subsetSumDP( { 5 } , 5 ) );
+ CHECK( ! subsetSumDP( { 2 , 2 } , 3 ) );
  std::vector< std::vector< bool > > rows;
  CHECK( subsetSumDP( { 7 , 11 , 13 } , 24 , &rows ) );
  const std::vector< std::vector< long > > ones = {
@@ -334,15 +344,19 @@ ADS_TEST( "sec19.2.delta-tsp" )
  }
 
 // Theorem 19.2: with the distances 1 and s n, the optimum is n if G has a
-// Hamiltonian circuit and more than s n otherwise; the distances of no
-// node, of one and of two apart, the complete graph (optimum n) and the
-// graph without edges (optimum s n^2), and the preconditions
+// Hamiltonian circuit and more than s n otherwise; the graphs of no node,
+// of one and of two refused, since a tour of so few cities costs at most n
+// with no circuit, the distances of three nodes apart, the complete graph
+// (optimum n) and the graph without edges (optimum s n^2), and the
+// preconditions
 ADS_TEST( "sec19.2.gap" )
 {
- CHECK( tspGap( {} , 1 ).empty() );
- CHECK( tspGap( { { false } } , 1 ) == Matrix( { { 0 } } ) );
- CHECK( tspGap( { { false , false } , { false , false } } , 3 ) ==
-	Matrix( { { 0 , 6 } , { 6 , 0 } } ) );
+ CHECK_THROWS( tspGap( {} , 1 ) , contract_violation );
+ CHECK_THROWS( tspGap( { { false } } , 1 ) , contract_violation );
+ CHECK_THROWS( tspGap( { { false , false } , { false , false } } , 3 ) ,
+	       contract_violation );
+ CHECK( tspGap( Adjacency( 3 , std::vector< bool >( 3 , false ) ) , 2 ) ==
+	Matrix( { { 0 , 6 , 6 } , { 6 , 0 , 6 } , { 6 , 6 , 0 } } ) );
  const Adjacency K5( 5 , std::vector< bool >( 5 , true ) ) ,
    E5( 5 , std::vector< bool >( 5 , false ) );
  CHECK( bruteTsp( tspGap( K5 , 2 ) ) == 5 );

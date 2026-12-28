@@ -59,7 +59,7 @@
 
 #include "ADS/Contract.h"
 #include "ADS/complexity/Problems.h"
-#include "ADS/graph/ListGraph.h"
+#include "ADS/graph/ArrayGraph.h"
 #include "ADS/graph/MaxFlow.h"
 #include "ADS/graph/Visit.h"
 #include "ADS/queue/ArrayQueue.h"
@@ -67,8 +67,9 @@
 #include <algorithm>
 #include <cstdlib>
 #include <optional>
-#include <set>
+#include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/

@@ -1643,6 +1643,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   work and that of the scratch, and for a repair of the shortest paths the
   nodes lost and extracted (since 0.2.0)
 
+- the reductions of chapter 20 accept only the inputs on which they are
+  equivalences: `hamiltonToTsp()` (`Reductions.h`) and `tspGap()`
+  (`Approximation.h`) ask a graph of 3 nodes at least, since a tour of 0, 1
+  or 2 cities costs at most n with no Hamiltonian circuit, `sortToHull()`
+  asks |a| <= 31622, so that a^2 <= 10^9 is a coordinate that the hulls of
+  `ConvexHull.h` take (any a whose square fit in a `long` before, which the
+  hulls then refused), and `exactCover3()` and `threeDimensionalMatching()`
+  (`Problems.h`) ask m >= 0 and 0 <= q with 3 q an `int` (a negative size
+  threw `std::length_error`); the tests `ch18.sec18.7.reductions`,
+  `ch18.sec18.5.hull-sort`, `ch19.sec19.2.gap`,
+  `contract_complexity.reductions`, `contract_complexity.problems` and
+  `contract_intractable.approximation` check them, and chapter 20 of the
+  manual says so
+
 - The level of the contracts changes no layout: the counts of the static
   observers of a subject and the text that `RIndex` and `MoveRIndex` keep
   for the audits are there at every level, and filled only at the level 3,
@@ -2781,6 +2795,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whose row pointers rise past the items and fall back to their number at
   the last row was read past the end of the columns (found by ASan on
   `engineered_hostile.hostile-files-indexes`) (since 0.2.0)
+- `independentSet()` (`Problems.h`) returns the empty set for k < 0, as
+  `clique()`, with the postcondition on max{ k , 0 } nodes (a k < 0, which
+  the reduction from VERTEX COVER gives for a cover larger than the graph,
+  failed it); `bbTsp()` and `littleTsp()` (`BranchAndBound.h`) give one city
+  the cost D[0][0] of its loop, as `tsp()` and `tourCost()` (0 before);
+  `subsetSumDP()` (`Pseudopolynomial.h`) appends its n + 1 rows to a
+  `*rows` that is not empty (its postcondition failed there), and answers a
+  k above the sum of A in O(n) with no row of k + 1 bits when no rows are
+  asked; `twoSat()` (`EasyCases.h`) builds an `ArrayGraph` of the
+  implications, O(n + m) as its header says (the insertions in a
+  `ListGraph` cost Theta(n^2) on the clauses x1 or xj), and the literal
+  `INT_MIN` is refused by the precondition instead of reaching an undefined
+  `std::abs()`; `LinearCongruential::period()` (`RandomNumbers.h`) skips
+  the tail of at most 64 numbers before the cycle detection of Brent, so
+  that `LinearCongruential( 2 , 0 , 1024 , 1 ).period( 4 )` is 1 (0
+  before). The tests `ch18.ex18.11`, `ch19.sec19.1.subset-sum`,
+  `contract_intractable.branch-and-bound`, `contract_complexity.easy-cases`
+  and `taocp.random-numbers` check them, and chapters 17 and 20 of the
+  manual say so
+- the claims of chapters 13, 17 and 20 stated as the code meets them: the
+  precision of `akraBazziExponent()` is that of the residual |f(p) - 1|,
+  not of p, which an f flat near the root puts farther (`AkraBazzi.h`);
+  `linear()` takes an a <= 1 + 10^-12 as 1 (`MasterTheorem.h`); the bound
+  2n of `BinaryCounter.h` holds for n >= 1 increments from all zeros, and
+  the audit of `add()` costs Theta(k) at level 3; `schedulingDP()` takes
+  O(n (d + 1)^m m^3 log(d + 1)) time with its ordered map; the products of
+  `BigInteger` are O(n log n) up to the 2^25 words of the NTT, with levels
+  of Karatsuba beyond (table 17.1); `Chooser::choices()` is empty after a
+  NO; the pseudocode of `cycleToPath()` starts the path at n and ends it at
+  0; `longestPathDag()` refuses a loop, the one problem of `Problems.h`
+  that does not ignore the diagonal; `independentSet()` negates the test of
+  line 6 of `clique()`
 - The headers of Highway reach a client as system headers also when CMake
   fetches Highway and builds it with ADS (the property
   `INTERFACE_SYSTEM_INCLUDE_DIRECTORIES` of `ADS::Highway`, as the found

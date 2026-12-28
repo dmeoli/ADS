@@ -1603,6 +1603,10 @@ ADS_TEST( "random-numbers" )
  CHECK( LinearCongruential( 0 , 0 , 1 , 0 ).period( 10 ) == 1 );    // m = 1
  CHECK( LinearCongruential( 1 , 0 , 0 , 5 ).period( 10 ) == 1 );    // fixed
  CHECK( LinearCongruential( 1 , 1 , 0 , 0 ).period( 1000 ) == 0 );  // long
+ // a tail of 10 numbers (2^k mod 1024) before the cycle of period 1 (0):
+ // the period found within the limit 4 (0 before, the tail exhausting it)
+ CHECK( LinearCongruential( 2 , 0 , 1024 , 1 ).period( 4 ) == 1 );
+ CHECK( LinearCongruential( 2 , 0 , 0 , 1 ).period( 1 ) == 1 );  // 2^64
  std::vector< double > A1 = { 0.5 };
  const auto [ k1 , k2 ] = kolmogorovSmirnov( A1 );
  CHECK( std::abs( k1 - 0.5 ) < 1e-12 && std::abs( k2 - 0.5 ) < 1e-12 );

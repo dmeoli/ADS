@@ -126,7 +126,7 @@ Nodes deltaTsp( const std::vector< std::vector< T > > & D )
 inline std::vector< std::vector< long > > tspGap( const Adjacency & G ,
 						  long s )
 {
- ADS_PRE( detail::symmetric( G ) && ( s >= 1 ) );
+ ADS_PRE( detail::symmetric( G ) && ( G.size() >= 3 ) && ( s >= 1 ) );
  const auto result = [ & ]( void ) -> std::vector< std::vector< long > > {
   const int n = int( G.size() );
   std::vector< std::vector< long > > D( n , std::vector< long >( n , 0 ) );

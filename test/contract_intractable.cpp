@@ -130,6 +130,10 @@ ADS_TEST( "approximation" )
  CHECK_THROWS( tspGap( arc , 1 ) , contract_violation );
  CHECK_THROWS( tspGap( Adjacency( 2 , std::vector< bool >( 2 ) ) , 0 ) ,
 	       contract_violation );
+ // below 3 nodes, a tour of cost n with no circuit: refused
+ CHECK_THROWS( tspGap( Adjacency( 2 , std::vector< bool >( 2 , true ) ) , 1 ) ,
+	       contract_violation );
+ CHECK( tspGap( Adjacency( 3 , std::vector< bool >( 3 ) ) , 1 ).size() == 3 );
  CHECK_THROWS( apSubsetSum( { 1 } , 1 , -1 ) , contract_violation );
  CHECK_THROWS( knapsackApprox( { 1 } , { 1 } , 1 , 0.0 ) ,
 	       contract_violation );
@@ -153,7 +157,8 @@ ADS_TEST( "approximation" )
     D[ u ][ v ] = std::labs( 3L * ( u - v ) );
   ( void )deltaTsp( D );
   ( void )vertexCoverApprox( random_graph( n , 50 , g ) );
-  ( void )tspGap( random_graph( n , 50 , g ) , 1 + long( g() % 3 ) );
+  if( n >= 3 )
+   ( void )tspGap( random_graph( n , 50 , g ) , 1 + long( g() % 3 ) );
   }
  }
 
@@ -169,6 +174,11 @@ ADS_TEST( "branch-and-bound" )
  const auto D3 = random_distances( 3 , 5 , g0 );
  CHECK_THROWS( oneTree( D3 , 3 ) , contract_violation );
  CHECK_THROWS( littleTsp( Matrix( { { 0 , 1 } } ) ) , contract_violation );
+ // one city: the tour is its loop, of cost D[ 0 ][ 0 ], as for tourCost()
+ // (0 before); no city: cost 0
+ CHECK( bbTsp( Matrix( { { 5 } } ) ) == std::pair( 5L , Nodes( { 0 } ) ) );
+ CHECK( littleTsp( Matrix( { { 5 } } ) ) == std::pair( 5L , Nodes( { 0 } ) ) );
+ CHECK( bbTsp( Matrix() ).first == 0 && littleTsp( Matrix() ).first == 0 );
  CHECK_THROWS( maxWeightClique( arc , { 1 , 1 } ) , contract_violation );
  CHECK_THROWS(
    maxWeightClique( Adjacency( 2 , std::vector< bool >( 2 ) ) , { 1 } ) ,

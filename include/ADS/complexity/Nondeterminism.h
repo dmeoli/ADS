@@ -101,7 +101,8 @@ class Chooser
  template< class A >
  bool run( A && alg , long * runs = nullptr );
 
- /// the choices of the last run, the successful one after a YES
+ /// the choices of the successful run after a YES, none after a NO, whose
+ /// search has dropped them all, or before any run
  [[nodiscard]] std::vector< int > choices( void ) const;
 
 /*--------------------------------------------------------------------------*/

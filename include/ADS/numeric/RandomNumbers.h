@@ -139,13 +139,24 @@ class LinearCongruential
  /// the period, by walking the sequence, when it is at most
  /// \f$ \mathit{limit} \f$; 0 otherwise
  ///
+ /// The sequence enters its cycle after a tail of at most
+ /// \f$ \log_2 m < 64 \f$ numbers: modulo a power \f$ p^e \f$ of a
+ /// prime of \f$ m \f$ that divides \f$ a \f$, \f$ a^k \equiv 0 \f$ for
+ /// \f$ k \ge e \f$, and \f$ X_k \f$ is constant from there, while modulo
+ /// the other factors the map \f$ x \mapsto a x + c \f$ is a bijection.
+ /// The walk skips 64 numbers first, so that the cycle is detected with
+ /// \f$ \lambda \le \mathit{limit} \f$ however long the tail (since
+ /// 0.2.0; before, a tail longer than the period could exhaust the limit,
+ /// e.g., \f$ X_{k+1} = 2 X_k \bmod 1024 \f$ from 1, of period 1, gave 0
+ /// for the limit 4).
+ ///
  /// In pseudocode (the cycle detection of Brent, beyond the book), the
  /// tortoise moved to the hare at each power of 2:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{period}( \mathit{limit} ) \cr
- /// 2 & \quad t \gets X_1;\ h \gets X_2;\ \mathit{power} \gets 1;\ \lambda
- ///     \gets 1 \cr
+ /// 2 & \quad t \gets X_{65};\ h \gets X_{66};\ \mathit{power} \gets 1;
+ ///     \ \lambda \gets 1\quad \triangleright\ \text{past the tail} \cr
  /// 3 & \quad \textbf{while}\ t \ne h\ \textbf{do} \cr
  /// 4 & \qquad \textbf{if}\ \mathit{power} = \lambda\ \textbf{then}\ t \gets
  ///     h;\ \mathit{power} \gets 2 \mathit{power};\ \lambda \gets 0 \cr

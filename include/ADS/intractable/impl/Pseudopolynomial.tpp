@@ -104,10 +104,19 @@ bool subsetSumDP( const std::vector< long > & A , long k ,
 		  std::vector< std::vector< bool > > * rows )
 {
  ADS_PRE( detail::nonnegative( A ) );
+ [[maybe_unused]] const std::size_t r0 = rows ? rows->size() : 0;
  if( k < 0 ) {  // no subset, and no cell
   if( rows )
    rows->resize( rows->size() + A.size() + 1 );
   return( false );
+  }
+ if( ! rows ) {  // above the sum, no subset: no table of k + 1 cells
+  long s = 0;
+  for( long a : A )
+   if( ( s += std::min( a , k - s ) ) == k )
+    break;
+  if( s < k )
+   return( false );
   }
  const std::size_t K = std::size_t( k ) + 1;
  Bits M( K );  // all false
@@ -121,7 +130,7 @@ bool subsetSumDP( const std::vector< long > & A , long k ,
   if( rows )
    rows->push_back( detail::bitsOf( M , K ) );
   }
- ADS_POST( ! rows || ( rows->size() == A.size() + 1 ) );
+ ADS_POST( ! rows || ( rows->size() == r0 + A.size() + 1 ) );
  return( M[ std::size_t( k ) ] );
  }
 

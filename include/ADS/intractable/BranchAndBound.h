@@ -229,7 +229,8 @@ ADS_LEVEL_TAG T tspLowerBound( const std::vector< std::vector< T > > & D ,
 /// \f]
 /// \pre \f$ D \f$ is square, `start` empty or a permutation, \f$ D \f$
 ///      symmetric for the 1-tree
-/// \post a permutation and its cost, if \f$ n \ge 2 \f$
+/// \post a permutation and its cost, if \f$ n \ge 1 \f$ (the loop
+///       \f$ D[ 0 ][ 0 ] \f$ if \f$ n = 1 \f$, since 0.2.0)
 template< class T >
 std::pair< T , Nodes >
 bbTsp( const std::vector< std::vector< T > > & D , const Nodes & start = {} ,
@@ -287,7 +288,8 @@ std::pair< T , Nodes > bbTsp( const std::vector< std::vector< T > > & D ,
 /// \end{array}}
 /// \f]
 /// \pre \f$ D \f$ is square
-/// \post a permutation and its cost, if \f$ n \ge 2 \f$
+/// \post a permutation and its cost, if \f$ n \ge 1 \f$ (the loop
+///       \f$ D[ 0 ][ 0 ] \f$ if \f$ n = 1 \f$, since 0.2.0)
 template< class T >
 ADS_LEVEL_TAG std::pair< T , Nodes >
 littleTsp( const std::vector< std::vector< T > > & D ,

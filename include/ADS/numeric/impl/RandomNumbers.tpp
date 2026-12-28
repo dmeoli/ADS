@@ -60,8 +60,12 @@ inline std::uint64_t LinearCongruential::operator()( void )
 
 inline std::uint64_t LinearCongruential::period( std::uint64_t limit ) const
 {
- LinearCongruential g = *this;     // the sequence is eventually
- const std::uint64_t start = g();  // periodic: Brent's cycle
+ // the sequence is eventually periodic, after a tail of at most
+ // log2 m < 64 numbers: Brent's cycle detection from past the tail
+ LinearCongruential g = *this;
+ for( int i = 0 ; i < 64 ; ++i )
+  ( void )g();
+ const std::uint64_t start = g();
  std::uint64_t power = 1 , lambda = 1 , tort = start , hare = g();
  while( tort != hare ) {  // detection
   if( power == lambda ) {

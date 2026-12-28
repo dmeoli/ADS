@@ -5,7 +5,7 @@
  * The binary counter of \f$ k \f$ bits of the amortized analysis:
  * \f$ A[ 0 ] \f$ is the least significant bit, and `add()` increments the
  * counter modulo \f$ 2^k \f$. One increment changes up to \f$ k \f$ bits, but
- * \f$ n \f$ increments change at most
+ * \f$ n \ge 1 \f$ increments from a counter of zeros change at most
  * \f[
  *   \sum_{i=0}^{k-1} \left\lfloor \frac{n}{2^i} \right\rfloor
  *   < n \sum_{i=0}^{\infty} \frac{1}{2^i} = 2 n
@@ -17,8 +17,10 @@
  * \f$ \Phi \f$ by \f$ 1 - d \f$, hence its amortized cost is 2.
  *
  * The contracts [see `Contract.h`]: the counter holds only bits, an audit, and
- * `add()` changes at most \f$ k \f$ of them. The functions are defined in
- * `BinaryCounter.tpp`.
+ * `add()` changes at most \f$ k \f$ of them; the audit reads the \f$ k \f$
+ * bits, so that at level 3 an increment costs \f$ \Theta( k ) \f$ and the
+ * amortized \f$ O( 1 ) \f$ holds at the levels below (stated since 0.2.0).
+ * The functions are defined in `BinaryCounter.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 4.2.1,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap04.pdf

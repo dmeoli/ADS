@@ -78,7 +78,7 @@ operands).
 | Representation | Space | Main operations |
 |---|---|---|
 | `Bits` of `BinaryInteger.h` | $\Theta( n )$ | sum $\Theta( n )$, product $\Theta( n^2 )$ or $\Theta( n^{\log_2 3} )$, $n$ the longer length |
-| `BigInteger` | $\Theta( n )$ words | sum $\Theta( n )$, product from $\Theta( n^2 )$ to $O( n \log n )$, quotient, conversion and gcd $O( n^2 )$ |
+| `BigInteger` | $\Theta( n )$ words | sum $\Theta( n )$, product from $\Theta( n^2 )$ to $O( n \log n )$ while the two operands have $2^{25}$ words in all (the limit of the NTT), with levels of Karatsuba on top of the NTT beyond, quotient, conversion and gcd $O( n^2 )$ |
 | `Rational` | two `BigInteger` in lowest terms | a few products and gcds of the terms |
 | `Matrix`, `DenseMatrix` | $\Theta( m n )$ | product $\Theta( n^3 )$, or $O( n^{\log_2 7} )$ by Strassen |
 | `SparseMatrix` | $\Theta( m + n + \mathit{nnz} )$, $\mathit{nnz}$ the most it has held | entry $O( \text{its row} )$, insertion and deletion $O( \text{its row and column} )$ |
@@ -2344,7 +2344,14 @@ of a generator by `period()`, with the cycle detection of [Brent
 1980](Z-bibliography.md#ref-brent1980): a tortoise jumps to the hare at each
 power of 2, and the hare counts its steps from the last jump, in
 $O( \lambda + \mu )$ steps for a period $\lambda$ after $\mu$ numbers;
-`period( limit )` returns 0 when the period exceeds the limit. The constructor
+`period( limit )` returns 0 when the period exceeds the limit. The tail
+$\mu$ of a linear congruential sequence is at most $\log_2 m < 64$, since
+modulo a power $p^e$ of a prime of $m$ that divides $a$ the term $a^k X_0$
+vanishes for $k \ge e$ and $X_k$ is constant from there, while modulo the
+other factors $x \mapsto a x + c$ is a bijection; hence `period()` skips 64
+numbers before the detection, so that a long tail does not exhaust the
+limit (since 0.2.0; before, $X_{k+1} = 2 X_k \bmod 1024$ from 1, of period
+1 after a tail of 10, gave 0 for the limit 4). The constructor
 takes $a$, $c$, $m$ (0 standing for $2^{64}$) and the seed $X_0$, and `min()`
 is 1 when $c = 0$, since a multiplicative generator never gives 0.
 

@@ -6,9 +6,10 @@
  * which checks a proposed solution, and an enumeration by backtrack, which
  * decides the problem in exponential time and returns a solution if there
  * is one. The graphs are adjacency matrices, symmetric when unoriented,
- * whose diagonal (a loop of a node) every problem ignores: a node with a
- * loop may be in an independent set, need not be in a cover and takes a
- * color like any other; the formulae in conjunctive normal form are
+ * whose diagonal (a loop of a node) every problem ignores but
+ * `longestPathDag()`, whose acyclic graph has none: a node with a loop may
+ * be in an independent set, need not be in a cover and takes a color like
+ * any other; the formulae in conjunctive normal form are
  * clauses of literals, \f$ +( v + 1 ) \f$ for the variable \f$ v \f$ and
  * \f$ -( v + 1 ) \f$ for its negation; a system of 0-1 integer programming
  * is \f$ A x \le b \f$.
@@ -73,6 +74,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdlib>
+#include <limits>
 #include <numeric>
 #include <optional>
 #include <vector>
@@ -151,7 +153,7 @@ ADS_LEVEL_TAG inline std::optional< Nodes > clique( const Adjacency & G ,
 /// \f$ k \f$ nodes no two adjacent, or nothing
 ///
 /// In pseudocode (chapter 18), the enumeration of `clique()` with the test of
-/// its line 8 negated:
+/// its line 6 negated:
 /// \f[
 /// \class{pseudocode}{\begin{array}{r@{\quad}l}
 /// 1 & \textbf{function}\ \mathrm{independentSet}( G , k ) \cr
@@ -161,7 +163,10 @@ ADS_LEVEL_TAG inline std::optional< Nodes > clique( const Adjacency & G ,
 /// \end{array}}
 /// \f]
 /// \pre \f$ G \f$ is unoriented, i.e., square and symmetric
-/// \post a set returned has \f$ k \f$ nodes, no two adjacent
+/// \post a set returned has \f$ \max\{ k , 0 \} \f$ nodes, no two adjacent,
+///       i.e., the empty set for \f$ k \le 0 \f$, as `clique()` (since
+///       0.2.0; before, a negative \f$ k \f$, which the reduction from
+///       VERTEX COVER gives for \f$ k > n \f$, failed the postcondition)
 ADS_LEVEL_TAG inline std::optional< Nodes >
 independentSet( const Adjacency & G , int k );
 
@@ -408,7 +413,8 @@ ADS_LEVEL_TAG inline std::optional< Nodes > longestPath( const Adjacency & G ,
 /// 5 & \quad \textbf{return}\ L[ t ]
 /// \end{array}}
 /// \f]
-/// \pre \f$ G \f$ is square and acyclic, \f$ r \f$ and \f$ t \f$ are nodes
+/// \pre \f$ G \f$ is square and acyclic, a loop being a cycle, \f$ r \f$
+///      and \f$ t \f$ are nodes
 ADS_LEVEL_TAG inline int longestPathDag( const Adjacency & G , int r , int t );
 
 /// a spanning tree of the unoriented graph with at most \f$ k \f$ edges at
@@ -623,7 +629,8 @@ multiprocessorScheduling( const std::vector< long > & t , int m , long d );
 /// 5 & \quad \textbf{return}\ \mathrm{extend}( S , j + 1 , \mathit{left} )
 /// \end{array}}
 /// \f]
-/// \pre each set has three distinct elements of \f$ [ 0 , m ) \f$
+/// \pre \f$ m \ge 0 \f$ (since 0.2.0), and each set has three distinct
+///      elements of \f$ [ 0 , m ) \f$
 /// \post the sets returned partition \f$ [ 0 , m ) \f$
 ADS_LEVEL_TAG inline std::optional< Nodes >
 exactCover3( const std::vector< std::array< int , 3 > > & Y , int m );
@@ -642,7 +649,8 @@ exactCover3( const std::vector< std::array< int , 3 > > & Y , int m );
 ///     \} : ( w , x , v ) \in M ) , 3 q )
 /// \end{array}}
 /// \f]
-/// \pre the coordinates are in \f$ [ 0 , q ) \f$
+/// \pre \f$ q \ge 0 \f$ and \f$ 3 q \f$ at most `INT_MAX` (since 0.2.0),
+///      and the coordinates are in \f$ [ 0 , q ) \f$
 /// \post a matching returned has \f$ q \f$ triples
 ADS_LEVEL_TAG inline std::optional< Nodes >
 threeDimensionalMatching( const std::vector< std::array< int , 3 > > & M ,
