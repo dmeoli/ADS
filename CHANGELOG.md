@@ -2729,6 +2729,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and 20 of the manual say so, and chapters 13, 14 and 19 state the depths
   of the recursions of `knapsackMemo()`, `dpll()` and `sudoku()` and the
   rule of the floating weights of the shortest paths
+- the double hashing of `OpenHashTable` with a `PlaceHash` takes its step
+  from the bits of the hash that follow those of the place (the high bits
+  of `h( k )` when the hash is also a function of the key, as
+  `MultiplicativeHash` and `TabulationHash`, else the place of the key in
+  a table of $m^2$ places), where the step came from the place alone and
+  was 1 for every key, so that the double hashing was the linear
+  inspection with its primary clustering; the places of the inspections of
+  such a table change. The step costs about 6 instructions per operation
+  of the table, the test of the inspection included, i.e., about 4 % more
+  instructions for the double hashing and for the linear inspection alike
+  on a table that stays in the cache. The test `ch07.sec7.3.place-hash`
+  counts the places of $10^5$ unsuccessful searches at the load 0.45, and
+  section 7.5 of the manual says so
 
 ### Deprecated
 
@@ -3759,6 +3772,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   where CSR gives an infinity; `akraBazzi( { { 2 , 0.5 } } , 0 )` unequal
   to `master( 2 , 2 , 0 )`; `freivalds()` on `unsigned`, which answered
   true on $A B \ne C$
+- `OpenHashTable` with a `PlaceHash` refuses by its precondition an
+  inspection that does not work with the double of its size, i.e., the
+  quadratic one and a linear one of even step, which the constructor took
+  on 1 or 2 places and whose first restructuring went to a prime size,
+  where `place( k , m )` violates its precondition and, without contracts,
+  puts every key in the place 0; the test
+  `contract_dictionary.open-hash-table` checks it, and section 7.5 of the
+  manual says so
 
 ## [0.1.0] - 2026-11-18
 

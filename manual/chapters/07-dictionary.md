@@ -1588,9 +1588,22 @@ hence the cost stays $O( 1 )$ amortized without the doubling that a table
 emptied by removals and refilled with other keys would otherwise repeat. As
 in the chaining, `restructures()` and `moved()` count them.
 
-With a `PlaceHash`, the places of the inspection come from $H_0( k )$
-alone; hence, the double hashing degenerates into the linear inspection,
-and the table with the linear inspection, the tabulation hashing of
+With a `PlaceHash` on $m = 2^d$ places, $H_0( k )$ is the place of $k$,
+i.e., the $d$ high bits of the hash, and the step of the double hashing
+comes from the $d$ bits that follow them (since 0.2.0): those of $h( k )$
+when the hash is also a function of the key, as `MultiplicativeHash` and
+`TabulationHash` are, else those of the place of $k$ in a table of $m^2$
+places. Hence, the double hashing keeps its $1 / ( 1 - \alpha )$ places per
+unsuccessful search, against the $( 1 + 1 / ( 1 - \alpha )^2 ) / 2$ of the
+linear inspection, as the test `ch07.sec7.3.place-hash` checks at
+$\alpha = 0.45$. The step and the test of the kind of the inspection cost
+about 6 instructions per operation, i.e., about 4 % more instructions on a
+table that stays in the cache, with the linear inspection as well. Since such
+a table grows by powers of 2 only, its
+constructor refuses an inspection that does not work with every one of them
+(the quadratic one, a linear one of even step) by its precondition
+`probe.works( 2 * m )`. The table with the linear inspection, the tabulation
+hashing of
 [§7.3.4](07-dictionary.md#sec-7-3-4) and the restructuring is the
 `LinearHashTable` of [Morin 2013, §5.2](Z-bibliography.md#ref-morin-cpp).
 His table rebuilds when the full and deleted places, $q$ in his notation,

@@ -29,6 +29,7 @@
 #include "ADS/dictionary/DirectTable.h"
 #include "ADS/dictionary/HashFunctions.h"
 #include "ADS/dictionary/OpenHashTable.h"
+#include "ADS/dictionary/UniversalHashing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -601,6 +602,44 @@ ADS_TEST( "sec7.3.complexity" )
  l.insert( 5 , 0 );
  c.insert( 5 , 0 );
  CHECK( l.lookup( 5 ) && l.probes() == 1 && c.lookup( 5 ) && c.probes() == 1 );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+// section 7.3 with a PlaceHash, the multiplicative hashing on 2^18 places at
+// the load 0.45: the double hashing takes its step from the bits that follow
+// the place, and examines about I( alpha ) = 1 / ( 1 - alpha ) places per
+// unsuccessful search, the linear inspection about ( 1 + 1 / ( 1 - alpha )^2
+// ) / 2; with the step from the place alone, both examined the same places
+ADS_TEST( "sec7.3.place-hash" )
+{
+ using M = MultiplicativeHash<>;
+ const std::size_t m = std::size_t( 1 ) << 18 , n = 117965 , q = 100000;
+ const double a = double( n ) / double( m );
+ std::mt19937_64 g( 45 );
+ std::set< std::uint64_t > in;
+ while( in.size() < n )
+  in.insert( g() );
+ std::vector< std::uint64_t > out;
+ while( out.size() < q )
+  if( const auto k = g(); ! in.count( k ) )
+   out.push_back( k );
+ const auto unsuccessful = [ & ]( Probing p ) {
+  OpenHashTable< std::uint64_t , int , M > t( m , p , false , M( 7 ) );
+  for( auto k : in )
+   t.insert( k , 0 );
+  double I = 0;
+  for( auto k : out ) {
+   CHECK( ! t.lookup( k ) );
+   I += double( t.probes() );
+   }
+  return( I / double( q ) );
+  };
+ const double D = unsuccessful( Probing::double_hashing() );
+ const double L = unsuccessful( Probing::linear() );
+ CHECK( near( D , 1 / ( 1 - a ) , 0.05 ) );
+ CHECK( near( L , ( 1 + 1 / ( ( 1 - a ) * ( 1 - a ) ) ) / 2 , 0.1 ) );
+ CHECK( D < 0.9 * L );
  }
 
 /*--------------------------------------------------------------------------*/

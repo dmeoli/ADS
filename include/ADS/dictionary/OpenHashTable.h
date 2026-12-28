@@ -87,27 +87,33 @@
  * \f$ H_0( k ) \f$ itself on a table of \f$ 2^d \f$ places, e.g., the
  * tabulation hashing of section 5.2.3 of Morin's book [see `TabulationHash`
  * in `RandomHashing.h`], with which the table with the linear inspection
- * and the restructuring is the `LinearHashTable` of the book; the other
- * places of the inspection come from \f$ H_0( k ) \f$ alone, so that the
- * double hashing degenerates into the linear inspection with such a
- * hash. The places of an inspection are computed with exact products
+ * and the restructuring is the `LinearHashTable` of the book. The step of
+ * the double hashing comes from the \f$ d \f$ bits of the hash that
+ * follow the \f$ d \f$ of the place (since 0.2.0), the high bits of
+ * \f$ h( k ) \f$ when the hash is also a function of the key, as
+ * `MultiplicativeHash` and `TabulationHash` are, else those of the place
+ * of \f$ k \f$ in a table of \f$ m^2 \f$ places, so that it is the double
+ * hashing and not the linear inspection with steps 1. Such a table grows
+ * by powers of two only, and refuses an inspection that does not work with
+ * all of them, i.e., the quadratic one and a linear one of even step. The
+ * places of an inspection are computed with exact products
  * modulo \f$ m \f$ (by `mulMod()` past \f$ 2^{32} \f$), so that they do
  * not wrap on a table of \f$ 2^{32} \f$ places or more.
  *
- * The contracts [see `Contract.h`]: \f$ m > 0 \f$ and an inspection that
- * works with \f$ m \f$ (a linear step coprime with \f$ m \f$, a prime
- * \f$ m \f$ for the quadratic one, a power of two for the triangular one, a
- * prime or a power of two for the double hashing, any \f$ m \f$ for the
- * pseudo-random one), a full place for `keyAt()`; after `insert()` the key
- * is in the table and after `remove()` it is not; the invariant is that the
- * first place of the inspection of each key that holds it is its own place,
- * with no nil before it, and that `size()` and the deleted places are
- * counted right. On a table of more than 1024 places the invariant is
- * checked on the inspection of the key of the operation only, up to its
- * first nil, so that a long sequence of operations at the level 3 stays
- * linear; the checks do not change `probes()`. An insertion whose
- * inspection finds no place, which a quadratic inspection allows while some
- * place is free, is not a fault of the caller and throws
+ * The contracts [see `Contract.h`]: \f$ m > 0 \f$ and an inspection that works
+ * with \f$ m \f$ (a linear step coprime with \f$ m \f$, a prime \f$ m \f$ for
+ * the quadratic one, a power of two for the triangular one, a prime or a power
+ * of two for the double hashing, any \f$ m \f$ for the pseudo-random one),
+ * with a `PlaceHash` a power of two that the inspection works with and its
+ * double, a full place for `keyAt()`; after `insert()` the key is in the table
+ * and after `remove()` it is not; the invariant is that the first place of the
+ * inspection of each key that holds it is its own place, with no nil before
+ * it, and that `size()` and the deleted places are counted right. On a table
+ * of more than 1024 places the invariant is checked on the inspection of the
+ * key of the operation only, up to its first nil, so that a long sequence of
+ * operations at the level 3 stays linear; the checks do not change `probes()`.
+ * An insertion whose inspection finds no place, which a quadratic inspection
+ * allows while some place is free, is not a fault of the caller and throws
  * `std::overflow_error`. The operations are defined in `OpenHashTable.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, sections 7.2-7.4,
@@ -145,13 +151,16 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <numeric>
 #include <optional>
 #include <random>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -300,7 +309,9 @@ class OpenHashTable
 
  /// the empty table of size m with the given inspection, which
  /// restructures itself or not
- /// \pre \f$ m > 0 \f$ and `probe.works( m )`
+ /// \pre \f$ m > 0 \f$ and `probe.works( m )`; for a `PlaceHash`, also
+ ///      \f$ m \f$ a power of two and `probe.works( 2 * m )`, i.e., an
+ ///      inspection that works with every larger power of two (since 0.2.0)
  ADS_LEVEL_TAG OpenHashTable( std::size_t m , Probing probe ,
 			      bool restructure = false , H h = H() );
 
@@ -481,7 +492,10 @@ class OpenHashTable
  /// insertion of a key that is not there, the first deleted place met
  ADS_LEVEL_TAG std::size_t scan( const K & k , bool insert ) const;
 
- /// the hash \f$ h( k ) \f$, or `h.place( k , m )` for a `PlaceHash`
+ /// the hash \f$ h( k ) \f$, or for a `PlaceHash` on \f$ m = 2^d \f$
+ /// places \f$ p \f$ = `h.place( k , m )`, and
+ /// \f$ p + m s \bmod 2^{64} \f$ for the double hashing, with \f$ s \f$
+ /// the next \f$ d \f$ bits of the hash, its step
  [[nodiscard]] std::size_t hashOf( const K & k ) const;
 
  /// the first place of the inspection of \f$ k \f$ that holds it, with no
