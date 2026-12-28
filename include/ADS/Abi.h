@@ -80,9 +80,9 @@
  #error "ADS_FLAT_SIMD = 1 needs ADS_WITH_HIGHWAY and no ADS_SIMD_SCALAR"
 #endif
 
-// the compare-and-swap of 16 bytes of Boost.Atomic, with ADS_WITH_BOOST,
-// where Boost finds it free of locks (e.g., cmpxchg16b on x86-64 with
-// -mcx16, the pairs of AArch64), unless turned off
+/// the compare-and-swap of 16 bytes of Boost.Atomic, with ADS_WITH_BOOST,
+/// where Boost finds it free of locks (e.g., cmpxchg16b on x86-64 with
+/// -mcx16, the pairs of AArch64), unless turned off
 #ifndef ADS_FLAT_CAS16
  #if defined( ADS_WITH_BOOST )
   #include <boost/atomic/capabilities.hpp>
@@ -95,8 +95,8 @@
  #endif
 #endif
 
-// the pairs of boost::unordered_flat_map in FlatHashTable, only when asked
-// (the code of ADS is on a par with them), and then with ADS_WITH_BOOST
+/// the pairs of boost::unordered_flat_map in FlatHashTable, only when asked
+/// (the code of ADS is on a par with them), and then with ADS_WITH_BOOST
 #ifndef ADS_FLATHASH_BOOST
  #define ADS_FLATHASH_BOOST 0
 #endif

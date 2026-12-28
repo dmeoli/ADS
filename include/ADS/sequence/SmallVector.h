@@ -81,8 +81,8 @@
 #include <type_traits>
 #include <utility>
 
-// the items of boost::container::small_vector, only when asked, so that
-// the layout does not change with ADS_WITH_BOOST [see the file]
+/// the items of boost::container::small_vector, only when asked, so that
+/// the layout does not change with ADS_WITH_BOOST [see the file]
 #ifndef ADS_SMALLVECTOR_BOOST
  #define ADS_SMALLVECTOR_BOOST 0
 #endif

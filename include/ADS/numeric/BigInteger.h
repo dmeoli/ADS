@@ -160,10 +160,10 @@
 #include <utility>
 #include <vector>
 
-// the backend of GMP, with ADS_WITH_GMP: every operation goes to the mpn
-// and mpz layers of GMP, on the digits of BigInteger as they are; only
-// where a limb of GMP has 64 bits, all of them number, else BigInteger
-// stays on the code of the book
+/// the backend of GMP, with ADS_WITH_GMP: every operation goes to the mpn
+/// and mpz layers of GMP, on the digits of BigInteger as they are; only
+/// where a limb of GMP has 64 bits, all of them number, else BigInteger
+/// stays on the code of the book
 #if defined( ADS_WITH_GMP )
  #include <cstring>
  #include <gmp.h>

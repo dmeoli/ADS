@@ -329,15 +329,19 @@ class TieredVector
    }
   /// \f$ k \f$ items back
   Iterator & operator-=( difference_type k ) { return( *this += -k ); }
+  /// the iterator \f$ k \f$ items after \f$ a \f$
   friend Iterator operator+( Iterator a , difference_type k ) {
    return( a += k );
    }
+  /// the iterator \f$ k \f$ items after \f$ a \f$
   friend Iterator operator+( difference_type k , Iterator a ) {
    return( a += k );
    }
+  /// the iterator \f$ k \f$ items before \f$ a \f$
   friend Iterator operator-( Iterator a , difference_type k ) {
    return( a -= k );
    }
+  /// the number of items from \f$ b \f$ to \f$ a \f$
   friend difference_type operator-( const Iterator & a , const Iterator & b ) {
    return( difference_type( a.f_i ) - difference_type( b.f_i ) );
    }

@@ -222,6 +222,8 @@ class SparseMatrix
  // the nonzeros of a row or of a column as ranges, forward along the
  // orthogonal lists, instead of the vectors that row() and col() build
 
+ /// the iterator of the nonzeros of a row or of a column, forward along its
+ /// list
  using const_iterator = detail::OrthogonalIterator< Node >;
 
  /// the nonzeros of the row \f$ i \f$ as (column, value), by column

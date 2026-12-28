@@ -308,10 +308,13 @@ struct event_set_t : forwarding_query
   }
  };
 
-/// the tags of the queries
+/// the tag of the query `stable_references_t`
 inline constexpr stable_references_t stable_references{};
+/// the tag of the query `thread_safe_reads_t`
 inline constexpr thread_safe_reads_t thread_safe_reads{};
+/// the tag of the query `rank_complexity_t`
 inline constexpr rank_complexity_t rank_complexity{};
+/// the tag of the query `event_set_t`
 inline constexpr event_set_t event_set{};
 
 /// \cond

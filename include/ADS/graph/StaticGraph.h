@@ -406,8 +406,10 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
   return( int( interleaved ? f_arc.size() : f_head.size() ) );
   }
 
+ /// the names of the nodes are in \f$ [ 0 , n ) \f$
  [[nodiscard]] int bound( void ) const { return( n() ); }
 
+ /// whether \f$ u \f$ is a node
  [[nodiscard]] bool hasNode( int u ) const {
   return( ( u >= 0 ) && ( u < n() ) );
   }
@@ -415,6 +417,7 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
  /// \pre \f$ u \f$ is a node
  ADS_LEVEL_TAG [[nodiscard]] int degree( int u ) const;
 
+ /// the nodes, \f$ 0 , \ldots , n - 1 \f$
  [[nodiscard]] std::vector< int > V( void ) const;
 
  /// \pre \f$ u \f$ is a node

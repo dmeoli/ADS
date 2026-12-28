@@ -216,7 +216,8 @@ distance( const G & g , int r );
 /// examined
 struct VisitCounts
 {
- long long nodes = 0 , edges = 0;
+ long long nodes = 0;  ///< the nodes taken out of the structure
+ long long edges = 0;  ///< the edges examined
  };
 
 /// the distances of `distance()` above, with the queue \f$ S \f$ given, empty,
@@ -389,6 +390,8 @@ class DfsSchema
 
 /*--------------------------------------------------------------------------*/
  public:
+ /// the schema of the visits of \f$ g \f$, which it keeps by reference,
+ /// no node visited
  explicit DfsSchema( const G & g );
 
  /// the visit from \f$ u \f$; `edge( u , v , k )` on each edge examined, of

@@ -132,7 +132,7 @@
 #include <utility>
 #include <vector>
 
-// the transform of libsais, with ADS_WITH_LIBSAIS
+/// the transform of libsais, with ADS_WITH_LIBSAIS
 #if defined( ADS_WITH_LIBSAIS ) && ! defined( ADS_BWT_LIBSAIS )
  #define ADS_BWT_LIBSAIS 1
 #endif

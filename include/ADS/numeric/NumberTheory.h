@@ -265,9 +265,9 @@
 #include <utility>
 #include <vector>
 
-// the backend of Hurchalla, with ADS_WITH_HURCHALLA: powMod() of an odd
-// modulus, isPrime() and factorize() go to its Montgomery arithmetic, its
-// test of primality and its factorization
+/// the backend of Hurchalla, with ADS_WITH_HURCHALLA: powMod() of an odd
+/// modulus, isPrime() and factorize() go to its Montgomery arithmetic, its
+/// test of primality and its factorization
 #if defined( ADS_WITH_HURCHALLA ) && ! defined( ADS_NT_HURCHALLA )
  #define ADS_NT_HURCHALLA 1
 #endif

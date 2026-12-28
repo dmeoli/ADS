@@ -274,6 +274,7 @@ class MappableAllocator
  template< class U >
  struct rebind
  {
+  /// the allocator of items of the type U
   using other = MappableAllocator< U , V >;
   };
 
@@ -282,6 +283,7 @@ class MappableAllocator
  /// an allocator that takes the bytes that \f$ m \f$ offers
  explicit MappableAllocator( MappedFile m ) noexcept
      : f_map( std::move( m ) ) { }
+ /// an allocator that shares the mapping of \f$ o \f$
  template< class U >
  MappableAllocator( const MappableAllocator< U , V > & o ) noexcept
      : f_map( o.f_map ) { }
@@ -292,6 +294,8 @@ class MappableAllocator
   return( MappableAllocator() );
   }
 
+ /// the memory of \f$ n \f$ items: the bytes that the mapping offers, if
+ /// they are as many [see `MappedFile::take()`], else new memory
  [[nodiscard]] T * allocate( std::size_t n ) {
   if( f_map )
    if( void * p = f_map.take( n * sizeof( T ) ) )
@@ -299,6 +303,8 @@ class MappableAllocator
   return( std::allocator< T >().allocate( n ) );
   }
 
+ /// the memory of the \f$ n \f$ items at \f$ p \f$ given back, unless it
+ /// lies in the mapping
  void deallocate( T * p , std::size_t n ) noexcept {
   if( f_map && f_map.holds( p ) )
    return;

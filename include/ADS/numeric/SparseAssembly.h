@@ -106,7 +106,8 @@ namespace ADS
 template< class I , class V >
 struct AssemblyWorkspace
 {
- template< class U >  // not zeroed when they grow
+ /// a vector of items of the type U, not zeroed when it grows
+ template< class U >
  using Vector = std::vector< U , detail::DefaultInitAllocator< U > >;
 
  Vector< I > cursor;                      ///< the cursor of each major index

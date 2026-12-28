@@ -341,15 +341,19 @@ class CircularIterator
   return( *this );
   }
 
+ /// the iterator \f$ k \f$ items after \f$ a \f$
  friend CircularIterator operator+( CircularIterator a , difference_type k ) {
   return( a += k );
   }
+ /// the iterator \f$ k \f$ items after \f$ a \f$
  friend CircularIterator operator+( difference_type k , CircularIterator a ) {
   return( a += k );
   }
+ /// the iterator \f$ k \f$ items before \f$ a \f$
  friend CircularIterator operator-( CircularIterator a , difference_type k ) {
   return( a -= k );
   }
+ /// the number of items from \f$ b \f$ to \f$ a \f$
  friend difference_type operator-( const CircularIterator & a ,
 				   const CircularIterator & b ) {
   return( a.f_i - b.f_i );
@@ -465,15 +469,19 @@ class RankIterator
   return( *this );
   }
 
+ /// the iterator \f$ k \f$ items after \f$ a \f$
  friend RankIterator operator+( RankIterator a , difference_type k ) {
   return( a += k );
   }
+ /// the iterator \f$ k \f$ items after \f$ a \f$
  friend RankIterator operator+( difference_type k , RankIterator a ) {
   return( a += k );
   }
+ /// the iterator \f$ k \f$ items before \f$ a \f$
  friend RankIterator operator-( RankIterator a , difference_type k ) {
   return( a -= k );
   }
+ /// the number of items from \f$ b \f$ to \f$ a \f$
  friend difference_type operator-( const RankIterator & a ,
 				   const RankIterator & b ) {
   return( difference_type( a.f_i - b.f_i ) );
@@ -571,15 +579,19 @@ class IndirectIterator
   return( *this );
   }
 
+ /// the iterator \f$ k \f$ items after \f$ a \f$
  friend IndirectIterator operator+( IndirectIterator a , difference_type k ) {
   return( a += k );
   }
+ /// the iterator \f$ k \f$ items after \f$ a \f$
  friend IndirectIterator operator+( difference_type k , IndirectIterator a ) {
   return( a += k );
   }
+ /// the iterator \f$ k \f$ items before \f$ a \f$
  friend IndirectIterator operator-( IndirectIterator a , difference_type k ) {
   return( a -= k );
   }
+ /// the number of items from \f$ b \f$ to \f$ a \f$
  friend difference_type operator-( const IndirectIterator & a ,
 				   const IndirectIterator & b ) {
   return( a.f_i - b.f_i );

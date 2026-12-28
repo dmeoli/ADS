@@ -64,8 +64,8 @@
 #include <string>
 #include <utility>
 
-// the backend of GMP, with ADS_WITH_GMP: the operations go to the mpq
-// layer of GMP, wherever BigInteger is on GMP
+/// the backend of GMP, with ADS_WITH_GMP: the operations go to the mpq
+/// layer of GMP, wherever BigInteger is on GMP
 #ifndef ADS_RATIONAL_GMP
  #define ADS_RATIONAL_GMP ADS_BIGINT_GMP
 #endif

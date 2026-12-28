@@ -80,9 +80,9 @@
  #define ADS_SHARED_RUNTIME 0
 #endif
 
-// the macro of the functions that ADS::runtime exports, written by the
-// build of the library (GenerateExportHeader of CMake, or the makefile):
-// the import of a DLL, or the default visibility of a shared object
+/// the macro of the functions that ADS::runtime exports, written by the
+/// build of the library (GenerateExportHeader of CMake, or the makefile):
+/// the import of a DLL, or the default visibility of a shared object
 #if ADS_SHARED_RUNTIME
  #include "ADS/RuntimeExport.h"
 #endif
