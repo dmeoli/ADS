@@ -3636,6 +3636,47 @@ ADS_TEST( "stealing-frontier-bound" )
   } );
  }
 
+// the band policy on every executor, with widths 0, 8 and 64 and the test
+// every 1 and 4 pops: a worker whose least bound exceeds the least of the
+// others by more than the width steals while it holds pairs, and every node
+// of the tree is still popped once and the search ends; the steals of the
+// band are among those counted by steals()
+ADS_TEST( "stealing-frontier-band" )
+{
+ using Key = std::pair< std::int64_t , std::uint64_t >;
+ using F = StealingFrontier< Key , Node , std::less< Key > , std::uint64_t >;
+ onEach( []( auto & ex ) {
+  const std::size_t p = workersOf( ex );
+  for( std::uint64_t width :
+       { std::uint64_t( 0 ) , std::uint64_t( 8 ) , std::uint64_t( 64 ) } )
+   for( std::size_t period : { std::size_t( 1 ) , std::size_t( 4 ) } ) {
+    F f( p , 13 );
+    f.band( width , period );
+    std::atomic< std::uint64_t > pushed{ 1 } , popped{ 0 } , stamp{ 0 };
+    f.push( 0 , Key( 0 , 0 ) , 0 , Node{ 5 , 0 } );
+    f.run( ex , [ & ]( std::size_t i ) {
+     while( auto e = f.pop( i ) ) {
+      popped.fetch_add( 1 );
+      const std::uint64_t b = e->bound;
+      children( e->item , 14 , 5 , [ & ]( Node v ) {
+       const std::uint64_t s = stamp.fetch_add( 1 );
+       f.push( i , Key( -std::int64_t( v.depth ) , ~s ) ,
+	       b + 1 + ( v.key & 63 ) ,
+	       v );
+       pushed.fetch_add( 1 );
+       } );
+      }
+     } );
+    CHECK( f.terminated() && f.bandWidth() == std::optional( width ) );
+    CHECK( pushed.load() == popped.load() &&
+	   popped.load() == treeSize( 14 , 5 ) );
+    CHECK( f.bandSteals() <= f.steals() );
+    CHECK( ( p > 1 ) || ( f.bandSteals() == 0 ) );
+    CHECK( f.leftovers( []( F::Entry && ) { } ) == 0 );
+    }
+  } );
+ }
+
 namespace
 {
 

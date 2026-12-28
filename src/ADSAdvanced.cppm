@@ -280,8 +280,14 @@ using ADS::EpochClear;
 using ADS::FlatClear;
 using ADS::ZeroingClear;
 
+// concurrent/ConcurrentParetoMap.h
+using ADS::ConcurrentParetoMap;
+
 // concurrent/ConcurrentUnionFind.h
 using ADS::ConcurrentUnionFind;
+
+// concurrent/DepthPool.h
+using ADS::DepthPool;
 
 // concurrent/EpochReclaim.h
 using ADS::EpochDomain;
@@ -346,10 +352,16 @@ using ADS::SingleWriterFlatTable;
 using ADS::NoCompletion;
 using ADS::SpinBarrier;
 
+// concurrent/StealRequests.h
+using ADS::StealRequests;
+
 // concurrent/StealablePriorityQueue.h
 using ADS::IdlePolicy;
 using ADS::StealablePriorityQueue;
 using ADS::StealingFrontier;
+
+// concurrent/StealableRanges.h
+using ADS::StealableRanges;
 
 // concurrent/WorkPool.h
 using ADS::BatchWorkPool;

@@ -175,7 +175,11 @@ lanes of an inbox and $L$ that of the lanes ever made in an `MPSCQueue`.
 | `ConcurrentBTreeMap` | any, by a handle each | lookups that write nothing and wait only for a lock held; modifications blocking (a lock per node changed), deadlock-free; reclamation blocking | $O( h \log C )$ reads per lookup on a tree of height $h$ and nodes of $C$ keys, plus $O( C )$ amortized per insertion without erasures and $O( h C )$ per modification in the worst case (a split or a merge per level, each followed by a restart), restarts by contention excluded; ordered scans |
 | `EventCount` | any | a waiter sleeps, a notifier never waits | a fence and a read when nobody waits |
 | `SingleWriterFlatTable` | one writer, many readers | wait-free for the writer but for the allocation of a growth, wait-free lookups but across a growth | $O( 1 )$ expected, no read-modify-write; $O( 1 )$ amortized for the growths |
-| `MinBoard` | one writer per slot, many readers | wait-free | a load and at most a store per publish, $p$ loads per `min()`; coherence only |
+| `MinBoard` | one writer per slot, many readers | wait-free | a load and at most a store per publish, $p$ loads per `min()`; coherence only; a raise two read-modify-writes, `consistentMin()` two more loads (since 0.2.0) |
+| `StealableRanges` | one owner per range, many thieves | lock-free | one CAS per position taken, one per steal of half a range and a store (since 0.2.0) |
+| `StealRequests` | one victim per word, many thieves | a thief waits for its answer once its request is claimed | one CAS per request, per claim and per withdrawal, a relaxed load per poll (since 0.2.0) |
+| `DepthPool` | any | blocking (one lock) | $O( 1 )$ amortized and one read-modify-write per push or pop, none for a pop of an empty pool (since 0.2.0) |
+| `ConcurrentParetoMap` | any | blocking (a lock per shard) | $O( 1 + m_k )$ expected for the $m_k$ labels of the key, one read-modify-write (since 0.2.0) |
 
 We remark that the queues of one producer or of one consumer are cheaper than
 the general one because each of their indices has a single writer. Such an
@@ -229,6 +233,8 @@ operation throws.
 | `ConcurrentCuckooTable` | the hash, the equality, a copy, an allocation | the locks released, the table with its pairs; a doubling copies the pairs and keeps the old table until the new one replaces it, so that a throw in any part of the migration leaves the old one in use |
 | `MultiQueue` | the copy of an item, an allocation of the heap | every lock released by a guard; with moves that do not throw, the queue with its pairs (in `pushAll()`, those before the one that threw) |
 | `SharedWorkPool` | a push | the count taken back, so that `size()` counts the pairs in the queue |
+| `DepthPool` | a copy, a move out, an allocation | the lock released by a guard; a push leaves the pool as it was, a pop keeps its task (since 0.2.0) |
+| `ConcurrentParetoMap` | a copy of the label, an allocation | the lock released by a guard, the labels of the key as they were (since 0.2.0) |
 
 The implementations commit the state of the consumer per item by a guard
 (`detail::CommitGuard`), give a block back to its producer only once the
@@ -363,11 +369,14 @@ the copy before it reads the index of the other thread (lines 3 to 5 of
 writes.
 
 Two "details" of engineering change the time of a queue between two cores
-several times over, without changing its argument. First, the two indices
-and the two copies lie on four separate lines of cache, grouped in pairs of
-lines. A thread that spins on a full or empty queue rewrites its copy, and
-this layout keeps it from invalidating the line that the other thread
-writes, also through the prefetch of the adjacent line. Also, the places
+several times over, without changing its argument. First, each index lies
+with the copy of its own thread on a line of cache (since 0.2.0; the two
+indices and the two copies took four lines before), the two lines in
+different pairs of lines, so that a push or a pop writes one line, which
+the other thread reads only for the index. A thread that spins on a full or
+empty queue rewrites its copy, and this layout keeps it from invalidating a
+line that the other thread writes or reads often, also through the prefetch
+of the adjacent line. Also, the places
 are raw memory with a line of padding at each end, and the first and the last
 items share no line with other data. Second, a consumer that is right
 behind a "streaming" producer, and looks again at once, would take from it
@@ -3146,6 +3155,46 @@ leaves its loop with pairs in its queue (e.g., at a limit of nodes of its
 own) keeps $C > 0$, and the others wait for it forever; a search that ends
 early calls `stop()`.
 
+**The band policy** (since 0.2.0). A worker that holds pairs never steals
+under the rule above, even when the pairs of another worker are far better
+than its own, e.g., when a branch-and-bound that selects by depth has gone
+down a subtree of poor bounds while another worker holds the nodes near the
+least bound. `band( w , period )` of a frontier with bounds that add (the
+constant `bandable`) makes such a worker steal also at the start of a pop:
+every $\mathit{period}$ pops it compares its own least bound $b$, that of
+`minBound()`, with the least bound $g$ that the others published for
+`peekBound()`, and if `bl( g + w , b )` it steals from the worker of $g$,
+as a thief would, into its queue, which then joins the pairs stolen to its
+smaller heap (the steal into a queue that is not empty, which `steal()`
+allows since 0.2.0 when the thief offers nothing itself, and whose pairs,
+if a copy throws, become the offer of the thief, so that none is lost).
+The test costs $O( p )$ loads of the lines of the published bounds, and
+after each steal that takes nothing it is spaced twice as much, up to
+$64 \cdot \mathit{period}$ pops, so that a worker whose band never closes
+pays it rarely; a steal that takes pairs, or a test that finds the worker
+within the band, brings the spacing back to $\mathit{period}$. The policy
+is off by default, and `noBand()` turns it off again; since a worker that
+steals so holds pairs, it does not change the counter $C$, and the
+termination is that of [Lemma 24.25](24-concurrent.md#lem-24-25). The
+steals of the policy are counted by `bandSteals()`, and also by `steals()`
+(test `engineered_runtime.stealing-frontier-band`). Its members are
+
+```cpp
+// declarations of <ADS/concurrent/StealablePriorityQueue.h>
+template< class K , class T , class Less = std::less< K > , class Bd = void ,
+          class BdLess = std::less<> >
+class StealingFrontier
+{
+ public:
+ void band( Bound w , std::size_t period = 64 )
+  requires bandable;
+ void noBand( void );
+ std::optional< Bound > bandWidth( void ) const
+  requires bandable;
+ std::size_t bandSteals( void ) const;
+ };
+```
+
 ## 24.12 An exact priority queue without locks {#sec-24-12}
 
 The MultiQueue of [§24.9](24-concurrent.md#sec-24-9) relaxes the order of
@@ -3663,11 +3712,21 @@ class MinBoard
  explicit MinBoard( std::size_t p , K k = std::numeric_limits< K >::max() );
  std::size_t size( void ) const;
  void publish( std::size_t i , K k );
+ bool raise( std::size_t i , K k );
  K at( std::size_t i ) const;
  K min( void ) const;
+ std::optional< K > consistentMin( void ) const;
+ std::uint64_t raises( void ) const;
  void reset( K k = std::numeric_limits< K >::max() );
  };
 ```
+
+where `raise()`, `consistentMin()` and `raises()` (since 0.2.0) are those of
+the slots that also grow, treated with the pools in
+[§24.16](24-concurrent.md#sec-24-16), and a key that no atomic word holds
+without a lock is kept, since 0.2.0, in plain slots under one lock of the
+board (`lockFree` false), where every operation takes the lock and `min()`
+is the exact least key at that moment.
 
 <span id="lem-24-37"></span>**Lemma 24.37.** *Let each slot of a
 `MinBoard` be written by its owner only. Then (i) a read of the slot $i$
@@ -5014,6 +5073,278 @@ class Stopwatch
  void restart( void );
  Duration elapsed( void ) const;
  double seconds( void ) const;
+ };
+```
+
+**Bounds that also grow.** The board of the least keys of
+[§24.13](24-concurrent.md#sec-24-13) gives the least of values read at
+different times, which is a bound only when the keys of each slot never
+grow. The bound by which the workers of a parallel branch-and-bound prune
+has slots that grow: the slot of a worker is at most the bound of every node
+that it covers (its open nodes, the one it evaluates, those it hands to
+another worker until that one covers them), it is lowered at once when the
+worker takes a node, and it is raised only once the nodes it no longer
+counts are covered by another slot. A reader that reads the slot of the
+receiver before its lower and the slot of the giver after its raise misses
+the node handed over. `raise( i , k )` (since 0.2.0) of `MinBoard` lowers
+the slot $i$, or keeps its key, by a release store, and raises it between
+two read-modify-writes of a word $R$ of the board, on a line of its own,
+which counts the raises running in its low half and those ended in its high
+one; `consistentMin()` reads $R$ by an acquire load, returns nothing if a
+raise runs, reads the slots by acquire loads, reads $R$ again, and returns
+the least key read only if $R$ has not changed, nothing otherwise
+([Algorithm 24.22](24-concurrent.md#alg-24-22)). `raises()` gives the
+raises ended. A lower thus costs a store, as a publish, a raise two
+read-modify-writes on the line of $R$, and `consistentMin()` two loads of
+that line more than `min()`.
+
+<span id="alg-24-22"></span>**Algorithm 24.22.** The raise of the owner of
+the slot $i$ and the least key that holds at one moment, $E = 2^{32}$ the
+unit of the raises ended in $R$.
+
+--8<-- "generated/MinBoard-raise.pseudo.md"
+
+--8<-- "generated/MinBoard-consistentMin.pseudo.md"
+
+<span id="lem-24-51"></span>**Lemma 24.51.** *Let each slot of a `MinBoard`
+be written by its owner only, by `raise()`, and let a call of
+`consistentMin()` return $m$, $F$ its first load of $R$. Then (i) every raise
+whose key the call reads happens before $F$; (ii) if a value $x$ is covered
+by a slot of key at most $x$ at the start, and a slot that covers $x$ is
+raised above $x$ only after the lower of the slot that takes $x$ over, the
+lower happening before the raise, then $m \le x$.*
+
+*Proof.* (i) Let the call read the key of a raise $w$ of a slot, a release
+store, by an acquire load, which therefore synchronizes with $w$; the begin
+of the raise, sequenced before $w$, then happens before the second load of
+$R$, which reads the begin or a later value by the coherence of $R$. The
+values of $R$ strictly increase, since the begin adds 1 and the end
+$E - 1$. If $F$ read a value before the begin, the second load reads
+another one and the call returns nothing; if $F$ read the begin or a value
+before the end, the low half of its value is not 0, and the call returns
+nothing again; hence $F$ reads the end of the raise or a later value, which
+lies in the release sequence of the end (the later values are written by
+read-modify-writes), and the acquire $F$ synchronizes with the end, so that
+$w$ happens before $F$. (ii) Let $s_0$ be the slot that covers $x$ at the
+start and $s_j$ the one that takes it over from $s_{j - 1}$ at the $j$-th
+hand-over, and let $J$ be the last $j$ whose raise of $s_{j - 1}$ happens
+before $F$ ($J = 0$ if none). The lower of $s_J$ happens before that raise,
+and hence before $F$ and before the load of $s_J$ by the call, which
+therefore reads that lower or a later write of $s_J$ by the coherence of
+the slot: a later lower keeps the key at most $x$, and the raise of $s_J$
+above $x$, that of the hand-over $J + 1$, would happen before $F$ by (i),
+against the choice of $J$. So the key read in $s_J$ is at most $x$, and so
+is $m$. $\square$
+
+The two loads of $R$ are needed together with the orders: test
+`test/genmc/board.c` checks with GenMC the hand-over of a node from one
+slot to another against a reader, and finds the node missed when the
+stores and the loads of the slots are relaxed, when the first load of $R$
+is, or when the reader ignores $R$ (`min()`); the test
+`engineered_queues.min-board-raise-threads` hands a node among 2 and 4
+threads under the sanitizer of threads.
+
+**Work by depth, by requests and by ranges.** Three smaller pieces serve
+the schemes of [chapter 25](25-parallel.md#ch-25) whose work is not a queue
+of pairs. `DepthPool< T >` (since 0.2.0) holds the tasks of a worker by
+their depth, a ring per level [see `RingDeque`], under a lock of test and
+test-and-set on a byte that each operation takes once: `popDeepest()`
+gives the first task of the deepest level, as a depth-first search would,
+and `popShallowest()` the first of the shallowest, the root of the largest
+subtree that the worker holds, which is what a thief should take (the
+stealing of [Rao and Kumar 1987](Z-bibliography.md#ref-rao1987)); the
+least and the greatest level that may hold a task are kept, so that a pop
+finds its level in $O( 1 )$ time amortized over the pushes, and the number
+of the tasks and the least level are mirrored in words that the thieves
+read without the lock (`size()`, `shallowest()`), a store under the lock
+each, so that a pop of an empty pool takes no lock. Against a
+`std::mutex` and a counter of read-modify-writes, this halves the
+read-modify-writes of an operation, from the lock, the unlock and the count
+to the lock alone (the unlock is a release store).
+
+`StealRequests< A >` (since 0.2.0) holds the requests of the steals of
+$p$ workers whose work no other thread can take by itself, e.g., the stack
+of the frames of a recursive branch-and-bound, which its owner alone walks
+(the receiver-initiated steals of [Acar et al.
+2013](Z-bibliography.md#ref-acar2013)): the request of a victim $v$ is one
+atomic word $Q_v$, 0 when none, $t + 1$ when the thief $t$ asked, and a
+value $\bot$ of its own once the victim claims it; the answer is a place of
+type `A` of the thief, beside its flag, on lines of their own
+([Algorithm 24.23](24-concurrent.md#alg-24-23)). A victim polls its word by
+`asked( v )`, a relaxed load, and pays a read-modify-write only when a thief
+asked.
+
+<span id="alg-24-23"></span>**Algorithm 24.23.** The request of the thief
+$t$ to the victim $v$, its claim, the reply of the victim, and the
+withdrawal of the thief, $F_t$ its flag.
+
+--8<-- "generated/StealRequests-ask.pseudo.md"
+
+<span id="lem-24-52"></span>**Lemma 24.52.** *Let a thief have one request
+at a time. Of the claim of a request by its victim and its withdrawal by
+its thief, exactly one succeeds if both are tried; a thief whose request is
+claimed sees its flag raised, and once `answered( t )` returns true it reads
+in its place what the victim wrote there before the reply.*
+
+*Proof.* While the request of $t$ is pending, $Q_v = t + 1$, and no other
+thread changes $Q_v$ but the claim, from $t + 1$ to $\bot$, and the
+withdrawal, from $t + 1$ to 0: a request of another thief fails on a word
+that is not 0, and $t$ asks no one else. The two are compare-and-swaps on
+$Q_v$, and the one that comes first in the modification order of $Q_v$
+changes it, after which the other finds a value other than $t + 1$ and
+fails. A claim is followed in the program order of the victim by its
+writes of the place and by the release store of $F_t$, which the acquire
+load of `answered( t )` that reads it synchronizes with, so that the writes
+happen before the reads of the thief. The store of 0 into $Q_v$ that ends
+the reply comes after that of $F_t$, so that a next request to $v$ is
+claimed only after the flag of $t$ is raised; and the thief lowers its flag
+before its next request, whose compare-and-swap, a release, the acquire
+claim of its next victim reads, so that the next raise of the flag follows
+the lowering in its order. $\square$
+
+Test `test/genmc/requests.c` checks the protocol with GenMC, and finds the
+answer read before it is written when the flag is raised by a relaxed
+store.
+
+`StealableRanges` (since 0.2.0) holds the ranges of positions of $p$
+workers, e.g., the roots of the subtrees below a frontier made once, which
+an iteration of a parallel IDA* searches: the range $[ b , e )$ of a worker
+is one atomic word of 64 bits on a line of its own, $b$ in its high half
+and $e$ in its low one, `take( w )` takes $b$ by a compare-and-swap, and
+`steal( w , v )` takes the upper half $[ m , e )$,
+$m = e - \lceil ( e - b ) / 2 \rceil$, of the range of $v$ by a
+compare-and-swap, keeps $m$ for $w$ and makes $[ m + 1 , e )$ the range of
+$w$ by a release store; `claim( w )` takes, or steals from the others in
+turn ([Algorithm 24.24](24-concurrent.md#alg-24-24)). The positions are
+below $2^{32}$.
+
+<span id="alg-24-24"></span>**Algorithm 24.24.** The take of the owner and
+the steal of the upper half of a range, $R_w$ the word of the range of
+$w$.
+
+--8<-- "generated/StealableRanges-take.pseudo.md"
+
+--8<-- "generated/StealableRanges-steal.pseudo.md"
+
+<span id="lem-24-53"></span>**Lemma 24.53.** *Let `steal( w , v )` be
+called only by $w$ with its range empty, and `assign()` only on a range that
+no other thread changes. Then every position of the ranges is returned by
+exactly one call of `take()` or `steal()`, and a call of `claim( w )` that
+returns nothing read every range empty.*
+
+*Proof.* A position leaves a range only by a compare-and-swap that succeeds
+on the word of that range and removes it: a take returns it, a steal
+returns it or moves it, with the rest of the upper half, into the range of
+the thief by a store. That range was empty, and no other thread changes an
+empty range (a take and a steal leave it as it is), so that the store loses
+no position and puts none into two ranges. A compare-and-swap succeeds only
+on the latest value of its word, and the words suffer no ABA: while a range
+is not empty, its front stays until a call returns it (a steal of a range
+of two positions or more takes $m \ge b + 1$, and one of a single position
+returns it), its end only decreases meanwhile, and a position returned
+never enters a range again, so that a word never takes again a value that
+it held before. Hence each position not yet returned lies in exactly one
+range, or with the one thief about to store it, and is returned once. The
+last claim holds since `claim( w )` returns nothing only after `take( w )`
+and every `steal( w , v )` read an empty range. $\square$
+
+Test `test/genmc/ranges.c` checks three workers on three positions with
+GenMC, and finds a position claimed twice when a thief stores its range
+before its compare-and-swap.
+
+**Pareto sets per key.** The dominance of a branch-and-bound compares
+the nodes that share a key (e.g., the depth of a knapsack, for nodes whose
+labels are their weight and value), and a search with many criteria, as
+NAMOA* ([Mandow and Pérez de la Cruz
+2010](Z-bibliography.md#ref-mandow2010)), keeps per state the labels that
+no other label of the state dominates. `ConcurrentParetoMap< K , L , Dom ,
+H , Eq >` (since 0.2.0) maps each key to the antichain of its labels under a
+preorder `dom( a , b )`, true when $a$ is at least as good as $b$ in every
+criterion (`std::less_equal<>` by default, a single criterion), with the
+keys spread over $s$ shards, each a `DenseHashMap` (cf. [chapter
+7](07-dictionary.md#ch-7)) from the keys to vectors of labels under a
+lock of a byte: `insert( k , l )` drops $l$ if a label of $k$ dominates it
+or equals it, and otherwise adds it and removes the labels that it
+dominates, handing each to a callback of the caller (e.g., to mark its node
+pruned), in $O( 1 + m_k )$ expected time for the $m_k$ labels of $k$
+([Algorithm 24.25](24-concurrent.md#alg-24-25)). Each operation is
+linearizable at the lock of its shard, and so the sets are the antichains
+of the labels inserted in the order of those locks (test
+`engineered_queues.pareto-map-threads`).
+
+<span id="alg-24-25"></span>**Algorithm 24.25.** The insertion of the label
+$l$ of the key $k$, $A_k$ the labels of $k$.
+
+--8<-- "generated/ConcurrentParetoMap-insert.pseudo.md"
+
+Their public members are
+
+```cpp
+// declarations of <ADS/concurrent/DepthPool.h>
+// <ADS/concurrent/StealRequests.h> <ADS/concurrent/StealableRanges.h>
+// <ADS/concurrent/ConcurrentParetoMap.h>
+template< class T >
+class DepthPool
+{
+ public:
+ DepthPool( void ) = default;
+ void push( std::size_t d , T x );
+ std::optional< T > popDeepest( void );
+ std::optional< T > popShallowest( void );
+ template< class F >
+ std::size_t drain( F && f );
+ std::size_t size( void ) const;
+ bool empty( void ) const;
+ std::size_t shallowest( void ) const;
+ };
+template< class A >
+class StealRequests
+{
+ public:
+ explicit StealRequests( std::size_t p );
+ std::size_t workers( void ) const;
+ bool ask( std::size_t t , std::size_t v );
+ bool asked( std::size_t v ) const;
+ std::optional< std::size_t > claim( std::size_t v );
+ A & answer( std::size_t t );
+ void reply( std::size_t v , std::size_t t );
+ bool decline( std::size_t v );
+ bool answered( std::size_t t ) const;
+ void collect( std::size_t t );
+ bool withdraw( std::size_t t , std::size_t v );
+ };
+class StealableRanges
+{
+ public:
+ explicit StealableRanges( std::size_t p );
+ std::size_t workers( void ) const;
+ void assign( std::size_t w , std::size_t b , std::size_t e );
+ void deal( std::size_t n );
+ std::optional< std::size_t > take( std::size_t w );
+ std::optional< std::size_t > steal( std::size_t w , std::size_t v );
+ std::optional< std::size_t > claim( std::size_t w );
+ std::size_t remaining( std::size_t w ) const;
+ std::size_t steals( std::size_t w ) const;
+ std::size_t stolen( std::size_t w ) const;
+ };
+template< class K , class L , class Dom = std::less_equal<> ,
+          class H = DefaultHash< K > , class Eq = std::equal_to< K > >
+class ConcurrentParetoMap
+{
+ public:
+ explicit ConcurrentParetoMap( std::size_t s = 64 , Dom dom = Dom() ,
+                               H h = H() , Eq eq = Eq() );
+ std::size_t shards( void ) const;
+ template< class F >
+ bool insert( const K & k , const L & l , F && dropped );
+ bool insert( const K & k , const L & l );
+ bool dominated( const K & k , const L & l ) const;
+ template< class F >
+ std::size_t forEach( const K & k , F && f ) const;
+ std::size_t erase( const K & k );
+ std::size_t size( void ) const;
+ bool empty( void ) const;
+ void clear( void );
  };
 ```
 

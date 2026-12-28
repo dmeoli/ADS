@@ -644,8 +644,10 @@ jobs:
   # RC11 and IMM: the scan of the hazard pointers and the seal of the
   # epochs with an unlink of any order, the event count with its fence and
   # its wait on a lagging copy of the epoch, the last item of the deque of
-  # work stealing and the handshake of the idle flag of MPSCInbox; each
-  # variant that drops a fence or brings back the old wait must fail
+  # work stealing, the handshake of the idle flag of MPSCInbox, the raises
+  # of MinBoard, the steals of StealableRanges and the answers of
+  # StealRequests; each variant that drops a fence, weakens an order or
+  # brings back the old wait must fail
   genmc:
     name: genmc (RC11, IMM)
     runs-on: ubuntu-24.04

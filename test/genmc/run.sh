@@ -4,10 +4,10 @@
 #                                                                             #
 # Runs the harnesses of this directory under the model checker GenMC, in the  #
 # models RC11 and IMM: each one must verify as written, and each of its       #
-# variants that drops a fence or brings back an old wait must fail, so that   #
-# the harness is shown to see what it checks. The binary is GENMC (default    #
-# genmc on the PATH); the exit status is that of the first harness whose      #
-# outcome is not the expected one, 0 if none.                                 #
+# variants that drops a fence, weakens an order or brings back an old wait    #
+# must fail, so that the harness is shown to see what it checks. The binary   #
+# is GENMC (default genmc on the PATH); the exit status is that of the first  #
+# harness whose outcome is not the expected one, 0 if none.                   #
 #                                                                             #
 #   test/genmc/run.sh       [GENMC=<path of genmc>]                           #
 ###############################################################################
@@ -48,5 +48,13 @@ for model in rc11 imm; do
  check fail "$model" --check-liveness -- -DLAGGING_WAIT eventcount.c
  check pass "$model" -- deque.c
  check pass "$model" -- inbox.c
+ check pass "$model" -- board.c
+ check fail "$model" -- -DRELAXED board.c
+ check fail "$model" -- -DRELAXED_FIRST board.c
+ check fail "$model" -- -DNO_WORD board.c
+ check pass "$model" -- ranges.c
+ check fail "$model" -- -DEARLY_STORE ranges.c
+ check pass "$model" -- requests.c
+ check fail "$model" -- -DRELAXED_REPLY requests.c
 done
 exit $status

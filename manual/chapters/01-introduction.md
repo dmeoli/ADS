@@ -2761,7 +2761,9 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `concurrent/ConcurrentBTreeMap.h` | advanced | `ConcurrentBTreeMap` | [24](24-concurrent.md#ch-24) |
 | `concurrent/ConcurrentCuckooTable.h` | advanced | `ConcurrentCuckooTable` | [24](24-concurrent.md#ch-24) |
 | `concurrent/ConcurrentFlatTable.h` | advanced | `ConcurrentFlatTable`, `ZeroingClear`, `EpochClear` | [24](24-concurrent.md#ch-24) |
+| `concurrent/ConcurrentParetoMap.h` | advanced | `ConcurrentParetoMap` | [24](24-concurrent.md#ch-24) |
 | `concurrent/ConcurrentUnionFind.h` | advanced | `ConcurrentUnionFind` | [24](24-concurrent.md#ch-24) |
+| `concurrent/DepthPool.h` | advanced | `DepthPool` | [24](24-concurrent.md#ch-24) |
 | `concurrent/EpochReclaim.h` | advanced | `EpochDomain`, `FraserEpochs` | [24](24-concurrent.md#ch-24) |
 | `concurrent/EventCount.h` | advanced | `EventCount` | [24](24-concurrent.md#ch-24) |
 | `concurrent/HazardPointer.h` | advanced | `HazardDomain`, `hazard_pointer`, `hazard_pointer_obj_base`, `HazardPointers` | [24](24-concurrent.md#ch-24) |
@@ -2779,7 +2781,9 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `concurrent/SPSCQueue.h` | advanced | `SPSCQueue`, `SegmentedSPSCQueue` | [24](24-concurrent.md#ch-24) |
 | `concurrent/SingleWriterFlatTable.h` | advanced | `SingleWriterFlatTable` | [24](24-concurrent.md#ch-24) |
 | `concurrent/SpinBarrier.h` | advanced | `NoCompletion`, `SpinBarrier` | [24](24-concurrent.md#ch-24) |
+| `concurrent/StealRequests.h` | advanced | `StealRequests` | [24](24-concurrent.md#ch-24) |
 | `concurrent/StealablePriorityQueue.h` | advanced | `StealablePriorityQueue`, `StealingFrontier` | [24](24-concurrent.md#ch-24) |
+| `concurrent/StealableRanges.h` | advanced | `StealableRanges` | [24](24-concurrent.md#ch-24) |
 | `concurrent/WorkPool.h` | advanced | `SharedWorkPool` | [24](24-concurrent.md#ch-24) |
 | `concurrent/WorkStealingDeque.h` | advanced | `WorkStealingDeque` | [24](24-concurrent.md#ch-24) |
 | `parallel/Channels.h` | advanced | `ChannelPort`, `LockedChannels`, `InboxChannels`, `LaneChannels`, `Doorbell`, `NoDoorbell`, `FixedRing`, `SegmentedRing`, `MeshChannels`, `ChannelsOf` | [25](25-parallel.md#ch-25) |

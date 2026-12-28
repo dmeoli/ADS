@@ -8,12 +8,14 @@
  * writes and whose tail only the producer writes, so that each index is an
  * atomic with the release and acquire orders and no lock is needed (the
  * queue of Lamport). Each thread keeps a copy of the index of the other
- * one, read again only when the queue looks full or empty, and the two
- * indices and the two copies sit on four lines of cache of their own,
- * grouped in pairs of lines so that a thread that spins on a full or empty
- * queue, rewriting its copy, does not invalidate the line that the other
- * one writes or reads (false sharing, also through the prefetch of the
- * adjacent line). A consumer that finds the queue empty asks for the line
+ * one, read again only when the queue looks full or empty, and each index
+ * sits with the copy of its thread on a line of cache of its own (since
+ * 0.2.0; four lines before), the two lines in different pairs of lines,
+ * so that a thread writes one line, which the other reads only for the
+ * index, and a thread that spins on a full or empty queue, rewriting its
+ * copy, does not invalidate a line that the other one writes or reads
+ * often (false sharing, also through the prefetch of the adjacent line).
+ * A consumer that finds the queue empty asks for the line
  * of its next place before it reads the tail again, so that, when the item
  * has come, the two lines travel together and a round trip between the
  * threads costs one miss a side instead of two in a row; a consumer whose
@@ -299,15 +301,17 @@ class SPSCQueue
 
  // the queue begins on a pair of lines, which the processor may fetch
  // together (the adjacent line prefetcher of x86), so that each pair
- // holds the line of the places and the tail, the copy of the head and
- // the head, the copy of the tail and nothing: the copy that a thread
- // rewrites while it spins shares no pair with the index of the other
+ // holds the line of the places, which no thread writes, and the line of
+ // the producer, its tail with its copy of the head, then the line of the
+ // consumer, its head with its copy of the tail, and nothing: each thread
+ // writes one line, and the copy that it rewrites while it spins shares no
+ // pair with the index of the other
  alignas( 2 * line ) T * f_A;  ///< the places, padded
  std::size_t f_mask;           ///< capacity - 1
  alignas( line ) std::atomic< std::size_t > f_tail{ 0 };  ///< producer
- alignas( line ) std::size_t f_headSeen = 0;              ///< the head it saw
- alignas( line ) std::atomic< std::size_t > f_head{ 0 };  ///< consumer
- alignas( line ) std::size_t f_tailSeen = 0;              ///< the tail it saw
+ std::size_t f_headSeen = 0;                              ///< the head it saw
+ alignas( 2 * line ) std::atomic< std::size_t > f_head{ 0 };  ///< consumer
+ std::size_t f_tailSeen = 0;      ///< the tail it saw
  bool f_streaming = false;        ///< its last pop took one
  alignas( line ) char f_end = 0;  ///< no other data on that line
  EventCount f_wait;               ///< the sleep of the consumer

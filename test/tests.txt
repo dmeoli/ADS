@@ -673,6 +673,17 @@ engineered_queues  exceptions-mpmc-queue   costruttore che lancia, buchi saltati
 engineered_queues  exceptions-multi-queue  MultiQueue, lock rilasciato dopo una copia che lancia
 engineered_queues  exceptions-flat-table   update che lancia, sezione lasciata, crescite libere
 engineered_queues  exceptions-cuckoo-table hash che lancia nel raddoppio, nessuna coppia persa
+engineered_queues  min-board-raise        lavagna con i rialzi, minimo coerente
+engineered_queues  min-board-raise-threads gettone passato fra i thread, sempre coperto
+engineered_queues  stealable-ranges       intervalli presi davanti, rubati a metà
+engineered_queues  stealable-ranges-threads ogni posizione presa una volta
+engineered_queues  depth-pool             compiti per profondità, il più profondo al padrone
+engineered_queues  depth-pool-threads     un padrone e tre ladri, ogni compito una volta
+engineered_queues  steal-requests         richieste di furto, risposte e ritiri
+engineered_queues  steal-requests-threads una vittima e i ladri, ogni elemento una volta
+engineered_queues  pareto-map             insiemi di Pareto per chiave
+engineered_queues  pareto-map-threads     fronti di Pareto da quattro thread
+engineered_queues  stealable-pq-band      politica a banda, furto in una coda non vuota
 
 # the engineered memory beyond the arena and the pool
 memory  huge-page-cache       blocchi grandi tenuti per la stessa misura
@@ -2201,6 +2212,7 @@ engineered_runtime  mailbox-retained     pending, retained e flushAt della mailb
 engineered_runtime  stealing-frontier-choose  pop con la scelta della vittima e peekBound
 engineered_runtime  stealing-frontier-peek  peekBound senza lock
 engineered_runtime  stealing-frontier-wide-bound  bound di 16 byte
+engineered_runtime  stealing-frontier-band  furti a banda, ogni nodo una volta
 engineered_runtime  mailbox-flush-at-held  flushAt e i messaggi trattenuti
 engineered_runtime  mailbox-waves        terminazione a onde, senza RMW
 engineered_runtime  channels-doorbell    campanello della maglia, bit rimessi

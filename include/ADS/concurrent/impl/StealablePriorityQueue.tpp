@@ -349,7 +349,7 @@ std::size_t StealablePriorityQueue< K , T , Less , Bd , BdLess >::steal(
   StealablePriorityQueue & v )
 {
  ADS_PRE( &v != this );
- ADS_PRE( empty() );
+ ADS_PRE( empty() || ! offering() );
  Heap * g = v.f_offer.load( std::memory_order_relaxed );
  if( g == nullptr ) {
   if( ! v.f_canGive.load( std::memory_order_relaxed ) )
@@ -368,6 +368,24 @@ std::size_t StealablePriorityQueue< K , T , Less , Bd , BdLess >::steal(
  if( g == nullptr )  // another thread was first
   return( 0 );
  const std::size_t s = g->size();
+ if( f_n[ 0 ] + f_n[ 1 ] > 0 ) {  // joined to the pairs held
+  std::unique_ptr< Heap > own( g );
+  try {
+   merge( *own );
+   }
+  catch( ... ) {  // the pairs stolen offered by this queue
+   f_offerKey.emplace( own->top().key );
+   if constexpr( bounded )
+    f_offerBound.emplace( own->minBound() );
+   f_offerSize = s;
+   f_offered = true;
+   f_offer.store( own.release() , std::memory_order_release );
+   wake();
+   throw;
+   }
+  ADS_INVARIANT( hinted() );
+  return( s );
+  }
  f_h[ 0 ] = std::move( *g );  // no copy, and the pairs are
  delete g;                    // safe from here on
  f_h[ 1 ].clear();
@@ -475,7 +493,7 @@ template< class K , class T , class Less , class Bd , class BdLess >
 StealingFrontier< K , T , Less , Bd , BdLess >::StealingFrontier(
   std::size_t p , std::uint64_t seed , Less less , BdLess bl ,
   IdlePolicy idle )
-    : f_p( 0 ) , f_w( nullptr ) , f_idle( idle ) ,
+    : f_p( 0 ) , f_w( nullptr ) , f_idle( idle ) , f_bl( bl ) ,
       f_active( std::int64_t( p ) )
 {
  ADS_PRE( p >= 1 );
@@ -529,6 +547,9 @@ StealingFrontier< K , T , Less , Bd , BdLess >::pop( std::size_t i )
  ADS_PRE( i < workers() );
  if( stopped() )
   return( std::nullopt );
+ if constexpr( bandable )
+  if( f_band ) [[unlikely]]
+   banded( i );
  std::optional< Entry > e = f_w[ i ].q.pop();
  if( ! e ) [[unlikely]]
   e = idle( i , [ this , i ]( Worker & w ) {
@@ -548,6 +569,9 @@ auto StealingFrontier< K , T , Less , Bd , BdLess >::pop( std::size_t i ,
  ADS_PRE( i < workers() );
  if( stopped() )
   return( std::nullopt );
+ if constexpr( bandable )
+  if( f_band ) [[unlikely]]
+   banded( i );
  std::optional< Entry > e = f_w[ i ].q.pop();
  if( ! e )
   e = idle( i , [ this , i , &choose ]( Worker & w ) {
@@ -649,6 +673,55 @@ std::size_t StealingFrontier< K , T , Less , Bd ,
  }
 
 template< class K , class T , class Less , class Bd , class BdLess >
+ADS_SPQ_NOINLINE void
+StealingFrontier< K , T , Less , Bd , BdLess >::banded( std::size_t i )
+ requires bandable
+{
+ Worker & w = f_w[ i ];
+ if( w.bandWait > 0 ) {
+  --w.bandWait;
+  return;
+  }
+ const std::optional< Bound > mine = w.q.minBound();
+ std::optional< Bound > g;  // the least bound of the others
+ std::size_t v = f_p;       // and its worker
+ if( mine && ! w.q.offering() )
+  for( std::size_t u = 0 ; u < f_p ; ++u )
+   if( u != i )
+    if( const std::optional< Bound > b = peekBound( u ) )
+     if( ! g || f_bl( *b , *g ) ) {
+      g = b;
+      v = u;
+      }
+ if( ! g || ! f_bl( Bound( *g + *f_band ) , *mine ) ) {  // within the band
+  w.bandGap = f_bandPeriod;
+  w.bandWait = w.bandGap;
+  return;
+  }
+ std::size_t s = 0;
+ if( f_w[ v ].q.stealable() )
+  s = w.q.steal( f_w[ v ].q );
+ if( s > 0 ) {
+  w.steals.fetch_add( 1 , std::memory_order_relaxed );
+  w.bandSteals.fetch_add( 1 , std::memory_order_relaxed );
+  w.bandGap = f_bandPeriod;
+  }
+ else  // spaced twice as much, up to 64 periods
+  w.bandGap = std::min( 2 * w.bandGap , 64 * f_bandPeriod );
+ w.bandWait = w.bandGap;
+ }
+
+template< class K , class T , class Less , class Bd , class BdLess >
+std::size_t
+StealingFrontier< K , T , Less , Bd , BdLess >::bandSteals( void ) const
+{
+ std::size_t s = 0;
+ for( std::size_t i = 0 ; i < f_p ; ++i )
+  s += f_w[ i ].bandSteals.load( std::memory_order_relaxed );
+ return( s );
+ }
+
+template< class K , class T , class Less , class Bd , class BdLess >
 std::size_t StealingFrontier< K , T , Less , Bd , BdLess >::parks( void ) const
 {
  std::size_t s = 0;
@@ -666,6 +739,8 @@ void StealingFrontier< K , T , Less , Bd , BdLess >::reset( void )
   publish( i );
   if constexpr( std::is_trivially_copyable_v< Peek > )
    f_w[ i ].hint.set.store( false , std::memory_order_relaxed );
+  f_w[ i ].bandWait = 0;
+  f_w[ i ].bandGap = f_bandPeriod;
   }
  }
 

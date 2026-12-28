@@ -24,6 +24,8 @@
 
 #include "ADS/concurrent/ConcurrentCuckooTable.h"
 #include "ADS/concurrent/ConcurrentFlatTable.h"
+#include "ADS/concurrent/ConcurrentParetoMap.h"
+#include "ADS/concurrent/DepthPool.h"
 #include "ADS/concurrent/EpochReclaim.h"
 #include "ADS/concurrent/EventCount.h"
 #include "ADS/concurrent/HazardPointer.h"
@@ -37,7 +39,9 @@
 #include "ADS/concurrent/MultiQueue.h"
 #include "ADS/concurrent/PendingCounter.h"
 #include "ADS/concurrent/SPSCQueue.h"
+#include "ADS/concurrent/StealRequests.h"
 #include "ADS/concurrent/StealablePriorityQueue.h"
+#include "ADS/concurrent/StealableRanges.h"
 #include "ADS/concurrent/WorkPool.h"
 #include "ADS/concurrent/WorkStealingDeque.h"
 #include "ADS/priority/BucketQueue.h"
@@ -1665,7 +1669,7 @@ ADS_TEST( "stealable-pq" )
   CHECK( ! a.stealable() && ( b.steal( a ) == 0 ) );
   a.serve();
   CHECK( ! a.offering() && ( a.size() == 1 ) );
-  CHECK_THROWS( a.steal( b ) , contract_violation );
+  CHECK( ( a.steal( b ) == 0 ) && ( a.size() == 1 ) );  // not empty
   CHECK( ( a.top().key == 5 ) && ( a.pop()->key == 5 ) && a.empty() );
   }
  {
@@ -3360,6 +3364,495 @@ ADS_TEST( "min-board-threads" )
    least = std::min( least , B.at( std::size_t( i ) ) );
   CHECK( bad == 0 && B.min() == least && least < start );
   }
+ }
+
+// raise() and consistentMin() of MinBoard on one thread: a lower is one
+// store and no raise, a raise counted by raises(), the least key of the
+// slots when no raise runs; the board of keys of 24 bytes, under its lock
+ADS_TEST( "min-board-raise" )
+{
+ MinBoard< std::uint64_t > B( 3 , 50 );
+ static_assert( MinBoard< std::uint32_t >::lockFree );
+ CHECK( B.consistentMin() == std::optional< std::uint64_t >( 50 ) );
+ CHECK( ! B.raise( 1 , 20 ) && ! B.raise( 1 , 20 ) && ( B.raises() == 0 ) );
+ CHECK( B.consistentMin() == std::optional< std::uint64_t >( 20 ) );
+ CHECK( B.raise( 1 , 90 ) && ( B.raises() == 1 ) && ( B.at( 1 ) == 90 ) );
+ CHECK( B.consistentMin() == std::optional< std::uint64_t >( 50 ) &&
+	( B.min() == 50 ) );
+ CHECK_THROWS( B.raise( 3 , 1 ) , contract_violation );
+ struct Wide
+ {
+  std::uint64_t a , b , c;
+  auto operator<=>( const Wide & ) const = default;
+  };
+ static_assert( ! MinBoard< Wide >::lockFree );
+ MinBoard< Wide > W( 2 , Wide{ 9 , 9 , 9 } );
+ W.publish( 0 , Wide{ 3 , 0 , 0 } );
+ CHECK( W.raise( 1 , Wide{ 10 , 0 , 0 } ) && ! W.raise( 0 ,
+							Wide{ 2 , 1 , 1 } ) );
+ CHECK( W.min() == ( Wide{ 2 , 1 , 1 } ) && ( W.raises() == 0 ) &&
+	W.consistentMin() == std::optional< Wide >( Wide{ 2 , 1 , 1 } ) );
+ W.reset( Wide{ 7 , 7 , 7 } );
+ CHECK( W.at( 0 ) == ( Wide{ 7 , 7 , 7 } ) && W.size() == 2 );
+ }
+
+// the board of a token of bound 10 handed among p = 2, 4 workers: the
+// worker that gets it lowers its slot by raise() before the one that gives
+// it raises its own, so that a slot covers the token at every moment, and
+// two readers check that every value of consistentMin() is at most 10
+ADS_TEST( "min-board-raise-threads" )
+{
+ const std::uint64_t none = std::numeric_limits< std::uint64_t >::max();
+ for( std::size_t p : { std::size_t( 2 ) , std::size_t( 4 ) } ) {
+  MinBoard< std::uint64_t > B( p , none );
+  B.raise( 0 , 10 );
+  std::atomic< std::size_t > holder{ 0 } , next{ p } , ack{ p };
+  std::atomic< std::uint64_t > given{ 0 };
+  std::atomic< bool > done{ false };
+  std::atomic< int > bad{ 0 };
+  const std::uint64_t rounds =
+    ADS::test::scaled< std::uint64_t >( 4000 , 400 ) * p;
+  std::vector< std::thread > T;
+  for( std::size_t t = 0 ; t < p ; ++t )
+   T.emplace_back( [ & , t ] {
+    std::mt19937_64 g( 31 + t );
+    for( ; ; )
+     if( holder.load( std::memory_order_acquire ) == t ) {
+      if( given.load( std::memory_order_relaxed ) == rounds ) {
+       done = true;  // set by the holder alone, which waits for nobody
+       break;
+       }
+      std::size_t j = std::size_t( g() % ( p - 1 ) );
+      j += ( j >= t );
+      next.store( j , std::memory_order_release );
+      while( ack.load( std::memory_order_acquire ) != j )
+       std::this_thread::yield();
+      ack.store( p , std::memory_order_relaxed );
+      next.store( p , std::memory_order_relaxed );
+      B.raise( t , none );  // covered by j from here on
+      given.fetch_add( 1 , std::memory_order_relaxed );
+      holder.store( j , std::memory_order_release );
+      }
+     else if( next.load( std::memory_order_acquire ) == t ) {
+      B.raise( t , 10 );  // a lower, before the ack
+      ack.store( t , std::memory_order_release );
+      while( holder.load( std::memory_order_acquire ) != t )
+       std::this_thread::yield();
+      }
+     else if( done.load() )
+      break;
+     else
+      std::this_thread::yield();
+    } );
+  std::vector< std::thread > R;
+  for( int r = 0 ; r < 2 ; ++r )
+   R.emplace_back( [ & ] {
+    while( ! done.load() )
+     if( const std::optional< std::uint64_t > m = B.consistentMin() )
+      bad += *m > 10;
+    } );
+  for( auto & t : T )
+   t.join();
+  for( auto & r : R )
+   r.join();
+  CHECK( bad == 0 &&
+	 B.consistentMin() == std::optional< std::uint64_t >( 10 ) );
+  CHECK( B.raises() == rounds );
+  }
+ }
+
+// StealableRanges on one thread: deal(), take() from the front, steal() of
+// the upper half (the last position of a range of one), claim() taking
+// and stealing in turn, the counts of the steals, the contracts
+ADS_TEST( "stealable-ranges" )
+{
+ StealableRanges R( 3 );
+ CHECK( R.workers() == 3 && ! R.claim( 0 ) && R.remaining( 2 ) == 0 );
+ R.deal( 10 );  // [ 0 , 3 ) , [ 3 , 6 ) , [ 6 , 10 )
+ CHECK( R.remaining( 0 ) == 3 && R.remaining( 1 ) == 3 &&
+	R.remaining( 2 ) == 4 );
+ CHECK( R.take( 1 ) == std::optional< std::size_t >( 3 ) );
+ R.assign( 0 , 0 , 0 );
+ CHECK( R.steal( 0 , 2 ) == std::optional< std::size_t >( 8 ) );
+ CHECK( R.remaining( 2 ) == 2 && R.remaining( 0 ) == 1 &&
+	R.take( 0 ) == std::optional< std::size_t >( 9 ) );
+ CHECK( R.steals( 0 ) == 1 && R.stolen( 0 ) == 2 );
+ std::vector< std::size_t > got;
+ while( const std::optional< std::size_t > x = R.claim( 0 ) )
+  got.push_back( *x );
+ std::sort( got.begin() , got.end() );
+ CHECK( got == ( std::vector< std::size_t >{ 4 , 5 , 6 , 7 } ) );
+ R.assign( 1 , 5 , 6 );
+ CHECK( R.steal( 2 , 1 ) == std::optional< std::size_t >( 5 ) &&
+	R.remaining( 1 ) == 0 && R.remaining( 2 ) == 0 );
+ CHECK_THROWS( StealableRanges( 0 ) , contract_violation );
+ CHECK_THROWS( R.assign( 0 , 4 , 3 ) , contract_violation );
+ CHECK_THROWS( R.steal( 1 , 1 ) , contract_violation );
+ R.assign( 1 , 0 , 2 );
+ CHECK_THROWS( R.steal( 1 , 0 ) , contract_violation );  // 1 not empty
+ }
+
+// p = 2, 4, 8 workers claim the positions of [ 0 , n ), first dealt evenly
+// and then all to the worker 0: each position is claimed once, and the
+// steals took what the workers did not have
+ADS_TEST( "stealable-ranges-threads" )
+{
+ const std::size_t n = ADS::test::scaled< std::size_t >( 200000 , 20000 );
+ for( std::size_t p :
+      { std::size_t( 2 ) , std::size_t( 4 ) , std::size_t( 8 ) } )
+  for( bool even : { true , false } ) {
+   StealableRanges R( p );
+   if( even )
+    R.deal( n );
+   else
+    R.assign( 0 , 0 , n );
+   std::vector< std::atomic< unsigned char > > got( n );
+   for( auto & x : got )
+    x = 0;
+   std::vector< std::thread > T;
+   for( std::size_t w = 0 ; w < p ; ++w )
+    T.emplace_back( [ & , w ] {
+     while( const std::optional< std::size_t > x = R.claim( w ) )
+      got[ *x ].fetch_add( 1 , std::memory_order_relaxed );
+     } );
+   for( auto & t : T )
+    t.join();
+   CHECK( std::all_of( got.begin() , got.end() ,
+		       []( const std::atomic< unsigned char > & x ) {
+			return( x.load() == 1 );
+		        } ) );
+   std::size_t s = 0;
+   for( std::size_t w = 0 ; w < p ; ++w )
+    s += R.remaining( w );
+   CHECK( s == 0 );
+   }
+ }
+
+// DepthPool on one thread: the first task of the deepest level for the
+// owner, of the shallowest for a thief, the hint of the least level, the
+// drain from the deepest level, and the count
+ADS_TEST( "depth-pool" )
+{
+ DepthPool< int > P;
+ CHECK( P.empty() && ! P.popDeepest() && ! P.popShallowest() &&
+	P.shallowest() == DepthPool< int >::npos );
+ P.push( 3 , 30 );
+ P.push( 1 , 10 );
+ P.push( 3 , 31 );
+ P.push( 5 , 50 );
+ P.push( 1 , 11 );
+ CHECK( P.size() == 5 && P.shallowest() == 1 && P.consistent() );
+ CHECK( P.popDeepest() == std::optional< int >( 50 ) );
+ CHECK( P.popDeepest() == std::optional< int >( 30 ) );  // first in
+ CHECK( P.popShallowest() == std::optional< int >( 10 ) );
+ CHECK( P.popShallowest() == std::optional< int >( 11 ) );
+ CHECK( P.shallowest() == 3 && P.size() == 1 );
+ P.push( 0 , 0 );
+ P.push( 7 , 70 );
+ std::vector< std::pair< std::size_t , int > > d;
+ CHECK( P.drain( [ & ]( std::size_t k ,
+			int x ) { d.emplace_back( k , x ); } ) ==
+	3 );
+ CHECK( d == ( std::vector< std::pair< std::size_t , int > >{
+	       { 7 , 70 } , { 3 , 31 } , { 0 , 0 } } ) );
+ CHECK( P.empty() && P.consistent() &&
+	P.shallowest() == DepthPool< int >::npos );
+ P.push( 2 , 20 );
+ CHECK( P.popShallowest() == std::optional< int >( 20 ) && P.empty() );
+ }
+
+// an owner that pushes tasks of random depths and pops the deepest, and 3
+// thieves that pop the shallowest: every task popped once
+ADS_TEST( "depth-pool-threads" )
+{
+ const int n = ADS::test::scaled< int >( 100000 , 10000 );
+ DepthPool< int > P;
+ std::vector< std::atomic< unsigned char > > got(
+   static_cast< std::size_t >( n ) );
+ for( auto & x : got )
+  x = 0;
+ std::atomic< bool > done{ false } , right{ true };
+ std::vector< std::thread > T;
+ for( int t = 0 ; t < 3 ; ++t )
+  T.emplace_back( [ & ] {
+   for( bool end = false ; ! end ; ) {
+    end = done.load();
+    while( const std::optional< int > x = P.popShallowest() )
+     got[ std::size_t( *x ) ].fetch_add( 1 , std::memory_order_relaxed );
+    std::this_thread::yield();
+    }
+   } );
+ std::mt19937_64 g( 5 );
+ for( int i = 0 ; i < n ; ++i ) {
+  P.push( std::size_t( g() % 40 ) , i );
+  if( g() % 3 == 0 )
+   if( const std::optional< int > x = P.popDeepest() )
+    got[ std::size_t( *x ) ].fetch_add( 1 , std::memory_order_relaxed );
+  }
+ done = true;
+ for( auto & t : T )
+  t.join();
+ while( const std::optional< int > x = P.popDeepest() )
+  got[ std::size_t( *x ) ].fetch_add( 1 , std::memory_order_relaxed );
+ CHECK( right.load() && P.empty() && P.consistent() );
+ CHECK( std::all_of( got.begin() , got.end() ,
+		     []( const std::atomic< unsigned char > & x ) {
+		      return( x.load() == 1 );
+		      } ) );
+ }
+
+// StealRequests on one thread: a request, its poll, its claim, the answer
+// written and replied, read once answered; a request withdrawn before a
+// claim, one that cannot be withdrawn once claimed, a request declined,
+// a victim that has a request already, the contracts
+ADS_TEST( "steal-requests" )
+{
+ StealRequests< std::vector< int > > S( 3 );
+ CHECK( S.workers() == 3 && ! S.asked( 0 ) && ! S.claim( 0 ) &&
+	! S.decline( 0 ) );
+ CHECK( S.ask( 1 , 0 ) && S.asked( 0 ) && ! S.ask( 2 , 0 ) );
+ CHECK( S.claim( 0 ) == std::optional< std::size_t >( 1 ) && ! S.asked( 0 ) );
+ CHECK( ! S.withdraw( 1 , 0 ) && ! S.answered( 1 ) );
+ S.answer( 1 ) = { 4 , 5 };
+ S.reply( 0 , 1 );
+ CHECK( S.answered( 1 ) && S.answer( 1 ) == ( std::vector< int >{ 4 , 5 } ) );
+ S.answer( 1 ).clear();
+ S.collect( 1 );
+ CHECK( ! S.answered( 1 ) && ! S.asked( 0 ) );
+ CHECK( S.ask( 2 , 0 ) && S.withdraw( 2 , 0 ) && ! S.claim( 0 ) );
+ CHECK( S.ask( 0 , 2 ) && S.decline( 2 ) && S.answered( 0 ) &&
+	S.answer( 0 ).empty() );
+ S.collect( 0 );
+ CHECK_THROWS( S.ask( 1 , 1 ) , contract_violation );
+ CHECK_THROWS( S.reply( 0 , 1 ) , contract_violation );  // not claimed
+ CHECK_THROWS( StealRequests< int >( 0 ) , contract_violation );
+ }
+
+// a victim that holds n items and answers the requests of p - 1 thieves
+// with up to 8 of them each, polling between its own items; thieves that
+// wait for their answers or withdraw their requests: every item taken
+// once, by the victim or by a thief
+ADS_TEST( "steal-requests-threads" )
+{
+ const int n = ADS::test::scaled< int >( 60000 , 6000 );
+ for( std::size_t p : { std::size_t( 2 ) , std::size_t( 4 ) } ) {
+  StealRequests< std::vector< int > > S( p );
+  std::vector< std::atomic< unsigned char > > got(
+    static_cast< std::size_t >( n ) );
+  for( auto & x : got )
+   x = 0;
+  std::atomic< bool > done{ false };
+  std::vector< std::thread > T;
+  for( std::size_t t = 1 ; t < p ; ++t )
+   T.emplace_back( [ & , t ] {
+    std::mt19937_64 g( 7 + t );
+    while( ! done.load() ) {
+     if( ! S.ask( t , 0 ) ) {
+      std::this_thread::yield();
+      continue;
+      }
+     bool wait = true;
+     for( int k = 0 ; ! S.answered( t ) ; ++k )
+      if( ( k > int( g() % 64 ) ) && wait && S.withdraw( t , 0 ) ) {
+       wait = false;  // withdrawn: no answer comes
+       break;
+       }
+      else
+       std::this_thread::yield();
+     if( ! wait )
+      continue;
+     for( const int x : S.answer( t ) )
+      got[ std::size_t( x ) ].fetch_add( 1 , std::memory_order_relaxed );
+     S.answer( t ).clear();
+     S.collect( t );
+     }
+    } );
+  std::vector< int > mine( static_cast< std::size_t >( n ) );
+  std::iota( mine.begin() , mine.end() , 0 );
+  while( ! mine.empty() ) {
+   if( const std::optional< std::size_t > t = S.claim( 0 ) ) {
+    std::vector< int > & a = S.answer( *t );
+    for( int k = 0 ; ( k < 8 ) && ! mine.empty() ; ++k ) {
+     a.push_back( mine.back() );
+     mine.pop_back();
+     }
+    S.reply( 0 , *t );
+    }
+   if( ! mine.empty() ) {
+    got[ std::size_t( mine.back() ) ].fetch_add( 1 ,
+						 std::memory_order_relaxed );
+    mine.pop_back();
+    }
+   }
+  done = true;
+  for( auto & t : T )
+   t.join();
+  S.decline( 0 );  // a request left, if any
+  CHECK( std::all_of( got.begin() , got.end() ,
+		      []( const std::atomic< unsigned char > & x ) {
+		       return( x.load() == 1 );
+		       } ) );
+  }
+ }
+
+namespace
+{
+
+/// a label of two criteria, both to minimize
+struct Label2
+{
+ int c , r;
+ bool operator==( const Label2 & ) const = default;
+ };
+
+/// the dominance of Label2, in both criteria at least as good
+struct Dom2
+{
+ bool operator()( const Label2 & a , const Label2 & b ) const {
+  return( ( a.c <= b.c ) && ( a.r <= b.r ) );
+  }
+ };
+
+/// the Pareto front of L under Dom2, sorted
+std::vector< std::pair< int , int > > front( const std::vector< Label2 > & L )
+{
+ std::set< std::pair< int , int > > F;
+ for( const Label2 & l : L ) {
+  bool dominated = false;
+  for( const Label2 & a : L )
+   if( Dom2()( a , l ) && ! ( a == l ) )
+    dominated = true;
+  if( ! dominated )
+   F.emplace( l.c , l.r );
+  }
+ return( std::vector< std::pair< int , int > >( F.begin() , F.end() ) );
+ }
+
+}  // end( namespace )
+
+// ConcurrentParetoMap on one thread: a label dominated or equal dropped, one
+// that dominates others replaces them (each handed to the callback), the
+// test of dominance, the labels of a key, its erasure, a single criterion
+// by default
+ADS_TEST( "pareto-map" )
+{
+ ConcurrentParetoMap< int , Label2 , Dom2 > M( 5 );
+ CHECK( M.shards() == 8 && M.empty() );
+ CHECK( M.insert( 1 , Label2{ 5 , 5 } ) && M.insert( 1 , Label2{ 3 , 8 } ) &&
+	M.insert( 1 , Label2{ 8 , 2 } ) );
+ CHECK( ! M.insert( 1 , Label2{ 5 , 5 } ) && ! M.insert( 1 ,
+							 Label2{ 6 , 6 } ) &&
+	M.dominated( 1 , Label2{ 9 , 9 } ) &&
+	! M.dominated( 1 , Label2{ 4 , 4 } ) &&
+	! M.dominated( 2 , Label2{ 9 , 9 } ) );
+ std::vector< Label2 > dropped;
+ CHECK( M.insert( 1 , Label2{ 4 , 4 } ,
+		  [ & ]( const Label2 & a ) { dropped.push_back( a ); } ) );
+ CHECK( dropped == ( std::vector< Label2 >{ Label2{ 5 , 5 } } ) );
+ CHECK( M.insert( 2 , Label2{ 9 , 9 } ) && M.size() == 4 );
+ CHECK( M.insert( 1 , Label2{ 1 , 1 } ,
+		  [ & ]( const Label2 & a ) { dropped.push_back( a ); } ) );
+ CHECK( dropped.size() == 4 && M.size() == 2 );
+ std::vector< Label2 > A;
+ CHECK( M.forEach( 1 ,
+		   [ & ]( const Label2 & a ) { A.push_back( a ); } ) == 1 &&
+	A == ( std::vector< Label2 >{ Label2{ 1 , 1 } } ) );
+ CHECK( M.erase( 1 ) == 1 && M.erase( 1 ) == 0 && M.size() == 1 );
+ M.clear();
+ CHECK( M.empty() && M.forEach( 2 , []( const Label2 & ) { } ) == 0 );
+ ConcurrentParetoMap< std::string , int > S( 1 );
+ CHECK( S.shards() == 1 && S.insert( "a" , 5 ) && ! S.insert( "a" , 7 ) &&
+	S.insert( "a" , 2 ) && S.size() == 1 );
+ }
+
+// 4 threads insert random labels of two criteria into 16 keys: at the end
+// the labels of each key are the Pareto front of all those inserted there
+ADS_TEST( "pareto-map-threads" )
+{
+ const int n = ADS::test::scaled< int >( 40000 , 4000 );
+ ConcurrentParetoMap< int , Label2 , Dom2 > M( 4 );
+ std::vector< std::vector< std::vector< Label2 > > > put(
+   4 , std::vector< std::vector< Label2 > >( 16 ) );
+ std::vector< std::thread > T;
+ for( int t = 0 ; t < 4 ; ++t )
+  T.emplace_back( [ & , t ] {
+   std::mt19937_64 g( 13 + std::uint64_t( t ) );
+   for( int i = 0 ; i < n ; ++i ) {
+    const int k = int( g() % 16 );
+    const Label2 l{ int( g() % 1000 ) , int( g() % 1000 ) };
+    M.insert( k , l );
+    put[ std::size_t( t ) ][ std::size_t( k ) ].push_back( l );
+    }
+   } );
+ for( auto & t : T )
+  t.join();
+ bool right = true;
+ std::size_t s = 0;
+ for( int k = 0 ; k < 16 ; ++k ) {
+  std::vector< Label2 > all;
+  for( int t = 0 ; t < 4 ; ++t )
+   all.insert( all.end() ,
+	       put[ std::size_t( t ) ][ std::size_t( k ) ].begin() ,
+	       put[ std::size_t( t ) ][ std::size_t( k ) ].end() );
+  std::vector< std::pair< int , int > > got;
+  s += M.forEach(
+    k , [ & ]( const Label2 & a ) { got.emplace_back( a.c , a.r ); } );
+  std::sort( got.begin() , got.end() );
+  right = right && ( got == front( all ) );
+  }
+ CHECK( right && s == M.size() );
+ }
+
+// the band policy of a frontier of two workers on one thread: the worker 0,
+// whose least bound is 100, steals from the worker 1, whose least is 0, once
+// the band of width 5 is open and the worker 1 has answered its request;
+// the steal into a queue that holds pairs, which joins them to its own
+ADS_TEST( "stealable-pq-band" )
+{
+ using F = StealingFrontier< std::uint64_t , std::uint64_t , std::less<> ,
+			     std::uint64_t >;
+ static_assert( F::bandable );
+ static_assert( ! StealingFrontier< int , int >::bandable );
+ F f( 2 , 1 , {} , {} , IdlePolicy::SPIN );
+ CHECK( ! f.bandWidth() );
+ f.band( 5 , 1 );
+ CHECK( f.bandWidth() == std::optional< std::uint64_t >( 5 ) );
+ for( std::uint64_t i = 0 ; i < 8 ; ++i ) {
+  f.push( 0 , i , 100 + i , 100 + i );
+  f.push( 1 , i , i , i );
+  }
+ bool stolen = false;
+ std::size_t popped = 0;
+ for( int r = 0 ; ( r < 12 ) && ! stolen ; ++r ) {
+  const std::optional< F::Entry > e = f.pop( 0 );
+  CHECK( e.has_value() );
+  ++popped;
+  stolen = e->bound < 100;
+  f.serve( 1 );  // the answer of the worker 1 to the request, if any
+  }
+ CHECK( stolen && f.bandSteals() == 1 && f.steals() == 1 );
+ CHECK( f.queue( 0 ).consistent() && f.queue( 1 ).consistent() );
+ for( std::size_t i : { std::size_t( 0 ) , std::size_t( 1 ) } )
+  while( f.queue( i ).pop() )  // not f.pop( i ), which would steal
+   ++popped;
+ CHECK( popped == 16 );
+ f.noBand();
+ CHECK( ! f.bandWidth() );
+ using Q = StealablePriorityQueue< int , int , std::less<> , int >;
+ Q a , b;
+ for( int i = 0 ; i < 6 ; ++i )
+  a.push( i , i , i );
+ b.push( 50 , 50 , 50 );
+ CHECK( b.steal( a ) == 0 );  // a asked
+ a.serve();                   // and offers
+ CHECK( a.offering() && b.steal( a ) == 3 && b.size() == 4 && b.consistent() );
+ CHECK( b.minBound() == std::optional< int >( 1 ) );
+ Q c;
+ CHECK( c.steal( a ) == 0 );  // a asked again
+ a.serve();                   // and offers, so it may not steal
+ CHECK( a.offering() );
+ CHECK_THROWS( a.steal( c ) , contract_violation );
+ CHECK( c.steal( a ) > 0 && a.consistent() && c.consistent() );
  }
 
 }  // end( namespace )

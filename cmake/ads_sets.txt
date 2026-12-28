@@ -118,7 +118,9 @@ concurrent/Backoff.h                  advanced
 concurrent/ConcurrentBTreeMap.h       advanced
 concurrent/ConcurrentCuckooTable.h    advanced
 concurrent/ConcurrentFlatTable.h      advanced
+concurrent/ConcurrentParetoMap.h      advanced
 concurrent/ConcurrentUnionFind.h      advanced
+concurrent/DepthPool.h                advanced
 concurrent/EpochReclaim.h             advanced
 concurrent/EventCount.h               advanced
 concurrent/HazardPointer.h            advanced
@@ -136,7 +138,9 @@ concurrent/Reclaim.h                  advanced
 concurrent/SPSCQueue.h                advanced
 concurrent/SingleWriterFlatTable.h    advanced
 concurrent/SpinBarrier.h              advanced
+concurrent/StealRequests.h            advanced
 concurrent/StealablePriorityQueue.h   advanced
+concurrent/StealableRanges.h          advanced
 concurrent/WorkPool.h                 advanced
 concurrent/WorkStealingDeque.h        advanced
 
