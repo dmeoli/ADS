@@ -198,6 +198,19 @@ ADS_TEST( "btree-map-counts" )
  CHECK( tallest >= 4 && T.size() == M.size() );
  }
 
+// whether the leaves and the internal nodes of the B+-tree T of nodes of
+// 512 bytes hold the most pairs and keys that fit in them
+template< class T >
+constexpr bool mostThatFit()
+{
+ using K = typename T::Key;
+ using V = typename T::Value;
+ return( ( ADS::detail::btreeLeafBytes< K , V >( T::L ) <= 512 ) &&
+	  ( ADS::detail::btreeLeafBytes< K , V >( T::L + 1 ) > 512 ) &&
+	  ( ADS::detail::btreeInnerBytes< K >( T::I ) <= 512 ) &&
+	  ( ADS::detail::btreeInnerBytes< K >( T::I + 1 ) > 512 ) );
+ }
+
 // the B+-tree against std::map on random operations (with the ranks and
 // the selections of the counted tree too), with nodes of 4
 // places (every operation splits or merges) and of the default size, on
@@ -210,15 +223,19 @@ ADS_TEST( "btree-map-counts" )
 ADS_TEST( "btree-map" )
 {
  // the nodes of the default 512 bytes in 8 lines, the header included:
- // 30 pairs or keys of 64 bits, the counts of R on top
+ // on any ABI the most pairs and keys that fit, and with the links of 64
+ // bits 30 pairs or keys of 64 bits, the counts of R on top (the links of
+ // 32 bits leave room for more)
  using M64 = BTreeMap< std::uint64_t , std::uint64_t >;
- static_assert( ( M64::L == 30 ) && ( M64::I == 30 ) );
- static_assert(
-   ( BTreeMap< std::uint64_t , std::uint64_t , std::less< std::uint64_t > ,
-	       512 ,
-	       true >::I == 30 ) );
- static_assert( ( BTreeMap< int , int >::L == 61 ) &&
-		( BTreeMap< int , int >::I == 40 ) );
+ using MR64 = BTreeMap< std::uint64_t , std::uint64_t ,
+			std::less< std::uint64_t > , 512 , true >;
+ using MInt = BTreeMap< int , int >;
+ static_assert( mostThatFit< M64 >() && mostThatFit< MR64 >() &&
+		mostThatFit< MInt >() );
+ constexpr bool P64 = sizeof( void * ) == 8;
+ static_assert( ! P64 || ( ( M64::L == 30 ) && ( M64::I == 30 ) ) );
+ static_assert( ! P64 || ( MR64::I == 30 ) );
+ static_assert( ! P64 || ( ( MInt::L == 61 ) && ( MInt::I == 40 ) ) );
  static_assert( BTreeMap< int , int , std::less< int > , 16 >::L == 4 );
  std::mt19937 g( 31 );
  against< BTreeMap< int , int , std::less< int > , 16 > >( g , 20000 , 50 );

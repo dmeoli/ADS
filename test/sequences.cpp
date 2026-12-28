@@ -623,7 +623,11 @@ ADS_TEST( "ranked-list" )
  using RL = RankedList< int >;
  static_assert( std::bidirectional_iterator< RL::iterator > &&
 		std::bidirectional_iterator< RL::const_iterator > );
- static_assert( RL::nodeBytes() >= 40 + sizeof( int ) );
+ // the three links, the priority of 64 bits and the size (40 bytes on 64
+ // bits), then the item
+ static_assert( RL::nodeBytes() >= 3 * sizeof( void * ) +
+				     sizeof( std::uint64_t ) +
+				     sizeof( std::size_t ) + sizeof( int ) );
  std::mt19937_64 g( 11 );
  RL a , b;
  std::list< int > A , B;

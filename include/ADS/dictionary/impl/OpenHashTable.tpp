@@ -343,8 +343,12 @@ std::size_t OpenHashTable< K , V , H >::hashOf( const K & k ) const
   if constexpr( std::is_invocable_r_v< std::uint64_t , const H & ,
 				       const K & > )
    s = ( ( std::uint64_t( f_h( k ) ) << d ) >> ( 63 - d ) ) >> 1;
-  else  // the places of the table of m^2 places, or of 2^63
-   s = f_h.place( k , d < 32 ? m * m : std::size_t( 1 ) << 63 ) % m;
+  else {
+   // the places of the table of m^2 places, or of half the range of
+   // std::size_t (2^63 on 64 bits) where m^2 does not fit in it
+   constexpr int W = std::numeric_limits< std::size_t >::digits;
+   s = f_h.place( k , d < W / 2 ? m * m : std::size_t( 1 ) << ( W - 1 ) ) % m;
+   }
   return( p + std::size_t( s << d ) );
   }
  else
