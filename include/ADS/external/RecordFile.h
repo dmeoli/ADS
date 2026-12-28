@@ -202,8 +202,8 @@ class RecordWriter
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{push}( x ) \cr
  /// 2 & \quad \textbf{if}\ \text{the buffer holds } b \text{ records}
- ///     \ \textbf{then}\ \mathrm{flush}()\quad \triangleright\
- ///     \text{filled by } \mathrm{emplace}() \cr
+ ///     \ \textbf{then}\ \mathrm{flush}()\quad \triangleright\ \text{filled}
+ ///     \text{ by } \mathrm{emplace}() \cr
  /// 3 & \quad \text{append } x \text{ to the buffer} \cr
  /// 4 & \quad \textbf{if}\ \text{the buffer holds } b \text{ records}
  ///     \ \textbf{then}\ \mathrm{flush}()\quad \triangleright\ \text{open }
