@@ -690,6 +690,23 @@ struct RealSum
  static Value inverse( const Value & a ) { return( -a ); }
  };
 
+/// the sums of RealSum, every value a NaN
+struct NanSum : RealSum
+{
+ static Value from( const int & , const int & ) {
+  return( std::numeric_limits< double >::quiet_NaN() );
+  }
+ };
+
+/// a structure of one pair, for an audit
+struct OnePair
+{
+ template< class F >
+ void forEach( F && f ) const {
+  f( 1 , 1 );
+  }
+ };
+
 static_assert( AbelianGroup< SumAugmentation< long long > > );
 static_assert( ! Group< MaxAugmentation< int > > &&
 	       Selective< MaxAugmentation< int > > );
@@ -1461,6 +1478,11 @@ ADS_TEST( "materialized-aggregate" )
  lone.on( Era{ 1 , 1 , 6 } );
  CHECK( lone.stale() && ! lone.bound() );
  CHECK_THROWS( ( void )lone.value() , contract_violation );
+ // an aggregate of inexact values that is a NaN agrees with the NaN
+ // recomputed from the structure, as two infinities of a sign do
+ MaterializedAggregate< NanSum > nan;
+ nan.on( Ins{ 1 , 1 , 1 } );
+ CHECK( nan.audit( OnePair() ) );
  }
 
 ADS_TEST( "join-executors" )

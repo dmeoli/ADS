@@ -33,12 +33,18 @@
  * `multiplyNaive()` and `strassen()`, \f$ p \times q \f$ and
  * \f$ q \times r \f$ for `multiply()`, and `transpose()` a rectangular
  * matrix; the result of `strassen()` equals the one of `multiplyNaive()`, an
- * audit. The functions are defined in `Matrix.tpp`.
+ * audit, exactly on the exact types and, on the floating point ones, within
+ * the bound of Higham on the rounding of Strassen's products,
+ * \f$ ( N / c )^{\log_2 12} ( c^2 + 5 c ) \varepsilon \max | a_{ij} |
+ * \max | b_{ij} | \f$ for the padded size \f$ N \f$ and the cutoff
+ * \f$ c \f$ (since 0.2.0). The functions are defined in `Matrix.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 12.4,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap12.pdf
  * \see V. Strassen, Gaussian elimination is not optimal, Numerische
  *      Mathematik 13, 354-356, 1969, doi:10.1007/BF02165411
+ * \see N. J. Higham, Accuracy and Stability of Numerical Algorithms, 2nd
+ *      ed., SIAM, 2002, section 23.2.2, doi:10.1137/1.9780898718027
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -60,7 +66,10 @@
 
 #include "ADS/Contract.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <type_traits>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/

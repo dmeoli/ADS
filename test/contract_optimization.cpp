@@ -37,12 +37,15 @@
 #include "ADS/optimization/SequenceProblems.h"
 #include "ADS/optimization/ShortestJobFirst.h"
 #include "ADS/optimization/WeightedIntervals.h"
+#include "ADS/numeric/Rational.h"
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <limits>
 #include <numeric>
 #include <random>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -383,6 +386,114 @@ ADS_TEST( "other-optimization" )
 	optimalChange( { 1 , 5 } , 0 ) == 0L && ! greedyChange( {} , 3 ) &&
 	! optimalChange( {} , 3 ) && ! optimalChange( { 2 } , 3 ) );
  CHECK_THROWS( ( void )optimalChange( { 1 } , -1 ) , contract_violation );
+ }
+
+/// whether unboundedKnapsack() takes the volumes of type V
+template< class V >
+concept UnboundedVolume =
+  requires( std::vector< double > p , std::vector< V > v , V c )
+{
+   unboundedKnapsack( p , v , c );
+   };
+
+// the dynamic programs on floating values: correct results never violate
+// a contract, the sums of a DP and of its audit compared within their
+// rounding (rodCutting() and unboundedKnapsack() on the inputs that threw,
+// random search trees and weighted intervals, of which about half threw);
+// the volumes of the knapsacks integers, a volume 0.5 refused at compile
+// time instead of truncated to 0; each house within d of a tower as the
+// audit computes the distance
+ADS_TEST( "floating-values" )
+{
+ static_assert( UnboundedVolume< long > && ! UnboundedVolume< double > );
+ CHECK( std::abs( rodCutting( std::vector< double >{ 0.1 , 0.8 } , 7 ).first -
+		  2.5 ) < 1e-12 );
+ CHECK( std::abs( unboundedKnapsack( std::vector< double >{ 0.2 , 0.9 , 0.4 } ,
+				     Longs{ 1 , 1 , 2 } , 10L )
+		    .first -
+		  9 ) < 1e-12 );
+ std::mt19937 g( 11 );
+ std::uniform_real_distribution< double > U( 0 , 1 );
+ for( int t = 0 ; t < 2000 ; ++t ) {
+  const std::size_t n = 2 + g() % 7;
+  std::vector< double > p( n ) , q( n + 1 );
+  for( auto & x : p )
+   x = U( g );
+  for( auto & x : q )
+   x = U( g );
+  CHECK( optimalSearchTree( p , q ).cost > 0 );
+  std::vector< WeightedInterval< double > > I( n );
+  for( auto & [ a , b , w ] : I ) {
+   a = static_cast< long long >( g() % 20 );
+   b = a + 1 + static_cast< long long >( g() % 6 );
+   w = U( g );
+   }
+  CHECK( maxinterval( I ).second > 0 );
+  }
+ const std::vector< double > k = { 0.9 , 1.12 };
+ const auto S = towers( k , 0.11 );
+ for( double x : k )
+  CHECK( std::any_of( S.begin() , S.end() , [ x ]( double s ) {
+   return( std::abs( x - s ) <= 0.11 );
+   } ) );
+ }
+
+/// a fraction as a double, for the comparisons of the optima
+double toDouble( const Rational & x )
+{
+ return( std::stod( x.num().toString() ) / std::stod( x.den().toString() ) );
+ }
+
+/// whether the optimum d on doubles is the exact one e within 10^-9
+bool close( double d , const Rational & e )
+{
+ const double x = toDouble( e );
+ return( std::abs( d - x ) <= 1e-9 * ( 1 + std::abs( x ) ) );
+ }
+
+// the harness of exact against double: the same random instances, values
+// k / 10 that a double does not hold, through rodCutting(),
+// unboundedKnapsack(), optimalSearchTree() and maxinterval() on Rational
+// (exact) and on double, at the level of the audits; no contract fails on
+// double and the two optima agree within 10^-9
+ADS_TEST( "exact-against-double" )
+{
+ std::mt19937 g( 12 );
+ for( int t = 0 ; t < 200 ; ++t ) {
+  const std::size_t n = 1 + g() % 8;
+  std::vector< long > k( 2 * n + 1 );
+  for( auto & x : k )
+   x = long( g() % 100 );
+  std::vector< Rational > R( k.size() );
+  std::vector< double > D( k.size() );
+  for( std::size_t i = 0 ; i < k.size() ; ++i ) {
+   R[ i ] = Rational( k[ i ] , 10 );
+   D[ i ] = double( k[ i ] ) / 10;
+   }
+  const std::vector< Rational > Rp( R.begin() , R.begin() + long( n ) ) ,
+    Rq( R.begin() + long( n ) , R.end() );
+  const std::vector< double > Dp( D.begin() , D.begin() + long( n ) ) ,
+    Dq( D.begin() + long( n ) , D.end() );
+  const std::size_t L = 1 + g() % 20;
+  CHECK( close( rodCutting( Dp , L ).first , rodCutting( Rp , L ).first ) );
+  Longs v( n );
+  for( auto & x : v )
+   x = 1 + long( g() % 5 );
+  const long C = long( g() % 30 );
+  CHECK( close( unboundedKnapsack( Dp , v , C ).first ,
+		unboundedKnapsack( Rp , v , C ).first ) );
+  CHECK( close( optimalSearchTree( Dp , Dq ).cost ,
+		optimalSearchTree( Rp , Rq ).cost ) );
+  std::vector< WeightedInterval< double > > ID( n );
+  std::vector< WeightedInterval< Rational > > IR( n );
+  for( std::size_t i = 0 ; i < n ; ++i ) {
+   const long long a = static_cast< long long >( g() % 20 ) ,
+		   b = a + 1 + static_cast< long long >( g() % 6 );
+   ID[ i ] = { a , b , Dp[ i ] };
+   IR[ i ] = { a , b , Rp[ i ] };
+   }
+  CHECK( close( maxinterval( ID ).second , maxinterval( IR ).second ) );
+  }
  }
 
 }  // end( namespace )

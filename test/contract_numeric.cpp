@@ -31,6 +31,7 @@
 
 #include "ADS/numeric/BigInteger.h"
 #include "ADS/numeric/BinaryInteger.h"
+#include "ADS/numeric/CsrMatrix.h"
 #include "ADS/numeric/Catalan.h"
 #include "ADS/numeric/Combinatorics.h"
 #include "ADS/numeric/Matrix.h"
@@ -41,6 +42,7 @@
 #include "ADS/numeric/RandomNumbers.h"
 #include "ADS/numeric/RandomSampling.h"
 #include "ADS/numeric/Rational.h"
+#include "ADS/numeric/SellMatrix.h"
 #include "ADS/numeric/SparseMatrix.h"
 
 #include <cstddef>
@@ -219,6 +221,59 @@ ADS_TEST( "polynomial" )
   const auto r = multiplyNaive( p , q );
   CHECK( multiplyFour( p , q ) == r && multiplyKaratsuba( p , q ) == r );
   }
+ }
+
+/// a generator that always gives its largest value
+struct Top
+{
+ using result_type = std::uint64_t;
+ static constexpr result_type min( void ) { return( 0 ); }
+ static constexpr result_type max( void ) { return( ~result_type( 0 ) ); }
+ result_type operator()( void ) { return( max() ); }
+ };
+
+// the numeric algorithms on floating values: the products of the four
+// and of the three halves and of Strassen on random doubles, at the level
+// of the audits, whose exact comparisons could throw on correct results;
+// SELL-C-sigma against CSR with an infinite entry of x, read by a place of
+// padding (0 times infinity, a NaN, before); the selection of Knuth with a
+// generator stuck at its largest value, which ends and takes the last n
+ADS_TEST( "floating-values" )
+{
+ std::mt19937 g( 9 );
+ std::uniform_real_distribution< double > U( -1 , 1 );
+ for( int t = 0 ; t < 50 ; ++t ) {
+  std::vector< double > p( 1 + g() % 40 ) , q( 1 + g() % 40 );
+  for( auto & x : p )
+   x = U( g ) * 1e3;
+  for( auto & x : q )
+   x = U( g );
+  ( void )multiplyFour( p , q );
+  ( void )multiplyKaratsuba( p , q );
+  const std::size_t n = 1 + g() % 24;
+  Matrix< double > A( n , std::vector< double >( n ) ) , B = A;
+  for( auto & r : A )
+   for( auto & x : r )
+    x = U( g ) * 1e3;
+  for( auto & r : B )
+   for( auto & x : r )
+    x = U( g );
+  ( void )strassen( A , B );
+  ( void )strassen( A , B , 4 );
+  }
+ const double inf = std::numeric_limits< double >::infinity();
+ const CsrMatrix M( 2 , 2 ,
+		    { { 0 , 0 , 1.0 } , { 1 , 0 , 1.0 } , { 1 , 1 , 1.0 } } );
+ const std::vector< double > x = { inf , 0 };
+ CHECK( SellMatrix< 2 >( M ).multiply( x ) == M.multiply( x ) &&
+	SellMatrix< 4 >( M ).multiply( x ) == M.multiply( x ) &&
+	M.multiply( x ) == std::vector< double >( { inf , inf } ) );
+ const CsrMatrix E( 3 , 2 , { { 1 , 0 , 2.0 } , { 1 , 1 , 3.0 } } );
+ const std::vector< double > z = { inf , 1 };
+ CHECK( SellMatrix< 4 >( E ).multiply( z ) == E.multiply( z ) );
+ Top top;
+ CHECK( selectionSampling( 3 , 10 , top ) ==
+	std::vector< std::size_t >( { 7 , 8 , 9 } ) );
  }
 
 // the keys of RSA undo each other on random messages; a number of bits out

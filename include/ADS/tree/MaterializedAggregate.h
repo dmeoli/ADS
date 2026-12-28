@@ -260,7 +260,8 @@ class MaterializedAggregate
 
  /// whether the aggregate (if not stale) is that of \f$ s \f$: equal for
  /// exact values, within a relative tolerance of \f$ 10^{-9} \f$ for those
- /// of a floating type
+ /// of a floating type, two NaN and two equal infinities agreeing (since
+ /// 0.2.0)
  template< detail::pair_visitable S >
  [[nodiscard]] bool audit( const S & s ) const;
 

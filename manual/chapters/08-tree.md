@@ -6833,7 +6833,9 @@ rounding errors, and the aggregate is made stale every `Period` changes
 (1024 by default, never if 0), so that the next `value()` recomputes it.
 Finally, `audit( s )` compares the aggregate with the one recomputed from
 $s$, by equality for exact values and within a relative tolerance of
-$10^{-9}$ for floating ones. At the level 3 of the contracts the subject
+$10^{-9}$ for floating ones, two NaN and two infinities of one sign
+agreeing (since 0.2.0), since the difference of two infinities is a NaN
+and no NaN is within a tolerance. At the level 3 of the contracts the subject
 calls it after each event; the test `join_trees.materialized-aggregate`
 also audits the observer of each kind by a `Shadow` against one that keeps
 the pairs and recomputes from scratch.

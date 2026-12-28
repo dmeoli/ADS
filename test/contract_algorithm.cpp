@@ -41,9 +41,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <random>
 #include <tuple>
+#include <type_traits>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -252,6 +254,63 @@ ADS_TEST( "monte-carlo" )
    ( void )zeroPolynomial( zero , 2 , 2 , std::numeric_limits< int >::min() ,
 			   g ) ,
    contract_violation );
+ }
+
+/// whether freivalds() takes matrices of T
+template< class T >
+concept FreivaldsValues =
+  requires( std::vector< std::vector< T > > A , std::mt19937 g )
+{
+   freivalds( A , A , A , 1 , g );
+   };
+
+/// whether longestSegmentAverageAtLeast() takes items of T
+template< class T >
+concept AverageItems = requires( std::vector< T > D , T p )
+{
+ longestSegmentAverageAtLeast( D , p , p );
+ };
+
+// the algorithms of chapters 2 and 13 on floating values and narrow or
+// unsigned types: akraBazzi() snaps p = 1 - 2^-52 to 1 as master() snaps
+// log_b a, so that the two agree; the prefix variants of the segments
+// within the rounding of their prefixes, where the audits threw, and
+// Kadane exact; freivalds() refused on double and on unsigned (where 2 is
+// a zero divisor and a difference hides), longestSegmentAverageAtLeast()
+// on unsigned; lineAssignment() on int summed in 64 bits by default
+ADS_TEST( "floating-values" )
+{
+ CHECK( akraBazzi( { { 2 , 0.5 } } , 0 ) == master( 2 , 2 , 0 ) );
+ CHECK( akraBazzi( { { 4 , 0.5 } } , 2 , 1 ) == master( 4 , 2 , 2 , 1 ) );
+ const auto S = maxSumSegmentPrefix( std::vector< double >{ -1.0 , 1e-20 } );
+ CHECK( S.first == 1 && S.length == 1 );
+ const std::vector< double > E = { -1e16 , 1.0 , 1.0 };
+ CHECK( maxSumSegment( E ).sum == 2 );
+ ( void )maxSumSegmentPrefix( E );
+ ( void )maxSumSegmentLength( E , 1 , 3 );
+ ( void )longestSegmentAtLeast( E , 1.0 );
+ ( void )maxDensitySegment( E , 1 );
+ std::mt19937 g( 4 );
+ std::uniform_real_distribution< double > U( -1 , 1 );
+ for( int t = 0 ; t < 500 ; ++t ) {
+  std::vector< double > D( 1 + g() % 40 );
+  for( auto & x : D )
+   x = U( g ) * std::pow( 10.0 , double( g() % 12 ) );
+  ( void )maxSumSegment( D );
+  ( void )maxSumSegmentPrefix( D );
+  ( void )maxSumSegmentLength( D , 1 , D.size() );
+  ( void )maxDensitySegment( D , 1 );
+  }
+ static_assert( FreivaldsValues< long > && FreivaldsValues< int > &&
+		! FreivaldsValues< double > && ! FreivaldsValues< unsigned > );
+ static_assert( AverageItems< int > && AverageItems< double > &&
+		! AverageItems< unsigned > );
+ static_assert( std::is_same_v< decltype( lineAssignment( Ints{} , Ints{} ) ) ,
+				std::int64_t > );
+ const int big = std::numeric_limits< int >::max();
+ CHECK( lineAssignment( Ints{ -big , big } , Ints{ big , -big } ) == 0 &&
+	lineAssignment( Ints{ -big } , Ints{ big } ) ==
+	  2 * std::int64_t( big ) );
  }
 
 // the segments: each precondition just inside and just outside (an empty

@@ -20,16 +20,23 @@ namespace ADS
 namespace detail
 {
 
-/// the sum of the segment is that of its items in \f$ D \f$
+/// the sum of the segment is that of its items in \f$ D \f$, exactly on
+/// the exact types and, on the floating point ones, within the rounding of
+/// the prefix sums up to its end, whose difference it may be
 template< class T >
 bool segmentSum( const std::vector< T > & D , const Segment< T > & S )
 {
- if( S.first + S.length > D.size() )
+ const std::size_t e = S.first + S.length;
+ if( e > D.size() )
   return( false );
- T s{};
- for( std::size_t k = S.first ; k < S.first + S.length ; ++k )
-  s += D[ k ];
- return( s == S.sum );
+ T s{} , a{};  // the sum, the magnitude of the prefix up to e
+ for( std::size_t k = 0 ; k < e ; ++k ) {
+  if( k >= S.first )
+   s += D[ k ];
+  if constexpr( std::is_floating_point_v< T > )
+   a += D[ k ] < T{} ? -D[ k ] : D[ k ];
+  }
+ return( detail::sameValue( s , S.sum , e + 1 , a ) );
  }
 
 /// the type of the products of a length and of a sum of T: T itself for
@@ -101,7 +108,13 @@ Segment< T > maxSumSegment( const std::vector< T > & D )
    }
   }
  ADS_AUDIT( detail::segmentSum( D , best ) );
- ADS_AUDIT( ( best.sum < T{} ) || ( best.sum == maxSubarraySum( D ) ) );
+ ADS_AUDIT( ( best.sum < T{} ) || [ & ] {
+  T a{};  // the magnitude of D
+  if constexpr( std::is_floating_point_v< T > )
+   for( const T & x : D )
+    a += x < T{} ? -x : x;
+  return( detail::sameValue( best.sum , maxSubarraySum( D ) , D.size() , a ) );
+  }() );
  return( best );
  }
 
@@ -179,6 +192,7 @@ Segment< T > longestSegmentAtLeast( const std::vector< T > & D , T t )
  }
 
 template< class T >
+ requires( ! std::unsigned_integral< T > )
 Segment< T > longestSegmentAverageAtLeast( const std::vector< T > & D , T p ,
 					   T q )
 {

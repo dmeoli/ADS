@@ -129,7 +129,9 @@ bool MaterializedAggregate< G , Period >::audit( const S & s ) const
   return( true );  // nothing to compare yet
  const Value b = fold( s );
  if constexpr( std::is_floating_point_v< Value > )
-  return( std::abs( f_a - b ) <= 1e-9 * ( 1 + std::abs( b ) ) );
+  return( ( ( f_a != f_a ) && ( b != b ) ) ||  // two NaN agree
+	   ( f_a == b ) ||                      // the same infinity
+	   ( std::abs( f_a - b ) <= 1e-9 * ( 1 + std::abs( b ) ) ) );
  else if constexpr( std::equality_comparable< Value > )
   return( f_a == b );
  else

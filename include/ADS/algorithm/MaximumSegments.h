@@ -64,11 +64,24 @@
  * when its sum is not negative, audits. The sums of the segments and of the
  * prefixes of \f$ D \f$ must fit in `T`, which is not checked (an item of
  * `T` alone may be its largest or its smallest value), and so must those of
- * the items \f$ q D[ k ] - p \f$ in `longestSegmentAverageAtLeast()`; the
- * products of a sum and of a length in `maxDensitySegment()` are taken on
- * the integers of 64 bits for an integer `T` of at most 32 and on those of
- * 128 bits for a wider one, so that they do not overflow. The functions are
- * defined in `MaximumSegments.tpp`.
+ * the items \f$ q D[ k ] - p \f$ in `longestSegmentAverageAtLeast()`, which
+ * takes no unsigned `T`, whose \f$ q D[ k ] - p \f$ would wrap (since
+ * 0.2.0); the products of a sum and of a length in `maxDensitySegment()`
+ * are taken on the integers of 64 bits for an integer `T` of at most 32 and
+ * on those of 128 bits for a wider one, so that a difference of two of them
+ * does not overflow while \f$ n < 2^{31} \f$, respectively
+ * \f$ n < 2^{63} \f$. On a floating point `T` the variants on the prefix
+ * sums (`maxSumSegmentPrefix()`, `maxSumSegmentLength()`,
+ * `longestSegmentAtLeast()`, `maxDensitySegment()`) take differences of
+ * rounded prefixes, so that the sum of a segment is that of its items
+ * within \f$ 4 ( s + 1 ) \varepsilon \f$ times the sum of
+ * \f$ | D[ k ] | \f$ for \f$ k \le s \f$, and the segment found may be
+ * worse than the best by as much (e.g., with \f$ D = ( -10^{16} , 1 , 1 )
+ * \f$ all the prefixes round to \f$ -10^{16} \f$); the audits check the
+ * sums within that bound [see `detail::sameValue()` of `Contract.h`], and
+ * `maxSumSegment()`, which adds the items of the segment themselves, is the
+ * one for floating values (since 0.2.0). The functions are defined in
+ * `MaximumSegments.tpp`.
  *
  * \see P. Ferragina, Pearls of Algorithm Engineering, Cambridge University
  *      Press, 2023, chapter 2 (A Warm-up), doi:10.1017/9781009128933
@@ -110,6 +123,7 @@
 #include "ADS/algorithm/Subsequences.h"
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -304,6 +318,7 @@ ADS_LEVEL_TAG Segment< T > longestSegmentAtLeast( const std::vector< T > & D ,
 /// \f]
 /// \pre \f$ q > 0 \f$
 template< class T >
+ requires( ! std::unsigned_integral< T > )
 ADS_LEVEL_TAG Segment< T >
 longestSegmentAverageAtLeast( const std::vector< T > & D , T p , T q );
 

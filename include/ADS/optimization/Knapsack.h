@@ -115,7 +115,9 @@ knapsack( const std::vector< long > & p , const std::vector< long > & v ,
 /// 6 & \quad \textbf{return}\ T_i[ c ]
 /// \end{array}}
 /// \f]
-/// called as \f$ \mathrm{knapsackMemo}( n , C ) \f$.
+/// called as \f$ \mathrm{knapsackMemo}( n , C ) \f$. The recursion is
+/// \f$ n + 1 \f$ calls deep, so that the stack of the thread bounds
+/// \f$ n \f$ (since 0.2.0).
 /// \pre \f$ |p| = |v| \f$, \f$ p_i , v_i \ge 0 \f$, \f$ C \ge 0 \f$
 ADS_LEVEL_TAG inline long knapsackMemo( const std::vector< long > & p ,
 					const std::vector< long > & v ,

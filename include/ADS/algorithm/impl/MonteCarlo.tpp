@@ -33,6 +33,7 @@ bool zeroPolynomial( F && p , std::size_t n , long d , int K , R & rng )
  }
 
 template< class T , class R >
+ requires( ! std::is_floating_point_v< T > && ! std::is_unsigned_v< T > )
 bool freivalds( const std::vector< std::vector< T > > & A ,
 		const std::vector< std::vector< T > > & B ,
 		const std::vector< std::vector< T > > & C , int K , R & rng )

@@ -26,7 +26,10 @@
  *
  * The contracts [see `Contract.h`]: the recursion needs two polynomials of
  * the same degree, and the products of the four and of the three halves equal
- * the product of `multiplyNaive()`, an audit. The functions are defined in
+ * the product of `multiplyNaive()`, an audit, exactly on the exact types and
+ * within the rounding of the products on the floating point ones, each
+ * coefficient within \f$ 4 ( |p| + |q| ) \varepsilon \| p \|_1
+ * \| q \|_1 \f$ (since 0.2.0). The functions are defined in
  * `Polynomial.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, section 12.3,
@@ -56,6 +59,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <type_traits>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/

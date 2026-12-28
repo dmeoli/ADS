@@ -98,6 +98,8 @@ ADS_LEVEL_TAG inline bool check( const Grid & S , std::size_t x ,
 ///     \triangleright\ \text{the square is emptied on the way back}
 /// \end{array}}
 /// \f]
+/// The recursion is one call per square, \f$ n^4 + 1 \f$ deep, so that the
+/// stack of the thread bounds \f$ n \f$ (since 0.2.0).
 /// \pre a grid of \f$ n^2 \times n^2 \f$ squares, the values given
 ///      consistent, \f$ i \le n^4 \f$
 /// \post if true, a solution (audit)

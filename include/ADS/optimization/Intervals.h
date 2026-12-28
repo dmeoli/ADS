@@ -129,6 +129,11 @@ intervalColoring( const std::vector< std::pair< long , long > > & I );
 /// 5 & \quad \textbf{return}\ S
 /// \end{array}}
 /// \f]
+/// In floating point the test of line 4 is \f$ x - t > d \f$, the distance
+/// that the audit checks, and a tower \f$ x + d \f$ that rounds to more
+/// than \f$ d \f$ from \f$ x \f$ moves down to the largest double within
+/// \f$ d \f$ of it, so that every house is within \f$ d \f$ as computed
+/// (since 0.2.0).
 /// \pre \f$ d \ge 0 \f$
 /// \post each house within \f$ d \f$ of a tower (audit)
 ADS_LEVEL_TAG inline std::vector< double > towers( std::vector< double > k ,

@@ -67,7 +67,7 @@ maxinterval( const std::vector< WeightedInterval< W > > & I )
 	( I[ S[ y ] ].a < I[ S[ x ] ].b ) )
      return( false );
    }
-  return( w == DP[ n ] );
+  return( detail::sameValue( w , DP[ n ] , n ) );
   }() ) );
  return( std::pair( S , DP[ n ] ) );
  }

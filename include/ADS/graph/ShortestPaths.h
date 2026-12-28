@@ -63,8 +63,13 @@
  * satisfies the conditions of Bellman unless a negative cycle was found,
  * which `isShortestPathTree()` checks. The prototype finds a negative cycle
  * reachable from r on every frontier, so that none is a precondition, and
- * stops there, its distances those of walks of \f$ O( n ) \f$ edges.
- * The functions are defined in `ShortestPaths.tpp`.
+ * stops there, its distances those of walks of \f$ O( n ) \f$ edges. On
+ * floating point weights the distances are sums rounded in the order of
+ * the relaxations, with no tolerance: a cycle of weight 0 in exact
+ * arithmetic (e.g., 0.1, 0.2 and -0.3) may be found negative or not by
+ * the order of its sums, and a weight that must be exact (a cost of a
+ * certificate, a zero cycle) is to be given in an integer or an exact
+ * type (since 0.2.0). The functions are defined in `ShortestPaths.tpp`.
  *
  * \see A. Montresor, Algoritmi e Strutture Dati, 2025, chapter 11,
  *      https://algoritmicamente.it/materiali/libro/capitoli/cap11.pdf

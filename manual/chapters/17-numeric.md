@@ -160,7 +160,11 @@ dominate the sum. $\square$
 `multiplyFour()` and `multiplyKaratsuba()` pad the shorter operand with zeros
 to the length $n$ of the longer one, and thus cost $\Theta( n^2 )$ and
 $\Theta( n^{\log_2 3} )$ also when the other operand is short, where
-`multiplyNaive()` takes the product of the two lengths. We obtain by the same
+`multiplyNaive()` takes the product of the two lengths. Their audits
+compare each coefficient with that of `multiplyNaive()`, exactly on the
+exact types and within $4 ( |p| + |q| ) \varepsilon \| p \|_1 \| q \|_1$
+on the floating point ones (since 0.2.0), since the three products of
+Karatsuba recombine by differences that round otherwise. We obtain by the same
 argument the cost of any split of this kind: a product
 cut in $k$ pieces and rebuilt from $r$ products of the pieces costs $\Theta(
 n^{\log_k r} )$ when $r > k$. Hence Toom-3, which rebuilds the product from
@@ -727,8 +731,10 @@ requires $u' \ne 0$ and reduces the fraction by one gcd (the defaults give 0
 and, with one argument, the integers), `num()` and `den()` return the terms,
 and `toString()` writes `u/u'`, or `u` when $u' = 1$. The operators are `+`,
 `-`, `*` and `/`, the last one being the product by the reciprocal, which is
-in lowest terms already, together with the unary `-`, the equality of the
-terms and the three-way comparison:
+in lowest terms already, with their compound assignments (since 0.2.0, so
+that the algorithms templated on their values, which accumulate by `+=`,
+run on fractions), together with the unary `-`, the equality of the terms
+and the three-way comparison:
 
 ```cpp
 // declarations of <ADS/numeric/Rational.h>
@@ -744,6 +750,10 @@ class Rational
  friend Rational operator*( const Rational & a , const Rational & b );
  friend Rational operator/( const Rational & a , const Rational & b );
  Rational operator-( void ) const;
+ Rational & operator+=( const Rational & b );
+ Rational & operator-=( const Rational & b );
+ Rational & operator*=( const Rational & b );
+ Rational & operator/=( const Rational & b );
  friend bool operator==( const Rational & a , const Rational & b ) = default;
  friend std::strong_ordering operator<=>( const Rational & a ,
                                           const Rational & b );
@@ -1032,7 +1042,14 @@ In `Matrix.h`, `strassen()` borders the matrices with zeros up to a power
 of two, and it multiplies by `multiplyNaive()` the blocks of at most
 $\mathit{cutoff}$ rows (1 by default, i.e., the recursion of the book down
 to the scalars). It counts in `*mults` the products of two entries, and
-an audit checks that its result equals that of `multiplyNaive()`. Besides
+an audit checks that its result equals that of `multiplyNaive()`, exactly
+on the exact types and, on the floating point ones, within the bound of
+[Higham 2002](Z-bibliography.md#ref-higham2002) (section 23.2.2) on the
+rounding of the method, $( N / c )^{\log_2 12} ( c^2 + 5 c ) \varepsilon
+\max | a_{ij} | \max | b_{ij} |$ per entry for the size $N$ with its
+border and the cutoff $c$ (since 0.2.0), since its sums and differences
+of blocks round otherwise than the products of the rows by the columns.
+Besides
 the products, the header has `transpose()` and `scale()` of a rectangular
 matrix:
 
@@ -1525,10 +1542,18 @@ $\mathit{pad} \le ( C - 1 ) \, \mathit{nnz}$: the stable sort of each window
 (the rows of equal length keep their order, and the sort takes $O( \sigma
 \log^2 \sigma )$ when it gets no buffer), the widths of the chunks, and the
 placement of the nonzeros and of the padding. In memory,
-the matrix takes $12 ( \mathit{nnz} + \mathit{pad} ) + 8 m / C + 4 m$
-bytes, for the values and the columns, the offset of each chunk, and the
-permutation of the rows. Its product makes $2 ( \mathit{nnz} +
-\mathit{pad} )$ operations, all of them in full vectors. We remark that the
+the matrix takes $12 ( \mathit{nnz} + \mathit{pad} ) + 8 m / C + 8 m$
+bytes, for the values and the columns, the offset of each chunk, the
+permutation of the rows and the length of each row. Its product makes
+$2 ( \mathit{nnz} + \mathit{pad} )$ operations, all of them in full
+vectors. A place of padding has the value 0 and the column of a nonzero
+of its row, so that its read of $x$ stays in the cache, but $0 \cdot
+\infty$ is a NaN: with an infinite entry of $x$ the padding would turn the
+$\pm \infty$ of a row into a NaN, where CSR gives $\pm \infty$ (or 0 for
+an empty row). The steps of a chunk past its shortest row are therefore
+masked by the lengths of the rows (line 5), a select per place in the
+vector of the lanes, and $y$ is that of CSR on every $x$ (since 0.2.0);
+on the sorted windows the steps masked are a few per chunk. We remark that the
 slots of the last chunk beyond the $m$ rows carry no row (line 6), and
 that the bounds `first` and
 `last` let the parallel product of `ADS/parallel` split the chunks among
@@ -2768,7 +2793,13 @@ In one pass, `selectionSampling()` of `RandomNumbers.h` (Algorithm 3.4.2S
 of [Knuth 1998](Z-bibliography.md#ref-knuth1998v2)) selects the position
 $t$ with probability $( n - s ) / ( N - t )$, where $s$ is the number of
 the positions selected among the $t$ seen; it draws $N$ random numbers in
-the worst case.
+the worst case. The test is on an integer uniform in $[ 0 , N - t )$,
+taken when below $n - s$ (since 0.2.0), so that the probability is exact
+and the position is certain once $n - s = N - t$; the uniform real of
+[Knuth 1998](Z-bibliography.md#ref-knuth1998v2) relied on
+`std::generate_canonical` never returning 1, which the standard does not
+ensure (LWG 2524), and with a generator stuck at its largest value the
+selection could pass $N$.
 
 <span id="lem-17-25"></span>**Lemma 17.25.** *`selectionSampling()`,
 `sampleBySorting()` and `heapSampling()` give each subset of $n$ of the

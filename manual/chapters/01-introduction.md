@@ -1185,12 +1185,40 @@ way at all the levels. A violated contract throws `ADS::contract_violation`,
 a `std::logic_error` whose message names the kind of contract, the condition,
 the function and the place in the source; a test can thus check that a
 precondition is enforced. Two helpers of the namespace `ADS::detail` serve
-the conditions. The first, `equal( a , b )`, is `a == b` when the items have
+the conditions, and a third the comparisons of sums. The first,
+`equal( a , b )`, is `a == b` when the items have
 an equality, and true otherwise, two items unequal to themselves (as two NaN)
 counting as equal, so that a postcondition on a stored NaN holds. The second,
 `snapshot( x )`, is a copy of `x`, wrapped in a `std::optional`, made only at
 the level 3 (below it, `std::nullopt`), for the audits that compare a
 structure with its state before the operation.
+
+The algorithms templated on their values (the dynamic programs and the
+segments of chapter 13, the products of chapter 17, the schedules and the
+local searches of chapter 20) follow one rule on floating
+point values (since 0.2.0): they are exact on the integers and on the exact
+types (`Rational`), and on `float` and `double` their contracts hold within
+the rounding of the sums that they compare, since a postcondition or an
+audit that recomputes a value in another order (the profit of the objects
+read back against the value of the table, a product of Karatsuba against
+the naive one) may differ from it by a few ulps on a correct result. The
+third helper, `detail::sameValue( a , b , n , s )`, is that comparison:
+`equal( a , b )` on the exact types, and
+$| a - b | \le 4 n \varepsilon s$ on the floating point ones, for a sum of
+$n$ terms whose absolute values sum to $s$, which bounds the rounding of
+any order of the sum ([Higham 2002](Z-bibliography.md#ref-higham2002),
+section 4.2), two NaN agreeing. An algorithm that indexes a table by a
+value (the capacities and the volumes of the knapsacks, the coins) takes
+integers only, as a constraint of its template, so that a volume of 0.5,
+which the table would truncate to 0, is refused at compile time; one whose
+guarantee needs an exact arithmetic (the test of Freivalds) refuses the
+floating point and the unsigned types in the same way; and the shortest
+paths on floating weights have no tolerance, so that a cycle of weight 0
+in exact arithmetic may be found negative or not by the order of its sums.
+The test `contract_optimization.exact-against-double` runs the dynamic
+programs on the same random instances with `Rational` and with `double`, at
+the level 3, and checks that no contract fails on `double` and that the two
+optima agree.
 
 A third class of checks is not a contract (since 0.2.0). A decoder, or a
 reader of a format of text, takes bytes or lines that come from outside the

@@ -44,6 +44,9 @@ SellMatrix< C >::SellMatrix( const CsrMatrix & A , std::size_t sigma )
  auto lenOf = [ & ]( std::uint32_t r ) {
   return( r < m ? len( r ) : std::size_t( 0 ) );
   };
+ f_len.resize( chunks * C );
+ for( std::size_t t = 0 ; t < chunks * C ; ++t )
+  f_len[ t ] = std::uint32_t( lenOf( f_perm[ t ] ) );
  f_start.assign( chunks + 1 , 0 );
  for( std::size_t c = 0 ; c < chunks ; ++c ) {
   std::size_t width = 0;
@@ -83,14 +86,10 @@ void SellMatrix< C >::multiply( const double * x , double * y ,
 {
  ADS_PRE( ( first <= last ) && ( last < f_start.size() ) );
  const std::size_t m = f_m;
- const std::uint32_t * col = f_col.data();
- const double * val = f_val.data();
  const std::uint32_t * perm = f_perm.data();
  for( std::size_t c = first ; c < last ; ++c ) {
   double s[ C ] = {};
-  for( std::size_t p = f_start[ c ] , e = f_start[ c + 1 ] ; p < e ; p += C )
-   for( std::size_t l = 0 ; l < C ; ++l )
-    s[ l ] = detail::mulAdd( val[ p + l ] , x[ col[ p + l ] ] , s[ l ] );
+  lanes( x , c , f_start[ c ] , f_start[ c + 1 ] , s );
   for( std::size_t l = 0 ; l < C ; ++l )
    if( perm[ c * C + l ] < m )
     y[ perm[ c * C + l ] ] = s[ l ];

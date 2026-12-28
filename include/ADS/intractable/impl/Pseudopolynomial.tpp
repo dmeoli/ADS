@@ -219,17 +219,23 @@ mcNaughton( const std::vector< double > & t , int m )
   const double eps = 1e-12 * std::max( d , 1.0 );
   int q = 0;
   double now = 0;
+  // the last processor takes what is left whatever d, since the rounding
+  // of the sum of the times may leave a piece of about m n 2^-53 d past
+  // the m d filled, and the length is the latest end
   for( std::size_t i = 0 ; i < t.size() ; ++i )
-   for( double r = t[ i ] ; ( r > eps ) && ( q < m ) ; ) {
-    const double s = std::min( r , d - now );
+   for( double r = t[ i ] ; r > eps ; ) {
+    const double s = q + 1 < m ? std::min( r , d - now ) : r;
     P[ q ].push_back( { int( i ) , now , now + s } );
     now += s;
     r -= s;
-    if( d - now <= eps ) {  // the processor is full
+    if( ( q + 1 < m ) && ( d - now <= eps ) ) {  // the processor is full
      ++q;
      now = 0;
      }
     }
+  for( const auto & p : P )
+   if( ! p.empty() )
+    d = std::max( d , p.back().end );
   return( std::pair( d , P ) );
   }();
  ADS_POST( detail::preemptive( t , result.first , result.second ) );

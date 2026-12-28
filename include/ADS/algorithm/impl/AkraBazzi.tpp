@@ -46,7 +46,7 @@ inline Growth akraBazzi( const std::vector< std::pair< double ,
 						       double > > & ab ,
 			 double beta , double k )
 {
- const double p = akraBazziExponent( ab );
+ const double p = detail::snapExponent( akraBazziExponent( ab ) );
  const double eps = 1e-9;
  Growth g;
  if( beta < p - eps )

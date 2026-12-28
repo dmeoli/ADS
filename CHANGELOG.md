@@ -1605,6 +1605,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   below; sections 1.13, 8.11.3 and 23.6-23.7 and the glossary of the
   manual describe them
 
+- the rule of the contracts on floating values: an algorithm templated on
+  its values is exact on the integers and on the exact types and, on
+  `float` and `double`, its postconditions and audits that compare a
+  recomputed sum hold within the rounding of the sum, by
+  `detail::sameValue( a , b , n , s )` of `Contract.h` ($| a - b | \le 4
+  n \varepsilon s$, exact on the exact types, two NaN agreeing), used by
+  `rodCutting()`, `unboundedKnapsack()`, `optimalSearchTree()`,
+  `maxinterval()`, the segments of `MaximumSegments.h`, `multiplyFour()`,
+  `multiplyKaratsuba()` and `strassen()` (the bound of Higham on its
+  rounding); the compound assignments `+=`, `-=`, `*=` and `/=` of
+  `Rational`, so that these algorithms run on fractions. Section 1.7.1 of
+  the manual states the rule; the tests `floating-values` of
+  `contract_optimization`, `contract_algorithm`, `contract_numeric` and
+  `contract_intractable` run the inputs that violated a contract on
+  correct results, and `contract_optimization.exact-against-double` the
+  dynamic programs on the same random instances with `Rational` and with
+  `double`, whose optima agree
+
 ### Changed
 
 - `ThreadPool` (since 0.2.0): a thread held by a `ContextScope`, or the
@@ -2686,6 +2704,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one observer take 449 instructions instead of 767 on the scalar code, and
   262 instead of 284 with Highway, and the probe without Highway reads its
   word of control by one load
+- the volumes, the weights, the coins and the items that index a table in
+  `unboundedKnapsack()`, `minValueExactWeight()`, `coinChangeWays()` and
+  `subsetSumCount()` are `std::integral`, so that a fractional volume,
+  which the table truncated to 0 and on which `unboundedKnapsack()` never
+  ended, is refused at compile time; `freivalds()` refuses the floating
+  point and the unsigned types, on which its bound of 1/2 and its certain
+  false do not hold, and `longestSegmentAverageAtLeast()` the unsigned
+  ones, whose items $q D[ k ] - p$ wrapped; `lineAssignment()` sums an
+  integer type of at most 32 bits in the integers of 64 bits of its sign
+  by default (`detail::AssignmentCost`), since the sum of two differences
+  of `int` overflowed an `int`; `akraBazzi()` takes an exponent within
+  $10^{-12}$ of an integer as that integer, as `master()` does, so that
+  the two give the same `Growth`; `selectionSampling()` takes a position
+  by an integer uniform in $[ 0 , N - t )$, exact and certain at the end
+  of the range, instead of a real of `std::generate_canonical`, which may
+  return 1 (the sample of a seed changes); `towers()` opens a tower when
+  the distance $x - t$ exceeds $d$, as its audit computes it, and lowers a
+  tower that rounds to more than $d$ from its house; `mcNaughton()` gives
+  what rounding leaves to the last processor and returns the latest end
+  as the length; `SellMatrix` keeps the length of each row (4 m bytes) and
+  masks the places of padding in `multiply()` and `addLanes()`, so that an
+  infinite entry of x gives the result of CSR, not a NaN. Chapters 13, 17
+  and 20 of the manual say so, and chapters 13, 14 and 19 state the depths
+  of the recursions of `knapsackMemo()`, `dpll()` and `sudoku()` and the
+  rule of the floating weights of the shortest paths
+
 ### Deprecated
 
 - the aliases `Assign`, `Insert`, `Erase` and `BulkErase` of the events of
@@ -3704,6 +3748,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the claims of `PageHeap.h`, whose segments are aligned for huge pages but
   not advised, and of section 14.15 of the manual, whose `StaticGraph`
   opens graphs of up to $2^{31} - 1$ arcs and not of billions (D48, D57)
+- the postconditions and the audits that threw on correct results of
+  floating type: `rodCutting( { 0.1 , 0.8 } , 7 )`, `unboundedKnapsack()`
+  on `{ 0.2 , 0.9 , 0.4 }`, about half of the random search trees of
+  `optimalSearchTree()` and 15 % of the instances of `maxinterval()` on
+  doubles, `towers( { 0.9 , 1.12 } , 0.11 )`, `maxSumSegmentPrefix( { -1 ,
+  1e-20 } )` and 97 % of the random products of `multiplyKaratsuba()` and
+  of `strassen()` on doubles, at the level 3; the audit of
+  `MaterializedAggregate` on two NaN; the NaN of `SellMatrix::multiply()`
+  where CSR gives an infinity; `akraBazzi( { { 2 , 0.5 } } , 0 )` unequal
+  to `master( 2 , 2 , 0 )`; `freivalds()` on `unsigned`, which answered
+  true on $A B \ne C$
+
 ## [0.1.0] - 2026-11-18
 
 ### Added
