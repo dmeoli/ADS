@@ -423,6 +423,7 @@ sequence/List.h                       base
 sequence/ListSort.h                   advanced
 sequence/ObservableArray.h            advanced
 sequence/OrderMaintenanceList.h       base
+sequence/PersistentChain.h            advanced
 sequence/RankedList.h                 advanced
 sequence/Rearrangements.h             base
 sequence/RootishArrayStack.h          base

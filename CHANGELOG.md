@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `IndexedHeapPair::grow( n )`, the mode of one heap
+  `IndexedHeapPair< K , KeyIsBound >` and `SlotHeapPair< T , K , Bd , D ,
+  Sh , S , A >` (since 0.2.0, `include/ADS/priority/IndexedHeapPair.h`,
+  section 9.5 of the manual): the range of the ids raised with the ids in
+  the queue kept in their places, a queue whose bound is its key on one
+  heap, and the frontier with its items in the slots of a
+  `SegmentedVector`, whose handles are the ids of the queue and whose
+  tombstones are taken first, so that the queue grows with the slots and
+  never pushes its ids again. Tests
+  `engineered_search.indexed-heap-pair-grow` and `slot-heap-pair`.
+- `PersistentChain< P , A >` (since 0.2.0,
+  `include/ADS/sequence/PersistentChain.h`, section 2.18.3 of the manual
+  with Algorithm 2.37 and Lemma 2.44): persistent immutable lists that
+  share their tails, in an arena, with the jump pointers of Myers for
+  `ancestorAt( x , d )` and `meet( a , b )` in O(log d) steps, for the
+  trails of the nodes of a search in place of chains of `std::shared_ptr`.
+  Test `sequences.persistent-chain`.
 - The harnesses of `test/genmc` and the job `genmc` of the workflow (since
   0.2.0, section A.10 of the manual): small programs in C that copy the
   accesses of the scan of the hazard pointers, of the seal of the epochs,
