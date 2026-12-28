@@ -9,6 +9,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `SelectDirectory` (since 0.2.0, `include/ADS/succinct/SelectDirectory.h`,
+  section 22.6 of the manual): select of the 1s and of the 0s with no rank,
+  the inventories of the simple select of Vigna (a block of 2^10 bits b in
+  5 words with 16 offsets of 16 bits, the sparse blocks and groups in full),
+  0.3125 bits per bit selected, built in one pass; and the third parameter
+  of `BasicEliasFano< Lazy , U , H >`, the directory of H, with
+  `SelectEliasFano` on `SelectDirectory`: 9.63 bits per item instead of
+  10.06 on 10^6 uniform items with u = 128 n, at about the same
+  instructions per query; the default stays `BasicRankSelect< Lazy >`,
+  whose files are those of 0.1.0. Tests `engineered_succinct.select-directory`
+  and `elias-fano-select`, and the round trips of
+  `engineered_persistence`
+- `BasicEliasFano::cursorGEQ( x )`, `Cursor::advance_to( x )` and
+  `BasicEliasFano::Builder` (since 0.2.0, section 22.6 of the manual): the
+  cursor on the first item >= x by the search of `nextGEQ()`, with no
+  select for the item (190 instead of 281 instructions for the place and
+  the item of the successor); a cursor moved forward to the first item >= x
+  from its place, by the 0s of the buckets in the word of its 1 and the next
+  one before any select (a stream of 10^6 sorted probes in 106 instead of
+  277 instructions each on uniform items, 46 instead of 275 on clusters);
+  and the code of a sorted stream of n items one at a time. Test
+  `engineered_succinct.elias-fano-seek`
+- `intersectCursors( c , emit )` and the concept `SeekCursor` (since 0.2.0,
+  `include/ADS/set/SortedIntersection.h`, section 10.6 of the manual): the
+  adaptive intersection of Demaine, López-Ortiz and Munro of k sequences
+  read by cursors that seek forward, such as those of `EliasFano`. Test
+  `engineered_succinct.elias-fano-intersect`
+- `BitVector::getUnaligned( i , len )` (since 0.2.0, section 22.2 of the
+  manual): a field of at most 57 bits by one load of 8 bytes, which the low
+  parts of `EliasFano` use
+
 - The harnesses of `test/genmc` and the job `genmc` of the workflow (since
   0.2.0, section A.10 of the manual): small programs in C that copy the
   accesses of the scan of the hazard pointers, of the seal of the epochs,
@@ -1720,6 +1751,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and sections C.4, C.15 and C.16 of the manual
 
 ### Changed
+
+- `BasicEliasFano` (since 0.2.0): `nextGEQ()` counts the items of the
+  bucket by the trailing 1s of the word of H (by `select0()` only when they
+  reach its end) instead of reading the bits of H one at a time, and
+  `contains()` reads the item found with no select; `GrafiteFilter` and
+  `BucketingFilter` answer a range by one `cursorGEQ()` instead of
+  `nextGEQ()` and `access()`
 
 - `FraserEpochs` (since 0.2.0, `EpochReclaim.h`, section 24.14 of the
   manual): the label of a node retired is the epoch read after a

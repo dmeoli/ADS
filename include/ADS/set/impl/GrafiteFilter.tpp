@@ -97,10 +97,11 @@ std::uint64_t GrafiteFilter< T >::code( std::uint64_t x ) const
 template< RadixKey T >
 bool GrafiteFilter< T >::meets( std::uint64_t x , std::uint64_t y ) const
 {
- const std::size_t p = f_codes.nextGEQ( x );
+ // the first code >= x and its value by one search [see cursorGEQ()]
+ const auto c = f_codes.cursorGEQ( x );
  if( x <= y )
-  return( ( p < f_codes.size() ) && ( f_codes.access( p ) <= y ) );
- return( ( p < f_codes.size() ) || ( f_first <= y ) );
+  return( c.valid() && ( c.value() <= y ) );
+ return( c.valid() || ( f_first <= y ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -202,8 +203,8 @@ bool BucketingFilter< T >::mayContain( const T & a , const T & b ) const
 {
  const std::uint64_t x = detail::rangeWord( a ) , y = detail::rangeWord( b );
  ADS_PRE( x <= y );
- const std::size_t p = f_buckets.nextGEQ( x / f_s );
- return( ( p < f_buckets.size() ) && ( f_buckets.access( p ) <= y / f_s ) );
+ const auto c = f_buckets.cursorGEQ( x / f_s );
+ return( c.valid() && ( c.value() <= y / f_s ) );
  }
 
 template< RadixKey T >

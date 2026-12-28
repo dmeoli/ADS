@@ -38,6 +38,7 @@
 #include "ADS/compression/Rans.h"
 #include "ADS/compression/StreamVByte.h"
 #include "ADS/compression/Tans.h"
+#include "ADS/set/SortedIntersection.h"
 #include "ADS/succinct/CompactRankSelect.h"
 #include "ADS/succinct/EliasFano.h"
 #include "ADS/succinct/HuffmanWaveletTree.h"
@@ -47,6 +48,7 @@
 #include "ADS/succinct/PartitionedEliasFano.h"
 #include "ADS/succinct/RRRBitVector.h"
 #include "ADS/succinct/RankSelect.h"
+#include "ADS/succinct/SelectDirectory.h"
 #include "ADS/succinct/TinyRankSelect.h"
 #include "ADS/succinct/WaveletMatrix.h"
 
@@ -2304,6 +2306,220 @@ ADS_TEST( "elias-fano-wide" )
 	( ea.lowWidth() == eb.lowWidth() ) );
  for( std::size_t k = 0 ; k < a.size() ; ++k )
   CHECK( eb.access( k ) == Word128( ea.access( k ) ) );
+ }
+
+// the select of SelectDirectory against a scan, on vectors of densities
+// from 1/1000 to 999/1000, with runs of 2^17 and 2^20 equal bits that make
+// sparse blocks and sparse groups of either value, for both selects and
+// for one; its bits per bit, about 0.31 per bit selected where the bits
+// are spread; the bits read back from getUnaligned() as from get()
+ADS_TEST( "select-directory" )
+{
+ std::mt19937_64 g( 23 );
+ auto check = [ & ]( const BitVector & b ) {
+  std::vector< std::size_t > at[ 2 ];
+  for( std::size_t i = 0 ; i < b.size() ; ++i )
+   at[ b[ i ] ].push_back( i );
+  const SelectDirectory d( b );
+  CHECK( ( d.ones() == at[ 1 ].size() ) && ( d.zeros() == at[ 0 ].size() ) );
+  for( const bool v : { false , true } )
+   for( std::size_t k = 0 ; k < at[ v ].size() ;
+	k += 1 + at[ v ].size() / 5000 )
+    CHECK( ( v ? d.select1( k + 1 ) : d.select0( k + 1 ) ) == at[ v ][ k ] );
+  for( const bool v : { false , true } )
+   if( ! at[ v ].empty() )
+    CHECK( ( v ? d.select1( at[ v ].size() ) : d.select0( at[ v ].size() ) ) ==
+	   at[ v ].back() );
+  const SelectDirectory o( b , SelectDirectory::Selects::ONES );
+  CHECK( o.selects( true ) && ! o.selects( false ) );
+  if( ! at[ 1 ].empty() )
+   CHECK( o.select1( at[ 1 ].size() ) == at[ 1 ].back() );
+  return( d );
+  };
+ for( const std::size_t n : { 0 , 1 , 63 , 64 , 65 , 4000 , 300000 } )
+  for( const unsigned per : { 1u , 100u , 500u , 900u , 999u } ) {
+   BitVector b( n );
+   for( std::size_t i = 0 ; i < n ; ++i )
+    b.set( i , g() % 1000 < per );
+   const SelectDirectory d = check( b );
+   if( ( n == 300000 ) && ( per == 500 ) )  // 0.3125 per bit and a little
+    CHECK( double( d.directoryBits() ) / double( n ) < 0.33 );
+   }
+ for( const std::size_t run :
+      { std::size_t( 1 ) << 17 , std::size_t( 1 ) << 20 } ) {
+  // runs of 1s and of 0s among bits at random: sparse blocks and groups
+  BitVector b;
+  for( int r = 0 ; r < 6 ; ++r ) {
+   for( int i = 0 ; i < 3000 ; ++i )
+    b.push_back( g() % 2 );
+   for( std::size_t i = 0 ; i < run ; ++i )
+    b.push_back( r % 2 );
+   }
+  ( void )check( b );
+  }
+ BitVector f( 5000 );
+ for( std::size_t i = 0 ; i < f.size() ; ++i )
+  f.set( i , g() % 2 );
+ for( int len = 0 ; len <= 57 ; ++len )
+  for( std::size_t i = 0 ; i + std::size_t( len ) <= f.size() ; i += 37 )
+   CHECK( f.getUnaligned( i , len ) == f.get( i , len ) );
+ CHECK_THROWS(
+   ( void )SelectDirectory( f , SelectDirectory::Selects::ONES ).select0( 1 ) ,
+   contract_violation );
+ }
+
+// SelectEliasFano against EliasFano and the items: access(), nextGEQ(),
+// contains() and the cursor, on uniform items, on clusters, on repeated
+// items and on a bucket of 10^5 items (a sparse group of the 0s of H), in
+// fewer bits
+ADS_TEST( "elias-fano-select" )
+{
+ std::mt19937_64 g( 29 );
+ std::vector< std::vector< std::uint64_t > > cases;
+ for( const std::size_t n : { 1 , 2 , 65 , 1000 , 100000 } ) {
+  std::vector< std::uint64_t > x( n );
+  for( auto & y : x )
+   y = g() % ( 128 * n );
+  std::sort( x.begin() , x.end() );
+  cases.push_back( x );
+  }
+ {
+  std::vector< std::uint64_t > x;  // clusters, as in bench/succinct.cpp
+  std::uint64_t y = 0;
+  for( int i = 0 ; i < 100000 ; ++i )
+   x.push_back( y += g() % 64 == 0 ? 1 + g() % 16384 : 1 + g() % 4 );
+  cases.push_back( x );
+  }
+ {
+  std::vector< std::uint64_t > x( 100000 , 77777 );  // one bucket
+  for( int i = 0 ; i < 3000 ; ++i )
+   x.push_back( 100000 + g() % 50000000 );
+  std::sort( x.begin() , x.end() );
+  cases.push_back( x );
+  }
+ for( const auto & x : cases ) {
+  const std::uint64_t u = x.back() + 1 + g() % 1000;
+  const EliasFano e( x , u );
+  const SelectEliasFano s( x , u );
+  CHECK( ( s.decode() == x ) && ( s.codeBits() == e.codeBits() ) );
+  if( x.size() >= 1000 )
+   CHECK( s.sizeInBits() < e.sizeInBits() );
+  for( std::size_t i = 0 ; i < x.size() ; i += 1 + x.size() / 3000 )
+   CHECK( s.access( i ) == x[ i ] );
+  for( int q = 0 ; q < 3000 ; ++q ) {
+   const std::uint64_t y = q % 3 == 0 ? x[ g() % x.size() ] : g() % ( u + 5 );
+   const std::size_t lb =
+     std::size_t( std::lower_bound( x.begin() , x.end() , y ) - x.begin() );
+   CHECK( ( s.nextGEQ( y ) == lb ) && ( e.nextGEQ( y ) == lb ) );
+   CHECK( s.contains( y ) == std::binary_search( x.begin() , x.end() , y ) );
+   }
+  }
+ }
+
+// the fused successor and the seeking cursor of both kinds of Elias-Fano:
+// cursorGEQ() and Cursor::advance_to() against lower_bound on sorted
+// probes near each other (the scan of the words) and far apart (the
+// select), on the cases of elias-fano-select; advance_to() to a value not
+// above the item, and past the universe; the builder from a stream, the
+// same code as the constructor
+ADS_TEST( "elias-fano-seek" )
+{
+ std::mt19937_64 g( 31 );
+ auto run = [ & ]< class E >( const std::vector< std::uint64_t > & x ,
+			      std::uint64_t u ) {
+  const E e( x , u );
+  for( int q = 0 ; q < 2000 ; ++q ) {
+   const std::uint64_t y = g() % ( u + 3 );
+   const std::size_t lb =
+     std::size_t( std::lower_bound( x.begin() , x.end() , y ) - x.begin() );
+   const auto c = e.cursorGEQ( y );
+   CHECK( c.index() == lb );
+   CHECK( ( lb == x.size() ) ? ! c.valid() : ( c.value() == x[ lb ] ) );
+   }
+  for( const std::uint64_t step :
+       { std::uint64_t( 1 ) , std::uint64_t( 7 ) , u / 500 + 1 ,
+	 u / 7 + 1 } ) {
+   auto c = e.cursor();
+   std::uint64_t y = 0;
+   while( true ) {
+    y += g() % step;
+    // the first item >= y from the current one, of repeated items too
+    const auto from = x.begin() + std::ptrdiff_t( c.index() );
+    c.advance_to( y );
+    const std::size_t lb =
+      std::size_t( std::lower_bound( from , x.end() , y ) - x.begin() );
+    CHECK( c.index() == lb );
+    if( ! c.valid() )
+     break;
+    CHECK( c.value() == x[ lb ] );
+    c.advance_to( y );  // no move
+    CHECK( c.index() == lb );
+    if( g() % 4 == 0 ) {
+     c.next();
+     if( ! c.valid() )
+      break;
+     y = c.value();
+     }
+    }
+   }
+  auto c = e.cursor();
+  c.advance_to( u );
+  CHECK( ! c.valid() && ( c.index() == x.size() ) );
+  typename E::Builder b( x.size() , u );
+  for( const std::uint64_t y : x )
+   b.push( y );
+  CHECK( b.size() == x.size() );
+  const E f = std::move( b ).finish();
+  CHECK( ( f.decode() == x ) && ( f.lowWidth() == e.lowWidth() ) &&
+	 ( f.sizeInBits() == e.sizeInBits() ) );
+  };
+ for( const std::size_t n : { 1 , 64 , 3000 , 50000 } ) {
+  std::vector< std::uint64_t > x( n );
+  for( auto & y : x )
+   y = g() % ( 100 * n );
+  std::sort( x.begin() , x.end() );
+  run.template operator()< EliasFano >( x , 100 * n );
+  run.template operator()< SelectEliasFano >( x , 100 * n );
+  run.template operator()< LazyEliasFano >( x , 100 * n );
+  }
+ std::vector< std::uint64_t > d( 20000 , 5 );  // a long bucket, repeated
+ for( int i = 0 ; i < 500 ; ++i )
+  d.push_back( 1000 + g() % 1000000 );
+ std::sort( d.begin() , d.end() );
+ run.template operator()< EliasFano >( d , 2000000 );
+ run.template operator()< SelectEliasFano >( d , 2000000 );
+ EliasFano::Builder b( 2 , 10 );
+ b.push( 3 );
+ CHECK_THROWS( b.push( 10 ) , malformed_input );
+ }
+
+// the intersection of the cursors of Elias-Fano against that of the
+// vectors, for 1 to 4 sequences of different densities, some disjoint,
+// the shortest first and not
+ADS_TEST( "elias-fano-intersect" )
+{
+ std::mt19937_64 g( 37 );
+ for( int r = 0 ; r < 30 ; ++r ) {
+  const std::size_t k = 1 + std::size_t( r % 4 );
+  std::vector< std::vector< std::uint64_t > > x( k );
+  std::vector< SelectEliasFano > e;
+  for( std::size_t j = 0 ; j < k ; ++j ) {
+   const std::uint64_t mod = 2 + g() % 8 , u = 100000;
+   for( std::uint64_t y = g() % mod ; y < u ; y += 1 + g() % mod )
+    x[ j ].push_back( y );
+   e.emplace_back( x[ j ] , u );
+   }
+  std::vector< std::uint64_t > want = x[ 0 ];
+  for( std::size_t j = 1 ; j < k ; ++j )
+   want = intersectMerge( want , x[ j ] );
+  std::vector< SelectEliasFano::Cursor > c;
+  for( const auto & f : e )
+   c.push_back( f.cursor() );
+  std::vector< std::uint64_t > got;
+  intersectCursors( std::span< SelectEliasFano::Cursor >( c ) ,
+		    [ & ]( std::uint64_t y ) { got.push_back( y ); } );
+  CHECK( got == want );
+  }
  }
 
 /*--------------------------------------------------------------------------*/

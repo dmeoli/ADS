@@ -549,6 +549,7 @@ succinct/PackedArray.h                advanced
 succinct/PartitionedEliasFano.h       advanced
 succinct/RRRBitVector.h               advanced beyond the notes, for speed
 succinct/RankSelect.h                 base     Ferragina's notes, even if fast
+succinct/SelectDirectory.h            advanced beyond the notes, for speed
 succinct/TinyRankSelect.h             advanced beyond the notes, for space
 succinct/WaveletMatrix.h              advanced
 
@@ -658,6 +659,8 @@ string/SuffixTree.h                   uses search/RangeMinimum.h
                                            the minima of the Euler tour
 succinct/BalancedParentheses.h        uses succinct/CompactRankSelect.h
                                            the directory of the ranks
+succinct/EliasFano.h                  uses succinct/SelectDirectory.h
+                                           the directory of H with no rank
 succinct/HuffmanWaveletTree.h         uses succinct/CompactRankSelect.h
                                            the bit vectors of the nodes
 tree/AVLTree.h                        uses tree/JoinAlgorithms.h

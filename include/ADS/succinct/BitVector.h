@@ -103,6 +103,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <iterator>
 #include <span>
 #include <string>
@@ -572,6 +573,17 @@ class BitVector
  /// \pre \f$ \mathit{len} \le 64 \f$ and
  ///      \f$ i + \mathit{len} \le \f$ `size()`
  ADS_LEVEL_TAG [[nodiscard]] Word get( std::size_t i , int len ) const;
+
+ /// the \f$ \mathit{len} \le 57 \f$ bits from the place \f$ i \f$, as
+ /// `get()`, by one load of the 8 bytes from the byte of \f$ i \f$, which
+ /// hold them since \f$ i \bmod 8 + \mathit{len} \le 64 \f$, and lie in
+ /// the words since a word always follows the last bit (the words read as
+ /// bytes of a little-endian processor, those of `get()` elsewhere) (since
+ /// 0.2.0)
+ /// \pre \f$ \mathit{len} \le 57 \f$ and
+ ///      \f$ i + \mathit{len} \le \f$ `size()`
+ ADS_LEVEL_TAG [[nodiscard]] Word getUnaligned( std::size_t i ,
+						int len ) const;
 
  /// writes the \f$ \mathit{len} \f$ bits of \f$ v \f$ from the place
  /// \f$ i \f$, its bit 0 in the bit \f$ i \f$

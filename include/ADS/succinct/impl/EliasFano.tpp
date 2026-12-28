@@ -46,9 +46,10 @@ struct EfItem< std::uint64_t >
  static void append( BitVector & L , std::uint64_t y , int l ) {
   L.append( y , l );
   }
- /// the low bits of the field from the place \f$ p \f$ of \f$ L \f$
+ /// the low bits of the field from the place \f$ p \f$ of \f$ L \f$, by
+ /// one load of 8 bytes up to 57 bits
  static std::uint64_t get( const BitVector & L , std::size_t p , int l ) {
-  return( L.get( p , l ) );
+  return( l <= 57 ? L.getUnaligned( p , l ) : L.get( p , l ) );
   }
  /// the low bits \f$ y \f$ written from the place \f$ p \f$ of the words
  /// \f$ W \f$, all 0 there
@@ -129,24 +130,25 @@ struct EfItem< Word128 >
 }  // end( namespace detail )
 /// \endcond
 
-template< bool Lazy , class U >
-inline BasicEliasFano< Lazy , U >::BasicEliasFano( const std::vector< U > & x )
+template< bool Lazy , class U , class H >
+inline BasicEliasFano< Lazy , U , H >::BasicEliasFano(
+  const std::vector< U > & x )
     : BasicEliasFano( std::span< const U >( x ) )
 { }
 
-template< bool Lazy , class U >
-inline BasicEliasFano< Lazy , U >::BasicEliasFano( const std::vector< U > & x ,
-						  U u )
+template< bool Lazy , class U , class H >
+inline BasicEliasFano< Lazy , U , H >::BasicEliasFano(
+  const std::vector< U > & x , U u )
     : BasicEliasFano( std::span< const U >( x ) , u )
 { }
 
-template< bool Lazy , class U >
-inline BasicEliasFano< Lazy , U >::BasicEliasFano( std::span< const U > x )
+template< bool Lazy , class U , class H >
+inline BasicEliasFano< Lazy , U , H >::BasicEliasFano( std::span< const U > x )
     : BasicEliasFano( x , x.empty() ? U( 0 ) : x.back() + U( 1 ) )
 { }
 
-template< bool Lazy , class U >
-inline BitVector BasicEliasFano< Lazy , U >::shape( std::size_t n , U u )
+template< bool Lazy , class U , class H >
+inline BitVector BasicEliasFano< Lazy , U , H >::shape( std::size_t n , U u )
 {
  // a universe of 0 holds no item: that of a sequence ending at the largest
  // value of U, x_{n-1} + 1 wrapped, rejected before the bits of H are
@@ -160,20 +162,20 @@ inline BitVector BasicEliasFano< Lazy , U >::shape( std::size_t n , U u )
    BitVector( n == 0 ? 0 : n + std::size_t( bucket( u - U( 1 ) ) ) + 1 ) );
  }
 
-template< bool Lazy , class U >
-inline BasicEliasFano< Lazy , U >::BasicEliasFano( std::span< const U > x ,
-						   U u )
+template< bool Lazy , class U , class H >
+inline BasicEliasFano< Lazy , U , H >::BasicEliasFano( std::span< const U > x ,
+						     U u )
     : BasicEliasFano( x.begin() , x.end() , u )
 { }
 
-template< bool Lazy , class U >
+template< bool Lazy , class U , class H >
 template< std::forward_iterator I , std::sentinel_for< I > S >
  requires std::convertible_to< std::iter_reference_t< I > , U >
-inline BasicEliasFano< Lazy , U >::BasicEliasFano( I first , S last , U u )
+inline BasicEliasFano< Lazy , U , H >::BasicEliasFano( I first , S last , U u )
 {
  ADS_AUDIT( std::ranges::is_sorted( first , last ) );
- BitVector H = shape( std::size_t( std::ranges::distance( first , last ) ) ,
-		      u );
+ BitVector Hb =
+   shape( std::size_t( std::ranges::distance( first , last ) ) , u );
  // L in a local, which the writes of the loop cannot alias, so that its
  // fields stay in registers when the constructor is not inlined
  BitVector L;
@@ -184,25 +186,26 @@ inline BasicEliasFano< Lazy , U >::BasicEliasFano( I first , S last , U u )
   const U y = *it;
   ADS_REQUIRE_INPUT( y < u , "an item not below the universe" );
   Item::append( L , Item::low( y , l ) , l );
-  H.set( std::size_t( Item::high( y , l ) ) + i );
+  Hb.set( std::size_t( Item::high( y , l ) ) + i );
   }
  f_low = std::move( L );
- f_high = BasicRankSelect< Lazy >( std::move( H ) );
+ f_high = H( std::move( Hb ) );
  ADS_AUDIT(
    std::ranges::equal( decode() , std::ranges::subrange( first , last ) ) );
  }
 
-template< bool Lazy , class U >
+template< bool Lazy , class U , class H >
 template< Executor E >
-inline BasicEliasFano< Lazy , U >::BasicEliasFano( E & ex ,
-						  std::span< const U > x )
+inline BasicEliasFano< Lazy , U , H >::BasicEliasFano( E & ex ,
+						     std::span< const U > x )
     : BasicEliasFano( ex , x , x.empty() ? U( 0 ) : x.back() + U( 1 ) )
 { }
 
-template< bool Lazy , class U >
+template< bool Lazy , class U , class H >
 template< Executor E >
-BasicEliasFano< Lazy , U >::BasicEliasFano( E & ex , std::span< const U > x ,
-					   U u )
+BasicEliasFano< Lazy , U , H >::BasicEliasFano( E & ex ,
+						std::span< const U > x ,
+					      U u )
 {
  ADS_AUDIT( std::is_sorted( x.begin() , x.end() ) );
  const std::size_t hn = shape( x.size() , u ).size();
@@ -250,130 +253,157 @@ BasicEliasFano< Lazy , U >::BasicEliasFano( E & ex , std::span< const U > x ,
   HW[ g.lw ] |= g.lm;
   }
  f_low = BitVector( std::span< const Word >( LW ) , n * std::size_t( l ) );
- f_high = BasicRankSelect< Lazy >(
-   ex , BitVector( std::span< const Word >( HW ) , hn ) );
+ f_high = H( ex , BitVector( std::span< const Word >( HW ) , hn ) );
  ADS_AUDIT( std::ranges::equal( decode() , x ) );
  }
 
-template< bool Lazy , class U >
-inline std::uint64_t BasicEliasFano< Lazy , U >::bucket( U x ) const
+template< bool Lazy , class U , class H >
+inline std::uint64_t BasicEliasFano< Lazy , U , H >::bucket( U x ) const
 {
  return( Item::high( x , f_l ) );
  }
 
-template< bool Lazy , class U >
-inline U BasicEliasFano< Lazy , U >::lowOf( std::size_t i ) const
+template< bool Lazy , class U , class H >
+inline U BasicEliasFano< Lazy , U , H >::lowOf( std::size_t i ) const
 {
  return( Item::get( f_low , i * std::size_t( f_l ) , f_l ) );
  }
 
-template< bool Lazy , class U >
-inline std::size_t BasicEliasFano< Lazy , U >::size( void ) const
+template< bool Lazy , class U , class H >
+inline std::size_t BasicEliasFano< Lazy , U , H >::size( void ) const
 {
  return( f_n );
  }
 
-template< bool Lazy , class U >
-inline bool BasicEliasFano< Lazy , U >::empty( void ) const
+template< bool Lazy , class U , class H >
+inline bool BasicEliasFano< Lazy , U , H >::empty( void ) const
 {
  return( f_n == 0 );
  }
 
-template< bool Lazy , class U >
-inline U BasicEliasFano< Lazy , U >::universe( void ) const
+template< bool Lazy , class U , class H >
+inline U BasicEliasFano< Lazy , U , H >::universe( void ) const
 {
  return( f_u );
  }
 
-template< bool Lazy , class U >
-inline U BasicEliasFano< Lazy , U >::access( std::size_t i ) const
+template< bool Lazy , class U , class H >
+inline U BasicEliasFano< Lazy , U , H >::access( std::size_t i ) const
 {
  ADS_PRE( i < f_n );
  const std::uint64_t h = f_high.select1( i + 1 ) - i;
  return( Item::join( h , lowOf( i ) , f_l ) );
  }
 
-template< bool Lazy , class U >
-inline U BasicEliasFano< Lazy , U >::operator[]( std::size_t i ) const
+template< bool Lazy , class U , class H >
+inline U BasicEliasFano< Lazy , U , H >::operator[]( std::size_t i ) const
 {
  return( access( i ) );
  }
 
-template< bool Lazy , class U >
-inline std::size_t BasicEliasFano< Lazy , U >::nextGEQ( U x ) const
+template< bool Lazy , class U , class H >
+template< bool Place >
+inline auto BasicEliasFano< Lazy , U , H >::inBucket( std::size_t i ,
+						    std::size_t q ,
+						    std::uint64_t h ,
+						    U xl ) const -> Found
 {
- std::size_t p = f_n;
- if( ( f_n > 0 ) && ( x < f_u ) ) {
-  const std::uint64_t h = bucket( x );
-  // the first item of the bucket of x and the place of its 1 in H
-  std::size_t pos = h == 0 ? 0 : f_high.select0( std::size_t( h ) ) + 1;
-  p = pos - std::size_t( h );
-  // the items of the bucket share the high bits of x: their low bits
-  // decide, and the first item of a later bucket is above x
-  const U xl = Item::low( x , f_l );
-  int t = 0;  // a few items one by one
-  for( ; ( t < 8 ) && ( pos < f_high.size() ) && f_high[ pos ] ;
-       ++t , ++pos , ++p )
-   if( ! ( lowOf( p ) < xl ) )
-    break;
-  if( ( t == 8 ) && ( pos < f_high.size() ) && f_high[ pos ] ) {
-   // a long bucket: its end by the 0 that closes it, then a binary search
-   // on the low bits, sorted within the bucket
-   std::size_t q = f_high.select0( std::size_t( h ) + 1 ) - std::size_t( h );
-   while( p < q ) {
-    const std::size_t mid = p + ( q - p ) / 2;
-    if( lowOf( mid ) < xl )
-     p = mid + 1;
-    else
-     q = mid;
-    }
+ // the items of the bucket share the high bits of x: their low bits
+ // decide, and the first item of a later bucket is above x; the items of
+ // the bucket are the 1s of H from q, counted by the trailing 1s of the
+ // word, or by the 0 that closes the bucket if they reach its end
+ const Word * const W = f_high.bits().words().data();
+ const int o = int( q % 64 );
+ std::size_t c = std::size_t( std::countr_one( W[ q / 64 ] >> o ) );
+ if( c == std::size_t( 64 - o ) )
+  c = f_high.select0( std::size_t( h ) + 1 ) - q;
+ std::size_t t = 0;
+ if( c <= 8 )  // a few items one by one
+  for( ; ( t < c ) && ( lowOf( i + t ) < xl ) ; ++t )
+   ;
+ else {  // a long bucket: a binary search on the low bits, sorted in it
+  std::size_t b = c;
+  while( t < b ) {
+   const std::size_t mid = t + ( b - t ) / 2;
+   if( lowOf( i + mid ) < xl )
+    t = mid + 1;
+   else
+    b = mid;
    }
   }
+ Found f{ i + t , q + t };
+ if( Place && ( t == c ) && ( f.i < f_n ) ) {
+  // past the bucket: the next 1 of H after the 0 that closes it
+  std::size_t w = ( f.q + 1 ) / 64;
+  Word x = W[ w ] & ( ~Word( 0 ) << ( ( f.q + 1 ) % 64 ) );
+  while( x == 0 )
+   x = W[ ++w ];
+  f.q = 64 * w + std::size_t( std::countr_zero( x ) );
+  }
+ return( f );
+ }
+
+template< bool Lazy , class U , class H >
+template< bool Place >
+inline auto BasicEliasFano< Lazy , U , H >::geq( U x ) const -> Found
+{
+ if( ( f_n == 0 ) || ! ( x < f_u ) )
+  return( Found{ f_n , 0 } );
+ const std::uint64_t h = bucket( x );
+ // the first item of the bucket of x and the place of its 1 in H
+ const std::size_t q = h == 0 ? 0 : f_high.select0( std::size_t( h ) ) + 1;
+ return(
+   inBucket< Place >( q - std::size_t( h ) , q , h , Item::low( x , f_l ) ) );
+ }
+
+template< bool Lazy , class U , class H >
+inline std::size_t BasicEliasFano< Lazy , U , H >::nextGEQ( U x ) const
+{
+ const std::size_t p = geq< false >( x ).i;
  ADS_POST( ( p == f_n ) || ! ( access( p ) < x ) );
  ADS_POST( ( p == 0 ) || ( access( p - 1 ) < x ) );
  return( p );
  }
 
-template< bool Lazy , class U >
-inline bool BasicEliasFano< Lazy , U >::contains( U x ) const
+template< bool Lazy , class U , class H >
+inline bool BasicEliasFano< Lazy , U , H >::contains( U x ) const
 {
- const std::size_t p = nextGEQ( x );
- return( ( p < f_n ) && ( access( p ) == x ) );
+ const Cursor c = cursorGEQ( x );  // the place and the item by one search
+ return( c.valid() && ( c.value() == x ) );
  }
 
-template< bool Lazy , class U >
-inline int BasicEliasFano< Lazy , U >::lowWidth( void ) const
+template< bool Lazy , class U , class H >
+inline int BasicEliasFano< Lazy , U , H >::lowWidth( void ) const
 {
  return( f_l );
  }
 
-template< bool Lazy , class U >
-inline const BitVector & BasicEliasFano< Lazy , U >::low( void ) const
+template< bool Lazy , class U , class H >
+inline const BitVector & BasicEliasFano< Lazy , U , H >::low( void ) const
 {
  return( f_low );
  }
 
-template< bool Lazy , class U >
-inline const BasicRankSelect< Lazy > &
-BasicEliasFano< Lazy , U >::high( void ) const
+template< bool Lazy , class U , class H >
+inline const H & BasicEliasFano< Lazy , U , H >::high( void ) const
 {
  return( f_high );
  }
 
-template< bool Lazy , class U >
-inline std::size_t BasicEliasFano< Lazy , U >::codeBits( void ) const
+template< bool Lazy , class U , class H >
+inline std::size_t BasicEliasFano< Lazy , U , H >::codeBits( void ) const
 {
  return( f_low.size() + f_high.size() );
  }
 
-template< bool Lazy , class U >
-inline std::size_t BasicEliasFano< Lazy , U >::sizeInBits( void ) const
+template< bool Lazy , class U , class H >
+inline std::size_t BasicEliasFano< Lazy , U , H >::sizeInBits( void ) const
 {
  return( codeBits() + f_high.directoryBits() );
  }
 
-template< bool Lazy , class U >
-inline std::vector< U > BasicEliasFano< Lazy , U >::decode( void ) const
+template< bool Lazy , class U , class H >
+inline std::vector< U > BasicEliasFano< Lazy , U , H >::decode( void ) const
 {
  std::vector< U > x;
  x.reserve( f_n );
@@ -384,31 +414,59 @@ inline std::vector< U > BasicEliasFano< Lazy , U >::decode( void ) const
 
 /*------------------------------- THE CURSOR -------------------------------*/
 
-template< bool Lazy , class U >
-inline auto BasicEliasFano< Lazy , U >::cursor( std::size_t i ) const
+template< bool Lazy , class U , class H >
+inline auto BasicEliasFano< Lazy , U , H >::cursor( std::size_t i ) const
   -> Cursor
 {
  ADS_PRE( i <= f_n );
  return( Cursor( this , i ) );
  }
 
-template< bool Lazy , class U >
-inline BasicEliasFano< Lazy , U >::Cursor::Cursor( const BasicEliasFano * e ,
-						  std::size_t i )
-    : f_e( e ) , f_i( i )
+template< bool Lazy , class U , class H >
+inline auto BasicEliasFano< Lazy , U , H >::cursorGEQ( U x ) const -> Cursor
 {
- if( f_i < f_e->f_n ) {
-  const std::size_t pos = f_e->f_high.select1( f_i + 1 );
-  f_w = pos / 64;
-  // the bits of the word after pos: 0 if pos is its last one
-  f_b =
-    f_e->f_high.bits().words()[ f_w ] & ~( ( Word( 2 ) << ( pos % 64 ) ) - 1 );
-  f_x = Item::join( pos - f_i , f_e->lowOf( f_i ) , f_e->f_l );
-  }
+ const Found f = geq< true >( x );
+ const Cursor c = f.i < f_n ? Cursor( this , f.i , f.q ) : Cursor( this ,
+								   f_n );
+ ADS_POST( ! c.valid() || ! ( c.value() < x ) );
+ ADS_POST( ( c.index() == 0 ) || ( access( c.index() - 1 ) < x ) );
+ return( c );
  }
 
-template< bool Lazy , class U >
-inline void BasicEliasFano< Lazy , U >::Cursor::next( void )
+template< bool Lazy , class U , class H >
+inline BasicEliasFano< Lazy , U ,
+		       H >::Cursor::Cursor( const BasicEliasFano * e ,
+						     std::size_t i )
+    : f_e( e ) , f_i( i )
+{
+ if( f_i < f_e->f_n )
+  place( f_i , f_e->f_high.select1( f_i + 1 ) );
+ }
+
+template< bool Lazy , class U , class H >
+inline BasicEliasFano< Lazy , U ,
+		       H >::Cursor::Cursor( const BasicEliasFano * e ,
+						     std::size_t i ,
+						     std::size_t q )
+    : f_e( e )
+{
+ place( i , q );
+ }
+
+template< bool Lazy , class U , class H >
+inline void BasicEliasFano< Lazy , U , H >::Cursor::place( std::size_t i ,
+							 std::size_t q )
+{
+ f_i = i;
+ f_w = q / 64;
+ // the bits of the word after q: 0 if q is its last one
+ f_b =
+   f_e->f_high.bits().words()[ f_w ] & ~( ( Word( 2 ) << ( q % 64 ) ) - 1 );
+ f_x = Item::join( q - i , f_e->lowOf( i ) , f_e->f_l );
+ }
+
+template< bool Lazy , class U , class H >
+inline void BasicEliasFano< Lazy , U , H >::Cursor::next( void )
 {
  ADS_PRE( valid() );
  if( ++f_i == f_e->f_n )
@@ -421,12 +479,89 @@ inline void BasicEliasFano< Lazy , U >::Cursor::next( void )
  f_x = Item::join( pos - f_i , f_e->lowOf( f_i ) , f_e->f_l );
  }
 
+template< bool Lazy , class U , class H >
+inline void BasicEliasFano< Lazy , U , H >::Cursor::advance_to( U x )
+{
+ const BasicEliasFano & e = *f_e;
+ if( ( f_i >= e.f_n ) || ! ( f_x < x ) )
+  return;
+ if( ! ( x < e.f_u ) ) {
+  f_i = e.f_n;
+  return;
+  }
+ const std::uint64_t h = e.bucket( x ) , hc = e.bucket( f_x );
+ const std::size_t c = std::size_t( hc ) + f_i;  // the current 1 of H
+ std::size_t q = c + 1;  // the first 1 of the bucket of x, or its 0
+ if( h != hc ) {
+  // the ( h - hc )-th 0 after c closes the bucket before that of x: in
+  // the word of c or in the next one, else by a select
+  const Word * const W = e.f_high.bits().words().data();
+  std::size_t d = std::size_t( h - hc ) , w = c / 64;
+  Word z = ~W[ w ] & ( ~Word( 0 ) << ( c % 64 ) );
+  std::size_t k = std::size_t( std::popcount( z ) );
+  if( k < d ) {
+   d -= k;
+   z = ~W[ ++w ];
+   k = std::size_t( std::popcount( z ) );
+   }
+  q = k >= d ? 64 * w + std::size_t( selectInWord( z , int( d - 1 ) ) ) + 1
+	     : e.f_high.select0( std::size_t( h ) ) + 1;
+  }
+ const Found f = e.template inBucket< true >( q - std::size_t( h ) , q , h ,
+					      Item::low( x , e.f_l ) );
+ if( f.i < e.f_n )
+  place( f.i , f.q );
+ else
+  f_i = e.f_n;
+ ADS_POST( ! valid() || ! ( f_x < x ) );
+ }
+
+/*------------------------------- THE BUILDER ------------------------------*/
+
+template< bool Lazy , class U , class H >
+inline BasicEliasFano< Lazy , U , H >::Builder::Builder( std::size_t n , U u )
+{
+ BasicEliasFano e;  // n , u and ell , as for the constructors
+ f_H = e.shape( n , u );
+ f_n = n;
+ f_u = u;
+ f_l = e.f_l;
+ f_L.reserve( n * std::size_t( f_l ) );
+ }
+
+template< bool Lazy , class U , class H >
+inline void BasicEliasFano< Lazy , U , H >::Builder::push( U x )
+{
+ ADS_PRE( f_i < f_n );
+ ADS_PRE( ( f_i == 0 ) || ! ( x < f_last ) );
+ ADS_REQUIRE_INPUT( x < f_u , "an item not below the universe" );
+ Item::append( f_L , Item::low( x , f_l ) , f_l );
+ f_H.set( std::size_t( Item::high( x , f_l ) ) + f_i );
+ f_last = x;
+ ++f_i;
+ }
+
+template< bool Lazy , class U , class H >
+inline BasicEliasFano< Lazy , U , H >
+BasicEliasFano< Lazy , U , H >::Builder::finish( void ) &&
+{
+ ADS_PRE( f_i == f_n );
+ BasicEliasFano e;
+ ( void )e.shape( f_n , f_u );
+ e.f_low = std::move( f_L );
+ e.f_high = H( std::move( f_H ) );
+ f_n = f_i = 0;
+ f_L = BitVector();
+ f_H = BitVector();
+ return( e );
+ }
+
 /*--------------------------------------------------------------------------*/
 
-template< bool Lazy , class U >
+template< bool Lazy , class U , class H >
 template< class A >
  requires std::same_as< U , std::uint64_t >
-inline void BasicEliasFano< Lazy , U >::persist( A & a )
+inline void BasicEliasFano< Lazy , U , H >::persist( A & a )
 {
  a( f_n , f_u , f_l , f_low , f_high );
  // the width of the constructor, l low bits for each item, and a 1 of H
@@ -447,8 +582,8 @@ inline void BasicEliasFano< Lazy , U >::persist( A & a )
 	    "the sizes of an EliasFano" );
  }
 
-template< bool Lazy , class U >
-inline bool BasicEliasFano< Lazy , U >::persistAudit( void ) const
+template< bool Lazy , class U , class H >
+inline bool BasicEliasFano< Lazy , U , H >::persistAudit( void ) const
 {
  if( ! ( ADS::persistAudit( f_low ) && ADS::persistAudit( f_high ) ) )
   return( false );

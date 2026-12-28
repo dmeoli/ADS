@@ -1922,6 +1922,10 @@ engineered_succinct  alp              ALP e ALP-RD, double e float bit per bit
 engineered_succinct  fsst             FSST, tabella di 255 simboli e accesso alle stringhe
 engineered_succinct  elias-fano-cursor  cursore in avanti, span e iteratori
 engineered_succinct  elias-fano-wide  Elias-Fano su 128 bit
+engineered_succinct  select-directory  select senza rank, con blocchi radi
+engineered_succinct  elias-fano-select  Elias-Fano su SelectDirectory
+engineered_succinct  elias-fano-seek  successore fuso, advance_to, builder
+engineered_succinct  elias-fano-intersect  intersezione dei cursori
 
 # the decoders and the readers on hostile inputs, at the level 0 of the
 # contracts, beyond the book

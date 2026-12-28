@@ -282,7 +282,11 @@
  \f$ \mathrm{select}_0 \f$ the start of the bucket of \f$ x \f$, among
  whose items the low bits decide, in \f$ O( 1 ) \f$ expected time and
  \f$ O( \log c ) \f$ in a cluster of \f$ c \f$ items
- (\manual{22-succinct,lem-22-10,Lemma 22.10}). `PartitionedEliasFano`, the
+ (\manual{22-succinct,lem-22-10,Lemma 22.10}); `cursorGEQ()` gives the
+ item with its place by the same search, and `Cursor::advance_to()` moves
+ forward by the 0s near its place before any select, and `SelectEliasFano`
+ keeps on \f$ H \f$ the selects alone (`SelectDirectory`), about 0.44 bits
+ per item fewer. `PartitionedEliasFano`, the
  form of Ottaviano and Venturini, codes each block of 128 items in its own
  universe in the cheapest of three ways (no bit, a vector of bits or
  Elias-Fano), never above Elias-Fano on the block, hence at most Elias-Fano

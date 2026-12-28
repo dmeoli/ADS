@@ -1122,6 +1122,24 @@ Note that the lists need not be sorted beforehand, only their images are.
 
 --8<-- "generated/SortedIntersection-PermutedBuckets-intersect.pseudo.md"
 
+The sequences of a compressed index are not vectors, and they are read by
+cursors that move forward rather than by subscripts. `intersectCursors( c ,
+emit )` (since 0.2.0) intersects $k \ge 1$ such sequences, each read by a
+cursor of the concept `SeekCursor` (`valid()`, `value()`, `next()`, and
+`advance_to( x )`, on the first item $\ge x$ from the current one, as the
+cursor of `EliasFano` of [§22.6](22-succinct.md#sec-22-6)), and passes the
+common items in increasing order to `emit`. It is the adaptive algorithm of
+[Demaine et al. 2000](Z-bibliography.md#ref-demaine2000): a candidate $x$ is
+sought in each sequence in turn, and the item found replaces it when it is
+larger, so that each step either moves a cursor past an item that cannot be
+in the result or confirms $x$ in one more sequence. The work is therefore
+that of the seeks, which the cursor of `EliasFano` answers by a scan of the
+words near its place and by a select farther, and no item is decoded but
+those met; passing the shortest sequence first gives the order of the SvS
+algorithm of [Barbay et al. 2009](Z-bibliography.md#ref-barbay2009).
+
+--8<-- "generated/SortedIntersection-intersectCursors.pseudo.md"
+
 <span id="lem-10-11"></span>**Lemma 10.11.** *The two-level intersection
 takes $O( n / L + m + \min( n , m L ) )$ time, and
 `intersectTwoLevelExternal()` $O( n / ( L B ) + m ( L / B + 2 ) )$ reads
@@ -1160,6 +1178,7 @@ list of $n$ items and one of $m \le n$ items ([Ferragina 2023, chapter
 | doubling | `intersectDoubling()` | $O( m ( 1 + \log( n / m ) ) )$ | optimal, no recursion |
 | two levels | `intersectTwoLevel()` | $O( n / L + m L )$ | on the disk, few reads |
 | permuted buckets | `PermutedBuckets` | $O( m + \min\{ n , m L \} + k \log k )$ expected over uniform images | similar lengths, unsorted lists |
+| adaptive, on cursors | `intersectCursors()` | the seeks of the cursors | compressed sequences, $k \ge 2$ lists |
 
 We declare the functions of `SortedIntersection.h` as follows; the constructor
 of `PermutedBuckets` takes the list, the width $w$ of the universe, the length
@@ -1180,6 +1199,8 @@ class PermutedBuckets
             std::size_t * scanned = nullptr ) const;
  std::vector< std::uint64_t > values( void ) const;
  };
+template< SeekCursor C , class F >
+void intersectCursors( std::span< C > c , F emit );
 template< class T , class C = std::less<> >
 std::vector< T > intersectMerge( const std::vector< T > & A ,
                                  const std::vector< T > & B , C less = C() );
