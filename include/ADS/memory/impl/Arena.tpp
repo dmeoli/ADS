@@ -49,6 +49,19 @@ void Arena< T , A >::next( void )
   T * const b = std::allocator_traits< A >::allocate( f_alloc , f_n );
   try {
    f_blocks.push_back( b );
+   try {  // the block in the directory, in the order of the addresses
+    const Chunk c{ b , f_blocks.size() - 1 };
+    f_dir.insert( std::upper_bound( f_dir.begin() , f_dir.end() , c ,
+				    []( const Chunk & x , const Chunk & y ) {
+				     return( std::less< const T * >()(
+				       x.first , y.first ) );
+				     } ) ,
+		  c );
+    }
+   catch( ... ) {
+    f_blocks.pop_back();
+    throw;
+    }
    }
   catch( ... ) {  // the block not kept, freed
    std::allocator_traits< A >::deallocate( f_alloc , b , f_n );
@@ -97,15 +110,26 @@ void Arena< T , A >::clear( void ) noexcept
  }
 
 template< class T , class A >
-bool Arena< T , A >::fresh( const T * p ) const
+std::size_t Arena< T , A >::block( const T * p ) const
 {
  const std::less< const T * > lt;
- for( std::size_t b = 0 ; ( b <= f_cur ) && ( b < f_blocks.size() ) ; ++b ) {
-  const T * x = f_blocks[ b ];
-  if( ! lt( p , x ) && lt( p , x + f_n ) )
-   return( ( b < f_cur ) || lt( p , f_place ) );
-  }
- return( false );
+ // the last block whose first place is not after p
+ auto it = std::upper_bound(
+   f_dir.begin() , f_dir.end() , p ,
+   [ & ]( const T * q , const Chunk & c ) { return( lt( q , c.first ) ); } );
+ if( it == f_dir.begin() )
+  return( f_blocks.size() );
+ --it;
+ return( lt( p , it->first + f_n ) ? it->second : f_blocks.size() );
+ }
+
+template< class T , class A >
+bool Arena< T , A >::fresh( const T * p ) const
+{
+ const std::size_t b = block( p );
+ if( ( b >= f_blocks.size() ) || ( b > f_cur ) )
+  return( false );
+ return( ( b < f_cur ) || std::less< const T * >()( p , f_place ) );
  }
 
 template< class T , class A >
@@ -117,13 +141,11 @@ std::size_t Arena< T , A >::index( const T * p ) const
   if( ! lt( p , x ) && lt( p , f_place ) )
    return( f_cur * f_n + std::size_t( p - x ) );
   }
- for( std::size_t b = 0 ; b < f_cur ; ++b ) {
-  const T * x = f_blocks[ b ];
-  if( ! lt( p , x ) && lt( p , x + f_n ) )
-   return( b * f_n + std::size_t( p - x ) );
-  }
- ADS_PRE( false );  // not an object of the epoch
- return( f_size );
+ const std::size_t b = block( p );
+ ADS_PRE( b < f_cur );  // an object of the epoch
+ if( b >= f_cur )
+  return( f_size );
+ return( b * f_n + std::size_t( p - f_blocks[ b ] ) );
  }
 
 template< class T , class A >
@@ -173,7 +195,7 @@ void * ArenaResource< A >::allocate( std::size_t b , std::size_t a )
  ADS_PRE( std::has_single_bit( a ) );
  const auto up = [ a ]( unsigned char * p ) {
   const std::uintptr_t u = reinterpret_cast< std::uintptr_t >( p );
-  return( p + ( ( a - u % a ) % a ) );
+  return( p + ( ( a - ( u & ( a - 1 ) ) ) & ( a - 1 ) ) );  // a is 2^j
   };
  unsigned char * p = up( f_next );
  if( ! f_next || ( p > f_end ) || ( std::size_t( f_end - p ) < b ) ) {

@@ -26,6 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ancestorAt( x , d )` and `meet( a , b )` in O(log d) steps, for the
   trails of the nodes of a search in place of chains of `std::shared_ptr`.
   Test `sequences.persistent-chain`.
+- `PmrResource< ObjectPool< T , A > >` and `PmrSlot< b , a >` (since 0.2.0,
+  `include/ADS/interop/std/Pmr.h`, section 5.12 of the manual): an
+  `ObjectPool` as a `std::pmr::memory_resource` for the requests that fit
+  in a slot, the others to an upstream resource, so that
+  `std::allocate_shared` takes the control block and the object from one
+  slot of the pool. Test `engineered_interop.std-pmr-object-pool`.
 - The harnesses of `test/genmc` and the job `genmc` of the workflow (since
   0.2.0, section A.10 of the manual): small programs in C that copy the
   accesses of the scan of the hazard pointers, of the seal of the epochs,
@@ -1737,6 +1743,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and sections C.4, C.15 and C.16 of the manual
 
 ### Changed
+
+- `Arena::index( p )` and `Arena::fresh( p )` (since 0.2.0,
+  `include/ADS/memory/Arena.h`, Proposition 5.1 of the manual): the block
+  of an object found by a binary search in a directory of the blocks in the
+  order of their addresses, in O(log b) time for b blocks; the arena keeps
+  16 bytes more per block. Test `engineered_memory.arena-index-directory`.
 
 - `FraserEpochs` (since 0.2.0, `EpochReclaim.h`, section 24.14 of the
   manual): the label of a node retired is the epoch read after a

@@ -407,7 +407,8 @@ instead of giving the blocks back to `A` and taking them again
 (cf. [Lemma 5.6](05-memory.md#lem-5-6)). Nothing of an epoch survives the next
 one; a pointer to an object of an old epoch is *stale*, and its use violates
 the contract, since its place may already hold an object of the new epoch. In
-time linear in the blocks, `fresh( p )` is true if $p$ is the address of an
+$O( \log \beta )$ time for $\beta$ blocks (since 0.2.0), `fresh( p )` is true
+if $p$ is the address of an
 object made in the current epoch. It is false for a stale pointer until its
 place is given again, and true afterwards; hence it is a necessary condition
 only, since no test on an address can distinguish a stale pointer from a
@@ -434,15 +435,19 @@ division). Conversely, `index( p )` gives the index of the object at the
 address $p$. Since the place of an object depends only on its index, `index()`
 looks first at the block in use, and only then at the other blocks of the
 epoch. The block in use holds the object made last, typically the object that a
-table indexes right after `make()` has built it.
+table indexes right after `make()` has built it. For the other blocks, the
+arena keeps a directory of its blocks in the order of their addresses (since
+0.2.0), a pair of the first place and of the index of each block, in which a
+binary search finds the block of $p$; a new block enters it by an insertion in
+$O( \beta )$ time, once per $n$ objects.
 
 <span id="prop-5-1"></span>**Proposition 5.1.** *Let an epoch of an arena of
 blocks of $n$ objects hold $z$ objects. For $0 \le i < z$, `at( i )` is the
 address of the object made by the $i$-th call of `make()` of the epoch that
 returned (from $i = 0$), in $O( 1 )$ time. For the address $p$ of an object of
 the epoch, `index( p )` is the $i$ such that `at( i )` is $p$. It takes $O( 1
-)$ time if the object is in the block in use, and $O( \beta )$ time otherwise,
-$\beta$ being the number of the blocks.*
+)$ time if the object is in the block in use, and $O( \log \beta )$ time
+otherwise, $\beta$ being the number of the blocks.*
 
 *Proof.* By [Lemma 5.4](05-memory.md#lem-5-4), the object made by the
 $i$-th call is at the place $i \bmod n$ of the block $\lfloor i / n
@@ -452,8 +457,11 @@ $i$-th call is at the place $i \bmod n$ of the block $\lfloor i / n
 addresses, and the object at the place $q$ of the block $b$ was made by the
 call $b n + q$. Hence `index()` finds $b$ by comparing $p$ (through
 `std::less`, which orders any two pointers) with the ends of the block in
-use, whose places before $\mathit{next}$ hold objects, and then with those
-of the blocks before it, which are at most $\beta - 1$. $\square$
+use, whose places before $\mathit{next}$ hold objects, and then by a binary
+search in the directory of the $\beta$ blocks, sorted by `std::less` on their
+first places: the last block whose first place is not after $p$ is the only
+one that may hold $p$, and it does if $p$ is before its end, in $O( \log \beta
+)$ comparisons. $\square$
 
 In `ADS/memory/Arena.h`, the declarations of `Arena` that a user calls are
 
@@ -1618,7 +1626,19 @@ though with no virtual call. The other way round, `PmrResource` of
 `ADS/interop/std/Pmr.h` makes any resource of the library, `ArenaResource`
 included, a `std::pmr::memory_resource`, whose `do_allocate()` and
 `do_deallocate()` call `allocate( b , a )` and `deallocate( p , b , a )` of
-the resource.
+the resource; on `PoolResource` it gives the pages of `PageHeap` (see
+[§5.7](05-memory.md#sec-5-7)), and on `ConcurrentPoolResource` the same with
+the frees of any thread. `PmrResource< ObjectPool< T , A > >` (since 0.2.0)
+makes an `ObjectPool` a memory resource: a request of at most `sizeof( T )`
+bytes aligned to at most `alignof( T )` takes a slot of the pool, and the
+others go to an upstream resource, the default one of `std::pmr` unless the
+constructor is given another. A deallocation goes where the allocation of the
+same size and alignment went, which `std::pmr` guarantees by passing them
+again. Hence `std::allocate_shared` on a `std::pmr::polymorphic_allocator`,
+whose control block and object are one request of a size fixed by the type,
+takes them from the slots of an `ObjectPool< PmrSlot< b > >`, slots of $b$
+bytes, the slot freed last given first (test
+`engineered_interop.std-pmr-object-pool`).
 
 <span id="alg-5-11"></span>**Algorithm 5.11.** A request to
 `ArenaResource` (the arena of [Hanson 1990](Z-bibliography.md#ref-hanson1990),

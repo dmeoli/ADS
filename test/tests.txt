@@ -2024,6 +2024,7 @@ engineered_memory  prefetch-any-address       prefetch di ogni indirizzo, nessun
 engineered_memory  memory-over-aligned        oltre la riga di cache
 engineered_memory  memory-upstream-bad-alloc  bad_alloc, stato invariato
 engineered_memory  arena-at-index             at e index dell'arena
+engineered_memory  arena-index-directory      index e fresh su molti blocchi
 
 # the allocators of the containers, beyond the book: std::pmr, a counting
 # allocator, ArenaResource
@@ -2416,6 +2417,7 @@ engineered_interop  boost-heap-frontier       heap di Boost.Heap nei cammini di 
 engineered_interop  boost-iterator-traversal  attraversamento degli iteratori
 engineered_interop  std-flat-map              flat_set e flat_map sulle sequenze
 engineered_interop  std-pmr                   pool di ADS come risorse pmr
+engineered_interop  std-pmr-object-pool       ObjectPool come risorsa pmr, allocate_shared
 engineered_interop  sort-ranges               ordinamenti su span, deque, TieredVector
 engineered_interop  queue-cpo                 code della libreria standard
 engineered_interop  gmp-conversions           BigInteger e Rational con GMP
