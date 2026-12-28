@@ -345,6 +345,18 @@ constexpr int exactFlag( void )
   return( -1 );
  }
 
+/// the flag of `Op`, if it declares one, else whether \f$ T \f$ is an
+/// integral, an enumeration or a pointer type
+template< class Op , class T >
+constexpr bool exactDefault( void )
+{
+ if constexpr( exactFlag< Op >() >= 0 )
+  return( exactFlag< Op >() == 1 );
+ else
+  return( std::is_integral_v< T > || std::is_enum_v< T > ||
+	   std::is_pointer_v< T > );
+ }
+
 }  // end( namespace detail )
 
 /// whether \f$ \oplus \f$ (`Op`) is exactly associative on the values
@@ -357,11 +369,7 @@ constexpr int exactFlag( void )
 /// grouping only when it holds (since 0.2.0)
 template< class Op , class T >
 struct exact_associative
-    : std::bool_constant< detail::exactFlag< Op >() >= 0
-			    ? detail::exactFlag< Op >() == 1
-			    : ( std::is_integral_v< T > ||
-				std::is_enum_v< T > ||
-				std::is_pointer_v< T > ) >
+    : std::bool_constant< detail::exactDefault< Op , T >() >
 { };
 
 /// the value of `exact_associative< Op , T >`

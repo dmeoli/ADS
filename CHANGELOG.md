@@ -2968,7 +2968,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `result_type` of the generators, `Xoshiro256`, `Philox4x32`,
   `PackedMemoryArray::key_type`): `docs/doxygen/autobrief.py` writes it
   before the alias, and `docs/build.sh` fails if the XML still has one
-  misplaced
+  misplaced; the base of `exact_associative`, a condition that Breathe
+  could not read, is a function of `detail`, and the notes of design of
+  `docs/design` are no pages of the Sphinx site, which warned on both;
+  and `docs/linkcheck.py` finds no broken link: two `\manual` of
+  `sequence.dox` on one line each, `ObservedMap` in the table of the
+  observers of chapter 1, and `BoostPlaces`, `ConstMap` and `JumpTrie`
+  among the names of `manual/build/hooks.py` that are not of the reference
 - the reclamations of `Reclaim.h` free a node only after a sequentially
   consistent fence that follows its unlink, so that an unlink of any order
   (e.g., a compare-and-swap with `acq_rel`) no longer lets a reader that

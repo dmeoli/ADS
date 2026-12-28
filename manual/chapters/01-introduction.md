@@ -4176,7 +4176,7 @@ queues every event of the graph and works at its next query.
 | `MaterializedAggregate` | `JoinTree`, `BTree`, `BTreeMap`, `DenseHashMap` | combined | inverted, or stale (monoid) | both, or stale (monoid) | | identity | stale, recomputed at `value()` |
 | `LemonMirror` (view) | `ObservedGraph` | node or arc added | node or arc erased | weight set | | | dirty, built again at the next read |
 | `NetworKitMirror` (view) | `ObservedGraph` | applied, and told to the dynamic algorithms | applied, told | applied, told | | | dirty, built again at `graph()` |
-| `MinCostFlowObserver` | `ObservedMaps`, `LemonTap` | reset at the next solve | reset | warm cost, capacity or supply | | reset | reset |
+| `MinCostFlowObserver` | `ObservedMap`, `LemonTap` | reset at the next solve | reset | warm cost, capacity or supply | | reset | reset |
 | `ShortestPathsObserver` | a graph | queued: a lighter arc a seed | queued: the subtree of a tree arc repaired | queued: raised tree arc repaired, lowered a seed | | | from scratch at the query |
 | `SpanningForestObserver` | a graph | queued: a link or a swap on its cycle | queued: a replacement edge | queued: the cycle or cut rule | | | from scratch at the query |
 | `MaxFlowObserver` | a graph | queued: capacity of the pair moved | queued, as ins. | queued: warm flow if the cut grows or the flow is cut | | | from scratch at the query |
