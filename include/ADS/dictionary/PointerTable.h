@@ -197,6 +197,8 @@
 #if defined( ADS_WITH_BOOST ) && ! defined( ADS_POINTERTABLE_BOOST )
  #define ADS_POINTERTABLE_BOOST 1
 #endif
+/// the places of boost::unordered_flat_set in PointerTable, 1 by default
+/// with ADS_WITH_BOOST, else 0, the places of ADS [see the file]
 #ifndef ADS_POINTERTABLE_BOOST
  #define ADS_POINTERTABLE_BOOST 0
 #endif
