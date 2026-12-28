@@ -1652,10 +1652,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `FraserEpochs` (since 0.2.0, `EpochReclaim.h`, section 24.14 of the
   manual): the label of a node retired is the epoch read after a
-  sequentially consistent fence, once per `kSeal` = 64 nodes and when the
-  record is given back, where before it was read at each retirement; the
-  nodes wait for their label in the record, so that up to 63 more nodes
-  wait to be freed, and the bounds of the tests grow by `kSeal`
+  sequentially consistent fence, once per `kSeal` = min( R , 64 ) nodes
+  and when the record is given back, where before it was read at each
+  retirement; the nodes wait for their label in the record, so that up to
+  `kSeal` - 1 more nodes wait to be freed, and the bounds of the tests grow
+  by `kSeal`
 
 - `HazardPointers` (since 0.2.0, `HazardPointer.h`): a scan begins with a
   sequentially consistent fence, one per $H + 64$ nodes freed or more

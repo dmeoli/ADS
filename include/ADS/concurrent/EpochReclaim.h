@@ -15,16 +15,17 @@
  * waits in one of three lists of its record, the <em>limbo</em> of its
  * label modulo 3, and is freed by the thread of the record once \f$ E \f$
  * has grown enough past its label. With `FraserEpochs< R >`, the label is
- * \f$ E \f$, read after a sequentially consistent fence once per 64 nodes
- * retired by the record, and when the record is given back (since 0.2.0;
+ * \f$ E \f$, read after a sequentially consistent fence once per
+ * \f$ \min( R , 64 ) \f$ nodes retired by the record (`kSeal`), and when
+ * the record is given back (since 0.2.0;
  * before, \f$ E \f$ read at each retirement), so that the unlink of a node
  * may have any order, e.g., a compare-and-swap with `acq_rel`, and still
  * comes before the label in the order of the sequentially consistent
  * operations, as the fence of a scan of the hazard pointers puts it before
  * the reads of the slots [see `HazardPointer.h`]; the node is freed by the
  * first guard of its record that reads \f$ E \ge \ell + 2 \f$ for the
- * label \f$ \ell \f$, and up to 63 nodes of a record wait for their
- * label; a guard that ends after \f$ R \f$ retirements of its
+ * label \f$ \ell \f$, and up to `kSeal` - 1 nodes of a record wait for
+ * their label; a guard that ends after \f$ R \f$ retirements of its
  * record since the last attempt reads all the records, and raises
  * \f$ E \f$ by a compare-and-swap if none of them is inside an operation
  * of an older epoch, i.e., in \f$ O( N ) \f$ time for \f$ N \f$ records,
@@ -104,8 +105,9 @@ class EpochDomain
  /// free
  static constexpr std::uint64_t kLag = 2;
  /// the nodes retired by a record that are labelled together, after one
- /// fence
- static constexpr unsigned kSeal = 64;
+ /// fence: \f$ \min( R , 64 ) \f$, so that the nodes retired before an
+ /// attempt to raise \f$ E \f$ carry their label at the attempt
+ static constexpr unsigned kSeal = R < 64 ? R : 64;
 
  class Local;
 
@@ -177,7 +179,13 @@ class EpochDomain
 
  /// the nodes of r not yet labelled given the label E, read after a fence,
  /// and put in the limbo of that label
- ADS_LEVEL_TAG void seal( Record & r ) noexcept;
+ void seal( Record & r ) noexcept;
+
+ /// the nodes from first to last put in the limbo of the label e, whose
+ /// older nodes are freed first
+ ADS_LEVEL_TAG static void label( Record & r , std::uint64_t e ,
+				  Retirable * first ,
+				  Retirable * last ) noexcept;
 
  /// E raised if no record inside an operation announces an older epoch
  /// than E

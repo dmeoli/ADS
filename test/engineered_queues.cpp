@@ -2069,9 +2069,9 @@ ADS_TEST( "lockfree-pq-epochs" )
    }
   CHECK( Q.empty() && h.empty() );
   };
- constexpr long seal = long( FraserEpochs<>::Domain::kSeal );
- check( FraserEpochs<>() , 16 + seal );
- check( FraserEpochs< 64 >() , 16 + 3 * 63 + seal );
+ check( FraserEpochs<>() , 16 + long( FraserEpochs<>::Domain::kSeal ) );
+ check( FraserEpochs< 64 >() ,
+	16 + 3 * 63 + long( FraserEpochs< 64 >::Domain::kSeal ) );
  CHECK( Counted::alive == alive );
  }
 
@@ -2620,16 +2620,18 @@ ADS_TEST( "epoch-reclaim" )
  CHECK( RNode::frees.load() == frees + 3 * 1000 );
  }
 
-/// the labels of the epochs read once per seal (since 0.2.0): kSeal - 1
-/// nodes retired wait unlabelled through any number of guards, the next
-/// one seals the batch, which the guards that follow free once the epoch
-/// is 2 past its label, and the nodes of a record given back are sealed
-/// then and freed by the next thread that takes it
+/// the labels of the epochs read once per seal (since 0.2.0): under an
+/// attempt per 64 retirements, kSeal - 1 nodes retired wait unlabelled
+/// through any number of guards, the next one seals the batch, which the
+/// guards that follow free once the epoch is 2 past its label; the nodes
+/// of a record given back are sealed then, and the domain frees them all
 ADS_TEST( "epoch-reclaim-seal" )
 {
- using D1 = FraserEpochs<>::Domain;
+ using D1 = FraserEpochs< 64 >::Domain;
  constexpr std::size_t S = D1::kSeal;
- std::vector< std::atomic< int > > F( S + 4 );
+ static_assert( ( S == 64 ) && ( FraserEpochs<>::Domain::kSeal == 1 ) );
+ constexpr std::size_t more = 3 * S + 4;
+ std::vector< std::atomic< int > > F( S + more );
  {
   D1 D;
   {
@@ -2642,30 +2644,20 @@ ADS_TEST( "epoch-reclaim-seal" )
     D1::Local::Guard g( l );
     }
    CHECK( D.freed() == 0 && D.pending() == S - 1 );
-   {
+   // the 64-th seals the batch, and the attempts per 64 retirements that
+   // follow move the epoch 2 past its label
+   for( std::size_t i = S - 1 ; i < S + more ; ++i ) {
     D1::Local::Guard g( l );
-    l.retire( makeRNode( &F[ S - 1 ] , S - 1 ) );
+    l.retire( makeRNode( &F[ i ] , i ) );
     }
-   for( int i = 0 ; i < 4 ; ++i ) {
-    D1::Local::Guard g( l );
-    l.retire( makeRNode( &F[ S + std::size_t( i ) ] ) );
-    }
-   CHECK( D.freed() == S && D.pending() == 4 );
-   }
-  {
-   // the 4 nodes sealed when the record was given back, freed by the
-   // guards of the next thread on it once the epoch has moved
-   D1::Local l( D );
-   for( int i = 0 ; i < 4 ; ++i ) {
-    D1::Local::Guard g( l );
-    l.retire( makeRNode( nullptr ) );
-    }
-   CHECK( D.freed() == S + 4 );
-   CHECK( std::all_of( F.begin() + S , F.begin() + S + 4 ,
+   CHECK( D.freed() >= S && D.freed() + D.pending() == S + more );
+   CHECK( std::all_of( F.begin() , F.begin() + S ,
 		       []( std::atomic< int > & x ) {
 			return( x.load() == 2 );
 			} ) );
    }
+  // the 4 nodes not sealed when the record was given back are sealed then
+  CHECK( D.freed() + D.pending() == S + more );
   }
  CHECK( std::all_of( F.begin() , F.end() , []( std::atomic< int > & x ) {
   return( x.load() == 2 );

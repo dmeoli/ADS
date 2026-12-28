@@ -123,7 +123,17 @@ void EpochDomain< R >::seal( Record & r ) noexcept
  // read an epoch E that the label read before it, so that it saw the
  // unlink [see the theory page]
  std::atomic_thread_fence( std::memory_order_seq_cst );
- const std::uint64_t e = f_epoch.load( std::memory_order_seq_cst );
+ label( r , f_epoch.load( std::memory_order_seq_cst ) , r.waiting ,
+	r.last );
+ r.waiting = r.last = nullptr;
+ r.unsealed = 0;
+ }
+
+template< unsigned R >
+inline void EpochDomain< R >::label( Record & r , std::uint64_t e ,
+				     Retirable * first ,
+				     Retirable * last ) noexcept
+{
  const int j = int( e % 3 );
  if( r.label[ j ] != e ) {
   // the limbo of the same residue holds nodes of a label kLag behind or
@@ -133,24 +143,29 @@ void EpochDomain< R >::seal( Record & r ) noexcept
   r.limbo[ j ] = nullptr;
   r.label[ j ] = e;
   }
- r.last->retired_next = r.limbo[ j ];
- r.limbo[ j ] = r.waiting;
- r.waiting = r.last = nullptr;
- r.unsealed = 0;
+ last->retired_next = r.limbo[ j ];
+ r.limbo[ j ] = first;
  }
 
 template< unsigned R >
 void EpochDomain< R >::Local::retire( Retirable * p ) noexcept
 {
  Record & r = *f_r;
+ detail::ownerAdd( r.retired , 1 );
+ ++r.since;
+ if constexpr( kSeal == 1 ) {
+  // a seal of one node, without the list of those waiting
+  std::atomic_thread_fence( std::memory_order_seq_cst );
+  f_d->label( r , f_d->f_epoch.load( std::memory_order_seq_cst ) , p ,
+	      p );
+  return;
+  }
  // the node waits unlabelled, and a batch of kSeal is labelled after one
  // fence [see seal()]
  p->retired_next = r.waiting;
  if( ! r.waiting )
   r.last = p;
  r.waiting = p;
- detail::ownerAdd( r.retired , 1 );
- ++r.since;
  if( ++r.unsealed >= kSeal )
   f_d->seal( r );
  }

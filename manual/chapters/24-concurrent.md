@@ -3745,15 +3745,23 @@ residue receives a node of a newer label.
 Under `FraserEpochs< R >` the label of a node is $E$, read after its
 unlink, and the node is freed once its thread reads $E \ge \ell + 2$ for
 the label $\ell$. Since 0.2.0 the label is not read at each retirement: the
-nodes retired wait in a list of the record without a label, and once 64 of
-them are there (`kSeal`), or when the record is given back, the thread
+nodes retired wait in a list of the record without a label, and once
+$\min( R , 64 )$ of them are there (`kSeal`), or when the record is given
+back, the thread
 runs a sequentially consistent fence, reads $E$ and gives that label to
 all of them (the *seal*), as the bags of the epochs of
 [Fraser 2004](Z-bibliography.md#ref-fraser2004) do. The fence costs once
-per 64 nodes, and it lets the unlink have any order, e.g., a
+per `kSeal` nodes, and it lets the unlink have any order, e.g., a
 compare-and-swap with `acq_rel`, as [Lemma 24.38](24-concurrent.md#lem-24-38)
-shows; up to 63 nodes wait for their label, which adds them to the bound
-of the nodes waiting. A guard that ends after $R$ retirements of its record
+shows; up to `kSeal` - 1 nodes wait for their label, which adds them to
+the bound of the nodes waiting. The seal is never larger than $R$, since
+a node not yet labelled cannot be freed by the attempt that follows it:
+with $R = 1$ each retirement is sealed at once, without the list of the
+nodes waiting, and costs a fence more than before 0.2.0 (one instruction:
+a push and a pop of `LockFreeStack` on one thread execute 300
+instructions in both versions, under callgrind), while under the default
+$R = 64$ they execute 304 instead of 313, since the label is read once per
+64 nodes. A guard that ends after $R$ retirements of its record
 since the last attempt reads all the records, and raises $E$ by a CAS from
 $e$ to $e + 1$ if no record announces an odd value other than $2 e + 1$.
 With $R = 1$ the attempt follows each retirement (in

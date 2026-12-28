@@ -544,8 +544,8 @@
  epochs [see `EpochReclaim.h`] a thread announces its epoch by a
  sequentially consistent exchange before it reads the structure, a node
  waits in the limbo of its label, read after a sequentially consistent
- fence once per 64 nodes, and under `FraserEpochs` a node is not
- freed before every guard that reaches it ends
+ fence once per \f$ \min( R , 64 ) \f$ nodes, and under `FraserEpochs` a
+ node is not freed before every guard that reaches it ends
  (\manual{24-concurrent,lem-24-38,Lemma 24.38}); the epochs are blocking,
  since a thread stopped inside a guard keeps every node retired afterwards
  from being freed. Under the hazard pointers [see `HazardPointer.h`] a
