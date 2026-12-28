@@ -99,6 +99,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   manual): a field of at most 57 bits by one load of 8 bytes, which the low
   parts of `EliasFano` use
 
+- The events for searches and optimization (since 0.2.0,
+  `include/ADS/Modification.h`, `Capabilities.h`, sections 1.13.3, 1.13.5
+  and 14.13.2 of the manual): `mod::Sense`, `mod::loosening()`,
+  `mod::tightening()` and `mod::validity()`, which tell from the effects of a
+  batch whether a solution stays feasible, a bound of a relaxation stays
+  valid and the value of the incumbent stays a bound, and
+  `mod::shiftedBound()`, which moves a bound by the changes of the costs;
+  `mod::LabelChanged< Lb , A , V >`, `mod::Labelled< Lb >`,
+  `mod::LabelRebuilt< Lb >` and `mod::labelChanged()`, the change of an
+  attribute of all the items of a label, told once and delivered by
+  `attachAt< mod::Labelled< Lb > >()` to the observers of that label alone;
+  `RelaxationRelay< O , L , S , P >`, which sends the changes that loosen a
+  relaxation at once, ahead of the queue unless it holds an event of their
+  item or of a kind they do not commute with, and queues the others for its
+  recompute policy;
+  `Shadow::every( k )`, the observer from scratch rebuilt one batch in
+  $k$; `mod::EventLog< L >`, the net events of each batch as a persistent
+  trace with `replay()`; `mod::Deferred< L , Inbox >`, an observer that any
+  thread tells and its consumer reads as the net effect, through an inbox of
+  many producers and one consumer; `DynamicTranslator::remember()`, the rule
+  of each dynamic class found once; `mod::self_contained_v`,
+  `mod::loggable_v`, and the capabilities `certifiable`, `bound_certified`
+  and `resumable`. Tests `engineered_modification.mod-validity`,
+  `mod-relaxation-relay`, `mod-shadow-every`, `mod-event-log`,
+  `mod-deferred`, `engineered_blocks.mod-label-events` and
+  `mod-translator-remember`.
+
 - The harnesses of `test/genmc` and the job `genmc` of the workflow (since
   0.2.0, section A.10 of the manual): small programs in C that copy the
   accesses of the scan of the hazard pointers, of the seal of the epochs,

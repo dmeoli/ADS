@@ -5358,6 +5358,24 @@ change of the edge $( u , v )$, and the work of each outcome.
 | `MaxFlowObserver` | $c' \ge f( u , v )$ off the cut, $O( 1 )$ expected | an edge of the cut raised, the maximum from $f$; $c' < f( u , v )$, the excess and the deficit routed first | more than $\rho m$ events |
 | `AssignmentObserver` | a cost off the assignment with reduced cost still $\ge 0$, $O( 1 )$ | a row or a column changed, one augmentation | more than $n / 2$ rows and columns changed |
 
+The certificates of these observers are an instance of three capabilities of
+`Capabilities.h` (since 0.2.0), which a search that holds bounds asks of any
+observer, not only of those of a graph: `certifiable< O , E >`, a
+`classify( e )` that gives in $O( 1 )$, by the certificate alone, the outcome
+of `Reopt` that the change $e$ calls for (`CERTIFIED`, `WARM` or `SCRATCH`),
+so that the full check of the solution leaves the call;
+`bound_certified< O , E >`, a `bound_after( s )` that gives a bound of the
+new optimum after the changes of the span $s$, valid by the certificate and
+found with no solve, as an optional that is empty when the certificate gives
+none (e.g., by `mod::shiftedBound()` of
+[§1.13.5](01-introduction.md#sec-1-13-5), $d'( t ) \ge d( t ) - \sum ( w_e -
+w'_e )$ over the weights lowered for the distance of a simple path, in
+$O( |s| )$); and `resumable< A >`, a `state()` and a `resume( x )` that take
+the state of an observer or of an algorithm out as a value and put it back,
+on the same instance or on a copy of it, so that the next query is a repair
+(a checkpoint of a long run, the start of an evaluation at a distant node of
+a search).
+
 ### 14.13.3 A grid map that tells its changes {#sec-14-13-3}
 
 The incremental searches on grid maps (e.g., LPA* and D* Lite) repair a

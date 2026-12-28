@@ -33,6 +33,8 @@
 #include "ADSTest.h"
 
 #include "ADS/Modification.h"
+#include "ADS/concurrent/MPSCInbox.h"
+#include "ADS/external/Persistence.h"
 #include "ADS/graph/ListGraph.h"
 #include "ADS/graph/Observable.h"
 #include "ADS/sequence/ObservableArray.h"
@@ -50,6 +52,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -3962,6 +3965,310 @@ ADS_TEST( "mod-model-finds" )
   }
  CHECK( ( r.erased == std::vector< std::size_t >{ 3 , 2 } ) &&
 	( m == a.values() ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------- THE SEARCH EVENTS ----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// a lower bound kept by the changes of the costs, which checks that each
+/// change starts from the cost it holds
+struct Lower
+{
+ std::vector< int > cost = std::vector< int >( 8 , 0 );
+ int changes = 0 , inserts = 0 , erases = 0 , rebuilds = 0;
+ bool coherent = true;
+ void on( const Ins & ) { ++inserts; }
+ void on( const Era & ) noexcept { ++erases; }
+ void on( const CC & e ) {
+  coherent = coherent && ( cost[ std::size_t( e.h ) ] == e.from );
+  cost[ std::size_t( e.h ) ] = e.to;
+  ++changes;
+  }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilds; }
+ };
+
+/// the sum of the values of the live items, read again from the structure
+/// at each Rebuilt, a view that hears every other event as Rebuilt
+struct SumOfItems
+{
+ static constexpr bool view = true;
+ std::function< long long( void ) > read;
+ long long total = 0;
+ void on( const mod::Rebuilt & ) noexcept { total = read(); }
+ };
+
+struct OpLabel
+{ };  ///< the kind of the labels of a test
+
+/// an observer with a certificate, a bound after the changes and a state
+struct Certified
+{
+ long long bound = 10;
+ [[nodiscard]] int classify( const CC & e ) const {
+  return( e.to >= e.from ? Reopt::CERTIFIED : Reopt::WARM );
+  }
+ [[nodiscard]] std::optional< long long >
+ bound_after( std::span< const CC > s ) const {
+  return( mod::shiftedBound< mod::Sense::minimize >( bound , s ) );
+  }
+ [[nodiscard]] long long state( void ) const { return( bound ); }
+ void resume( long long b ) { bound = b; }
+ };
+
+}  // end( namespace )
+
+ADS_TEST( "mod-validity" )
+{
+ using mod::effect;
+ using mod::Sense;
+ static_assert( mod::loosening( Sense::minimize ) ==
+		( effect::grows | effect::down ) );
+ static_assert( mod::tightening( Sense::maximize ) ==
+		( effect::shrinks | effect::down ) );
+ // a raise of costs when minimizing: feasible, the bound stays, the
+ // incumbent does not
+ static_assert( mod::validity( effect::up , Sense::minimize ) ==
+		mod::Validity{ true , true , false } );
+ static_assert( mod::validity( effect::up , Sense::maximize ) ==
+		mod::Validity{ true , false , true } );
+ static_assert( mod::validity( effect::shrinks , Sense::minimize ) ==
+		mod::Validity{ false , true , false } );
+ static_assert( mod::validity( effect::grows , Sense::minimize ) ==
+		mod::Validity{ true , false , true } );
+ static_assert( mod::validity( 0 , Sense::maximize ) == mod::Validity{} );
+ static_assert( ! mod::validity( effect::all , Sense::minimize ).bound );
+ // the bound moved by the changes of the costs, by weak duality
+ const std::vector< CC > s = { CC{ 0 , 5 , 3 } , CC{ 1 , 2 , 6 } ,
+			       CC{ 0 , 3 , 1 } };
+ CHECK( mod::shiftedBound< Sense::minimize >(
+	  10LL , std::span< const CC >( s ) ) == 6 );
+ CHECK( mod::shiftedBound< Sense::maximize >( 10LL ,
+					      std::span< const CC >( s ) ,
+					      2LL ) == 18 );
+ // the bound of a label: its items at most u in a solution
+ using LC = mod::LabelChanged< OpLabel , mod::Cost , int >;
+ const std::vector< LC > l = { mod::labelChanged< OpLabel , mod::Cost >(
+   std::size_t( 4 ) , 9 , 7 ) };
+ CHECK( mod::shiftedBound< Sense::minimize >( 20 , std::span< const LC >( l ) ,
+					      3 ) == 14 );
+ // the capabilities of the certificates and of the state
+ static_assert( certifiable< Certified , CC > &&
+		bound_certified< Certified , CC > && resumable< Certified > );
+ static_assert( ! certifiable< Lower , CC > && ! resumable< Lower > );
+ Certified c;
+ CHECK( ( c.classify( CC{ 0 , 1 , 2 } ) == Reopt::CERTIFIED ) &&
+	( *c.bound_after( std::span< const CC >( s ) ) == 6 ) );
+ Certified d;
+ d.bound = 0;
+ d.resume( c.state() );
+ CHECK( d.bound == 10 );
+ }
+
+ADS_TEST( "mod-relaxation-relay" )
+{
+ using R = RelaxationRelay< Lower , Events >;
+ Lower o;
+ R r( o , 100 );
+ Keyed< Static< R > > s( 8 , r );
+ // a loosening event at once, the raises queued
+ s.insert( 0 , 1 , 10 );
+ s.insert( 1 , 1 , 10 );
+ CHECK( o.inserts == 2 );
+ s.setCost( 0 , 5 );
+ s.setCost( 0 , 7 );
+ s.setCost( 1 , 2 );
+ CHECK( ( o.changes == 0 ) && ( r.queued() == 3 ) );
+ // a decrease: the queue first, as its net effect, then the decrease
+ s.setCost( 0 , 3 );
+ CHECK( ( o.changes == 3 ) && o.coherent && ( r.queued() == 0 ) );
+ CHECK( ( o.cost[ 0 ] == 3 ) && ( o.cost[ 1 ] == 2 ) );
+ CHECK( ( r.counts().forwarded == 3 ) && ( r.counts().deferred == 3 ) &&
+	( r.counts().delivered == 2 ) && ( r.counts().flushes == 1 ) );
+ // an erasure tightens: queued, then dropped, the relaxation valid
+ s.erase( 1 );
+ CHECK( ( o.erases == 0 ) && ( r.queued() == 1 ) );
+ r.drop();
+ CHECK( ( r.queued() == 0 ) && ( r.counts().dropped == 1 ) );
+ // a loosening event of another handle passes the queue
+ s.setCost( 0 , 8 );
+ s.insert( 4 , 1 , 1 );
+ CHECK( ( r.queued() == 1 ) && ( o.inserts == 3 ) );
+ r.flush();
+ CHECK( ( o.cost[ 0 ] == 8 ) && o.coherent );
+ // the policy sends the queue once it passes rho n events
+ r.resize( 4 );
+ s.setCost( 0 , 9 );
+ CHECK( r.queued() == 1 );
+ s.setCost( 0 , 10 );
+ CHECK( ( r.queued() == 0 ) && ( o.cost[ 0 ] == 10 ) && o.coherent );
+ // a batch: the raises queued, the Rebuilt at once
+ r.resize( 100 );
+ {
+  auto b = ADS::batch( s );
+  s.setCost( 0 , 12 );
+  }
+ CHECK( r.queued() == 1 );
+ r.flush();
+ CHECK( ( o.cost[ 0 ] == 12 ) && o.coherent );
+ s.setCost( 0 , 13 );
+ s.rebuild();
+ CHECK( ( r.queued() == 0 ) && ( o.rebuilds == 1 ) && ( o.cost[ 0 ] == 13 ) );
+ // when maximizing, a raise loosens
+ Lower p;
+ RelaxationRelay< Lower , Events , mod::Sense::maximize > q( p , 100 );
+ Keyed< Static< decltype( q ) > > t( 8 , q );
+ t.insert( 0 , 1 , 1 );
+ t.setCost( 0 , 4 );
+ t.setCost( 0 , 2 );
+ CHECK( ( p.changes == 1 ) && ( q.queued() == 1 ) );
+ }
+
+ADS_TEST( "mod-shadow-every" )
+{
+ SumIncremental inc;
+ SumOfItems scr;
+ using Sd = Shadow< SumIncremental , SumOfItems >;
+ Sd sd( inc , scr );
+ Keyed< Static< Sd > > s( 8 , sd );
+ scr.read = [ & ]( void ) {
+  long long t = 0;
+  for( const auto & x : s.items() )
+   if( x.live )
+    t += x.value;
+  return( t );
+  };
+ auto total = []( auto & o ) -> long long {
+  if constexpr( std::is_same_v< std::decay_t< decltype( o ) > ,
+				SumIncremental > )
+   return( o.sum );
+  else
+   return( o.total );
+  };
+ // the observer from scratch rebuilt after one batch in 3, each event out
+ // of a batch counted as one; the queries before it are not compared
+ sd.every( 3 );
+ CHECK( ( sd.every() == 3 ) && sd.fresh() );
+ s.insert( 0 , 1 , 10 );
+ CHECK( ! sd.fresh() && ( sd.query( total ) == 10 ) );
+ s.insert( 1 , 1 , 20 );
+ {
+  auto b = ADS::batch( s );
+  s.assign( 0 , 15 );
+  s.insert( 2 , 1 , 7 );
+  }
+ CHECK( sd.fresh() && ( sd.counts().rebuilds == 1 ) && ( scr.total == 42 ) );
+ CHECK( ( sd.query( total ) == 42 ) && ( sd.counts().queries == 1 ) &&
+	( sd.counts().skipped == 1 ) );
+ s.assign( 1 , 21 );
+ CHECK( ! sd.fresh() );
+ // back to every event: rebuilt at once, then each event heard
+ sd.every( 1 );
+ CHECK( sd.fresh() && ( scr.total == 43 ) && ( sd.counts().rebuilds == 2 ) );
+ s.assign( 2 , 8 );
+ CHECK( sd.agree( total ) && ( scr.total == 44 ) );
+ }
+
+ADS_TEST( "mod-event-log" )
+{
+ static_assert( mod::loggable_v< CC > && mod::loggable_v< mod::Rebuilt > &&
+		! mod::loggable_v< mod::BulkErased< int > > &&
+		! mod::self_contained_v< mod::Permuted< int > > );
+ using Log = mod::EventLog< Events >;
+ static_assert( Persistent< Log > );
+ Log g;
+ Keyed< Dynamic<> > s( 8 );
+ s.subject().attach( g );
+ s.insert( 0 , 1 , 10 );
+ {
+  auto b = ADS::batch( s );
+  s.assign( 0 , 11 );
+  s.assign( 0 , 12 );
+  s.setCost( 0 , 3 );
+  }
+ s.clear();
+ CHECK( ( g.batches() == 3 ) && ( g.events() == 4 ) );
+ CHECK( g.bytes() == 4 + sizeof( Ins ) + sizeof( As ) + sizeof( CC ) +
+		       sizeof( mod::Cleared ) + 16 * 3 );
+ // the replay of a batch, and of all of them into a copy by its apply()
+ std::vector< Ev > b1;
+ g.replay( 1 , [ & ]( const Ev & x ) { b1.push_back( x ); } );
+ CHECK( ( b1.size() == 2 ) && std::holds_alternative< As >( b1[ 0 ] ) &&
+	( std::get< As >( b1[ 0 ] ).from == 10 ) &&
+	( std::get< As >( b1[ 0 ] ).to == 12 ) );
+ Keyed< NoObservers > c( 8 );
+ int spans = 0;
+ g.replay( [ & ]( std::span< const Ev > e ) {
+  ++spans;
+  for( const Ev & x : e )
+   std::visit(
+     [ & ]( const auto & y ) {
+      using Y = std::decay_t< decltype( y ) >;
+      if constexpr( std::is_same_v< Y , mod::Cleared > )
+       c.clear();
+      else if constexpr( requires { c.apply( y ); } )
+       c.apply( y );
+      } ,
+     x );
+  } );
+ CHECK( ( spans == 3 ) && ! c.item( 0 ).live );
+ // the log out to bytes and back, the same records
+ const std::vector< std::byte > bytes = store( g );
+ const Log h = restore< Log >( std::span< const std::byte >( bytes ) );
+ CHECK( ( h.batches() == 3 ) && ( h.events() == 4 ) &&
+	( h.bytes() == g.bytes() ) );
+ std::vector< Ev > b2;
+ h.replay( 1 , [ & ]( const Ev & x ) { b2.push_back( x ); } );
+ CHECK( b2 == b1 );
+ // a log of another list is refused
+ using Other = mod::EventLog< mod::list< Ins , mod::Rebuilt > >;
+ CHECK_THROWS(
+   ( void )( restore< Other >( std::span< const std::byte >( bytes ) ) ) ,
+   PersistError );
+ }
+
+ADS_TEST( "mod-deferred" )
+{
+ using D = mod::Deferred< Events , MPSCInbox< Ev > >;
+ D d;
+ // two producers, each on its own handles; the net effect taken once
+ std::thread a( [ & ] {
+  for( int i = 0 ; i < 1000 ; ++i )
+   d.on( As{ 0 , i , i + 1 } );
+  } );
+ std::thread b( [ & ] {
+  for( int i = 0 ; i < 1000 ; ++i )
+   d.on( CC{ 1 , i , i + 2 } );
+  } );
+ a.join();
+ b.join();
+ std::vector< Ev > net;
+ const std::size_t n = d.take(
+   [ & ]( std::span< const Ev > s ) { net.assign( s.begin() , s.end() ); } );
+ CHECK( ( n == 2000 ) && ( net.size() == 2 ) );
+ bool as = false , cc = false;
+ for( const Ev & x : net ) {
+  if( const auto * e = std::get_if< As >( &x ) )
+   as = ( e->h == 0 ) && ( e->from == 0 ) && ( e->to == 1000 );
+  if( const auto * e = std::get_if< CC >( &x ) )
+   cc = ( e->h == 1 ) && ( e->from == 0 ) && ( e->to == 1001 );
+  }
+ CHECK( as && cc );
+ CHECK( d.take( []( std::span< const Ev > ) { CHECK( false ); } ) == 0 );
+ // through a subject, as an observer of a structure
+ Keyed< Dynamic<> > s( 8 );
+ s.subject().attach( d );
+ s.insert( 3 , 1 , 1 );
+ s.erase( 3 );
+ int calls = 0;
+ d.take( [ & ]( std::span< const Ev > e ) {
+  ++calls;
+  CHECK( e.empty() );  // an insertion and its erasure cancel
+  } );
+ CHECK( calls == 1 );
  }
 
 /*--------------------------------------------------------------------------*/

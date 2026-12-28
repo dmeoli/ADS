@@ -728,6 +728,46 @@ template< class S >
 concept snapshotable = requires( const S & s )
 { s.snapshot(); };
 
+/// `state()`, the state of an algorithm or of an observer that keeps a
+/// solution as a value (a tree of shortest paths with its distances, an
+/// incumbent and its open nodes, the clauses learned), and `resume( x )`,
+/// which puts it back, on the same instance or on a copy of it, so that
+/// the next query starts from it as a repair instead of from scratch (a
+/// checkpoint of a long run, the start at a distant node of a search)
+/// (since 0.2.0)
+template< class A >
+concept resumable =
+  requires( A & a , const A & ca )
+{ a.resume( ca.state() ); };
+
+/*--------------------------------------------------------------------------*/
+/*------------------- THE CAPABILITIES OF CERTIFICATES ---------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// `classify( e )`, what the change \f$ e \f$ does to the answer of an
+/// observer that holds a certificate of it (a cut, potentials, dual
+/// values), found in \f$ O( 1 ) \f$ time by the certificate alone: one of
+/// the outcomes of `Reopt` [see `Modification.h`], `CERTIFIED` if the
+/// answer stays optimal, `WARM` if a repair near the change suffices,
+/// `SCRATCH` otherwise, so that the full check of the answer leaves the
+/// call (since 0.2.0)
+template< class O , class E >
+concept certifiable = requires( const O & o , const E & e )
+{
+ { o.classify( e ) } -> std::convertible_to< int >;
+ };
+
+/// `bound_after( s )`, a bound of the optimum after the changes of the
+/// span \f$ s \f$, valid by the certificate of the observer and found with
+/// no solve (by `mod::shiftedBound()`, say), as an optional that is empty
+/// when the certificate gives none (since 0.2.0)
+template< class O , class E >
+concept bound_certified = requires( const O & o , std::span< const E > s )
+{
+ { o.bound_after( s ).has_value() } -> std::convertible_to< bool >;
+ *o.bound_after( s );
+ };
+
 /*--------------------------------------------------------------------------*/
 /*----------------------- THE CAPABILITIES OF GRAPHS -----------------------*/
 /*--------------------------------------------------------------------------*/

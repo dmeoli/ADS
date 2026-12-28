@@ -2300,6 +2300,11 @@ engineered_modification  mod-mute-in-batch   silenzio finito dentro un lotto ape
 engineered_modification  mod-undolog-throw   UndoLog il cui apply() lancia: il registro resta intero
 engineered_modification  mod-subject-gaps    group_end() dopo un lancio, maschera, guardia di as()
 engineered_modification  mod-model-finds     uscita poi lancio nello stesso lotto, ordine delle cancellazioni
+engineered_modification  mod-validity        validità di soluzione, rilassamento e incumbente; limite spostato
+engineered_modification  mod-relaxation-relay allentamenti subito, restrizioni in coda per la politica
+engineered_modification  mod-shadow-every    Shadow che ricalcola da zero un lotto ogni k
+engineered_modification  mod-event-log       registro degli eventi netti, ripetizione, su file e ritorno
+engineered_modification  mod-deferred        eventi da più thread, effetto netto letto dal consumatore
 
 # the model-based tests of the subject, beyond the book (ctest -L model)
 engineered_model  model-array        sequenze a caso su un array contro il modello
@@ -2330,6 +2335,8 @@ engineered_blocks  mod-tree-engine     raggruppamento per blocco sul motore
 engineered_blocks  mod-tree-run-commute commutazione della lista nel motore dei lotti
 engineered_blocks  mod-tree-block-rebuilt Rebuilt, rifiuti e audit agli osservatori di un blocco
 engineered_blocks  mod-tree-block-gaps now(), effetti del gruppo per blocco, maschera dopo Keep::Detach
+engineered_blocks  mod-label-events    cambiamenti di un'etichetta ai soli suoi osservatori
+engineered_blocks  mod-translator-remember regola di ogni classe dinamica trovata una volta
 
 # the structures that tell their changes and the aggregates they feed,
 # beyond the book
