@@ -26,13 +26,13 @@
  * constructors on an executor [see `Executor.h`] fill the fields by blocks
  * of whole words (of whole bytes for `TritArray`), each block on one
  * thread, so that no two threads write the same word and no atomic is
- * needed. The words and the bytes come from the allocator `Alloc`, on
- * huge pages by default (since 0.2.0) [see `HugePageAllocator.h`], which
- * gives the blocks of 2 MB or more aligned to huge pages, so that a
- * table of gigabytes read at random places misses the TLB once per huge
- * page instead of once per page of 4 KB, and the smaller blocks as
- * `std::allocator` does; `TritArray` is `BasicTritArray<>`, on that
- * allocator. The widths that do not divide 64 are in `BitVector` [see
+ * needed. The words and the bytes come from the allocator `Alloc`
+ * (since 0.2.0), `std::allocator` by default; `HugePageAllocator` [see
+ * `HugePageAllocator.h`] gives the blocks of 2 MB or more aligned to huge
+ * pages, so that a table of gigabytes read at random places misses the
+ * TLB once per huge page instead of once per page of 4 KB, and the
+ * smaller blocks as `std::allocator` does. `TritArray` is
+ * `BasicTritArray<>`. The widths that do not divide 64 are in `BitVector` [see
  * `get( i , len )` and `put( i , v , len )` in `BitVector.h`], whose fields
  * may cross two words (see \ref theory_succinct_packed).
  *
@@ -74,7 +74,6 @@
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
 #include "ADS/external/Persistence.h"
-#include "ADS/memory/HugePageAllocator.h"
 #include "ADS/parallel/Executor.h"
 
 #include <algorithm>
@@ -82,6 +81,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <string_view>
@@ -102,7 +102,7 @@ namespace ADS
 /// values above \f$ 2^B - 1 \f$ clamped to it if `Saturate`, the words
 /// from `Alloc` [see the file]
 template< unsigned B , bool Saturate = false ,
-	  class Alloc = HugePageAllocator< std::uint64_t > >
+	  class Alloc = std::allocator< std::uint64_t > >
 class PackedArray
 {
 
@@ -247,7 +247,7 @@ class PackedArray
 
 /// \f$ n \f$ values in \f$ \{ 0 , 1 , 2 \} \f$, five to a byte in base 3, the
 /// bytes from `Alloc` [see the file]
-template< class Alloc = HugePageAllocator< std::uint8_t > >
+template< class Alloc = std::allocator< std::uint8_t > >
 class BasicTritArray
 {
 

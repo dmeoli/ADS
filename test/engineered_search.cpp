@@ -1312,15 +1312,17 @@ ADS_TEST( "zobrist-words" )
  }
 
 // the allocator of the words of PackedArray and of the bytes of
-// TritArray (since 0.2.0): huge pages by default, a large array aligned
-// to a huge page, the same values on std::allocator
+// TritArray (since 0.2.0): std::allocator by default, a large array on
+// HugePageAllocator aligned to a huge page, with the same values
 ADS_TEST( "packed-array-allocator" )
 {
  static_assert( std::is_same_v< PackedArray< 8 >::Word , std::uint64_t > );
  static_assert( std::is_same_v< TritArray , BasicTritArray<> > );
  const std::size_t n = std::size_t( 1 ) << 22;  // 4 MB of bytes
- PackedArray< 8 > H( n , 7 );
- PackedArray< 8 , false , std::allocator< std::uint64_t > > S( n , 7 );
+ static_assert( std::is_same_v< decltype( PackedArray< 8 >().words() ) ,
+				const std::vector< std::uint64_t > & > );
+ PackedArray< 8 , false , HugePageAllocator< std::uint64_t > > H( n , 7 );
+ PackedArray< 8 > S( n , 7 );
  CHECK( reinterpret_cast< std::uintptr_t >( H.words().data() ) %
 	  HugePageAllocator< std::uint64_t >::PAGE ==
 	0 );
@@ -1329,8 +1331,10 @@ ADS_TEST( "packed-array-allocator" )
  CHECK( H.get( 12345 ) == 200 && S.get( 12345 ) == 200 &&
 	std::equal( H.words().begin() , H.words().end() , S.words().begin() ,
 		    S.words().end() ) );
- BasicTritArray< std::allocator< std::uint8_t > > T( 5 * n , 2 );
- TritArray U( 5 * n , 2 );
+ static_assert( std::is_same_v< decltype( TritArray().data() ) ,
+				const std::vector< std::uint8_t > & > );
+ TritArray T( 5 * n , 2 );
+ BasicTritArray< HugePageAllocator< std::uint8_t > > U( 5 * n , 2 );
  CHECK( reinterpret_cast< std::uintptr_t >( U.data().data() ) %
 	  HugePageAllocator< std::uint8_t >::PAGE ==
 	0 );

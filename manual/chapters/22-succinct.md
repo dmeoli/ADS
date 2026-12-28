@@ -1257,13 +1257,14 @@ database, a value cut down is still a "good" lower bound, and $B$ is then
 chosen for most of the values rather than for the largest one.
 
 The words of `PackedArray< B , Saturate , Alloc >` and the bytes of
-`BasicTritArray< Alloc >` come from the allocator `Alloc` (since 0.2.0), by
-default `HugePageAllocator` ([§5.9](05-memory.md#sec-5-9)), and `TritArray`
-is `BasicTritArray<>`. A table of gigabytes read at random places, as a
-pattern database is, then misses the TLB once per huge page of 2 MB instead
-of once per page of 4 KB, where the system gives huge pages to the blocks
-aligned to them, while a table smaller than a huge page is allocated as by
-`std::allocator` (test `engineered_search.packed-array-allocator`).
+`BasicTritArray< Alloc >` come from the allocator `Alloc` (since 0.2.0),
+`std::allocator` by default, and `TritArray` is `BasicTritArray<>`. With
+`HugePageAllocator` ([§5.9](05-memory.md#sec-5-9)) a table of gigabytes read
+at random places, as a pattern database is, misses the TLB once per huge page
+of 2 MB instead of once per page of 4 KB, where the system gives huge pages
+to the blocks aligned to them, while a table smaller than a huge page is
+allocated as by `std::allocator` (test
+`engineered_search.packed-array-allocator`).
 
 ![Figure 22.10. Above, a word of `PackedArray< 4 >` with its 16 fields, the field 15 on the left; the field 5 (violet) was written by `set( 5 , 9 )`. Below, a byte of `TritArray`, which holds five values in base 3, and the write of one digit by an addition.](../figures/succinct-packed.svg){#fig-22-10}
 
@@ -2543,7 +2544,7 @@ class MoveStructure
 ```cpp
 // declarations of <ADS/succinct/PackedArray.h>
 template< unsigned B , bool Saturate = false ,
-	  class Alloc = HugePageAllocator< std::uint64_t > >
+	  class Alloc = std::allocator< std::uint64_t > >
 class PackedArray
 {
  public:
@@ -2565,7 +2566,7 @@ class PackedArray
  std::size_t bytes( void ) const;
  friend bool operator==( const PackedArray & a , const PackedArray & b );
  };
-template< class Alloc = HugePageAllocator< std::uint8_t > >
+template< class Alloc = std::allocator< std::uint8_t > >
 class BasicTritArray
 {
  public:
