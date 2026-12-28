@@ -677,7 +677,8 @@ class ObjectPool
  public:
  explicit ObjectPool( std::size_t n = std::size_t( 1 ) << 24 ,
                       const A & alloc = A() );
- void adopt( ObjectPool & other ) noexcept;
+ void adopt( ObjectPool & other ) noexcept(
+   std::allocator_traits< SlotAlloc >::is_always_equal::value );
  template< class... Args >
  T * make( Args &&... args );
  void free( T * x );

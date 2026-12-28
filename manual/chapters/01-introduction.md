@@ -1157,7 +1157,13 @@ which the algorithms of chapters 13 and 20 that add their profits, volumes
 and lengths in a `long` call first, a `long` having 32 bits on the LLP64
 systems (Windows); each is a comparison done once per build (once per
 number for the sum, below the cost of the algorithm), so that the bounds of
-[Lemma 1.10](01-introduction.md#lem-1-10) hold at the level 0 too. The
+[Lemma 1.10](01-introduction.md#lem-1-10) hold at the level 0 too. These
+algorithms take their numbers as `long` and are not templated on their
+integer type, which would change about 25 signatures and would leave the
+callers that pass braced lists of numbers with a type that cannot be
+deduced; hence, in 0.2.0, a sum that does not fit in a `long` is refused by
+`checkSum()` and not computed in a wider type (e.g., `long long` or
+`Int128`). The
 tests meet the limits on a few items by lowering `detail::limitCap`, a cap
 of the sizes that `checkLimit()` and `narrow()` also apply. A condition on
 an argument of a single operation (an index, a probability, a number of
@@ -1197,7 +1203,12 @@ which gets the kind, the condition, the function, the file and the line
 of its own, or end the program; these are the semantics *enforce* of the
 contracts of C++26, while the semantics *observe* (log and go on past the
 violation) are not offered, a violated precondition leaving the operation
-with no defined result. One handler serves the whole program, also across
+with no defined result; furthermore, `detail::violated()` never returns
+(`[[noreturn]]`), so that after each check the compiler may take the
+condition as true, and a handler that went on past the violation would make
+that assumption false (we do not lift this limit in 0.2.0, since doing so
+would take the assumption off every contract of the library). One handler
+serves the whole program, also across
 the modules with `ADS_SHARED_RUNTIME`
 ([§1.10.3](01-introduction.md#sec-1-10-3)).
 A violation inside a `noexcept` function cannot throw out of it, and ends
