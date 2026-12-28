@@ -58,7 +58,7 @@ in `ADS/mfset` and the cost of their operations, for $m \ge n$ operations.
 | `MFSet`, no heuristic | a forest of parents | $O( n )$ | that of two finds | $O( m n )$ |
 | `MFSet`, union by rank or size | as above | $O( \log n )$ | that of two finds | $O( m \log n )$ |
 | `MFSet` by rank or size with compression, `UnionFind` | as above, or one vector with the sizes at the roots | $O( \log n )$ | that of two finds | $O( m \, \alpha( m , n ) )$ |
-| `RemUnionFind` | a forest with $p[ x ] \ge x$ | $O( n )$ | one interleaved climb | $O( m \log_{1 + m / n} n )$ |
+| `RemUnionFind` | a forest with $p[ x ] \ge x$ | $O( n )$ | one interleaved climb | $O( m n )$; $O( m \, \alpha( m , n ) )$ expected on a random numbering |
 | `RollbackUnionFind` | a forest by rank, no compression, a stack of the merges | $O( \log n )$ | that of two finds; `undo()` in $O( 1 )$ per merge undone | $O( m \log n )$ |
 
 ## 11.2 Lists {#sec-11-2}
@@ -433,14 +433,16 @@ splicing), and the climb goes on from the old parent of $a$. When the two
 climbs reach the same parent, $x$ and $y$ were already in the same set
 ([Algorithm 11.5](11-mfset.md#alg-11-5) and [Table
 11.2](11-mfset.md#tab-11-2)). Its `find()` halves the path, and the class also
-has `same()`, `n()`, `count()` and `parent( x )`; the elements are of type
-`std::uint32_t`, and the constructor requires $n < 2^{32}$. The same
-splicing is the policy `Union::REM` of `DisjointSets` (since 0.2.0), on the
-`int` elements of the other forests and with `add()` and `grow()`: a root
+has `same()`, `n()`, `count()`, `parent( x )`, and `add()` and `grow( k )`
+(since 0.2.0), which append one singleton or $k$ of them as roots of the
+largest indices, and hence keep (11.3); the elements are of type
+`std::uint32_t`, and the constructor and `grow()` require $n < 2^{32}$. The
+same splicing is the policy `Union::REM` of `DisjointSets` (since 0.2.0), on
+the `int` elements of the other forests and with `add()` and `grow()`: a root
 then holds itself, as in `RemUnionFind`, the shortening `C` applies to
-`find()`, and the policy takes no observers, since a merge moves many
-parents of both trees before the last link; `RemUnionFind` stays for the
-sets of more than $2^{31} - 1$ elements.
+`find()`, and the policy takes no observers, since a merge moves many parents
+of both trees before the last link; `RemUnionFind` stays for the sets of more
+than $2^{31} - 1$ elements.
 
 Its declarations are the following.
 
@@ -450,6 +452,8 @@ class RemUnionFind
 {
  public:
  explicit RemUnionFind( std::size_t n = 0 );
+ std::uint32_t grow( std::size_t k );
+ std::uint32_t add( void );
  std::size_t n( void ) const;
  std::size_t count( void ) const;
  std::uint32_t find( std::uint32_t x );
@@ -544,7 +548,12 @@ bytes (the parents, the ranks and the sizes), plus 12 bytes per record. The
 class also has `same()`, `size( x )` (the number of the elements of the
 component of $x$), `n()`, `count()` and `reset( n )`, which returns to the $n$
 singletons and empties the stack; `undo( k )` undoes the last $k$ merges, one
-by default.
+by default. As in `DisjointSets`, `add()` and `grow( k )` (since 0.2.0) append
+one singleton or $k$ of them and return the first new element, in $O( 1 )$
+amortized time per element; the merges done stay on the stack, and an undo
+keeps the new elements. The constructor, `reset()` and `grow()` take a size of
+any integer type (since 0.2.0, an `int` before) and throw `std::length_error`
+beyond $2^{31} - 1$ elements, with the structure left as it was.
 
 The class, the operations of the offline connectivity and their function are
 declared as follows.
@@ -554,8 +563,14 @@ declared as follows.
 class RollbackUnionFind
 {
  public:
- explicit RollbackUnionFind( int n = 0 );
- void reset( int n );
+ RollbackUnionFind( void );
+ template< std::integral I >
+ explicit RollbackUnionFind( I n );
+ template< std::integral I >
+ void reset( I n );
+ template< std::integral I >
+ int grow( I k );
+ int add( void );
  int n( void ) const;
  int count( void ) const;
  int find( int x ) const;

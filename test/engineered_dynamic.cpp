@@ -1652,6 +1652,23 @@ ADS_TEST( "rollback-union-find" )
  CHECK( ( U.count() == 6 ) && ( U.checkpoint() == t0 ) );
  CHECK_THROWS( U.rollback( -1 ) , contract_violation );
  CHECK_THROWS( U.find( 6 ) , contract_violation );
+ // grow() and add() append singletons, which an undo keeps; the sizes of
+ // any integer type, checked (U307)
+ {
+  RollbackUnionFind G( std::size_t( 2 ) );
+  CHECK( G.merge( 0 , 1 ) && ( G.grow( std::int64_t( 2 ) ) == 2 ) );
+  CHECK( ( G.add() == 4 ) && ( G.n() == 5 ) && ( G.count() == 4 ) );
+  CHECK( G.merge( 4 , 0 ) && ( G.size( 1 ) == 3 ) );
+  G.rollback( 0 );
+  CHECK( ( G.n() == 5 ) && ( G.count() == 5 ) && ( G.checkpoint() == 0 ) );
+  CHECK_THROWS( G.grow( std::numeric_limits< int >::max() ) ,
+		std::length_error );
+  CHECK( ( G.n() == 5 ) && ( G.count() == 5 ) );
+  CHECK_THROWS( RollbackUnionFind( std::size_t( 1 ) << 31 ) ,
+		std::length_error );
+  RollbackUnionFind D;
+  CHECK( ( D.n() == 0 ) && ( D.add() == 0 ) );
+  }
  // random merges and rollbacks against a union-find built again
  std::mt19937 rng( 5 );
  const int n = 200;

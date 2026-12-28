@@ -19,11 +19,26 @@
 namespace ADS
 {
 
-inline RemUnionFind::RemUnionFind( std::size_t n ) : f_p( n ) , f_count( n )
+inline RemUnionFind::RemUnionFind( std::size_t n )
+    // the limit checked before the parents are allocated
+    : f_p( narrow< std::uint32_t >( n ,
+				    "RemUnionFind: 2^32 items or more" ) ) ,
+      f_count( n )
 {
- checkLimit( n , ( std::uint64_t( 1 ) << 32 ) - 1 ,
-	     "RemUnionFind: 2^32 items or more" );
  std::iota( f_p.begin() , f_p.end() , std::uint32_t( 0 ) );
+ }
+
+inline std::uint32_t RemUnionFind::grow( std::size_t k )
+{
+ const std::size_t n = f_p.size();
+ checkLimit( k , ( ( std::uint64_t( 1 ) << 32 ) - 1 ) - n ,
+	     "RemUnionFind: 2^32 items or more" );
+ f_p.reserve( n + k );  // the only step that may throw
+ for( std::size_t x = n ; x < n + k ; ++x )
+  f_p.push_back( std::uint32_t( x ) );  // a root, not below its child
+ f_count += k;
+ ADS_INVARIANT( ( f_p.size() > 4096 ) || forest() );
+ return( std::uint32_t( n ) );
  }
 
 inline std::size_t RemUnionFind::n( void ) const

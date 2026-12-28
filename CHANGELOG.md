@@ -180,12 +180,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `grow( k )`, which append singletons to the union-find (an online Kruskal
   over a growing graph, the closed set of a search), and `Union::REM`, the
   splicing of Rem as a policy of `DisjointSets` on its `int` elements, with
-  `add()` and `grow()`; the hashed `UniqueQueue< T , D , Hash >`, which
+  `add()` and `grow()`, and the same `add()` and `grow( k )` in
+  `RollbackUnionFind`, whose constructor and `reset()` take a size of any
+  integer type checked against 2^31 - 1, and in `RemUnionFind`, whose
+  constructor checks the size before it allocates; the hashed
+  `UniqueQueue< T , D , Hash >`, which
   keeps the position of each item in a `FlatHashTable`, so that
   `enqueue()`, `contains()` and `dequeue()` take O(1) expected time instead
   of a scan; the move assignment of `SkipList`. Sections 4.6, 7.9.1, 11.4
   and 14.10.3 of the manual describe them, the tests
-  `engineered_graph.union-find-grows`, `beyond.unique-queue-hashed`,
+  `engineered_graph.union-find-grows`, `ordered.rem-union-find`,
+  `engineered_dynamic.rollback-union-find`, `beyond.unique-queue-hashed`,
   `ods_trees.ods4.2.skiplist-sset` and `contract_graph.max-flow-rebalance`
   check them
 - the correctness arguments of the second pass of the insertion of
