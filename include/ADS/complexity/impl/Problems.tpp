@@ -882,6 +882,7 @@ inline std::optional< Nodes > subsetSumExists( const std::vector< long > & A ,
 					       long k )
 {
  ADS_PRE( detail::nonnegative( A ) );
+ checkSum( A , "the sum of the numbers" );
  const auto result = [ & ]( void ) -> std::optional< Nodes > {
   Nodes S;
   auto rec = [ & ]( auto & self , std::size_t i , long s ) -> bool {
@@ -914,6 +915,7 @@ ADS_LEVEL_TAG inline std::optional< Nodes >
 partitionBy( const std::vector< long > & A , S && subsetSum )
 {
  ADS_PRE( nonnegative( A ) );
+ checkSum( A , "the sum of the numbers" );
  const auto result = [ & ]( void ) -> std::optional< Nodes > {
   const long s = std::accumulate( A.begin() , A.end() , 0L );
   if( s % 2 )
@@ -940,6 +942,8 @@ inline std::optional< Nodes > knapsackDecision( const std::vector< long > & p ,
 						long C , long k )
 {
  ADS_PRE( ( p.size() == v.size() ) && detail::nonnegative( v ) );
+ checkSum( p , "the sum of the profits" );
+ checkSum( v , "the sum of the volumes" );
  const auto result = [ & ]( void ) -> std::optional< Nodes > {
   Nodes S;
   auto rec = [ & ]( auto & self , std::size_t i , long tp , long tv ) -> bool {
@@ -969,6 +973,7 @@ inline std::optional< std::vector< int > >
 multiprocessorScheduling( const std::vector< long > & t , int m , long d )
 {
  ADS_PRE( ( m >= 1 ) && detail::nonnegative( t ) );
+ checkSum( t , "the sum of the lengths" );
  const auto result = [ & ]( void ) -> std::optional< std::vector< int > > {
   if( d < 0 )
    return( std::nullopt );  // no load is below 0

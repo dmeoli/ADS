@@ -25,6 +25,7 @@
 #include "ADS/memory/SizeClassAllocator.h"
 
 #include <atomic>
+#include <barrier>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -33,6 +34,7 @@
 #include <string>
 #include <random>
 #include <thread>
+#include <utility>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -135,6 +137,43 @@ ADS_TEST( "huge-page-cache" )
   }
  }
 
+// the blocks kept by all the threads stay within 256 MB: 5 threads give
+// back 8 blocks of 8 MB each at once, 320 MB, of which the caches keep 256
+// (no page is touched, so that the address space only is taken); each
+// thread gives its blocks back by releaseHugeBlocks(), and the count
+// returns to what it was
+ADS_TEST( "huge-page-cache-cap" )
+{
+ using A = HugePageAllocator< std::byte >;
+ const std::size_t n = std::size_t( 8 ) << 20 , base = hugeBlocksKept();
+ releaseHugeBlocks();  // those of this thread
+ const std::size_t mine = hugeBlocksKept();
+ CHECK( mine <= base );
+ std::barrier sync( 6 );
+ std::vector< std::thread > T;
+ for( int t = 0 ; t < 5 ; ++t )
+  T.emplace_back( [ & ]( void ) {
+   A a;
+   std::vector< std::byte * > V;
+   for( int i = 0 ; i < 8 ; ++i )
+    V.push_back( a.allocate( n ) );
+   for( std::byte * v : V )
+    a.deallocate( v , n );
+   sync.arrive_and_wait();  // all given back
+   sync.arrive_and_wait();  // counted
+   releaseHugeBlocks();
+   sync.arrive_and_wait();  // all released
+   } );
+ sync.arrive_and_wait();
+ CHECK( hugeBlocksKept() <= detail::HugeCache::ALL );
+ CHECK( hugeBlocksKept() + n > detail::HugeCache::ALL );  // full
+ sync.arrive_and_wait();
+ sync.arrive_and_wait();
+ CHECK( hugeBlocksKept() == mine );
+ for( std::thread & t : T )
+  t.join();
+ }
+
 // the path without huge pages: a request below a huge page goes to
 // std::allocator, aligned as its type asks (256 bytes for an over-aligned
 // one), and never to the cache of the blocks; one of a huge page or more,
@@ -231,6 +270,22 @@ ADS_TEST( "size-class-allocator" )
  CHECK( B.bytes() == 0 );
  void * r = B.allocate( 7 );  // usable after release()
  B.deallocate( r , 7 );
+ // the large classes fill their pages after the header: 2 blocks of 32768
+ // bytes, 4 of 16384 and 2 of 24576 in one page each
+ for( const auto & [ n , k ] : { std::pair< std::size_t , int >( 32768 , 2 ) ,
+				{ 16384 , 4 } ,
+				{ 24576 , 2 } ,
+				{ 8192 , 8 } } ) {
+  S C;
+  std::vector< void * > P;
+  for( int i = 0 ; i < k ; ++i )
+   P.push_back( C.allocate( n ) );
+  CHECK( C.bytes() == 16 + std::size_t( k ) * n );
+  P.push_back( C.allocate( n ) );  // a second page
+  CHECK( C.bytes() == 2 * ( 16 + std::size_t( k ) * n ) );
+  for( void * p : P )
+   C.deallocate( p , n );
+  }
  }
 
 // the raw slots of ObjectPool: allocate() gives a slot not built, the

@@ -166,7 +166,7 @@ struct Product128
  };
 
 /// the product \f$ a b \f$ on 128 bits
-[[nodiscard]] [[gnu::always_inline]] constexpr Product128
+[[nodiscard]] ADS_ALWAYS_INLINE constexpr Product128
 product128( std::uint64_t a , std::uint64_t b );
 
 /// the folded product: the low half of \f$ a b \f$ on 128 bits XOR its

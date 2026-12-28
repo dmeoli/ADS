@@ -73,6 +73,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   thread takes a mutex, a full block is allocated). Tests
   `engineered_queues.mpsc-inbox-close`, `mpsc-inbox-wait-for`,
   `mpsc-inbox-sink` and `ordered-mpsc-inbox`.
+
+- The handler of the violated contracts (since 0.2.0, `Contract.h`,
+  section 1.7 of the manual): `set_contract_violation_handler( h )` and
+  `get_contract_violation_handler()`, a function that every violated
+  contract calls with a `contract_violation_info` (the kind, the condition,
+  the function, the file, the line) before ADS throws `contract_violation`,
+  and that may log it and return, throw an exception of its own or end the
+  program (the semantics enforce of the contracts of C++26), one for all the
+  modules with `ADS_SHARED_RUNTIME`; `checkSum( A , what )`, the sum of the
+  positive numbers of a range checked against their type at every level;
+  `releaseHugeBlocks()`, which gives back at once the large blocks that the
+  calling thread keeps for `HugePageAllocator`, and `hugeBlocksKept()`, the
+  bytes that all the threads keep. The tests
+  `contract_flatten.violation-handler`, `contract_flatten.comma-condition`
+  and `memory.huge-page-cache-cap`
+
 - Teams, widths and contexts of the executors (since 0.2.0,
   `include/ADS/parallel/Executor.h`, `ThreadPool.h`, `TBBExecutor.h`,
   `ContextExecutor.h`, section 25.17 of the manual with Algorithm 25.43 and
@@ -1735,6 +1751,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pushed prefix was erased at each push; `send()`, `flush()`, `pending()`,
   `leftovers()`, `flushAt()` and the slots of the coalescing follow the head.
 
+- The families of chapters 13 and 20 that add numbers of their input in a
+  `long` (`knapsack()`, `knapsackMemo()`, `knapsackBB()`,
+  `knapsackBacktrack()`, `knapsackGreedy()`, `knapsackApprox()`,
+  `maxWeightClique()`, `apSubsetSum()`, `schedulingDP()`, `bottino()`,
+  `partitionLocalSearch()`, the verifiers and `halfSum()` of `Problems.h`
+  and `Reductions.h`) throw `std::length_error` at every level when the sum
+  of the profits, weights, volumes or lengths does not fit in a `long`, 32
+  bits on LLP64, where it wrapped in silence; `SizeClassAllocator` takes for
+  a class of $s$ bytes a page of $16 + s \lfloor 2^{16} / s \rfloor$ bytes,
+  so that the classes of 8192, 16384, 24576 and 32768 bytes have 8, 4, 2
+  and 2 blocks per page (7, 3, 2 and 1 before, 12.5% to 50% of the page
+  lost); `HugePageAllocator` keeps at most 256 MB of large blocks over all
+  the threads (64 MB per thread, as before, i.e., up to 4 GB on a pool of
+  64 threads); `ObjectPool::adopt()` checks its precondition, equal
+  allocators, and is `noexcept` only for the allocators that are all equal;
+  the constructor of `EpochDomain::Local::Guard` is no longer `noexcept`,
+  so that its precondition throws; `ADS_PRE`, `ADS_POST`, `ADS_INVARIANT`
+  and `ADS_AUDIT` take the condition as their arguments, so that one with a
+  comma outside parentheses compiles; the functions forced inline use
+  `ADS_ALWAYS_INLINE`, also on MSVC (since 0.2.0)
+
 - `ThreadPool` (since 0.2.0): a thread held by a `ContextScope`, or the
   caller of a run of a team, enters a pool as a thread inside a call of
   another pool does, i.e., `bulk()` and `invoke()` take the slot of the $p$-th
@@ -2926,6 +2963,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   contracts, a batch whose bytes do not fit the `int` of `MPI_Isend`, at
   `post()` before the count of the messages sent, where before the size
   was narrowed in silence (since 0.2.0)
+
+- `knapsackBB()` prunes on the floor of the fractional bound, computed
+  exactly in integers, where it summed the bound in `double`: a node with
+  bound 10.5 against an incumbent of 10 was expanded, and above $2^{53}$ the
+  rounding pruned the optimum (`knapsackBB( { 1L << 60 , 1 } , { 1 , 1 } ,
+  2 )` gave $2^{60}$ in place of $2^{60} + 1$); `detail::Int128` takes the
+  integers of at most 64 bits, so that an `__int128` is no longer cut to
+  its low word under the dialects of GNU; `ScratchBuffer` starts the
+  lifetime of its bytes, so that the queue of `int` of the parallel BFS
+  after its bitmaps of words is defined behaviour; the README of
+  `packaging/` says which recipes are in the index of their channel (none
+  yet), section D.14 of the manual that a program takes one ADS, given to
+  every library by `FETCHCONTENT_SOURCE_DIR_ADS`, and chapter 1 cites the early cutoff of the build systems (Mokhov,
+  Mitchell and Peyton Jones 2018); the contracts of `noexcept` functions,
+  which end the program, are documented (since 0.2.0). The tests
+  `beyond.knapsack-heuristics`, `memory.size-class-allocator` and
+  `engineered_memory.object-pool-epochs`
 
 - the shortest paths poll a `metered` policy at each node lost and at each
   extraction of a repair with its work so far, with which a repair that

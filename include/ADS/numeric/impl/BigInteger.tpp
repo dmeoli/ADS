@@ -27,8 +27,9 @@ namespace detail
 
 /// a b = hi 2^64 + lo, lo returned: wideProduct() of Wide.h, or its
 /// products of the halves of 32 bits when ADS_BIGINT_PORTABLE is defined
-[[gnu::always_inline]] inline std::uint64_t
-digitProduct( std::uint64_t a , std::uint64_t b , std::uint64_t & hi )
+ADS_ALWAYS_INLINE std::uint64_t digitProduct( std::uint64_t a ,
+					      std::uint64_t b ,
+					      std::uint64_t & hi )
 {
 #if defined( ADS_BIGINT_PORTABLE )
  const WordPair p = wideProductHalves( a , b );

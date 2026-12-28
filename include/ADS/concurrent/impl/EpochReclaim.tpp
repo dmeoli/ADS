@@ -173,7 +173,7 @@ void EpochDomain< R >::Local::retire( Retirable * p ) noexcept
 /*------------------------------- THE GUARDS -------------------------------*/
 
 template< unsigned R >
-EpochDomain< R >::Local::Guard::Guard( Local & l ) noexcept : f_l( l )
+EpochDomain< R >::Local::Guard::Guard( Local & l ) : f_l( l )
 {
  // the announce, by a sequentially consistent exchange, before any read of
  // the structure, whose reads are sequentially consistent too [see

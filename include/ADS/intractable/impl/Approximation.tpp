@@ -149,6 +149,7 @@ inline std::pair< long , Nodes > apSubsetSum( const std::vector< long > & A ,
 					     long k , int h )
 {
  ADS_PRE( ( k >= 0 ) && ( h >= 0 ) && detail::nonnegative( A ) );
+ checkSum( A , "the sum of the numbers" );
  const auto result = [ & ]( void ) -> std::pair< long , Nodes > {
   const int n = int( A.size() );
   Nodes order( n );  // A[ order[ 0 ] ] >= ...
@@ -207,6 +208,7 @@ inline std::pair< long ,
 {
  ADS_PRE( ( p.size() == v.size() ) && ( eps > 0 ) && ( eps <= 1 ) );
  ADS_PRE( detail::nonnegative( p ) && detail::nonnegative( v ) && ( C >= 0 ) );
+ checkSum( p , "the sum of the profits" );
  const auto result = [ & ]( void ) -> std::pair< long , Nodes > {
   Nodes I;  // the objects that fit
   long pmax = 0;

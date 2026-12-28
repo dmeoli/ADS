@@ -39,6 +39,7 @@ knapsack( const std::vector< long > & p , const std::vector< long > & v ,
 {
  ADS_PRE( detail::knapsackInput( p , v , C ) );
  ADS_PRE( std::size_t( C ) < std::vector< long >().max_size() );
+ checkSum( p , "the sum of the profits" );
  const std::size_t n = p.size();
  std::vector< std::vector< long > > DP(
    n + 1 , std::vector< long >( std::size_t( C ) + 1 , 0 ) );
@@ -72,6 +73,7 @@ inline long knapsackMemo( const std::vector< long > & p ,
 			  long * solved )
 {
  ADS_PRE( detail::knapsackInput( p , v , C ) );
+ checkSum( p , "the sum of the profits" );
  const long NEG = std::numeric_limits< long >::min() / 2;
  // a table per object, of key c: the single key i ( C + 1 ) + c of one
  // table would overflow for large capacities

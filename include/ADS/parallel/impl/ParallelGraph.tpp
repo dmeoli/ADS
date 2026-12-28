@@ -153,7 +153,7 @@ void bfsVisit( E & ex , const StaticGraph< W , AL > & g , int s ,
  // once at most, the current one Q[ qb , qe )
  ScratchBuffer< std::uint64_t > room( 2 * words + ( n + 1 ) / 2 );
  std::uint64_t *cur = room.data() , *nxt = cur + words;
- int * Q = reinterpret_cast< int * >( cur + 2 * words );
+ int * Q = room.template at< int >( 2 * words * sizeof( std::uint64_t ) );
  SharedCount end;
  Q[ 0 ] = s;
  end.v.store( 1 , mo );

@@ -1151,9 +1151,19 @@ every level, as `std::vector::reserve` checks `max_size()`, and throw
 helpers of `Contract.h` are `ADS_REQUIRE_LIMIT( c , what )`,
 `checkLimit( n , m , what )`, for a size $n$ at most $m$, and
 `narrow< U >( n , what )`, the conversion of $n$ to the narrower integer
-type `U` that throws instead of wrapping; each is a comparison done once
-per build, so that the bounds of
-[Lemma 1.10](01-introduction.md#lem-1-10) hold at the level 0 too. The
+type `U` that throws instead of wrapping, and `checkSum( A , what )` (since
+0.2.0), for the sum of the positive numbers of a range within their type,
+which the algorithms of chapters 13 and 20 that add their profits, volumes
+and lengths in a `long` call first, a `long` having 32 bits on the LLP64
+systems (Windows); each is a comparison done once per build (once per
+number for the sum, below the cost of the algorithm), so that the bounds of
+[Lemma 1.10](01-introduction.md#lem-1-10) hold at the level 0 too. These
+algorithms take their numbers as `long` and are not templated on their
+integer type, which would change about 25 signatures and would leave the
+callers that pass braced lists of numbers with a type that cannot be
+deduced; hence, in 0.2.0, a sum that does not fit in a `long` is refused by
+`checkSum()` and not computed in a wider type (e.g., `long long` or
+`Int128`). The
 tests meet the limits on a few items by lowering `detail::limitCap`, a cap
 of the sizes that `checkLimit()` and `narrow()` also apply. A condition on
 an argument of a single operation (an index, a probability, a number of
@@ -1164,8 +1174,10 @@ the CMake files and the makefile define `ADS_CONTRACTS=3` for them, unless
 `ADS_TEST_CONTRACTS` (since 0.2.0) gives a lower level, at which the tests
 still pass but leave out the checks of the contracts themselves), since a
 linear algorithm may become quadratic there. Each macro expands to one check,
-`ADS_CONTRACT_CHECK( level , kind , cond )`, which calls `detail::violated()`
-when the condition is false
+`ADS_CONTRACT_CHECK( level , kind , ... )`, which calls `detail::violated()`
+when the condition is false (the condition being all the arguments of the
+macro, so that one with a comma outside parentheses, such as
+`std::is_same_v< A , B >`, needs no parentheses of its own, since 0.2.0)
 ([Algorithm 1.5](01-introduction.md#alg-1-5)). The function is a rare path
 that is never inlined (`ADS_COLD_PATH`, since 0.2.0), not even into a caller
 that the compiler flattens (`[[gnu::flatten]]`), so that a contract adds to
@@ -1184,7 +1196,29 @@ condition must have no side effects, since a program must behave in the same
 way at all the levels. A violated contract throws `ADS::contract_violation`,
 a `std::logic_error` whose message names the kind of contract, the condition,
 the function and the place in the source; a test can thus check that a
-precondition is enforced. Two helpers of the namespace `ADS::detail` serve
+precondition is enforced. Before it throws, ADS calls the handler that the
+program may set by `set_contract_violation_handler( h )` (since 0.2.0),
+which gets the kind, the condition, the function, the file and the line
+(`contract_violation_info`) and may log them and return, throw an exception
+of its own, or end the program; these are the semantics *enforce* of the
+contracts of C++26, while the semantics *observe* (log and go on past the
+violation) are not offered, a violated precondition leaving the operation
+with no defined result; furthermore, `detail::violated()` never returns
+(`[[noreturn]]`), so that after each check the compiler may take the
+condition as true, and a handler that went on past the violation would make
+that assumption false (we do not lift this limit in 0.2.0, since doing so
+would take the assumption off every contract of the library). One handler
+serves the whole program, also across
+the modules with `ADS_SHARED_RUNTIME`
+([§1.10.3](01-introduction.md#sec-1-10-3)).
+A violation inside a `noexcept` function cannot throw out of it, and ends
+the program by `std::terminate()`, as under the contracts of C++26; hence a
+function of ADS whose precondition the caller can violate is `noexcept` only
+where it mirrors one of the standard library that is (the operations of the
+hazard pointers of chapter 25) or where the precondition cannot be violated
+(e.g., `ObjectPool::adopt()`, whose allocators must be equal, is `noexcept`
+only for the allocators that are all equal), and its documentation says so.
+Two helpers of the namespace `ADS::detail` serve
 the conditions, and a third the comparisons of sums. The first,
 `equal( a , b )`, is `a == b` when the items have
 an equality, and true otherwise, two items unequal to themselves (as two NaN)
@@ -2123,21 +2157,24 @@ flags to pkg-config. The headers alone stay the default, and with it nothing
 changes. The two modes are not mixed in one program: the classes whose code
 reaches the state of the threads (`ThreadPool`, `Sequential`, the executors of
 FastFlow and of oneTBB, the marks of the calls of a run, the groups of tasks,
-`ConcurrentPoolResource`, the hazard pointers and the indices of the inboxes)
+`ConcurrentPoolResource`, the hazard pointers, the indices of the inboxes
+and the handler of the violated contracts)
 are in the inline namespace `cfg_shared_runtime0` or `cfg_shared_runtime1`,
 so that a function of a unit of one mode that takes one of them from a unit of
 the other fails to link (the test `runtime-link`), as for the backends above.
 
-The packages of vcpkg (`ads`), conda-forge (`cpp-ads`), Homebrew, Debian and
-Ubuntu (`libads-dev`), Conan, Spack, Nix, the AUR, MSYS2 and xmake install the
-same files, from the recipes of `packaging/`. Without installing anything, a
-CMake project can also take ADS at configure time, with FetchContent (CMake
-3.24 or later) or with CPM.cmake, as the README of the repository shows; as a
-subproject, ADS builds neither its tests nor its benchmarks. With Bazel,
-`bazel_dep(name = "ads", version = ...)` in `MODULE.bazel` and `deps =
-["@ads"]` take it from the Bazel Central Registry, and with Meson `meson wrap
-install ads` and `dependency('ads')` from WrapDB; in both, the targets compile
-in C++20.
+The recipes of `packaging/` for vcpkg (`ads`), conda-forge (`cpp-ads`),
+Homebrew, Debian and Ubuntu (`libads-dev`), Conan, Spack, Nix, the AUR, MSYS2
+and xmake build packages that install the same files; a channel serves them
+once its index has accepted the recipe, which the table of
+`packaging/README.md` says for each channel ([§D](D-installing.md#app-D)).
+Without installing anything, a CMake project can also take ADS at configure
+time, with FetchContent (CMake 3.24 or later) or with CPM.cmake, as the README
+of the repository shows; as a subproject, ADS builds neither its tests nor its
+benchmarks. With Bazel, `bazel_dep(name = "ads", version = ...)` in
+`MODULE.bazel` and `deps = ["@ads"]` take it from the Bazel Central Registry,
+and with Meson `meson wrap install ads` and `dependency('ads')` from WrapDB; in
+both, the targets compile in C++20.
 
 ### 1.10.4 The optional backends {#sec-1-10-4}
 
@@ -3928,7 +3965,9 @@ queue, consolidated online. Each event $x$ is pushed as it arrives (by `push( x
 )$ is found by one probe of a `FlatHashTable`, the first event of a key becomes
 its net event, and each later one replaces the net event $y$ of the key by $y
 \circ x$, where $\circ$ may give an event of another kind or nothing. When it
-gives nothing, the key vanishes until its next event (the *early cutoff*), and
+gives nothing, the key vanishes until its next event (the *early cutoff* of
+the build systems, which stop a change at a target rebuilt to its old value,
+[Mokhov et al. 2018](Z-bibliography.md#ref-mokhov2018)), and
 an event with no key is kept as it is, in its place; an event separated from
 the net event of its key by a barrier, by the commutation of the holder (the
 fifth argument, `commute_listed`, `commute_all` or `commute_by`, as for

@@ -40,6 +40,7 @@
 #include <list>
 #include <map>
 #include <memory>
+#include <memory_resource>
 #include <new>
 #include <random>
 #include <set>
@@ -666,6 +667,20 @@ ADS_TEST( "object-pool-epochs" )
  CHECK( A.bytes() == a );
  A.make( 0L );
  CHECK( A.bytes() > a );
+ // adopt() between pools on two memory resources, whose blocks the other
+ // resource would free: its precondition, checked since the allocators
+ // are not always equal; on one resource the blocks change pool
+ using PPool = ObjectPool< long , std::pmr::polymorphic_allocator< long > >;
+ static_assert( ! noexcept(
+   std::declval< PPool & >().adopt( std::declval< PPool & >() ) ) );
+ static_assert( noexcept( A.adopt( B ) ) );
+ std::pmr::monotonic_buffer_resource r1 , r2;
+ PPool R1( 4 , &r1 ) , R2( 4 , &r2 ) , R3( 4 , &r1 );
+ R2.make( 1L );
+ CHECK_THROWS( R1.adopt( R2 ) , contract_violation );
+ R3.make( 2L );
+ R1.adopt( R3 );
+ CHECK( R1.size() == 1 && R3.size() == 0 );
  // the moves and the swaps carry the blocks kept
  Pool M( 4 );
  for( long i = 0 ; i < 15 ; ++i )

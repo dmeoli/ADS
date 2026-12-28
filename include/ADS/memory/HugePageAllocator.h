@@ -17,17 +17,18 @@
  * ask: where the policy gives them only on request (`madvise`), the blocks
  * are only aligned, on pages of 4 KB.
  *
- * A block of 8 MB or more given back is kept by its thread, up to 16
- * blocks and 64 MB in all, and given again to the next request of the
- * same size, as the size-class allocators keep their freed spans (Berger
- * et al.; Leijen et al.): its pages are already faulted in, so that a
- * structure that is built and destroyed again and again, or that grows
- * through the same sizes (a vector that doubles, a pool whose blocks
- * double), pays the faults once; a smaller block goes back to the
- * allocator of the system, which serves it again from its heap, and the
- * blocks kept go back to the system when the thread ends. A block given
- * again holds what its last owner left in it, as any memory of an
- * allocator.
+ * A block of 8 MB or more given back is kept by its thread, up to 16 blocks
+ * and 64 MB per thread and 256 MB over all the threads (since 0.2.0), and
+ * given again to the next request of the same size, as the size-class
+ * allocators keep their freed spans (Berger et al.; Leijen et al.): its pages
+ * are already faulted in, so that a structure that is built and destroyed
+ * again and again, or that grows through the same sizes (a vector that
+ * doubles, a pool whose blocks double), pays the faults once; a smaller block
+ * goes back to the allocator of the system, which serves it again from its
+ * heap, and the blocks kept go back to the system when the thread ends, or at
+ * once by `releaseHugeBlocks()` (since 0.2.0), e.g., after the peak of a
+ * phase. A block given again holds what its last owner left in it, as any
+ * memory of an allocator.
  *
  * The allocators are all equal, and stateless.
  *
@@ -76,6 +77,7 @@
 /*------------------------------ INCLUDES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <atomic>
 #include <cstddef>
 #include <cstdlib>
 #include <limits>
@@ -92,6 +94,9 @@ namespace ADS
 namespace detail
 {
 
+/// the bytes of the large blocks kept by all the threads [see `HugeCache`]
+inline std::atomic< std::size_t > hugeCacheBytes{ 0 };
+
 /// the large blocks given back and kept by a thread, for the requests of
 /// the same size
 struct HugeCache
@@ -99,6 +104,9 @@ struct HugeCache
  static constexpr int N = 16;                                   ///< the blocks
  static constexpr std::size_t BYTES = std::size_t( 64 ) << 20;  ///< all
  static constexpr std::size_t LEAST = std::size_t( 8 ) << 20;   ///< each
+ /// the bytes kept by all the threads, so that a pool of many threads
+ /// keeps no more than four of them after a peak
+ static constexpr std::size_t ALL = std::size_t( 256 ) << 20;
 
  /// the blocks kept
  void * p[ N ];
@@ -115,6 +123,7 @@ struct HugeCache
    if( r[ i ] == s ) {
     void * q = p[ i ];
     bytes -= s;
+    hugeCacheBytes.fetch_sub( s , std::memory_order_relaxed );
     p[ i ] = p[ --n ];
     r[ i ] = r[ n ];
     return( q );
@@ -126,10 +135,26 @@ struct HugeCache
  bool keep( void * q , std::size_t s ) {
   if( ( s < LEAST ) || ( n == N ) || ( bytes + s > BYTES ) )
    return( false );
+  std::size_t a = hugeCacheBytes.load( std::memory_order_relaxed );
+  do
+   if( a + s > ALL )
+    return( false );
+  while( ! hugeCacheBytes.compare_exchange_weak( a , a + s ,
+						 std::memory_order_relaxed ) );
   p[ n ] = q;
   r[ n++ ] = s;
   bytes += s;
   return( true );
+  }
+
+ /// gives the blocks kept back to the system
+ void release( void ) noexcept {
+  while( n > 0 ) {
+   --n;
+   ::operator delete( p[ n ] , std::align_val_t( std::size_t( 1 ) << 21 ) );
+   }
+  hugeCacheBytes.fetch_sub( bytes , std::memory_order_relaxed );
+  bytes = 0;
   }
 
  /// gives the blocks kept back to the system, when the thread ends
@@ -148,10 +173,7 @@ inline bool & hugeCacheGone( void )
 inline HugeCache::~HugeCache()
 {
  hugeCacheGone() = true;
- while( n > 0 ) {
-  --n;
-  ::operator delete( p[ n ] , std::align_val_t( std::size_t( 1 ) << 21 ) );
-  }
+ release();
  }
 
 /// the blocks kept by this thread
@@ -162,6 +184,22 @@ inline HugeCache & hugeCache( void )
  }
 
 }  // end( namespace detail )
+
+/// the large blocks that the calling thread keeps for `HugePageAllocator`
+/// given back to the system at once, e.g., after the peak of a phase,
+/// instead of when the thread ends (since 0.2.0)
+inline void releaseHugeBlocks( void ) noexcept
+{
+ if( ! detail::hugeCacheGone() )
+  detail::hugeCache().release();
+ }
+
+/// the bytes of the large blocks that all the threads keep for
+/// `HugePageAllocator`, at most 256 MB (since 0.2.0)
+[[nodiscard]] inline std::size_t hugeBlocksKept( void ) noexcept
+{
+ return( detail::hugeCacheBytes.load( std::memory_order_relaxed ) );
+ }
 
 /*--------------------------------------------------------------------------*/
 /*----------------------- CLASS HugePageAllocator --------------------------*/

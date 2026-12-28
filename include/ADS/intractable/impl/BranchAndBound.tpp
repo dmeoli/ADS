@@ -342,6 +342,7 @@ maxWeightCliqueRun( const Adjacency & G , const std::vector< long > & w ,
 {
  ADS_PRE( detail::symmetric( G ) && ( w.size() == G.size() ) );
  ADS_PRE( detail::nonnegative( w ) );
+ checkSum( w , "the sum of the weights" );
  const auto result = [ & ]( void ) -> std::pair< long , Nodes > {
   const int n = int( G.size() );
   long best = 0;
@@ -425,6 +426,7 @@ knapsackBBRun( const std::vector< long > & p , const std::vector< long > & v ,
  ADS_PRE(
    detail::nonnegative( p ) &&
    std::all_of( v.begin() , v.end() , []( long x ) { return( x > 0 ); } ) );
+ checkSum( p , "the sum of the profits" );
  const auto result = [ & ]( void ) -> std::pair< long , Nodes > {
   const int n = int( p.size() );
   Nodes o( n );
@@ -436,16 +438,28 @@ knapsackBBRun( const std::vector< long > & p , const std::vector< long > & v ,
   Nodes bestSet , S;
   if( generated )
    *generated = 1;
-  // the fractional knapsack of the objects o[ i .. ] within c
+  // the floor of the fractional knapsack of the objects o[ i .. ] within
+  // c, exact: the profits of the objects that fit whole, and the floor of
+  // p c / v of the first that does not, on 128 bits where the product
+  // may not fit in a word (its quotient, below p, does); a long holds
+  // their sum, which is at most that of all the profits [see checkSum()]
   auto bound = [ & ]( int i , long c ) {
-   double b = 0;
+   long b = 0;
    for( ; ( i < n ) && ( c > 0 ) ; ++i )
     if( v[ o[ i ] ] <= c ) {
-     b += double( p[ o[ i ] ] );
+     b += p[ o[ i ] ];
      c -= v[ o[ i ] ];
      }
     else {
-     b += double( p[ o[ i ] ] ) * double( c ) / double( v[ o[ i ] ] );
+     const auto x = std::uint64_t( p[ o[ i ] ] ) , y = std::uint64_t( c ) ,
+		w = std::uint64_t( v[ o[ i ] ] );
+     if( ( ( x | y ) >> 32 ) == 0 )  // a product of a word
+      b += long( x * y / w );
+     else {
+      std::uint64_t hi = 0 , r = 0;
+      const std::uint64_t lo = wideProduct( x , y , hi );
+      b += long( hi == 0 ? lo / w : wideDivide( hi , lo , w , r ) );
+      }
      c = 0;
      }
    return( b );
@@ -456,7 +470,7 @@ knapsackBBRun( const std::vector< long > & p , const std::vector< long > & v ,
     best = profit;
     bestSet = S;
     }
-   if( ( i == n ) || ( double( profit ) + bound( i , c ) <= double( best ) ) )
+   if( ( i == n ) || ( profit + bound( i , c ) <= best ) )
     return;
    if( v[ o[ i ] ] <= c ) {
     S.push_back( o[ i ] );
@@ -504,6 +518,7 @@ knapsackBacktrack( const std::vector< long > & p ,
  ADS_PRE(
    detail::nonnegative( p ) &&
    std::all_of( v.begin() , v.end() , []( long x ) { return( x > 0 ); } ) );
+ checkSum( p , "the sum of the profits" );
  const int n = int( p.size() );
  std::vector< long > rest( n + 1 , 0 );  // the profits from i on
  for( int i = n - 1 ; i >= 0 ; --i )
@@ -549,6 +564,7 @@ inline std::pair< long ,
  ADS_PRE(
    detail::nonnegative( p ) &&
    std::all_of( v.begin() , v.end() , []( long x ) { return( x > 0 ); } ) );
+ checkSum( p , "the sum of the profits" );
  const int n = int( p.size() );
  Nodes o( n );
  std::iota( o.begin() , o.end() , 0 );

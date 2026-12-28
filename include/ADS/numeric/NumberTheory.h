@@ -469,7 +469,7 @@ class Montgomery64
  /// \end{array}}
  /// \f]
  /// \pre \f$ a < n \f$ and \f$ b < n \f$
- ADS_LEVEL_TAG [[nodiscard]] [[gnu::always_inline]] constexpr U64
+ ADS_LEVEL_TAG [[nodiscard]] ADS_ALWAYS_INLINE constexpr U64
  mul( U64 a , U64 b ) const;
 
  /// the form of \f$ x^v \f$, \f$ x \f$ a form
@@ -509,8 +509,7 @@ class Montgomery64
  /// \end{array}}
  /// \f]
  /// \pre \f$ \mathit{hi} < n \f$
- [[nodiscard]] [[gnu::always_inline]] constexpr U64 reduce( U64 hi ,
-							    U64 lo ) const;
+ [[nodiscard]] ADS_ALWAYS_INLINE constexpr U64 reduce( U64 hi , U64 lo ) const;
 
  U64 f_n;    ///< the modulus
  U64 f_inv;  ///< \f$ n^{-1} \bmod 2^{64} \f$

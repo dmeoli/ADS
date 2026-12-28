@@ -73,7 +73,7 @@ namespace detail
 /// `hwy::Mul128()` with `ADS_WITH_HIGHWAY`, `wideProductHalves()`
 /// otherwise; always inlined, since in a large function the compiler may
 /// otherwise call it, at about 20 instructions more than the one product
-[[gnu::always_inline]] constexpr std::uint64_t
+ADS_ALWAYS_INLINE constexpr std::uint64_t
 wideProduct( std::uint64_t a , std::uint64_t b , std::uint64_t & hi )
 {
 #if defined( ADS_WITH_HIGHWAY )
@@ -151,7 +151,11 @@ struct Int128
 
  constexpr Int128( void ) = default;
 
+ /// the integer v of at most 64 bits; the extended integers of 128 bits,
+ /// which are `std::integral` under the dialects of GNU, are excluded, so
+ /// that none is cut to its low word
  template< std::integral I >
+  requires( sizeof( I ) <= sizeof( std::uint64_t ) )
  constexpr Int128( I v )
      : lo( std::uint64_t( v ) ) ,
        hi( ( std::is_signed_v< I > && ( v < 0 ) ) ? ~std::uint64_t( 0 ) : 0 ) {

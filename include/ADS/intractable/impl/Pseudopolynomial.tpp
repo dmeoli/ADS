@@ -182,6 +182,7 @@ inline std::optional< std::vector< int > >
 schedulingDP( const std::vector< long > & t , int m , long d )
 {
  ADS_PRE( ( m >= 1 ) && detail::nonnegative( t ) );
+ checkSum( t , "the sum of the lengths" );
  const auto result = [ & ]( void ) -> std::optional< std::vector< int > > {
   if( d < 0 )
    return( std::nullopt );  // no load is below 0
@@ -278,6 +279,7 @@ inline std::optional< std::vector< int > >
 bottino( const std::vector< long > & P )
 {
  ADS_PRE( detail::nonnegative( P ) );
+ checkSum( P , "the sum of the values" );
  const auto result = [ & ]( void ) -> std::optional< std::vector< int > > {
   const long m = std::accumulate( P.begin() , P.end() , 0L );
   if( m % 3 )

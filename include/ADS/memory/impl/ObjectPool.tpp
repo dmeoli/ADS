@@ -85,8 +85,11 @@ void ObjectPool< T , A >::swap( ObjectPool & other ) noexcept
  }
 
 template< class T , class A >
-void ObjectPool< T , A >::adopt( ObjectPool & other ) noexcept
+void ObjectPool< T , A >::adopt( ObjectPool & other ) noexcept(
+  std::allocator_traits< SlotAlloc >::is_always_equal::value )
 {
+ if constexpr( ! std::allocator_traits< SlotAlloc >::is_always_equal::value )
+  ADS_PRE( f_alloc == other.f_alloc );
  if( ( &other == this ) || ! other.f_last )
   return;
  const std::size_t n = std::max( f_n , other.f_n ) , m = other.f_n;
