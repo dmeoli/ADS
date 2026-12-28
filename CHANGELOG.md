@@ -2589,9 +2589,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   generator, constant for some of them, and the majority of the latter
   could overflow; the stamps of the observer of the spanning forest
   wrapped; `ConsensusRecSplit` with an overhead too large for its K stored
-  fragments of more than 63 bits; `scaleFrequencies()` took any number of
-  bits, and the files of `MinimalPerfectHash` and `GrafiteFilter` widths
-  that their shifts cannot take
+  fragments of more than 63 bits, whose bits are now capped at 63, so that
+  every overhead $0 < \varepsilon \le 1$ builds for every K;
+  `scaleFrequencies()` took any number of bits, and the files of
+  `MinimalPerfectHash` and `GrafiteFilter` widths that their shifts cannot
+  take
 - the exceptions of the sequential structures: `MinStack::push()`,
   `MinQueue`, `MinDeque::deal()`, `ArrayStack::push()` (counted after the
   assignment) and `CubishArrayStack` (a leaf kept for each middle block of

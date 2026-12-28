@@ -3591,15 +3591,20 @@ top bit set), with probability $p( s ) = \binom{s}{s/2} 2^{-s}$.
 The nodes of a level, in their order across the buckets, are the tasks of one
 instance of Consensus, with $\varepsilon_s = \varepsilon s^{3/4} / 3.4$. (As in
 the code of the authors, the slack is larger for the larger nodes, whose trials
-cost most.) A level is cut into chunks of $2^{22}$ keys, each one an instance
-with a root of 64 bits and, if there are two chunks or more, on words of its
-own. Hence the constructor that takes an executor searches the chunks in
-parallel, with the same result as the sequential one. A query computes the hash
-and the bucket, and then reads one word per level, at a place computed from the
-index $t$ of its node: $\lfloor ( t + 1 ) \mu_l / 2^{20} \rfloor$ in its chunk,
-where $\mu_l$ is the number of bits of a split of the level in units of
-$2^{-20}$. There is no select and no code to skip, and the node $t$ is followed
-by $2 t$ or $2 t + 1$ ([Algorithm 7.21](07-dictionary.md#alg-7-21)).
+cost most.) A fragment is shifted within a word, hence the bits of a split are
+capped at 63 (since 0.2.0), which the largest nodes reach for $\varepsilon$
+above about 0.64, 0.38, 0.13 and 0.045 at $K = 2^{11}$, $2^{12}$, $2^{14}$ and
+$2^{16}$; such a node then has about $2^{63 - \log_2( 1 / p( s ) )}$ successful
+fragments in expectation. A level is cut into chunks of $2^{22}$ keys, each one
+an instance with a root of 64 bits and, if there are two chunks or more, on
+words of its own. Hence the constructor that takes an executor searches the
+chunks in parallel, with the same result as the sequential one. A query
+computes the hash and the bucket, and then reads one word per level, at a place
+computed from the index $t$ of its node: $\lfloor ( t + 1 ) \mu_l / 2^{20}
+\rfloor$ in its chunk, where $\mu_l$ is the number of bits of a split of the
+level in units of $2^{-20}$. There is no select and no code to skip, and the
+node $t$ is followed by $2 t$ or $2 t + 1$ ([Algorithm
+7.21](07-dictionary.md#alg-7-21)).
 
 <span id="alg-7-21"></span>**Algorithm 7.21.** The search of the seeds of
 a chunk of a level and the evaluation of `ConsensusRecSplit` ([Lehmann et

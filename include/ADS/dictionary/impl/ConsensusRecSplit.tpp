@@ -64,13 +64,13 @@ void ConsensusRecSplit< T , K , H >::make( E & ex ,
 		   ( std::lgamma( s + 1 ) - 2 * std::lgamma( s / 2 + 1 ) ) /
 		     std::log( 2.0 ) +
 		   epsilon / 3.4 * std::pow( s , 0.75 );
-  f_micro[ l ] = std::uint64_t( std::ceil( b * double( 1 << 20 ) ) );
+  // a fragment, at most ceil( f_micro / 2^20 ) bits, is shifted within a
+  // word [see search()]: the bits capped at 63, which a split of the
+  // largest nodes reaches for an overhead above epsilon_max( K )
+  f_micro[ l ] =
+    std::min( std::uint64_t( std::ceil( b * double( 1 << 20 ) ) ) ,
+	      kMaxMicro );
   }
- // a fragment of a task, at most floor( f_micro / 2^20 ) + 1 bits at the
- // largest nodes, is shifted within a word [see search()]: at most 63 bits
- ADS_REQUIRE_LIMIT( f_micro[ 0 ] < ( std::uint64_t( 63 ) << 20 ) ,
-		    "ConsensusRecSplit: fragments of more than 63 bits, an "
-		    "epsilon too large for K" );
  if( f_n == 0 )
   return;
  std::vector< std::uint64_t > Y( f_n );  // the hashes of the keys to place
@@ -438,12 +438,13 @@ inline void ConsensusRecSplit< T , K , H >::persist( A & a )
     f_micro , f_off , f_seeds );
  if constexpr( ! std::is_empty_v< H > )  // a hash function with a state
   a( f_h );
- // fragments of at most 63 bits, as make() requires, so that the ends
+ // fragments of 1 to 63 bits, as make() writes them, so that the ends
  // of the fragments of a chunk stay below 2^48
  a.require( ( f_n < ( std::uint64_t( 1 ) << 32 ) ) && ( f_nb == f_n / K ) &&
 	      std::all_of( f_micro.begin() , f_micro.end() ,
 			   []( std::uint64_t m ) {
-			    return( m < ( std::uint64_t( 63 ) << 20 ) );
+			    return( ( m >= ( std::uint64_t( 1 ) << 20 ) ) &&
+				     ( m <= kMaxMicro ) );
 			    } ) ,
 	    "the sizes of a ConsensusRecSplit" );
  // the layers: buckets [ f_lbase[ y ] , f_lbase[ y + 1 ] ) of the layer y,

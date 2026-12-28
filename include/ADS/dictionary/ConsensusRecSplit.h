@@ -81,13 +81,16 @@
  * `std::runtime_error` at once if two keys have the same hash, and
  * otherwise succeeds.
  *
- * The fragment of a task, the bits of a split of the largest nodes, must
- * fit in a word of 63 bits, which bounds \f$ \varepsilon \f$ by
+ * The fragment of a task is shifted within a word, so the bits of a split
+ * in the formula above are capped at 63 (since 0.2.0); the cap is reached
+ * by the largest nodes only when \f$ \varepsilon \f$ is above
  * \f$ \varepsilon_{\max}( K ) = 3.4 ( 63 - \log_2( 2^K / \binom{K}{K/2} ) )
- * / K^{3/4} \f$: 1 up to \f$ K = 1024 \f$, then about 0.64, 0.38, 0.22,
- * 0.13, 0.077 and 0.045 for \f$ K = 2^{11} , \ldots , 2^{16} \f$ (since
- * 0.2.0); a larger \f$ \varepsilon \f$, like \f$ 2^{32} \f$ keys or more,
- * throws `std::length_error` in every build.
+ * / K^{3/4} \f$, i.e., 1 up to \f$ K = 1024 \f$, then about 0.64, 0.38,
+ * 0.22, 0.13, 0.077 and 0.045 for \f$ K = 2^{11} , \ldots , 2^{16} \f$,
+ * and then such a node spends 63 bits, whose
+ * \f$ 2^{63 - \log_2( 1 / p )} \f$ successful values in expectation leave
+ * the backtracking negligible. \f$ 2^{32} \f$ keys or more throw
+ * `std::length_error` in every build.
  *
  * The contracts [see `Contract.h`]: the keys distinct (an audit),
  * \f$ 0 < \varepsilon \le 1 \f$; \f$ K \f$ a power of 2 with
@@ -206,8 +209,7 @@ class ConsensusRecSplit
  /// The levels are searched from the root down, the keys of each task
  /// grouped into its two halves before the next level.
  /// \pre the keys are distinct (an audit), \f$ 0 < \varepsilon \le 1 \f$
- /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more, or if
- ///        \f$ \varepsilon \f$ is above \f$ \varepsilon_{\max}( K ) \f$
+ /// \throw std::length_error if there are \f$ 2^{32} \f$ keys or more
  /// \post the keys are mapped onto \f$ \{ 0 , \ldots , n - 1 \} \f$ (an
  ///       audit)
  explicit ConsensusRecSplit( const std::vector< T > & keys ,
@@ -300,6 +302,9 @@ class ConsensusRecSplit
    K >= ( std::size_t( 1 ) << 22 )
      ? 0
      : 22 - ( std::size_t( std::bit_width( K ) ) - 1 );
+ /// the most bits of a split, in units of \f$ 2^{-20} \f$: a fragment
+ /// of at most 63 bits, shifted within a word
+ static constexpr std::uint64_t kMaxMicro = std::uint64_t( 63 ) << 20;
  /// the fraction of the expected threshold that the scale spans
  static constexpr std::uint64_t kTrim =
    K <= 8 ? 2 : ( K <= 256 ? 3 : ( K <= 512 ? 4 : 8 ) );
