@@ -514,20 +514,20 @@ ADS_TEST( "fast-hash-quality" )
   CHECK( words( []( std::uint64_t k ) { return( detail::byteSwap( k ) ); } ) <
 	 6 );
   const FastHash< std::string_view > H( seed );
-  for( const auto [ n , i ] : { std::pair{ 4 , 0 } ,
-			       { 8 , 0 } ,
-			       { 8 , 4 } ,
-			       { 12 , 8 } ,
-			       { 16 , 4 } ,
-			       { 16 , 12 } ,
-			       { 24 , 4 } ,
-			       { 32 , 28 } ,
-			       { 48 , 44 } ,
-			       { 64 , 4 } ,
-			       { 100 , 4 } ,
-			       { 100 , 92 } ,
-			       { 200 , 196 } ,
-			       { 300 , 296 } } ) {
+  for( const auto & [ n , i ] : { std::pair{ 4 , 0 } ,
+				 { 8 , 0 } ,
+				 { 8 , 4 } ,
+				 { 12 , 8 } ,
+				 { 16 , 4 } ,
+				 { 16 , 12 } ,
+				 { 24 , 4 } ,
+				 { 32 , 28 } ,
+				 { 48 , 44 } ,
+				 { 64 , 4 } ,
+				 { 100 , 4 } ,
+				 { 100 , 92 } ,
+				 { 200 , 196 } ,
+				 { 300 , 296 } } ) {
    std::string s( std::size_t( n ) , 'x' );
    CHECK( cellsZ( [ & ]( std::uint64_t k ) {
 	   const auto w = std::uint32_t( k );
