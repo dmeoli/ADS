@@ -164,7 +164,7 @@ of their runtime are found.
 | Executor | Threads | `bulk( n , f )` | `invoke( f , g )` | A call nested in a call |
 |---|---|---|---|---|
 | `Sequential` | the caller | the calls in order | $f$, then $g$ | in order |
-| `ThreadPool` | $p - 1$ workers and the caller | $\min\{ p - 1 , n - 1 \}$ tokens on the deque of the caller, stolen by the others, each claiming calls by a fetch-and-add | $g$ pushed on the deque, $f$ run, $g$ taken back unless stolen | on all the threads, at any depth |
+| `ThreadPool` | $p - 1$ workers and the caller | $\min\{ p - 1 , n - 1 \}$ seats on the board of the pool (tokens on the deque of the caller for a nested job), taken by the others, each claiming calls by a compare-and-swap | $g$ pushed on the deque, $f$ run, $g$ taken back unless stolen | on all the threads, at any depth |
 | `FastFlowExecutor` | $p$ workers, the caller waiting | a `ParallelFor` of FastFlow on $\max\{ n , p \}$ indices, chunks of 1 | by `bulk()` | in order on its thread |
 | `OpenMPExecutor` | $p$, the caller included, or the team of the caller in a region | `omp parallel for`, dynamic chunks of 1, or `omp taskloop` in a region | by `bulk()` on 2 indices | as tasks of the team |
 | `TBBExecutor` | an arena of $p$, one of the program or the current one, the caller included | `parallel_for` of oneTBB, a task per index | `parallel_invoke` | as tasks of the arena |
@@ -324,26 +324,42 @@ machine between them.
 
 **The jobs of `bulk()`.** A call of `bulk( n , f )` puts a *job* on the stack
 of the caller: a counter $\mathit{next}$ of the calls not yet claimed, and a
-count $\mathit{out}$ of the *tokens* of the job given out. It pushes $h =
-\min\{ p - 1 , n - 1 \}$ tokens, each a pointer to the job, on the deque of the
-caller ([Figure 25.1](25-parallel.md#fig-25-1)). A thread that runs a token (a
-thief, or the caller) claims calls from the counter until none is left, a run
-of $k = \max\{ 1 , \lfloor r / ( 2 p ) \rfloor \}$ consecutive calls at a time
-when $r$ are left, by a compare-and-swap from $\mathit{next}$ to
-$\mathit{next} + k$ (the guided self-scheduling of [Polychronopoulos and Kuck
-1987](Z-bibliography.md#ref-polychronopoulos1987), since 0.2.0; before, one
-call per fetch-and-add). Each claim leaves at most $( 1 - 1 / ( 4 p ) ) r$
-calls while $r \ge 4 p$, and hence a job of $n$ calls makes at most $4 p ( \ln(
-n / ( 4 p ) ) + 1 )$ claims, while the last ones, of one call each, keep the
-balance of a claim per call. Then the thread gives the token back by
-decrementing $\mathit{out}$, its last access to the job. Meanwhile, the caller
-claims calls as well, takes back from the bottom of its deque the tokens that
-nobody stole, and waits for $\mathit{out}$ to reach 0 ([Algorithm
-25.2](25-parallel.md#alg-25-2)). While it waits, it runs the tasks it steals,
-and therefore helps a call nested in a call $f( i )$ of another thread. Note
-that no task is allocated: the tasks of the pool are the tokens of the jobs and
-the pending calls of `invoke()`, both on the stacks of the threads that wait
-for them.
+count $\mathit{out}$ of the places of the job given out. It gives out $h =
+\min\{ p - 1 , n - 1 \}$ places. If no other job holds it, they are the *seats*
+of the job on the *board* of the pool, one word on a line of its own, with a
+bit set while a caller holds it, the number $g$ of its publication and the
+seats left; the caller sets the bit and $g + 1$ by a compare-and-swap, writes
+the address of the job beside the word, and then the $h$ seats, with release.
+An idle thread reads the board before the deques, and takes a seat by a
+compare-and-swap that lowers the seats of the word it read, after reading the
+address of the job; since the board is published again only after its holder
+withdraws it, which changes the word, a seat belongs to the job read with the
+word. Otherwise (the board held by a job of an enclosing call, or by another
+caller) the places are $h$ *tokens*, each a pointer to the job, pushed on the
+deque of the caller ([Figure 25.1](25-parallel.md#fig-25-1)). The board is new
+in 0.2.0: before, the jobs of `bulk()` gave out tokens only, and a thread found
+one by looking through the deques, from a random one and then in turn, i.e., by
+about $p / 2$ reads of the lines of other deques per start, while a seat is one
+read and one compare-and-swap on one line. A thread that holds a place (a
+thread with a seat, a thief, or the caller) claims calls from the counter until
+none is left, a run of $k = \max\{ 1 , \lfloor r / ( 2 p ) \rfloor \}$
+consecutive calls at a time when $r$ are left, by a compare-and-swap from
+$\mathit{next}$ to $\mathit{next} + k$ (the guided self-scheduling of
+[Polychronopoulos and Kuck 1987](Z-bibliography.md#ref-polychronopoulos1987),
+since 0.2.0; before, one call per fetch-and-add). Each claim leaves at most $(
+1 - 1 / ( 4 p ) ) r$ calls while $r \ge 4 p$, and hence a job of $n$ calls
+makes at most $4 p ( \ln( n / ( 4 p ) ) + 1 )$ claims, while the last ones, of
+one call each, keep the balance of a claim per call. Then the thread gives its
+place back by decrementing $\mathit{out}$, its last access to the job.
+Meanwhile, the caller claims calls as well, withdraws the board by an exchange
+that returns the seats nobody took, or takes back from the bottom of its deque
+the tokens that nobody stole, and waits for $\mathit{out}$ to reach 0
+([Algorithm 25.2](25-parallel.md#alg-25-2)). While it waits, it runs the tasks
+it steals, and therefore helps a call nested in a call $f( i )$ of another
+thread. Note that no task is allocated: the tasks of the pool are the places of
+the jobs and the pending calls of `invoke()`, all on the stacks of the threads
+that wait for them. A thread that waits steals from the deques first and then
+takes a seat of the board, so that it helps a job of either kind.
 
 ![Figure 25.1. The deques of a `ThreadPool` of
 $p = 4$ threads after the caller (slot 0) has pushed the $h = 3$ tokens of a
@@ -351,7 +367,9 @@ job $J$ of `bulk()` (violet), and after two thieves have stolen one token
 each from the top; a stolen token leaves the deques, and the two thieves
 run it with their own deques empty. The caller and the two thieves then
 claim the calls of $J$ from its counter $\mathit{next}$, and the token
-left is taken back by the caller.](../figures/parallel-pool.svg){#fig-25-1}
+left is taken back by the caller. The tokens are those of a job that finds
+the board held; a job on the board leaves the deques
+untouched.](../figures/parallel-pool.svg){#fig-25-1}
 
 The public members of the pool are
 
@@ -383,22 +401,24 @@ stops and joins those it has started, and then throws the exception of
 the pool.
 
 <span id="alg-25-2"></span>**Algorithm 25.2.** The `bulk()` of `ThreadPool`:
-a job of tokens on the deques of Chase and Lev.
+a job of seats on the board, or of tokens on the deques of Chase and Lev.
 
 --8<-- "generated/ThreadPool-bulk.pseudo.md"
 
-In Algorithm 25.2, the procedure $\mathrm{work}$ is the body of a token. When a
+In Algorithm 25.2, the procedure $\mathrm{work}$ is the body of a place. When a
 call throws, its exception is kept and the counter is set to $n$, at which the
-other threads stop claiming and stop their runs (line 14); a thief that runs a
-token gives it back by a decrement of $\mathit{out}$ with release, its last
-access to the job. The take-back of the lines 6 and 7 stops at the first task
-that is not a token of the job, and pushes it again.
+other threads stop claiming and stop their runs (line 14); a thread with a seat
+or a token gives it back by a decrement of $\mathit{out}$ with release, its
+last access to the job. The take-back of line 7 stops at the first task that
+is not a token of the job, and pushes it again.
 
 <span id="lem-25-3"></span>**Lemma 25.3.** *Each deque holds only the tokens
 of jobs whose `bulk()` has not returned and the pending calls of `invoke()`
 that has not returned, in the order in which their calls were entered; hence
 the take-back of [Algorithm 25.2](25-parallel.md#alg-25-2) takes only tokens
-of the job it serves, and a job never outlives the frame that holds it.*
+of the job it serves. A seat taken on the board belongs to the job whose
+address was read with the word that the seat lowers, and a job never
+outlives the frame that holds it.*
 
 The lemma holds also when an allocation throws: `bulk()` makes the room of
 all its tokens in the deque (`WorkStealingDeque::reserve()`,
@@ -415,9 +435,17 @@ while waiting) returns before it, having taken back or seen stolen what it
 pushed. Hence, when the caller of $J$ starts the take-back, the bottom of
 its deque holds the tokens of $J$ not stolen, and below them only tasks of
 the enclosing calls, at which the loop stops. A token that a thief holds
-keeps $\mathit{out}$ above 0 until it is given back, and `bulk()` returns
-only when $\mathit{out} = 0$, i.e., after the last access of each thread to
-$J$. $\square$
+keeps $\mathit{out}$ above 0 until it is given back. For the board, the
+address of the job is written by its holder before the release of the seats,
+and changed only by a later holder, after the exchange that withdraws $J$; a
+compare-and-swap that lowers a word with the seats of $J$ precedes that
+exchange in the order of the modifications of the word, and therefore its
+thread read the address of $J$, and $J$ counts the seat in $\mathit{out}$
+until the thread gives it back; the seats left are taken out of
+$\mathit{out}$ by the exchange, after which no seat of $J$ is taken, since
+the numbers $g$ of the publications differ. Finally, `bulk()` returns only
+when $\mathit{out} = 0$, i.e., after the last access of each thread to $J$.
+$\square$
 
 <span id="lem-25-4"></span>**Lemma 25.4.** *Let the $n \ge p$ calls of a job
 cost $c$ each, and let the thread $k$ of the pool start claiming them at the
@@ -434,13 +462,15 @@ claimed before $t$, which are $n - r$. Hence, $\sum_k ( t - s_k ) \le ( n - r
 ) c$, i.e., $t \le ( n - r ) c / p + \frac{1}{p} \sum_k s_k$, and the job ends
 at $t + m c$. If $m = 1$, this is at most $n c / p + c + \frac{1}{p} \sum_k
 s_k$, since $r \ge 1$. Otherwise $m \le r / ( 2 p )$, and $t + m c \le n c /
-p - r c / ( 2 p ) + \frac{1}{p} \sum_k s_k$, which is less. Now, the tokens lie
-on one deque and are stolen from its top one at a time, by a compare-and-swap
-each; thus, $s_k \le k \sigma$, whose mean over $k = 0 , \ldots , p - 1$ is $(
-p - 1 ) \sigma / 2$. $\square$
+p - r c / ( 2 p ) + \frac{1}{p} \sum_k s_k$, which is less. Now, the seats lie
+on one word and the tokens on one deque, and they are taken one at a time, by a
+compare-and-swap each; thus, $s_k \le k \sigma$, whose mean over $k = 0 ,
+\ldots , p - 1$ is $( p - 1 ) \sigma / 2$. $\square$
 
-The serialized steals of [Lemma 25.4](25-parallel.md#lem-25-4) are the price
-of a job that allocates nothing. One can instead let the thieves spread the
+The serialized seats and steals of [Lemma 25.4](25-parallel.md#lem-25-4) are
+the price of a job that allocates nothing; a seat is the cheaper of the two,
+since a thread finds it on one line instead of looking for the deque of the
+caller. One can instead let the thieves spread the
 tokens over the deques, at the price of a task per thread. With $p$ in the
 tens and $\sigma$ the time of a compare-and-swap on a line that moves
 between cores, the term is usually small against $n c / p$ for the jobs of
@@ -826,7 +856,7 @@ termination, are correct in both cases, and lose only the parallelism of
 a worker that ended early.
 
 Several independent jobs on one pool behave differently under `bulk()` and
-under `run()`. A thread that runs a token of a `bulk()` claims calls of that
+under `run()`. A thread that holds a place of a `bulk()` claims calls of that
 job only until none is left, and then steals at random again; hence the threads
 of a job that ends move by themselves to the jobs still open (those nested in
 the calls of another job included), the schedule stays greedy, and no job needs
@@ -4231,9 +4261,9 @@ and Lev 2005](Z-bibliography.md#ref-chase2005), and the waiting that works
 descends from the leapfrogging of [Wagner and Calder
 1993](Z-bibliography.md#ref-wagner1993), though our join steals from any
 deque rather than from the thief alone. In our
-pool, the jobs of `bulk()` push one token per thread instead of splitting a
-range recursively, which trades the logarithmic spread of the tasks of a
-recursive split for a job that allocates nothing. [Lemma
+pool, the jobs of `bulk()` give out one seat or token per thread instead of
+splitting a range recursively, which trades the logarithmic spread of the
+tasks of a recursive split for a job that allocates nothing. [Lemma
 25.4](25-parallel.md#lem-25-4) shows that the price is a startup linear in $p$,
 which matters (arguably) only for loops of a few blocks per thread. The groups
 of tasks of [§25.16](25-parallel.md#sec-25-16) follow the `task_group` of

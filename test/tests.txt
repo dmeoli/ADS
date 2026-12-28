@@ -2071,6 +2071,7 @@ engineered_parallel  parallel-elias-fano        costruzione parallela di Elias-F
 engineered_parallel  parallel-radix-soa-min     radixSortBy, radixSortSoA e parallelForMin
 engineered_parallel  exceptions-deque-reserve   spazio del deque prima dei push, allocazione che fallisce
 engineered_parallel  exceptions-bulk-tokens     bulk annidato, nessun gettone di un job morto
+engineered_parallel  thread-pool-board          bulk sulla lavagna e in gettoni, annidati
 
 # the executors on the runtimes of a program, beyond the book
 interop_parallel  tbb-arena               arena di oneTBB del programma e corrente

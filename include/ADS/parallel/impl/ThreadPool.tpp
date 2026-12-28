@@ -239,6 +239,21 @@ inline ThreadPool::Task * ThreadPool::find( std::size_t s )
  return( nullptr );
  }
 
+inline ThreadPool::Task * ThreadPool::join( void ) noexcept
+{
+ std::uint64_t b = f_board.load( std::memory_order_acquire );
+ while( ( b & kSeats ) != 0 ) {
+  // the job read before the seat: a seat taken with the word b belongs to
+  // the job published with b, since the board is published again only
+  // after its holder withdraws it, which changes the word
+  Task * const j = f_boardJob.load( std::memory_order_relaxed );
+  if( f_board.compare_exchange_weak( b , b - 1 , std::memory_order_acquire ,
+				     std::memory_order_acquire ) )
+   return( j );
+  }
+ return( nullptr );
+ }
+
 inline bool ThreadPool::help( std::size_t s )
 {
  const std::size_t p = f_slot.size();
@@ -260,6 +275,13 @@ inline bool ThreadPool::help( std::size_t s )
    return( true );
    }
   }
+ // then a seat of the job on the board, as a token of a deque
+ if( f_board.load( std::memory_order_relaxed ) & kSeats )
+  if( Task * const j = join() ) {
+   detail::RunCaller frame( false );
+   j->run( j );
+   return( true );
+   }
  return( false );
  }
 
@@ -436,7 +458,7 @@ inline void ThreadPool::loop( std::size_t s )
  auto opened = clock::now();
  for( ; ; ) {
   Task * t = nullptr;
-  bool mine = false , open = false , group = false;
+  bool mine = false , open = false , board = false , group = false;
   auto ready = [ & ] {
    // the call reserved for the worker first; while an admission holds
    // it, nothing else
@@ -447,6 +469,10 @@ inline void ThreadPool::loop( std::size_t s )
     return( false );
    // a call of a run then: only an idle worker takes one
    if( ( open = f_runOpen.load( std::memory_order_acquire ) ) )
+    return( true );
+   // a seat of the job on the board, read on one line before the deques
+   if( ( board =
+	   ( f_board.load( std::memory_order_relaxed ) & kSeats ) != 0 ) )
     return( true );
    if( ( t = find( s ) ) != nullptr )
     return( true );
@@ -500,6 +526,16 @@ inline void ThreadPool::loop( std::size_t s )
    me.state.store( kIdle , std::memory_order_release );
    continue;
    }
+  if( board ) {  // the seats taken meanwhile, if none is left
+   if( ! me.state.compare_exchange_strong(
+	 idle , kBusy , std::memory_order_acq_rel ,
+	 std::memory_order_relaxed ) )
+    continue;
+   if( Task * const j = join() )
+    j->run( j );
+   me.state.store( kIdle , std::memory_order_release );
+   continue;
+   }
   if( group ) {  // taken meanwhile by another thread, if none is found
    if( ! me.state.compare_exchange_strong(
 	 idle , kBusy , std::memory_order_acq_rel ,
@@ -549,26 +585,43 @@ void ThreadPool::spread( std::size_t n , F & f , std::size_t h )
  // n < p gives runs of one call either way
  j.p = h + 1;
  j.out.store( h , std::memory_order_relaxed );
- // the room of the h tokens made first: a doubling that throws then
+ // the h seats of j on the board, if no other job holds it (a job nested
+ // in a call of this one, or of another caller): the idle workers read
+ // one word instead of looking through the deques; else the h tokens on
+ // the deque, whose room is made first, so that a doubling that throws
  // leaves no token of j, which lives in this frame, in the deque
- d.reserve( h );
- for( std::size_t k = 0 ; k < h ; ++k )
-  d.push( &j );
+ std::uint64_t b = f_board.load( std::memory_order_relaxed );
+ const std::uint64_t next =
+   ( ( b & ~kSeats ) + ( kSeats + 1 ) ) & ~( kBoardHeld | kSeats );
+ const bool board = ( h <= kSeats ) && ( ( b & kBoardHeld ) == 0 ) &&
+		    f_board.compare_exchange_strong(
+		      b , next | kBoardHeld , std::memory_order_relaxed );
+ if( board ) {
+  f_boardJob.store( &j , std::memory_order_relaxed );
+  f_board.store( next | kBoardHeld | h , std::memory_order_release );
+  }
+ else {
+  d.reserve( h );
+  for( std::size_t k = 0 ; k < h ; ++k )
+   d.push( &j );
+  }
  f_event.notify();
  j.work();
- // the tokens nobody stole, from the bottom of the deque; below them only
- // the tasks of the calls that enclose this one
  std::size_t back = 0;
- while( back < h ) {
-  auto t = d.take();
-  if( ! t )
-   break;
-  if( *t != &j ) {
-   d.push( *t );
-   break;
+ if( board )  // the board withdrawn with the seats nobody took
+  back = std::size_t( f_board.exchange( next , std::memory_order_acq_rel ) &
+		      kSeats );
+ else  // the tokens nobody stole, from the bottom of the deque; below
+  while( back < h ) {  // them only the tasks of the enclosing calls
+   auto t = d.take();
+   if( ! t )
+    break;
+   if( *t != &j ) {
+    d.push( *t );
+    break;
+    }
+   ++back;
    }
-  ++back;
-  }
  if( back > 0 )
   j.out.fetch_sub( back , std::memory_order_relaxed );
  unsigned k = 0;
