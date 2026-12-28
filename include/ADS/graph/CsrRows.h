@@ -4,8 +4,8 @@
 /** @file
  * The rows of a graph in compressed sparse rows (CSR) built from a list of
  * its arcs, the step that every static graph of the library in rows shares
- * (`ArrayGraph`, `StaticGraph`) [see `ArrayGraph.h` and
- * `StaticGraph.h`]: the counting sort by tail of
+ * (`ArrayGraph`, `StaticGraph`, `DynamicCsrGraph`) [see `ArrayGraph.h`,
+ * `StaticGraph.h` and `DynamicCsrGraph.h`]: the counting sort by tail of
  * section 9.4 of the book, in one pass that counts the arcs of each tail and
  * one that writes each arc in the first free place of its row, then, where
  * the rows must be sorted by head, a sort of each row on its own.

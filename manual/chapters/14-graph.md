@@ -1,8 +1,8 @@
 # 14. Graphs {#ch-14}
 
 [Source: `include/ADS/graph/Graph.h`, `MatrixGraph.h`, `ListGraph.h`,
-`ArrayGraph.h`, `StaticGraph.h`, `CsrRows.h`, `GraphBuilder.h`,
-`PointerGraph.h`,
+`ArrayGraph.h`, `StaticGraph.h`, `CsrRows.h`, `DynamicCsrGraph.h`,
+`GraphBuilder.h`, `PointerGraph.h`,
 `IncidenceGraph.h`, `PackedGraph.h`, `Visit.h`, `StrongComponents.h`,
 `Grid.h`, `GridGraph.h`, `Paths.h`, `Properties.h`, `ShortestPaths.h`,
 `AllPairsShortestPaths.h`, `MinimumSpanningTree.h`, `MaxFlow.h`,
@@ -507,7 +507,7 @@ up to 16 arcs, and the longer rows by the two passes of counting sort, by head
 and then stably by tail, when their arcs are at least $( h + 1 ) / 4$, $h$ the
 largest of their heads, by a stable sort of each row otherwise. Both steps
 are the functions `scatterRows()` and
-`sortRows()` of `CsrRows.h`, the former of which `ArrayGraph` shares.
+`sortRows()` of `CsrRows.h`, which `ArrayGraph` and `DynamicCsrGraph` share.
 The build takes $\Theta( n + a )$ time when the degrees are bounded or the
 long rows hold $n / 4$ arcs or more, and $O( n \log \Delta + a )$ in general,
 $\Delta$ the largest degree. Before, the two passes of counting sort ran on
@@ -830,6 +830,99 @@ rows are those of [Lemma 14.1](14-graph.md#lem-14-1) and of
 [Algorithm 14.4](14-graph.md#alg-14-4), whose sort of each row is stable.
 $\square$
 
+`DynamicCsrGraph< W , Policy , Offset >` (since 0.2.0) is the oriented
+graph in the rows of `StaticGraph` that also takes new nodes and new arcs,
+beyond the book. Beside the rows of the arcs out of each node, sorted by head,
+it keeps the rows of the arcs into each node, each arc with its name and its
+tail, by tail. An arc added goes into an overflow, at the front of two lists,
+that of the arcs out of its tail and that of the arcs into its head, in
+$O( 1 )$ amortized time, and `rebuild()` merges the overflow into the rows by
+`scatterRows()` and `sortRows()`, in the time of the build of `StaticGraph`.
+The arcs have names: the places of the rows, and $a_0 + k$ for the $k$-th arc
+added since the last build, $a_0$ the arcs of the rows; a name indexes the
+weight of its arc (`weightOf( a )`, `setWeightOf( a , w )`, in $O( 1 )$) and
+holds until `rebuild()`, which gives on request the new name of each old arc,
+in the order of $E$ among the parallel arcs. The scan of the arcs out of $u$
+reads its row and then its list, the last added first, and that of the arcs
+into $v$ its row into and then its list; `head( a )` takes $O( 1 )$ time and
+`tail( a )` a binary search of the offsets for an arc of the rows. The graph
+takes $2 o ( n + 1 ) + ( 8 + o + s ) a_0$ bytes for the rows ($o$ and $s$ as
+in `StaticGraph`), i.e., 16 bytes for an arc of an `int` weight against the
+40 or more of a list of adjacency per node each way, and
+$2 o n + ( 8 + 2 o + s ) k$ for the overflow of $k$ arcs once it is made; it
+models `Graph`, and tells `NodeInserted`, `EdgeInserted`, `WeightChanged` and
+`Rebuilt` through the policy `Policy`, as `ArrayGraph`:
+
+```cpp
+// declarations of <ADS/graph/DynamicCsrGraph.h>
+template< class W = std::monostate , class Policy = NoObservers ,
+          class Offset = int >
+class DynamicCsrGraph
+{
+ public:
+ using Weight = W;
+ using offset_type = Offset;
+ using modifications = RebuildableGraphModifications< W >;
+ using Subject = typename Policy::template bind< modifications >;
+ static constexpr bool weighted = ! std::is_same_v< W , std::monostate >;
+ DynamicCsrGraph( int n ,
+                  const std::vector< std::tuple< int , int , W > > & E );
+ DynamicCsrGraph( int n , const std::vector< std::pair< int , int > > & E )
+  requires( ! weighted );
+ [[nodiscard]] Offset arcs( void ) const;
+ [[nodiscard]] Offset rowArcs( void ) const;
+ [[nodiscard]] Offset overflow( void ) const;
+ [[nodiscard]] bool hasArc( Offset a ) const;
+ [[nodiscard]] Offset degree( int u ) const;
+ [[nodiscard]] Offset inDegree( int v ) const;
+ template< class F >
+ void forEachOut( int u , F && f ) const;
+ template< class F >
+ void forEachIn( int v , F && f ) const;
+ [[nodiscard]] int head( Offset a ) const;
+ [[nodiscard]] int tail( Offset a ) const;
+ [[nodiscard]] const W & weightOf( Offset a ) const
+  requires( weighted );
+ [[nodiscard]] Offset find( int u , int v ) const;
+ [[nodiscard]] std::optional< W > weight( int u , int v ) const
+  requires( weighted );
+ int addNode( void );
+ Offset addArc( int u , int v , const W & w = W() );
+ void setWeightOf( Offset a , const W & w )
+  requires( weighted );
+ bool setWeight( int u , int v , const W & w )
+  requires( weighted );
+ void rebuild( std::vector< Offset > * names = nullptr );
+ [[nodiscard]] const Offset * offsets( void ) const;
+ [[nodiscard]] const int * heads( void ) const;
+ };
+```
+
+where `forEachOut( u , f )` calls $f( a , v )$ on each arc $a = ( u , v )$ and
+`forEachIn( v , f )` calls $f( a , u )$, `find( u , v )` gives the name of the
+first arc $( u , v )$, or $-1$, and `heads()` covers the rows alone. For
+instance, with the header `ADS/graph/DynamicCsrGraph.h`,
+
+```cpp
+using Arcs = std::vector< std::tuple< int , int , int > >;
+ADS::DynamicCsrGraph< int > d( 3 , Arcs{ { 0 , 2 , 5 } , { 1 , 2 , 4 } } );
+const int a = d.addArc( 0 , 1 , 7 );  // a is 2, in the overflow
+std::vector< int > names;
+d.rebuild( &names );  // names is { 1 , 2 , 0 }: ( 0 , 1 ) now first
+std::optional< int > w = d.weight( 0 , 1 );  // w is 7
+```
+
+--8<-- "generated/DynamicCsrGraph-addArc.pseudo.md"
+
+--8<-- "generated/DynamicCsrGraph-rebuild.pseudo.md"
+
+The overflow is meant to stay short against the rows, since a scan of its
+lists follows a pointer per arc; a program calls `rebuild()` when it holds a
+fraction of the rows. On the random graph of 1.6 million nodes above, the
+rebuild of $3 n$ arcs of the rows and $n$ of the overflow executes 85
+instructions per arc, the rows into the nodes included, against the 65 of a
+`DynamicCsrGraph` built from all the arcs and the 42 of a `StaticGraph`.
+
 ### 14.4.2 A graph of objects linked by pointers {#sec-14-4-2}
 
 `PointerGraph< T , W >` is the oriented graph of the textbooks that draw a
@@ -1028,6 +1121,7 @@ and the cost of their operations; $d( u )$ is the degree of $u$, and
 | `ListGraph` | $\Theta( n + m )$ | $O( d( u ) )$ | $\Theta( d( u ) + 1 )$ | $O( d( u ) )$ |
 | `ArrayGraph` | $\Theta( n + m )$ | $O( d( u ) )$ | $\Theta( d( u ) + 1 )$, contiguous | none |
 | `StaticGraph` | $\Theta( n + m )$ | $O( \log d( u ) )$ | $\Theta( d( u ) + 1 )$, contiguous | none |
+| `DynamicCsrGraph` | $\Theta( n + m )$ | $O( \log d( u ) + k( u ) )$, $k( u )$ the arcs of $u$ added since `rebuild()` | $\Theta( d( u ) + 1 )$, the row contiguous | insertion in $O( 1 )$ amortized, no deletion |
 | `PointerGraph` | $\Theta( n + m )$ | $O( d( u ) )$ | $\Theta( d( u ) + 1 )$ | $O( d( u ) )$ |
 | `IncidenceGraph` | $\Theta( n m )$ | $O( m )$ | $O( m + n \, d( u ) )$ | $O( n )$ amortized, $O( m + n )$ |
 | `GridGraph` | one cost per cell, or none | $O( 1 )$ | $O( 1 )$, at most 8 cells | none |

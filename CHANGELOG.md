@@ -14,8 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sort on the tails that writes each arc once in its row, with no array
   beyond the offsets, and the stable sort of each row by a key, by insertion
   up to 16 arcs and, for the longer rows, by two passes of counting sort or
-  by comparisons; the builders of `ArrayGraph` and `StaticGraph` share
-  them. Test `engineered_graph.csr-rows`.
+  by comparisons; the builders of `ArrayGraph`, `StaticGraph` and
+  `DynamicCsrGraph` share them. Test `engineered_graph.csr-rows`.
+- `DynamicCsrGraph< W , Policy , Offset >` (since 0.2.0,
+  `include/ADS/graph/DynamicCsrGraph.h`, section 14.4.1 of the manual): an
+  oriented graph in the rows of `StaticGraph`, with the rows of the arcs into
+  each node, that takes new nodes and new arcs in $O( 1 )$ amortized time in
+  an overflow, merged into the rows by `rebuild()`, with names of the arcs,
+  parallel arcs and the events `NodeInserted`, `EdgeInserted`,
+  `WeightChanged` and `Rebuilt` of `Observable.h`. Test
+  `engineered_graph.dynamic-csr-graph`.
 - The type of the offsets of `StaticGraph`, its fourth parameter `Offset`
   (since 0.2.0, section 14.4.1 of the manual), `int` by default, so that with
   `std::int64_t` a graph holds more than $2^{31} - 1$ arcs with the heads

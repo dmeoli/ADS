@@ -107,6 +107,7 @@
 #include "ADS/graph/Assignment.h"
 #include "ADS/graph/Biconnectivity.h"
 #include "ADS/graph/BlossomMatching.h"
+#include "ADS/graph/DynamicCsrGraph.h"
 #include "ADS/graph/GraphBuilder.h"
 #include "ADS/graph/GridGraph.h"
 #include "ADS/graph/Observable.h"

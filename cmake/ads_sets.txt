@@ -212,6 +212,7 @@ graph/BlossomMatching.h               advanced the blossoms of
 graph/CsrRows.h                       base     the counting sort by tail of
                                                section 9.4, shared by the
                                                graphs in rows
+graph/DynamicCsrGraph.h               advanced
 graph/EulerianCycle.h                 base
 graph/FlowApplications.h              base
 graph/Graph.h                         base

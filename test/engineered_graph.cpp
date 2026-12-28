@@ -12,11 +12,12 @@
  * give the same results and the same counts; the implicit graph of a grid
  * map against the explicit graphs of the same grid, the builder of the
  * graphs in compressed rows against their constructors, the scatter and the
- * sort of the rows of `CsrRows.h` against a sort of the arcs, and the
- * offsets of 64 bits. On random graphs with fixed seeds and on the edge
- * cases (no node, one node, no edge, parallel edges, unreachable nodes,
- * ties, a negative cycle, grids of one row, of no free cell and of
- * 2^31 - 1 cells), at the level 3 of the contracts.
+ * sort of the rows of `CsrRows.h` against a sort of the arcs, the offsets of
+ * 64 bits, and the graph in rows with an overflow against the static one.
+ * On random graphs with fixed seeds and on the edge cases (no node, one
+ * node, no edge, parallel edges, unreachable nodes, ties, a negative cycle,
+ * grids of one row, of no free cell and of 2^31 - 1 cells), at the level 3
+ * of the contracts.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -33,6 +34,7 @@
 #include "ADS/graph/ArrayGraph.h"
 #include "ADS/graph/Assignment.h"
 #include "ADS/graph/CsrRows.h"
+#include "ADS/graph/DynamicCsrGraph.h"
 #include "ADS/graph/EulerianCycle.h"
 #include "ADS/graph/GraphBuilder.h"
 #include "ADS/graph/Grid.h"
@@ -1575,6 +1577,158 @@ ADS_TEST( "static-graph-offsets" )
   D.addEdge( k % 3 , ( k + 1 ) % 3 , 1 );
  CHECK_THROWS( D.addEdge( 0 , 1 , 1 ) , std::length_error );
  detail::limitCap = std::numeric_limits< std::uint64_t >::max();
+ }
+
+/// an observer of the events that a DynamicCsrGraph of int weights tells
+struct GraphLog
+{
+ std::vector< GraphEvent< int > > E;
+ int rebuilt = 0;
+ void on( const NodeInserted & e ) { E.push_back( e ); }
+ void on( const EdgeInserted< int > & e ) { E.push_back( e ); }
+ void on( const WeightChanged< int > & e ) { E.push_back( e ); }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+// DynamicCsrGraph against StaticGraph and a list of the arcs: the rows of
+// the arcs built, the arcs added in the overflow, out of and into each node
+// with their names, heads, tails and weights, the parallel arcs, find() and
+// the weights set by name and by ends, the nodes added, rebuild() equal to
+// the static graph of all the arcs in their order, with the new names of
+// the old arcs; the events, with a dynamic observer; the contracts
+ADS_TEST( "dynamic-csr-graph" )
+{
+ static_assert( Graph< DynamicCsrGraph< int > > &&
+		Graph< DynamicCsrGraph<> > );
+ std::mt19937 g( 31 );
+ for( int t = 0 ; t < 8 ; ++t ) {
+  const int n = 2 + int( g() % 30 );
+  Edges E = randomEdges( n , int( g() % 200 ) , 1 , 9 , g );
+  DynamicCsrGraph< int > D( n , E );
+  Edges all = E;
+  std::vector< std::tuple< int , int , int > > named;  // by name
+  for( int u = 0 ; u < n ; ++u )
+   D.forEachOut( u , [ & ]( int a , int v ) {
+    CHECK( a == int( named.size() ) );
+    named.emplace_back( u , v , D.weightOf( a ) );
+    } );
+  const int k = int( g() % 60 );
+  for( int i = 0 ; i < k ; ++i ) {
+   int u = int( g() % unsigned( n ) ) , v = int( g() % unsigned( n ) );
+   if( u == v )
+    v = ( u + 1 ) % n;
+   if( i % 4 == 0 && ! all.empty() ) {  // a parallel arc
+    u = std::get< 0 >( all[ g() % all.size() ] );
+    v = std::get< 1 >( all[ g() % all.size() ] );
+    if( u == v )
+     continue;
+    }
+   const int w = 50 + i;
+   CHECK( D.addArc( u , v , w ) == int( named.size() ) );
+   named.emplace_back( u , v , w );
+   all.emplace_back( u , v , w );
+   }
+  CHECK( D.arcs() == int( named.size() ) &&
+	 D.overflow() == int( named.size() ) - D.rowArcs() );
+  for( int a = 0 ; a < D.arcs() ; ++a )
+   CHECK( D.tail( a ) == std::get< 0 >( named[ std::size_t( a ) ] ) &&
+	  D.head( a ) == std::get< 1 >( named[ std::size_t( a ) ] ) &&
+	  D.weightOf( a ) == std::get< 2 >( named[ std::size_t( a ) ] ) );
+  for( int u = 0 ; u < n ; ++u ) {
+   std::multiset< std::tuple< int , int , int > > o1 , o2 , i1 , i2;
+   D.forEachOut(
+     u , [ & ]( int a , int v ) { o1.emplace( a , v , D.weightOf( a ) ); } );
+   D.forEachIn( u , [ & ]( int a , int x ) { i1.emplace( a , x , 0 ); } );
+   for( int a = 0 ; a < D.arcs() ; ++a ) {
+    const auto & [ x , y , w ] = named[ std::size_t( a ) ];
+    if( x == u )
+     o2.emplace( a , y , w );
+    if( y == u )
+     i2.emplace( a , x , 0 );
+    }
+   CHECK( o1 == o2 && i1 == i2 && D.degree( u ) == int( o2.size() ) &&
+	  D.inDegree( u ) == int( i2.size() ) );
+   }
+  // find(): the first arc of the ends, in the order of the names, which
+  // is that of the row and then of the insertion
+  for( int r = 0 ; r < 20 ; ++r ) {
+   const int u = int( g() % unsigned( n ) ) , v = int( g() % unsigned( n ) );
+   int first = -1;
+   for( int a = 0 ; a < D.arcs() && first < 0 ; ++a )
+    if( std::get< 0 >( named[ std::size_t( a ) ] ) == u &&
+	std::get< 1 >( named[ std::size_t( a ) ] ) == v )
+     first = a;
+   CHECK( D.find( u , v ) == first );
+   CHECK( D.weight( u , v ).has_value() == ( first >= 0 ) );
+   }
+  if( D.arcs() > 0 ) {
+   const int a = int( g() % unsigned( D.arcs() ) );
+   D.setWeightOf( a , 77 );
+   std::get< 2 >( named[ std::size_t( a ) ] ) = 77;
+   CHECK( D.weightOf( a ) == 77 );
+   }
+  // rebuild(): the rows of StaticGraph of all the arcs in the order of
+  // their names, and the new names
+  Edges byName;
+  for( const auto & e : named )
+   byName.push_back( e );
+  std::vector< int > names;
+  D.rebuild( &names );
+  const StaticGraph< int > S( n , byName , true );
+  CHECK( D.overflow() == 0 && D.rowArcs() == S.arcs() &&
+	 int( names.size() ) == S.arcs() );
+  bool ok = true;
+  for( int u = 0 ; u < n ; ++u ) {
+   std::vector< std::pair< int , int > > x , y;
+   D.forEachEdge( u , [ & ]( int v , int w ) { x.emplace_back( v , w ); } );
+   S.forEachEdge( u , [ & ]( int v , int w ) { y.emplace_back( v , w ); } );
+   ok = ok && ( x == y ) && ( D.offsets()[ u ] == S.offsets()[ u ] );
+   }
+  for( int a = 0 ; a < int( names.size() ) ; ++a ) {
+   const int b = names[ std::size_t( a ) ];
+   ok = ok && ( D.tail( b ) == std::get< 0 >( named[ std::size_t( a ) ] ) ) &&
+	( D.head( b ) == std::get< 1 >( named[ std::size_t( a ) ] ) ) &&
+	( D.weightOf( b ) == std::get< 2 >( named[ std::size_t( a ) ] ) );
+   }
+  CHECK( ok );
+  }
+ // nodes added, an unweighted graph, the empty one
+ DynamicCsrGraph<> U( 2 , std::vector< std::pair< int , int > >{ { 0 , 1 } } );
+ CHECK( U.addNode() == 2 && U.n() == 3 && U.degree( 2 ) == 0 );
+ CHECK( U.addArc( 2 , 0 ) == 1 && U.adj( 2 ) == std::vector< int >{ 0 } );
+ CHECK( U.addNode() == 3 && U.inDegree( 3 ) == 0 && U.inDegree( 0 ) == 1 );
+ U.rebuild();
+ CHECK( U.rowArcs() == 2 && U.adj( 0 ) == std::vector< int >{ 1 } &&
+	U.adj( 2 ) == std::vector< int >{ 0 } && U.n() == 4 );
+ const DynamicCsrGraph<> Z;
+ CHECK( Z.n() == 0 && Z.arcs() == 0 && Z.V().empty() );
+ // the events
+ DynamicCsrGraph< int , Dynamic<> > O( 3 , Edges{ { 0 , 1 , 4 } } );
+ GraphLog log;
+ const int id = O.attach( log );
+ const int a = O.addArc( 1 , 2 , 6 );
+ O.setWeightOf( a , 8 );
+ CHECK( O.setWeight( 0 , 1 , 5 ) && ! O.setWeight( 2 , 1 , 5 ) );
+ CHECK( O.addNode() == 3 );
+ O.rebuild();
+ CHECK( log.E.size() == 4 && log.rebuilt == 1 );
+ CHECK( std::holds_alternative< EdgeInserted< int > >( log.E[ 0 ] ) &&
+	std::holds_alternative< WeightChanged< int > >( log.E[ 1 ] ) &&
+	std::holds_alternative< WeightChanged< int > >( log.E[ 2 ] ) &&
+	std::holds_alternative< NodeInserted >( log.E[ 3 ] ) );
+ const auto & c = std::get< WeightChanged< int > >( log.E[ 1 ] );
+ CHECK( c.h.u == 1 && c.h.v == 2 && c.from == 6 && c.to == 8 );
+ O.detach( id );
+ O.addArc( 0 , 2 , 1 );
+ CHECK( log.E.size() == 4 );
+ // the contracts
+ CHECK_THROWS( DynamicCsrGraph< int >( 2 , Edges{ { 1 , 1 , 0 } } ) ,
+	       contract_violation );
+ CHECK_THROWS( DynamicCsrGraph< int >( 2 , Edges{ { 0 , 2 , 0 } } ) ,
+	       contract_violation );
+ CHECK_THROWS( U.addArc( 1 , 1 ) , contract_violation );
+ CHECK_THROWS( U.addArc( 0 , 9 ) , contract_violation );
+ CHECK_THROWS( ( void )U.head( 99 ) , contract_violation );
  }
 
 /// whether the labels a and b of the nodes make the same partition, i.e.,

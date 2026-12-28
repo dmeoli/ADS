@@ -1979,6 +1979,7 @@ engineered_graph  grid-graph-affected teste toccate da un cambio di costo
 engineered_graph  graph-builder       grafo costruito per archi e congelato
 engineered_graph  csr-rows            righe compresse in una dispersione, ordinate
 engineered_graph  static-graph-offsets righe di una dispersione, offset di 64 bit
+engineered_graph  dynamic-csr-graph   righe compresse con trabocco, entranti, eventi
 engineered_graph  scc-one-pass        componenti forti in una visita
 engineered_graph  euler-trails        cammini e cicli euleriani, orientati e no
 engineered_graph  blossom-matching    abbinamento massimo, fiori di Edmonds

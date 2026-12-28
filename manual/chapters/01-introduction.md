@@ -2650,6 +2650,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `graph/ArrayGraph.h` | base | `ArrayGraph` | [14](14-graph.md#ch-14) |
 | `graph/Assignment.h` | advanced | `Assignment` | [14](14-graph.md#ch-14) |
 | `graph/Biconnectivity.h` | advanced | `BiconnectedComponents`, `BlockCutTree` | [14](14-graph.md#ch-14) |
+| `graph/DynamicCsrGraph.h` | advanced | `DynamicCsrGraph` | [14](14-graph.md#ch-14) |
 | `graph/Graph.h` | base | `GraphNodes`, `NoCounts` | [14](14-graph.md#ch-14) |
 | `graph/GraphBuilder.h` | advanced | `GraphBuilder` | [14](14-graph.md#ch-14) |
 | `graph/GridGraph.h` | advanced | `GridGraph` | [14](14-graph.md#ch-14) |

@@ -484,6 +484,9 @@ using ADS::maxCardinalityMatching;
 using ADS::maxWeightMatching;
 using ADS::maxWeightMatchingGalil;
 
+// graph/DynamicCsrGraph.h
+using ADS::DynamicCsrGraph;
+
 // graph/GraphBuilder.h
 using ADS::GraphBuilder;
 
