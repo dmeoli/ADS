@@ -1237,7 +1237,8 @@ std::pair< std::vector< int > , std::vector< int > > distance( const G & g ,
 
 struct VisitCounts
 {
- long long nodes = 0 , edges = 0;
+ long long nodes = 0;
+ long long edges = 0;
  };
 
 template< Graph G , class Q >
