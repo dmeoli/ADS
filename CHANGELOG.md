@@ -2715,6 +2715,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   per fetch-and-add: a job of n calls makes O(p log(n / p)) claims, and the
   bound of Lemma 25.4 still holds. The test
   `engineered_parallel.parallel-blocks-runs` checks the bound on the claims
+- the jobs of `ThreadPool::bulk()` give out their places as seats on a
+  board of the pool, one word that the idle workers read before the deques
+  and that a seat lowers by one compare-and-swap, and push tokens on the
+  deque of the caller only when the job of another call holds the board
+  (a job nested in a call of a job); a worker starts a job by one read and
+  one compare-and-swap on one line instead of looking through the deques
+  for the deque of the caller, and the caller pushes and takes back no
+  token. The calling thread of an empty `bulk()` of p calls runs 287
+  instructions instead of 337 at p = 2, 461 instead of 907 at p = 8, 1157
+  instead of 3187 at p = 32 and 3930 instead of 12273 at p = 128 (by
+  callgrind); `invoke()` and `run()` keep their cost. The test
+  `engineered_parallel.thread-pool-board` mixes the two kinds of jobs, and
+  section 25.3 of the manual (Lemma 25.3) says why a seat belongs to the
+  job read with the word
 - `parallelReduce()` combines its partial results by a tree of two levels
   that depends only on their number B: the groups of 64 consecutive blocks
   (`kReduceFan`) folded from their first, in parallel, and then the groups

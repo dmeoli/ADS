@@ -36,27 +36,34 @@
  * threads of the machine.
  *
  * `bulk( n , f )` puts a job on the stack of the caller: a counter of the
- * calls \f$ f( 0 ) , \ldots , f( n - 1 ) \f$ not yet claimed, and
- * \f$ h = \min\{ p - 1 , n - 1 \} \f$ tokens of the job pushed on the deque
- * of the caller. Every thread that runs a token (a thief, or the caller
- * itself) claims calls from the counter, by a fetch-and-add, until none is
- * left, and then gives the token back by decrementing a count of the tokens
- * out; the caller claims calls as well, then takes back from the bottom of
- * its deque the tokens nobody stole and waits for the count to reach 0,
- * running in the meantime the tasks it steals, so that a call nested in
- * \f$ f( i ) \f$ on another thread is helped. Since a thread pushes and
- * takes back its tokens in the same call, the deques hold only the tokens of
- * jobs still running, and a job never outlives the frame that holds it: no
- * task is allocated. `invoke( f , g )` pushes \f$ g \f$ as a task on the
- * deque of the caller and runs \f$ f \f$; then it takes \f$ g \f$ back and
- * runs it, unless a thief stole it, in which case it waits for \f$ g \f$
- * while stealing other tasks from any deque (a random victim first, then
- * all of them in turn), a join by stealing any task, which is not the
- * leapfrogging of Wagner and Calder, where the joiner steals only from the
- * thief of \f$ g \f$. Calls
- * of `bulk()` and `invoke()` nest to any depth, on any thread of the pool;
- * a thread outside the pool takes the place of the \f$ p \f$-th, one at a
- * time (the others wait for it on a mutex).
+ * calls \f$ f( 0 ) , \ldots , f( n - 1 ) \f$ not yet claimed, and \f$ h =
+ * \min\{ p - 1 , n - 1 \} \f$ places in the job, given out as the seats of the
+ * job on the board of the pool, a word that the idle threads read before the
+ * deques, or, when the job of another call holds the board (a job nested in a
+ * call of a job), as tokens of the job pushed on the deque of the caller
+ * (since 0.2.0; before, always as tokens). Every thread that takes a seat or
+ * runs a token (or the caller itself) claims calls from the counter until none
+ * is left, and then gives its place back by decrementing a count of the places
+ * out; the caller claims calls as well, then withdraws the board with the
+ * seats nobody took, or takes back from the bottom of its deque the tokens
+ * nobody stole, and waits for the count to reach 0, running in the meantime
+ * the tasks it steals, so that a call nested in \f$ f( i ) \f$ on another
+ * thread is helped. Since a thread publishes and withdraws its places in the
+ * same call, the board and the deques hold only the places of jobs still
+ * running, and a job never outlives the frame that holds it: no task is
+ * allocated. A seat is taken by a compare-and-swap on the word of the board,
+ * which holds the number of the publication besides the seats left, so that a
+ * seat belongs to the job read with the word: a start costs one read and one
+ * compare-and-swap on one line, against a look through the deques for a token.
+ * `invoke( f , g )` pushes \f$ g \f$ as a task on the deque of the caller and
+ * runs \f$ f \f$; then it takes \f$ g \f$ back and runs it, unless a thief
+ * stole it, in which case it waits for \f$ g \f$ while stealing other tasks
+ * from any deque (a random victim first, then all of them in turn), a join by
+ * stealing any task, which is not the leapfrogging of Wagner and Calder, where
+ * the joiner steals only from the thief of \f$ g \f$. Calls of `bulk()` and
+ * `invoke()` nest to any depth, on any thread of the pool; a thread outside
+ * the pool takes the place of the \f$ p \f$-th, one at a time (the others wait
+ * for it on a mutex).
  *
  * Each thread keeps a stack of the pools whose calls it is in, each with
  * its slot there: a worker has its pool at the bottom, and a call of a pool
@@ -147,10 +154,11 @@
  * expected time \f$ W / p + O( D ) \f$ (Blumofe and Leiserson), and a job of
  * `bulk()` of \f$ n \f$ calls of equal cost \f$ c \f$ in at most
  * \f$ n c / p + c + ( p - 1 ) \sigma / 2 \f$ after the wake-up,
- * \f$ \sigma \f$ the time of a steal, since its \f$ h \f$ tokens are
- * stolen one at a time from the top of one deque and each thief claims
- * calls as soon as it holds one; a steal costs one compare-and-swap, and
- * so does a claim, on the line of the job. A claim takes a run of
+ * \f$ \sigma \f$ the time of a seat or of a steal, since its \f$ h \f$
+ * places are taken one at a time from one word or from the top of one deque
+ * and each thread claims calls as soon as it holds one; a seat or a steal
+ * costs one compare-and-swap, and so does a claim, on the line of the
+ * job. A claim takes a run of
  * \f$ \max\{ 1 , \lfloor r / ( 2 p ) \rfloor \} \f$ consecutive calls
  * when \f$ r \f$ are left (the guided schedule of Polychronopoulos and
  * Kuck, since 0.2.0; one call per claim before), so that a job makes
@@ -277,13 +285,17 @@ class ThreadPool
  /// the calls \f$ f( 0 ) , \ldots , f( n - 1 ) \f$ on the threads of the
  /// pool, returning when all have returned; on the caller, one after the
  /// other, if it is inside a call of another pool and the slot of the
- /// \f$ p \f$-th is taken (since 0.2.0); the room of the \f$ h \f$ tokens
- /// is made in the deque before the first is pushed, so that an allocation
- /// that throws leaves no token of the job, which lives in the frame of the
- /// call, behind it (since 0.2.0; see \ref theory_concurrent_exceptions)
+ /// \f$ p \f$-th is taken (since 0.2.0); the \f$ h \f$ places of the job
+ /// are the seats of the board of the pool if no other job holds it (since
+ /// 0.2.0), else tokens on the deque of the caller, whose room is made
+ /// before the first is pushed, so that an allocation that throws leaves no
+ /// token of the job, which lives in the frame of the call, behind it (since
+ /// 0.2.0; see \ref theory_concurrent_exceptions)
  ///
- /// In pseudocode (a job of tokens on the deques of Chase and Lev, beyond
- /// the book), \f$ D_s \f$ the deque of the slot \f$ s \f$ of the caller:
+ /// In pseudocode (a job of seats on the board, or of tokens on the deques
+ /// of Chase and Lev, beyond the book), \f$ D_s \f$ the deque of the slot
+ /// \f$ s \f$ of the caller, \f$ B \f$ the board, a word of its holder bit,
+ /// the number \f$ g \f$ of its publication and its seats:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{bulk}( n , f ) \cr
@@ -292,20 +304,24 @@ class ThreadPool
  ///     \ \textbf{return} \cr
  /// 3 & \quad J \gets \text{a job on the stack};\ J.\mathit{next} \gets 0;
  ///     \ h \gets \min\{ p - 1 , n - 1 \};\ J.\mathit{out} \gets h \cr
- /// 4 & \quad \text{room for } h \text{ items in } D_s;\ \text{push } h
- ///     \text{ tokens of } J \text{ on } D_s;\ \text{wake the threads}
- ///     \text{ that sleep} \cr
- /// 5 & \quad \mathrm{work}( J ) \cr
- /// 6 & \quad \textbf{while}\ \text{the bottom of } D_s \text{ is a token }
- ///     \text{of } J\ \textbf{do} \cr
- /// 7 & \qquad \mathrm{take}( D_s );\ J.\mathit{out} \gets J.\mathit{out} - 1
- ///     \cr
+ /// 4 & \quad \textbf{if}\ B \text{ not held and }
+ ///     \mathrm{CAS}( B , ( 0 , g , 0 ) , ( 1 , g + 1 , 0 ) )\ \textbf{then}
+ ///     \ \text{the job of } B \gets J;\ B \gets ( 1 , g + 1 , h )
+ ///     \quad \triangleright\ \text{release} \cr
+ /// 5 & \quad \textbf{else}\ \text{room for } h \text{ items in } D_s;
+ ///     \ \text{push } h \text{ tokens of } J \text{ on } D_s \cr
+ /// 6 & \quad \text{wake the threads that sleep};\ \mathrm{work}( J ) \cr
+ /// 7 & \quad \textbf{if}\ J \text{ holds } B\ \textbf{then}\ ( \cdot ,
+ ///     \cdot , r ) \gets \mathrm{exchange}( B , ( 0 , g + 1 , 0 ) );
+ ///     \ J.\mathit{out} \gets J.\mathit{out} - r\quad \triangleright
+ ///     \ \text{else take back from } D_s \text{ the tokens of } J
+ ///     \text{ at its bottom} \cr
  /// 8 & \quad \textbf{while}\ J.\mathit{out} \ne 0\ \textbf{do}\ \text{steal }
  ///     \text{a task and run it, or pause} \cr
  /// 9 & \quad \text{throw again the first exception of the calls, if any} \cr
  /// 10 & \textbf{procedure}\ \mathrm{work}( J )\quad \triangleright
- ///     \ \text{also run by a thief of a token, which then decrements }
- ///     J.\mathit{out} \cr
+ ///     \ \text{also run by a thread with a seat or a token, which then}
+ ///     \text{ decrements } J.\mathit{out} \cr
  /// 11 & \quad \textbf{loop} \cr
  /// 12 & \qquad i \gets J.\mathit{next};\ \textbf{if}\ i \ge n
  ///     \ \textbf{then return} \cr
@@ -616,6 +632,10 @@ class ThreadPool
  /// a task for the thread s: from its deque, or stolen from another
  Task * find( std::size_t s );
 
+ /// a seat taken in the job of the board, and the job, or `nullptr` if
+ /// the board has no seat left
+ Task * join( void ) noexcept;
+
  /// steals a task for the thread s and runs it with the mark of the caller
  /// of a run cleared [see `isRunCaller()`]; false if none was found
  bool help( std::size_t s );
@@ -712,6 +732,20 @@ class ThreadPool
  detail::TaskGroupCore * f_groupHead = nullptr;  ///< the first group
  detail::TaskGroupCore * f_groupTail = nullptr;  ///< the last group
  std::atomic< bool > f_groupAny{ false };        ///< a group in the list
+
+ /// the board of the jobs of `bulk()`: bit 63 set while a caller holds it,
+ /// its seats left in the low `kSeatBits` bits and the number of its
+ /// publication in the bits between, which makes a seat taken by a
+ /// compare-and-swap belong to the job read with the word; on a line of
+ /// its own, which the looking workers read
+ alignas( 64 ) std::atomic< std::uint64_t > f_board{ 0 };
+ std::atomic< Task * > f_boardJob{ nullptr };  ///< the job on the board
+
+ static constexpr unsigned kSeatBits = 20;  ///< the bits of the seats
+ /// the most seats of a job on the board, and the mask of the seats
+ static constexpr std::uint64_t kSeats =
+   ( std::uint64_t( 1 ) << kSeatBits ) - 1;
+ static constexpr std::uint64_t kBoardHeld = std::uint64_t( 1 ) << 63;
  };  // end( class ThreadPool )
 
 /*--------------------------------------------------------------------------*/

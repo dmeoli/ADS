@@ -413,6 +413,51 @@ ADS_TEST( "exceptions-bulk-tokens" )
   } );
  }
 
+// the jobs of bulk() on the board of the pool and as tokens on the deques
+// at once: on 8 threads, bulks of 64 calls whose calls make bulks of 16,
+// which find the board held by the job around them or race for it once
+// its caller has withdrawn it, a fork of invoke() whose 64 leaves each
+// make a bulk, and the bulks of a team of 3, whose places are at most 2;
+// every call made exactly once, all under a watchdog
+ADS_TEST( "thread-pool-board" )
+{
+ test::withinSeconds( 60 , [] {
+  ThreadPool pool( 8 );
+  std::vector< std::atomic< int > > made( 64 * 16 );
+  for( int r = 0 ; r < 50 ; ++r )
+   pool.bulk( 64 , [ & ]( std::size_t i ) {
+    pool.bulk( 16 , [ & ]( std::size_t k ) {
+     made[ 16 * i + k ].fetch_add( 1 , std::memory_order_relaxed );
+     } );
+    } );
+  CHECK( std::all_of( made.begin() , made.end() ,
+		      []( auto & h ) { return( h.load() == 50 ); } ) );
+  std::vector< std::atomic< int > > leaf( 64 * 100 );
+  std::function< void( int , int ) > fork = [ & ]( int lo , int hi ) {
+   if( hi - lo == 1 ) {
+    pool.bulk( 100 , [ & ]( std::size_t k ) {
+     leaf[ 100 * std::size_t( lo ) + k ].fetch_add(
+       1 , std::memory_order_relaxed );
+     } );
+    return;
+    }
+   const int m = ( lo + hi ) / 2;
+   pool.invoke( [ & ] { fork( lo , m ); } , [ & ] { fork( m , hi ); } );
+   };
+  for( int r = 0 ; r < 20 ; ++r )
+   fork( 0 , 64 );
+  CHECK( std::all_of( leaf.begin() , leaf.end() ,
+		      []( auto & h ) { return( h.load() == 20 ); } ) );
+  auto team = pool.split( 3 );
+  std::atomic< std::size_t > calls{ 0 };
+  for( int r = 0 ; r < 100 ; ++r )
+   team.bulk( 1000 , [ & ]( std::size_t ) {
+    calls.fetch_add( 1 , std::memory_order_relaxed );
+    } );
+  CHECK( calls.load() == 100000 );
+  } );
+ }
+
 // the concurrent union-find: 8 threads unite random pairs of 100000
 // elements, then the roots are the least elements of the sets that a
 // sequential union-find of the same pairs gives, sameSet() agrees, and
