@@ -2409,17 +2409,17 @@ the places in use of its block. A key never leaves its block, so that its
 handle, the number of its place, stays valid until the table grows, as in the
 blocks of the vector quotient filter ([Pandey et al.
 2021](Z-bibliography.md#ref-pandey2021vqf)) and of the Iceberg table ([Pandey
-et al. 2023](Z-bibliography.md#ref-pandey2023)): an open list may hold the handle
-of a state instead of the state, and read its key by `key( h )` and its
+et al. 2023](Z-bibliography.md#ref-pandey2023)): an open list may hold the
+handle of a state instead of the state, and read its key by `key( h )` and its
 satellite by `satellite( h )` (`set_satellite( h , s )` writes it). The table
 doubles its blocks only when both blocks of a key are full, and a growth gives
 each key a new handle (`growths()` counts them). The field of a place past its
-tag has $B - q - 7 + S$ bits, at most 64, which sets the least number of
-blocks of a table with a large satellite; the places come from `A`, on huge
-pages by default. Two choices among blocks of 32 places push the load before
-a growth past $9 / 10$, so that the states of 64 bits of the 15-puzzle take
-about 7 bytes each at $2^{21}$ places, against the 8 or 16 bytes of a place
-of `PointerTable` and the node it points to (test
+tag has $B - q - 7 + S$ bits, at most 64, which sets the least number of blocks
+of a table with a large satellite; the places come from `A`, on huge pages by
+default. Two choices among blocks of 32 places push the load before a growth
+past $9 / 10$, so that the states of 64 bits of the 15-puzzle take about 7
+bytes each at $2^{21}$ places, against the 8 or 16 bytes of a place of
+`PointerTable` and the node it points to (test
 `engineered_search.compact-key-table`).
 
 `EpochTable< V , E , A >` (since 0.2.0) is the table with direct access of
