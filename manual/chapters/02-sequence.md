@@ -6,8 +6,9 @@
 `SinglyList.h`, `List.h`, `ListSort.h`, `CursorList.h`, `SEList.h`,
 `XorList.h`, `SkipListSequence.h`, `TreapList.h`,
 `OrderMaintenanceList.h`, `IndexedList.h`, `SequenceRange.h`,
-`SequenceAlgorithms.h`, `Rearrangements.h`; `ADS/queue/RingDeque.h` for
-its operations by rank]
+`SequenceAlgorithms.h`, `Rearrangements.h`, `RankedList.h`,
+`SegmentedVector.h`; `ADS/queue/RingDeque.h` for its operations by rank;
+`ADS/tree/KeptTree.h`]
 
 We are concerned in this chapter with the *sequence*, i.e., a finite list
 $s_0 , s_1 , \ldots , s_{n-1}$ of $n \ge 0$ items, possibly repeated, in
@@ -20,9 +21,9 @@ index in constant time, and the linked list, whose items are in cells that
 point to each other. In `ADS/sequence` the headers realize both in several
 forms, which differ in the cost of an insertion in the middle, in the space
 wasted and in the operations that come for free. In the sets of
-[§1.9](01-introduction.md#sec-1-9), `ListSort.h`, `SmallVector.h` and
-`TieredVector.h` are advanced and the other headers of this chapter are
-base.
+[§1.9](01-introduction.md#sec-1-9), `ListSort.h`, `SmallVector.h`,
+`TieredVector.h`, `RankedList.h`, `SegmentedVector.h` and `KeptTree.h` are
+advanced and the other headers of this chapter are base.
 
 After the interfaces ([§2.1](02-sequence.md#sec-2-1)), we describe the
 vector that doubles and halves ([§2.2](02-sequence.md#sec-2-2)) and the
@@ -41,8 +42,11 @@ logarithmic time, on a skip list and on a treap, and the order maintenance
 of a list are in [§2.14](02-sequence.md#sec-2-14) and
 [§2.15](02-sequence.md#sec-2-15). Finally, we close the chapter with the
 algorithms that work on any sequence through its positions, or on any LIST
-through its ranks ([§2.16](02-sequence.md#sec-2-16)), and with the
-rearrangements of a vector in place ([§2.17](02-sequence.md#sec-2-17)).
+through its ranks ([§2.16](02-sequence.md#sec-2-16)), with the
+rearrangements of a vector in place ([§2.17](02-sequence.md#sec-2-17)), and
+with the sequences whose elements keep their place, the list by rank with
+the interface of `std::list`, the vector in segments with handles of 32
+bits and the tree of a search kept on it ([§2.18](02-sequence.md#sec-2-18)).
 Together, these sections cover chapters 2 and 3 and section 4.3 of [Morin
 2013](Z-bibliography.md#ref-morin-cpp), with the answers of their exercises,
 and the sequences of chapter 4 of [Montresor
@@ -2780,7 +2784,368 @@ template< class T , class W = T >
 std::pair< std::size_t , W > minimumSwapSort( const std::vector< T > & A );
 ```
 
-## 2.18 Discussion and references {#sec-2-18}
+## 2.18 Stable handles: the ranked list and the segmented vector {#sec-2-18}
+
+We are concerned in this section with sequences whose elements must not
+move, since other objects keep their addresses, and whose positions are
+nevertheless needed by rank (since 0.2.0). A `std::list`, or the `List` of
+[§2.10](02-sequence.md#sec-2-10), keeps its cells in place and splices in
+$O( 1 )$ time, but it needs $\Theta( n )$ time to tell the rank of a cell,
+and a `TieredVector` ([§2.7](02-sequence.md#sec-2-7)) reaches a rank in
+$O( 1 )$ time but moves its items at each insertion, so that no address
+survives. `RankedList` has both properties, i.e., the interface of
+`std::list`, with iterators that stay valid until their element is erased,
+and $O( \log n )$ expected time for every operation, the rank of an element
+and the three splices included. `SegmentedVector` keeps the items in
+segments that never move and reaches them by handles of 32 bits, with
+tombstones and a compaction, and `KeptTree` keeps on it the tree of a
+search, whose subtrees are pruned and whose leaves are ordered by a bound.
+
+`RankedList` is the implicit treap of `TreapList`
+([§2.15](02-sequence.md#sec-2-15)) with a link to the parent in each node.
+A node is one block holding the links to its two children and to its
+parent, a priority of 64 bits and the size of its subtree (40 bytes on a
+machine of 64 bits, `nodeBytes()` with the item), followed by the item; the
+list holds a *header*, a node with no item whose left child is the root and
+which is the parent of the root. Hence `end()` is the header, an iterator
+is a pointer to a node, and from the node of an item one reaches its rank,
+its neighbors and the header of its list without a search from the root
+([Figure 2.28](02-sequence.md#fig-2-28)). The rank is the size of the left
+subtree of the node plus, for each ancestor reached from its right child,
+the size of the left subtree of that ancestor and one, while `nth()` goes
+down by the sizes, as `TreapList::get()` does. An insertion before a
+position $p$ links the new node as the leaf between $p$ and its
+predecessor (the left child of $p$, or the right child of the last node of
+the left subtree of $p$), adds one to the size of each ancestor, and then
+rotates the node up while its priority beats that of its parent; an erasure
+rotates the node down, the child of larger priority up, until it has one
+child at most, which then takes its place ([Algorithm
+2.33](02-sequence.md#alg-2-33)). A rotation rewrites the links to the
+parents of three nodes and the sizes of two, and therefore it costs
+$O( 1 )$ time, as in the treap of the keys.
+
+<span id="alg-2-33"></span>**Algorithm 2.33.** The rank of a node by the
+links to the parents, the node of a rank, and the linking and the unlinking
+of a node of `RankedList`; $s( t )$ is the size of the subtree $t$, 0 for
+nil, and $p( x )$ the priority of the node $x$.
+
+--8<-- "generated/RankedList-rankOf.pseudo.md"
+
+--8<-- "generated/RankedList-nth.pseudo.md"
+
+--8<-- "generated/RankedList-link.pseudo.md"
+
+--8<-- "generated/RankedList-unlink.pseudo.md"
+
+![Figure 2.28. `rankOf(e)` on the implicit treap of the items `a` to `g` of a `RankedList`, with the size of each subtree under its vertex and the header `end()` above the root: the climb from `e` follows the links to the parents (in violet) up to the header, adds the size of the left subtree of `e` (0), nothing at `f`, which is reached from its left child, and $3 + 1$ at `d`, which is reached from its right child; the rank of `e` is 4.](../figures/sequence-ranked-rank.svg){#fig-2-28}
+
+The three splices of `std::list` are made of the splits and of the joins of
+`TreapList` ([Algorithm 2.27](02-sequence.md#alg-2-27)), which here also
+write the links to the parents of the nodes on their paths. The splice of
+a whole list $o$ splits the list at the rank of the position and joins the
+treap of $o$ between the two parts; that of one element unlinks its node
+from $o$ and links it here, as above; that of a range $[ f , l )$ of $o$
+splits $o$ at the ranks of $l$ and of $f$, joins the two outer parts back
+into $o$, and joins the middle one at the rank of the position, which is
+read after the cut when $o$ is the list itself ([Algorithm
+2.34](02-sequence.md#alg-2-34)). Thus the number of the items moved, which
+`std::list` counts by walking the range, is the difference of two ranks, and
+a splice costs the same whatever the size of the range.
+
+<span id="alg-2-34"></span>**Algorithm 2.34.** The splices of a whole list
+and of a range of `RankedList`; $T$ is the treap of the list and $O$ that
+of the other one.
+
+--8<-- "generated/RankedList-splice.pseudo.md"
+
+--8<-- "generated/RankedList-spliceRange.pseudo.md"
+
+<span id="lem-2-40"></span>**Lemma 2.40.** *Let the priorities of the
+nodes of the `RankedList`s of a program be distinct, independent and
+identically distributed, and independent of the operations. Then each
+treap is a random binary search tree on the ranks of its items, and
+`rankOf()`, `nth()`, `at()`, an insertion, an erasure and each of the three
+splices take $O( \log n )$ expected time on lists of at most $n$ items; a
+step of an iterator takes $O( \log n )$ expected time, and a scan of a whole
+list $O( n )$ time.*
+
+*Proof.* A node keeps its priority when it moves from one list to another,
+and the priorities of the nodes of a list are therefore drawn independently
+of how the node came there; by [Lemma 2.28](02-sequence.md#lem-2-28), whose
+proof only uses this independence, each treap is a random binary search
+tree on the ranks, and every path from the root has $O( \log n )$ expected
+length ([Lemma 8.35](08-tree.md#lem-8-35)). `rankOf()` climbs the path of
+its node, and `nth()` descends the path of a rank. An insertion walks down
+one path to the leaf of the new node, adds one to the sizes along the path
+back, and makes fewer than 2 rotations in expectation, since the expected
+number of rotations of an insertion into a treap is that of a removal
+([Lemma 8.37](08-tree.md#lem-8-37)), each in $O( 1 )$ time; an erasure is
+symmetric. A splice makes at most three splits and three joins, each along
+one path or two spines of a treap, i.e., $O( \log n )$ expected time, and
+at most three ranks. Last, a step of an iterator follows the path between
+two consecutive nodes, which is at most the sum of their depths; in a whole
+scan each edge is crossed once downward and once upward, i.e., $2 ( n - 1
+)$ steps in all. $\square$
+
+As for `TreapList`, the hypothesis fails for lists made with one seed, whose
+priorities repeat; by default each list draws a seed of its own, and the
+copy of a list draws its own priorities.
+
+The operations that relink many nodes, i.e., the erasure of a set of
+iterators, `remove_if()`, `unique()`, `reverse()`, `sort()`, `merge()` and the
+insertion of a range, take the nodes in their new order and link them into
+the treap of their priorities in one pass, by the construction of the
+Cartesian tree with a stack ([Vuillemin
+1980](Z-bibliography.md#ref-vuillemin1980); the Cartesian tree of the range
+minima is in [§6.9](06-search.md#sec-6-9)). The stack holds the right spine
+of the treap built so far, a new node pops the nodes of lower priority,
+which become its left subtree, and it is pushed as the right child of the
+node left on top; a node popped has its right subtree complete, and its size
+is then set. No node moves and no item is copied, so that the iterators of
+the nodes that survive stay valid; `reverse()` exchanges the two children
+of every node instead.
+
+<span id="lem-2-41"></span>**Lemma 2.41.** *Given $n$ nodes in an order and
+with distinct priorities, the construction with a stack links them in
+$O( n )$ time into the unique treap whose symmetric order is the given one,
+with the sizes of the subtrees; hence the erasure of $k$ iterators takes
+$O( k \log n )$ expected time one by one when $k \lceil \log_2 n \rceil <
+n$, and $O( n + k \log k )$ time otherwise, and `remove_if()`, `unique()`
+and `reverse()` take $O( n )$ time, `sort()` $O( n \log n )$ and `merge()`
+$O( n + m )$.*
+
+*Proof.* Each node is pushed once and popped at most once, and hence the
+construction takes $O( n )$ time. After the $i$-th node is processed, the
+nodes on the stack are the right spine of a treap of the first $i$ nodes in
+their order: the popped nodes, of lower priority than the new one, form a
+treap of consecutive nodes that precede it, and they are rightly its left
+subtree, while the new node, of lower priority than the node left on top,
+follows all the nodes under it and is rightly its right child. The treap of
+distinct priorities and a given symmetric order is unique ([Lemma
+8.34](08-tree.md#lem-8-34)), and a size set when its node is popped counts a
+subtree that no later step changes. The erasure of a set chooses between
+$k$ erasures of $O( \log n )$ expected time each (Lemma
+[2.40](02-sequence.md#lem-2-40)) and $k$ ranks of $O( \log n )$ expected
+time, sorted in $O( k \log k )$ time, followed by one pass over the list and
+one construction; the rule takes the first when it is cheaper than the
+linear pass. The other operations call the predicate, the order or the
+comparison on the old list, in $O( n )$ calls or the $O( n \log n )$ of a
+stable sort of the pointers to the nodes, and then make one construction.
+$\square$
+
+Since the predicate and the order are called before any link changes, a
+throw leaves the list as it was, and so does an insertion whose item
+throws, since its node is linked only after the item is made. The nodes come
+from the allocator `A`, by default a `PoolAllocator` on the shared
+`ConcurrentPoolResource::global()` ([§5.8](05-memory.md#sec-5-8)), which
+serves allocations from several threads at once (lists built in parallel on
+different parts of a model) and frees a node on any thread, back to the heap
+of the thread that made it; a list itself is used by one thread at a time.
+The invariant, an $O( n )$ check at the level 3, is the heap order of the
+priorities, the sizes, and the links to the parents (each child names its
+parent, the root names the header). The test `sequences.ranked-list` checks
+the list against `std::list` on random insertions, erasures and splices
+within a list and between two lists, and that every iterator taken at an
+insertion still points to its item; `sequences.ranked-list-relink` the
+operations that relink, `sequences.ranked-list-threads` the shared pool,
+and `contract_sequence.stable-sequences` the preconditions.
+
+In `ADS/sequence/RankedList.h`, the declarations of `RankedList` beyond
+those of `std::list` (whose members it has, with the same signatures) are
+
+```cpp
+// declarations of <ADS/sequence/RankedList.h>
+template< class T , class A = PoolAllocator< T , ConcurrentPoolResource<> > >
+class RankedList
+{
+ public:
+ explicit RankedList( const A & a ,
+                      std::uint64_t seed = detail::instanceSeed() );
+ static constexpr std::size_t nodeBytes( void ) noexcept;
+ T & at( std::size_t i );
+ iterator nth( std::size_t i );
+ std::size_t rankOf( const_iterator p ) const;
+ static iterator iteratorOf( T * p ) noexcept;
+ std::size_t erase( std::span< const const_iterator > S );
+ void splice( const_iterator p , RankedList & o );
+ void splice( const_iterator p , RankedList & o , const_iterator i );
+ void splice( const_iterator p , RankedList & o , const_iterator first ,
+              const_iterator last );
+ };
+```
+
+and a list of the dynamic objects of a model, which other objects reach
+by pointers, reads
+
+```cpp
+using RL = ADS::RankedList< std::string >;
+RL L = { "x" , "y" , "z" };
+auto it = L.insert( L.nth( 1 ) , "w" );          // x w y z
+std::string * p = &*it;                           // kept by another object
+RL M;
+M.splice( M.end() , L , L.nth( 1 ) , L.end() );  // M: w y z
+std::size_t r = M.rankOf( RL::iteratorOf( p ) );
+// r == 0, and p still points to "w"
+```
+
+### 2.18.1 The segmented vector {#sec-2-18-1}
+
+`SegmentedVector` keeps its slots in segments of $2^K$ items ($K = 10$ by
+default), allocated by `A` and never moved, and a directory of the pointers
+to the segments, which grows as a `std::vector`. A growth thus copies 8
+bytes per segment and never an item, so that the memory in use is never two
+copies of the items, as it is while a vector reallocates, and the address
+of an item does not change. The handle of the slot $j$ of the segment $s$ is
+$s 2^K + j$, a `std::uint32_t`, half a pointer, and an item is read by a
+shift, a mask and two loads. An erasure destroys the item and leaves a
+*tombstone*, a bit cleared in the bitmap of the live slots (one word of 64
+bits per 64 slots), so that the other handles do not change; `emplace()`
+reuses the last tombstone, from a stack of the free handles, while
+`emplace_back()` always takes a new slot at the end. `compact( f )` moves
+the live items down to the lowest slots in their order, calls $f(
+\mathit{old} , \mathit{new} )$ for each item that moves, frees the segments
+left empty and drops the tombstones, and it is the only operation that
+changes a handle ([Algorithm 2.35](02-sequence.md#alg-2-35)); a scan of the
+live items skips the tombstones 64 slots at a time, by the bitmaps. The
+segments of a fixed size are those of the arrays of [Brodnik et al.
+1999](Z-bibliography.md#ref-brodnik1999) (the rootish array stack of
+[§2.6](02-sequence.md#sec-2-6)) without the growth of the segments, which
+would give the room of $O( \sqrt{n} )$ but no handle that
+the item keeps across a growth; with a `PoolAllocator` on an
+`ArenaResource` ([§5.4](05-memory.md#sec-5-4)) the segments are blocks of
+an arena.
+
+<span id="alg-2-35"></span>**Algorithm 2.35.** The insertion at the end
+and the compaction of `SegmentedVector`; $S$ is the directory of the
+segments, $L$ the bitmaps and $m$ the number of slots.
+
+--8<-- "generated/SegmentedVector-emplaceBack.pseudo.md"
+
+--8<-- "generated/SegmentedVector-compact.pseudo.md"
+
+<span id="lem-2-42"></span>**Lemma 2.42.** *On a `SegmentedVector` of $m$
+slots, of which $n$ are live, reading, erasing and inserting an item take
+$O( 1 )$ time (amortized for the directory of the segments), a scan of the
+live items $O( m / 64 + n )$ time and `compact()` $O( m )$ time; a growth
+allocates one segment of $2^K$ items and copies at most $\lceil m / 2^K
+\rceil$ pointers, never an item.*
+
+*Proof.* A handle names its segment and its slot by a shift and a mask,
+and the bit of its slot by another shift, and the stack of the free handles
+gives a tombstone in $O( 1 )$ time. A new slot needs a new segment once
+every $2^K$ insertions at the end, and the directory, a vector of
+$\lceil m / 2^K \rceil$ pointers, doubles, whence $O( 1 )$ amortized time.
+A scan reads the $\lceil m / 64 \rceil$ words of the bitmaps, and in each
+word finds the next live slot by counting the trailing zeros, once per
+live slot. The compaction visits the live slots in increasing order and
+moves each into the lowest free slot, which precedes it, so that no item
+is moved twice and the order is kept; the segments after the last live
+slot are freed at the end. $\square$
+
+### 2.18.2 The kept tree {#sec-2-18-2}
+
+A best-first search that keeps its tree across its rounds needs to cut the
+subtrees whose bound is no longer promising, to visit the rest without
+reading what was cut, and to find its open nodes (the leaves) by their
+bound. `KeptTree` keeps each node in a record of a `SegmentedVector`: its
+value, its bound, and the handles of its parent, of its first child and of
+its two siblings, 16 bytes of links where pointers take 32. `addRoot()` and
+`addChild()` make a node, the first child of its parent, in $O( \log \ell )$
+time for $\ell$ leaves, since the leaves are also the keys $( b , h )$ of a
+`BTreeMap` ([§8.11.3](08-tree.md#sec-8-11-3)), so that `leaves( lo , hi , f )`
+visits those of bound in $[ \mathit{lo} , \mathit{hi} )$ by increasing
+bound. `prune( h )` unlinks $h$ from its parent and its siblings, takes the
+leaves of its subtree out of the map by a walk in preorder along the links,
+and erases the nodes of the subtree in postorder, with no stack; a parent
+that loses its last child is a leaf again. `visit( keep , f )` walks the
+trees depth first and calls $f$ on each node that the test accepts,
+skipping the subtree of a node that it rejects ([Algorithm
+2.36](02-sequence.md#alg-2-36)), and `compact()` compacts the vector and
+renumbers the links and the leaves by the moves.
+
+<span id="alg-2-36"></span>**Algorithm 2.36.** The pruning of a subtree and
+the visit pruned by a test of `KeptTree`; $b( x )$ is the bound of the node
+$x$.
+
+--8<-- "generated/KeptTree-prune.pseudo.md"
+
+--8<-- "generated/KeptTree-visit.pseudo.md"
+
+<span id="lem-2-43"></span>**Lemma 2.43.** *Let the test of `visit()` be
+monotone, i.e., let a node rejected have all its descendants rejected (as a
+bound that does not decrease down the tree, against an incumbent). Then
+`visit()` calls $f$ on exactly the nodes whose ancestors and themselves the
+test accepts, and takes $O( a + c + r )$ time, $a$ the nodes accepted, $c$
+their children and $r$ the roots; `prune()` of a subtree of $k$ nodes takes
+$O( k \log \ell )$ time, and `leaves()` $O( \log \ell + j )$ time for $j$
+leaves visited.*
+
+*Proof.* A node is pushed on the stack only as a root or as a child of a
+node accepted, and its subtree is visited only if it is accepted, whence the
+nodes on which $f$ is called. Each node pushed is popped once and tested
+once, at $O( 1 )$ cost, and the nodes pushed are the roots and the children
+of the nodes accepted. Monotonicity is what makes the skipped nodes the
+right ones: without it, a node whose parent is rejected might be accepted
+by the test, and it would be skipped all the same. The walks of `prune()`
+cross each edge of the subtree at most twice, and each leaf of the
+subtree is removed from the map in $O( \log \ell )$ time; the scan of
+`leaves()` is that of the B+-tree, one descent and then $j$ pairs read in
+order. $\square$
+
+The test `sequences.segmented-vector` checks the vector against a vector of
+optional items on random insertions, erasures and compactions, the handles
+remapped by the calls of the compaction and the addresses that a growth
+keeps; `sequences.kept-tree` checks the leaves by bound against a scan of
+all the nodes and the pruned visit against the nodes whose path from the
+root passes the test, across prunings and compactions.
+
+In `ADS/sequence/SegmentedVector.h` and `ADS/tree/KeptTree.h`, the
+declarations that a user calls are
+
+```cpp
+// declarations of <ADS/sequence/SegmentedVector.h>
+// <ADS/tree/KeptTree.h>
+template< class T , unsigned K = 10 , class A = std::allocator< T > >
+class SegmentedVector
+{
+ public:
+ using Handle = std::uint32_t;
+ static constexpr Handle kNone = std::numeric_limits< Handle >::max();
+ std::size_t size( void ) const noexcept;
+ std::size_t slots( void ) const noexcept;
+ std::size_t tombstones( void ) const noexcept;
+ bool alive( Handle h ) const noexcept;
+ T & operator[]( Handle h );
+ template< class ... Args >
+ Handle emplace_back( Args && ... args );
+ template< class ... Args >
+ Handle emplace( Args && ... args );
+ void erase( Handle h );
+ template< class F >
+ std::size_t compact( F && f );
+ template< class F >
+ void forEach( F && f ) const;
+ };
+template< class V , class B = double , unsigned K = 10 ,
+          class A = std::allocator< V > >
+class KeptTree
+{
+ public:
+ Handle addRoot( V v , B b );
+ Handle addChild( Handle p , V v , B b );
+ void setBound( Handle h , B b );
+ std::size_t prune( Handle h );
+ template< class Keep , class F >
+ void visit( Keep && keep , F && f ) const;
+ template< class F >
+ void leaves( B lo , B hi , F && f ) const;
+ Handle minLeaf( void ) const;
+ template< class F >
+ std::size_t compact( F && f );
+ };
+```
+
+## 2.19 Discussion and references {#sec-2-19}
 
 The vector that doubles, the list with pointers and the list with cursors
 are in most textbooks on data structures ([Aho et al. 1983,
@@ -2878,7 +3243,7 @@ the sizes $10^4$ and $10^5$ of the campaign, written by
 | `SinglyList` | `SLList` |  | — |  |  | — | — | — | — |
 | `List` | `DLList` |  |  |  |  |  |  |  |  |
 
-## 2.19 Exercises {#sec-2-19}
+## 2.20 Exercises {#sec-2-20}
 
 Each exercise names the test of the library that solves it (run it with
 `ctest -R <name>`); the names of the tests on chapter 2 of Morin follow the
@@ -3025,3 +3390,19 @@ numbering of the C++ edition, as the text does.
     `sequences.dutch-flag-branchless`, `sequences.k-sorted-sift`.
 38. Merge two runs by appending at the end of a vector, as the natural merge
     sort does. Test: `sequences.merge-sort-appender`.
+39. Realize a list with the interface of `std::list` whose rank of an
+    element and whose three splices take $O( \log n )$ expected time, with
+    iterators that stay valid until their element is erased ([Lemma
+    2.40](02-sequence.md#lem-2-40)). Tests: `sequences.ranked-list`,
+    `sequences.ranked-list-relink`, `contract_sequence.stable-sequences`.
+40. Link $n$ nodes given in order into the treap of their priorities in
+    $O( n )$ time, and use it to erase a set of iterators in one pass
+    ([Lemma 2.41](02-sequence.md#lem-2-41)). Test:
+    `sequences.ranked-list-relink`.
+41. Realize a vector whose items never move, reached by handles of 32 bits,
+    with tombstones and a compaction that tells the moves ([Lemma
+    2.42](02-sequence.md#lem-2-42)). Test: `sequences.segmented-vector`.
+42. Keep the tree of a search with links of 32 bits, prune a subtree, visit
+    the nodes that a monotone test accepts, and list the leaves by bound
+    ([Lemma 2.43](02-sequence.md#lem-2-43)). Tests: `sequences.kept-tree`,
+    `contract_tree.kept-tree`.

@@ -2423,8 +2423,10 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `sequence/List.h` | base | `List` | [2](02-sequence.md#ch-2) |
 | `sequence/ObservableArray.h` | advanced | `ObservableArray` | [1](01-introduction.md#ch-1) |
 | `sequence/OrderMaintenanceList.h` | base | `OrderMaintenanceList` | [2](02-sequence.md#ch-2) |
+| `sequence/RankedList.h` | advanced | `RankedList` | [2](02-sequence.md#ch-2) |
 | `sequence/RootishArrayStack.h` | base | `RootishArrayStack` | [2](02-sequence.md#ch-2) |
 | `sequence/SEList.h` | base | `SEList` | [2](02-sequence.md#ch-2) |
+| `sequence/SegmentedVector.h` | advanced | `SegmentedVector` | [2](02-sequence.md#ch-2) |
 | `sequence/SequenceRange.h` | base | `SequenceRange` | [2](02-sequence.md#ch-2) |
 | `sequence/SinglyList.h` | base | `SinglyList` | [2](02-sequence.md#ch-2) |
 | `sequence/SkipListSequence.h` | base | `SkipListSequence` | [2](02-sequence.md#ch-2) |
@@ -2508,6 +2510,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `tree/HashedTreap.h` | base | `HashedTreap` | [8](08-tree.md#ch-8) |
 | `tree/JoinAlgorithms.h` | advanced | `AVLJoin`, `RedBlackJoin`, `WeightBalancedJoin`, `TreapJoin`, `JoinAlgorithms`, `TakeSecond`, `TakeFirst`, `Joinable` | [8](08-tree.md#ch-8) |
 | `tree/JoinTree.h` | advanced | `AVLBalance`, `RedBlackBalance`, `WeightBalance`, `TreapBalance`, `NoAugmentation`, `SumAugmentation`, `MaxAugmentation`, `JoinTree`, `JoinAVLTree`, `JoinRedBlackTree`, `WeightBalancedTree`, `JoinTreap`, `AugmentedMap` | [8](08-tree.md#ch-8) |
+| `tree/KeptTree.h` | advanced | `KeptTree` | [8](08-tree.md#ch-8) |
 | `tree/LeftLeaningRedBlackTree.h` | base | `LeftLeaningRedBlackTree` | [8](08-tree.md#ch-8) |
 | `tree/LinkCutTree.h` | advanced | `LinkCutTree` | [8](08-tree.md#ch-8) |
 | `tree/MaterializedAggregate.h` | advanced | `MaterializedAggregate` | [8](08-tree.md#ch-8) |

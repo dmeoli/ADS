@@ -682,6 +682,12 @@ sequences  list-sort-comparisons  confronti del taglio in corse, n - 1
 sequences  tiered-vector          vettore a blocchi circolari
 sequences  tiered-vector-ends     vettore a blocchi, push e pop agli estremi in O(1)
 sequences  small-vector           vettore con posto per N elementi dentro
+sequences  ranked-list            lista con rango e splice in O(log n), contro std::list
+sequences  ranked-list-relink     erase di un insieme, sort, merge, unique ricollegando
+sequences  ranked-list-threads    nodi dal pool condiviso, liste fatte su più thread
+sequences  ranked-list-exceptions inserimenti tutto o niente, sort che lancia
+sequences  segmented-vector       vettore a segmenti fissi, handle e lapidi
+sequences  kept-tree              albero tenuto, visita potata, foglie per bound
 
 # the engineered priority queues beyond the d-ary heap
 heaps  bucket-queue-cells    coda a bucket sulle celle di un vettore
@@ -1808,6 +1814,7 @@ contract_sequence     list                 SEQUENCE, sezioni 3.2 e 4.1
 contract_sequence     copy-move            copia, spostamento, dimezzamento
 contract_sequence     sequence-algorithms  algoritmi su sequenze
 contract_sequence     other-sequences      lista semplice, cursori
+contract_sequence     stable-sequences     lista con rango, vettore a segmenti
 
 contract_set          bool-set             SET su vettore booleano, capitolo 8
 contract_set          hash-sets            SET su tabelle hash, capitolo 8
@@ -1845,6 +1852,7 @@ contract_tree         search-tree-invariant  invariante di ABR e Red-Black, viol
 contract_tree         tree                 albero ordinato, capitolo 5
 contract_tree         tree-realizations    realizzazioni degli alberi
 contract_tree         other-trees          B-albero, espressioni, cursori
+contract_tree         kept-tree            albero tenuto sul vettore a segmenti
 
 # the arguments that alias the container, under the sanitizer of addresses
 aliasing  keyed-dictionaries      chiavi dei dizionari per indirizzo

@@ -421,9 +421,11 @@ sequence/List.h                       base
 sequence/ListSort.h                   advanced
 sequence/ObservableArray.h            advanced
 sequence/OrderMaintenanceList.h       base
+sequence/RankedList.h                 advanced
 sequence/Rearrangements.h             base
 sequence/RootishArrayStack.h          base
 sequence/SEList.h                     base
+sequence/SegmentedVector.h            advanced
 sequence/SequenceAlgorithms.h         base
 sequence/SequenceRange.h              base
 sequence/SinglyList.h                 base
@@ -565,6 +567,7 @@ tree/HashedTreap.h                    base
 tree/HeapByInsertion.h                base
 tree/JoinAlgorithms.h                 advanced
 tree/JoinTree.h                       advanced
+tree/KeptTree.h                       advanced
 tree/LeftLeaningRedBlackTree.h        base
 tree/LinkCutTree.h                    advanced
 tree/MaterializedAggregate.h          advanced

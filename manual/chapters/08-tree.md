@@ -8,7 +8,8 @@
 `FingerTreap.h`, `RandomizedSearchTree.h`, `AVLTree.h`, `SplayTree.h`,
 `ScapegoatTree.h`, `PartialRebuildingTree.h`,
 `LeftLeaningRedBlackTree.h`, `BTree.h`, `BPlusTree.h`, `BTreeMap.h`,
-`JoinAlgorithms.h`, `JoinTree.h`, `LinkCutTree.h`]
+`JoinAlgorithms.h`, `JoinTree.h`, `LinkCutTree.h`; `KeptTree.h` in
+[§2.18.2](02-sequence.md#sec-2-18-2)]
 
 We are concerned in this chapter with the trees, the largest area of the
 library: the rooted and ordered trees of [Montresor 2025,
@@ -27,7 +28,9 @@ states that the classes of the library reach on the data of his figures. In
 the sets of [§1.9](01-introduction.md#sec-1-9), `BTreeMap.h`,
 `JoinAlgorithms.h`, `JoinTree.h`, `LinkCutTree.h`,
 `MaterializedAggregate.h` and `SplayTree.h` are advanced and the other
-headers of this chapter are base.
+headers of this chapter are base. The forest of the nodes of a search kept
+on a segmented vector, `KeptTree` (advanced, since 0.2.0), is described in
+[§2.18.2](02-sequence.md#sec-2-18-2), next to the vector it rests on.
 
 After the definitions and the interfaces ([§8.1](08-tree.md#sec-8-1)), the
 ordered trees and their five representations come in
