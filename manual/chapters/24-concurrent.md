@@ -1468,6 +1468,17 @@ $O( B )$ time, which we charge to the at least $\epsilon B$ insertions
 since the previous doubling, $O( 1 / \epsilon )$ each; every insertion is
 charged by one doubling only. $\square$
 
+We remark that the order of the instants is that of happens-before, and
+not that of real time (since 0.2.0 the header says so). The tags, the bits
+of overflow and the versions are read with acquire, and not with
+sequential consistency: a lookup that follows an insertion by a
+synchronization (a lock, a release read by an acquire, the join of a
+thread) finds its pair, while one that follows it only in real time may,
+in the model of C++, read the tags before the insertion and return the key
+absent. The caches of x86-64 and of AArch64 are coherent, and a read there
+returns the last store that reached them; the model of C++, however, does
+not promise it, and the claim therefore states the weaker order.
+
 The hypothesis of the last claim is not a property of the code but of the
 keys: a doubling halves the load, to at most $0.49$, and with random hashes
 the fullest region of a large table reaches $0.98$ only at a mean load of

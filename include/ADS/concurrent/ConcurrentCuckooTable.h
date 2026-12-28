@@ -150,10 +150,19 @@
  * and otherwise an estimate, since the counters are read at different
  * moments. The operations of a single key are linearizable at the moment
  * they hold the lock of its region, or at the second read of the version
- * for a lookup without locks; `reserve()`, `clear()`, `forEach()` and
- * `consistent()` take all the locks, and `forEach()` thus visits the pairs
- * of one moment. Maier, Sanders and Dementiev compare the concurrent hash
- * tables, those that grow without locks among them.
+ * for a lookup without locks, or at the read of the tags of the first
+ * bucket for a lookup that finds no key there and the bit of overflow
+ * clear. The order is that of happens-before (since 0.2.0 the claim says
+ * so): a lookup that follows an insertion by a synchronization (a lock, a
+ * store with release read by a load with acquire, the join of a thread)
+ * finds its pair, while one that follows it only in real time may miss it,
+ * since the tags and the bits are read with acquire and not with
+ * sequential consistency, which the hardware of x86-64 and AArch64
+ * returns fresh but the model of C++ does not promise. `reserve()`,
+ * `clear()`, `forEach()` and `consistent()` take all the locks, and
+ * `forEach()` thus visits the pairs of one moment. Maier, Sanders and
+ * Dementiev compare the concurrent hash tables, those that grow without
+ * locks among them.
  *
  * The hash of a key is \f$ h( k ) \f$, taken as it is if `H` declares
  * `is_avalanching` [see `FastHash.h`] and mixed by `hashWord()` otherwise.

@@ -1641,6 +1641,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `ConcurrentCuckooTable` (since 0.2.0): the claim of linearizability
+  states the order of happens-before for a lookup that finds no key in the
+  first bucket and its bit of overflow clear, i.e., a lookup that follows
+  an insertion only in real time may miss it; the code is unchanged
+
 - `ThreadPool` (since 0.2.0): a thread held by a `ContextScope`, or the
   caller of a run of a team, enters a pool as a thread inside a call of
   another pool does, i.e., `bulk()` and `invoke()` take the slot of the $p$-th

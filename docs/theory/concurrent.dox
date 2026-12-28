@@ -318,7 +318,7 @@
  (Li et al., \manual{24-concurrent,lem-24-13,Lemma 24.13}). A lookup
  touches \f$ O( 1 ) \f$ lines and an insertion makes \f$ O( 1 ) \f$
  expected moves, the doublings adding \f$ O( 1 ) \f$ amortized, and the
- operations on one key are linearizable
+ operations on one key are linearizable in the order of happens-before
  (\manual{24-concurrent,lem-24-14,Lemma 24.14}).
 
  \section theory_concurrent_flat Linear probing that grows
