@@ -665,6 +665,12 @@ structure read its audit `persistAudit()`, which refuses items that a query
 would follow out of an array, in $O( n )$ time (since 0.2.0,
 [§23.7](23-external.md#sec-23-7)).
 
+**Deficit counting.** The detection of the termination of Dijkstra and
+Scholten, here on one counter in the shared memory of the active workers
+and of the messages on their way, which reaches 0 only at the end; in
+ADS `SharedDeficit` and `PendingCounter`
+([§25.15](25-parallel.md#sec-25-15)).
+
 **Degree property.** The property of a 2-4 tree that each internal node has
 2, 3 or 4 children ([§8.10.1](08-tree.md#sec-8-10-1)).
 
@@ -750,6 +756,11 @@ recursively and combines their solutions
 digits of a number and takes the remainder at each step of the rule of
 Horner, with $m$ best a prime far from a power of 2
 ([§7.3.1](07-dictionary.md#sec-7-3-1)).
+
+**Doorbell.** A word of bits of a receiver, one per sender, that a push
+sets after its messages so that a drain visits only the queues of the bits
+it takes; the default of `MeshChannels` (since 0.2.0,
+[§25.13](25-parallel.md#sec-25-13)).
 
 **Double black.** The temporary color of the removal from a left-leaning
 red-black tree, for a node that counts as two black ones until the repair
@@ -1033,6 +1044,12 @@ vector of parents, the roots being the representatives
 **Fork and join.** The pair of the start of two calls in parallel and of
 the wait for both, one of the two ways in which the parallel algorithms
 build their graph of tasks ([§25.1](25-parallel.md#sec-25-1)).
+
+**Four counters.** The detection of the termination of Mattern, which
+compares the messages received, summed over all the workers, with the
+messages sent, summed after them; in the shared memory, the policy `Waves`
+of `Mailbox`, with no read-modify-write (since 0.2.0,
+[§25.15](25-parallel.md#sec-25-15)).
 
 **Fragmentation.** The memory that an allocator holds and does not give for
 use, internal when a block is larger than its request and external when the
@@ -1722,6 +1739,16 @@ order, all "fast" ([§2.15.1](02-sequence.md#sec-2-15-1)).
 **Order preserving hash function.** A perfect hash function that maps the
 keys in their order ([§7.8](07-dictionary.md#sec-7-8)).
 
+**Ordered inbox.** An inbox of many producers whose takes deliver the
+messages in an order consistent with happens-before, by a stamp per message
+taken by one fetch-and-add, `OrderedMPSCInbox` (since 0.2.0,
+[§25.13](25-parallel.md#sec-25-13)).
+
+**Ordered outbox.** An outbox of the mailbox sorted stably by the key of
+its messages before each push, so that each batch reaches its receiver in
+the order of the keys, `OrderBy` (since 0.2.0,
+[§25.15](25-parallel.md#sec-25-15)).
+
 **Ordered tree.** A tree whose children of each node form a sequence, the
 first being the leftmost ([§8.1](08-tree.md#sec-8-1)).
 
@@ -2178,6 +2205,10 @@ that have the same first place, as in the quadratic inspection
 
 **Segment.** A run $D[ b .. s ]$ of consecutive items of an array
 ([§13.5](13-algorithm.md#sec-13-5)).
+
+**Segmented ring.** A queue from one producer to one consumer on a chain
+of segments that grows by a segment when the last is full, up to a cap,
+`SegmentedSPSCQueue` (since 0.2.0, [§25.13](25-parallel.md#sec-25-13)).
 
 **Segmented vector.** A vector whose items are in segments of fixed size
 that never move, reached by handles of 32 bits, with tombstones and a

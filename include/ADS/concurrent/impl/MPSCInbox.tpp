@@ -253,23 +253,26 @@ void MPSCInbox< T , B >::takeAll( F && f )
  }
 
 template< class T , std::size_t B >
-std::vector< T > MPSCInbox< T , B >::waitTake( void )
+void MPSCInbox< T , B >::waitFill(
+  std::vector< T > & v , bool timed ,
+  std::chrono::steady_clock::time_point deadline )
 {
- std::vector< T > v;
  auto look = [ & ] {
   takeInto( v );
   return( ! v.empty() );
   };
  // the looks of EventCount::await(), the flags raised only by the last
  // look before the sleep, after the announcement [see EventCount.h]
- if( look() )
-  return( v );
- const auto end =
-   std::chrono::steady_clock::now() + std::chrono::nanoseconds( kWaitSpin );
+ if( look() || closed() )
+  return;
+ using Clock = std::chrono::steady_clock;
+ const auto end = std::min(
+   deadline , Clock::now() + std::chrono::duration_cast< Clock::duration >(
+			      std::chrono::nanoseconds( kWaitSpin ) ) );
  for( unsigned i = 1 ; ; ++i ) {  // the clock every 64 looks
   detail::spinPause();
-  if( look() )
-   return( v );
+  if( look() || closed() )
+   return;
   if( ( ( i & 63 ) == 0 ) && ( std::chrono::steady_clock::now() >= end ) )
    break;
   }
@@ -278,14 +281,33 @@ std::vector< T > MPSCInbox< T , B >::waitTake( void )
   {
    detail::CommitGuard cancel( [ & ] { f_wait.cancelWait( k ); } );
    takeAll< true >( [ & ]( T & x ) { v.push_back( std::move( x ) ); } );
-   if( ! v.empty() )
-    return( v );
+   // the flag of the close read after the announcement: a close() that
+   // comes later in the order S sees the waiter and wakes it
+   if( ( ! v.empty() ) || f_closed.load( std::memory_order_seq_cst ) ||
+       ( timed && ( std::chrono::steady_clock::now() >= deadline ) ) )
+    return;
    cancel.dismiss();
    }
-  f_wait.commitWait( k );
-  if( look() )
-   return( v );
+  if( timed ) {
+   if( ! f_wait.commitWaitFor( k , deadline ) ) {
+    f_wait.cancelWait( k );
+    look();
+    return;
+    }
+   }
+  else
+   f_wait.commitWait( k );
+  if( look() || closed() )
+   return;
   }
+ }
+
+template< class T , std::size_t B >
+std::vector< T > MPSCInbox< T , B >::waitTake( void )
+{
+ std::vector< T > v;
+ waitFill( v , false , std::chrono::steady_clock::time_point::max() );
+ return( v );
  }
 
 /*--------------------------------------------------------------------------*/

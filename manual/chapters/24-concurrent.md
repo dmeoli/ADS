@@ -637,7 +637,16 @@ class MPSCInbox
  std::size_t takeInto( std::vector< T > & out );
  template< class F >
  std::size_t consume( F && f );
+ template< class S >
+  requires( requires( S & s , T && x ) { s.push_back( std::move( x ) ); } ||
+            requires( S & s , T && x ) { s.push( std::move( x ) ); } )
+ std::size_t takeInto( S & sink );
+ bool tryPush( T v );
+ void close( void );
+ bool closed( void ) const;
  std::vector< T > waitTake( void );
+ template< class Rep , class Period >
+ std::vector< T > waitTakeFor( std::chrono::duration< Rep , Period > t );
  bool empty( void ) const;
  std::size_t lanes( void ) const;
  };
@@ -650,7 +659,22 @@ calls $f$ on each of them in place, with no vector, and `waitTake()` is the
 [§24.10](24-concurrent.md#sec-24-10); only the consumer calls `empty()`
 (since 0.2.0; before, any thread could), which reads the counts of the lanes.
 Finally, `lanes()` (since 0.2.0) is the number of the
-lanes, which any thread may read. A lane and its first block are made at the
+lanes, which any thread may read. Since 0.2.0 an inbox may also be closed:
+`close()`, which any thread may call, stores a flag sequentially consistent
+and notifies the event count, after which `waitTake()` and `waitTakeFor()`
+return the messages left, or none, without sleeping, and `tryPush( v )`
+drops $v$ and returns false, while `push()` still sends. `waitTakeFor( t )`
+sleeps at most $t$, on `EventCount::commitWaitFor()`
+([§24.10](24-concurrent.md#sec-24-10)), and `takeInto( sink )` fills any
+container or queue of the consumer that has `push_back()` or `push()`. The
+calls of the consumer may also pass from one thread to another, provided
+that each is ordered by happens-before with the next (e.g., under a mutex of
+the client), since the state of the consumer is plain data that the mutex
+hands over. Of course, the inbox is not lock-free in the strict sense: the
+first push of a thread takes the mutex of the indices and a block that fills
+with none given back is allocated. The inbox whose takes respect
+happens-before among all the producers, `OrderedMPSCInbox`, is in
+[§25.13](25-parallel.md#sec-25-13). A lane and its first block are made at the
 first push of an index of threads into the inbox, and never before, so that
 an inbox that $\ell$ threads have reached holds $\ell$ lanes of 512 bytes
 (four pairs of lines) with $\ell$ blocks of $16 + B \cdot
@@ -2328,6 +2352,8 @@ class EventCount
  Key prepareWait( void ) noexcept;
  void cancelWait( Key k ) noexcept;
  void commitWait( Key k ) noexcept;
+ bool commitWaitFor( Key k ,
+                     std::chrono::steady_clock::time_point deadline ) noexcept;
  void notify( void ) noexcept;
  template< class P >
  void await( P && p , std::int64_t spin = 20000 );
@@ -2335,7 +2361,12 @@ class EventCount
  };
 ```
 
-and a thread waits for a flag that another one raises as follows:
+where `commitWaitFor( k , d )` (since 0.2.0) sleeps as `commitWait( k )`
+but returns false when the clock reaches the deadline $d$, leaving the
+waiter announced, which the caller withdraws by `cancelWait( k )`; since
+`std::atomic::wait()` has no timeout, it sleeps by steps of the thread of
+at most 1 ms, so that a notification is seen within 1 ms of it. A thread
+waits for a flag that another one raises as follows:
 
 ```cpp
 ADS::EventCount E;
@@ -2358,6 +2389,8 @@ of the epoch.
 --8<-- "generated/EventCount-cancelWait.pseudo.md"
 
 --8<-- "generated/EventCount-commitWait.pseudo.md"
+
+--8<-- "generated/EventCount-commitWaitFor.pseudo.md"
 
 --8<-- "generated/EventCount-notify.pseudo.md"
 
@@ -4957,7 +4990,14 @@ order, and the shortest paths by steps of
 0.2.0) measures the time of the wall since it was made or since `restart()`,
 by `elapsed()` as a duration and by `seconds()`, on
 `std::chrono::steady_clock`, which never goes back (e.g., the limit of time of
-a search, or the time of a phase that a program reports).
+a search, or the time of a phase that a program reports). Finally,
+`PendingCounter` of `concurrent/PendingCounter.h` (since 0.2.0) counts the
+items still open in a search on a relaxed queue, the deficit counting of
+Dijkstra and Scholten on one word, with shares that keep back the decrements
+of a worker up to a batch; the search has ended when a worker finds the queue
+empty and the count, read after a flush, at 0
+([§25.15](25-parallel.md#sec-25-15), where the same counter is the default
+termination of `Mailbox`).
 
 ```cpp
 // declarations of <ADS/concurrent/AtomicMinMax.h> <ADS/Stopwatch.h>

@@ -110,6 +110,24 @@
  * message. A batch costs one atomic addition at the sender and one at the
  * receiver, so that the counter, shared by all, is touched once per batch
  * and not per message; `quiescent()` of a passive worker only reads it.
+ * This is the default policy of the fourth parameter, `SharedDeficit`;
+ * since 0.2.0 the parameter may be `Waves`, the four counters of Mattern
+ * on words that only their owners write, with no read-modify-write [see
+ * `Termination.h`, with its lemma]. Where the pseudocode below writes
+ * \f$ C \f$, the policy is told the change.
+ *
+ * Since 0.2.0 an outbox is not shifted by a push that leaves part of it: a
+ * head passes the messages pushed, and the outbox is emptied when the head
+ * reaches its end, or compacted when the head passes its half, so that a
+ * channel that takes a few messages at a time costs, over all the pushes,
+ * a linear number of moves; `flush( me , to )` pushes one outbox and
+ * `sendNow( me , to , x )` appends a message and pushes its outbox at once.
+ * The fifth parameter (since 0.2.0) is `Unordered`, the default, or
+ * `OrderBy< K , L >`, which sorts the live part of an outbox stably by key
+ * before each push, so that each batch reaches its receiver in the order
+ * of the keys (the order of one sender to one receiver across batches is
+ * still that of the pushes); `route( me , k , x , local )` forwards a
+ * message to the owner of its key, or hands it to the worker itself.
  *
  * The contracts [see `Contract.h`]: \f$ p \ge 1 \f$, a batch of at least 1;
  * only the worker `me` calls the operations with `me`; a worker sends only
@@ -164,7 +182,9 @@
 #include "ADS/concurrent/impl/Spin.tpp"
 #include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/parallel/Channels.h"
+#include "ADS/parallel/Termination.h"
 
+#include <algorithm>
 #include <atomic>
 #include <concepts>
 #include <cstddef>
@@ -298,6 +318,44 @@ concept MailboxCoalescing =
      } );
 
 /*--------------------------------------------------------------------------*/
+/*---------------------- THE POLICIES OF THE OUTBOXES ----------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// the outboxes of `Mailbox` pushed in the order of the sends; the default
+struct Unordered
+{ };
+
+/// the outboxes of `Mailbox` sorted, before each push, by the key `K()( x )`
+/// of their messages under `L`, stably, so that a receiver gets each batch
+/// in the order of the keys and the messages of equal keys in the order of
+/// their sends (since 0.2.0), e.g., the labels of a best-first search by
+/// their bound
+template< class K , class L = std::less<> >
+struct OrderBy
+{
+ using KeyOf = K;  ///< the function of the key
+ using Less = L;   ///< the order of the keys
+ };
+
+/// a policy of the outboxes of `Mailbox` for the messages `Msg`:
+/// `Unordered`, or `OrderBy< K , L >` with `K` and `L` function objects
+/// made by default, the key of a message and a strict weak order on keys,
+/// for messages that move without throwing; the key and the order do not
+/// throw, so that the sort before a push leaves every message whole
+template< class O , class Msg >
+concept MailboxOrder =
+  std::same_as< O , Unordered > ||
+  requires( const typename O::KeyOf & k , const typename O::Less & l ,
+	    const Msg & x )
+{
+   requires std::is_nothrow_move_constructible_v< Msg > &&
+	      std::is_nothrow_move_assignable_v< Msg >;
+   requires std::default_initializable< typename O::KeyOf >;
+   requires std::default_initializable< typename O::Less >;
+   { l( k( x ) , k( x ) ) } -> std::convertible_to< bool >;
+   };
+
+/*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS Mailbox ------------------------------*/
 /*--------------------------------------------------------------------------*/
 
@@ -307,7 +365,8 @@ concept MailboxCoalescing =
 /// recovery of the messages left, and the coalescing of the messages of one
 /// key in an outbox by the policy `Co`
 template< class Msg , ChannelFamily Ch = MeshChannels< Msg > ,
-	  class Co = NoCoalescing >
+	  class Co = NoCoalescing , MailboxTermination Te = SharedDeficit ,
+	  MailboxOrder< Msg > Or = Unordered >
 class Mailbox
 {
 
@@ -321,15 +380,20 @@ class Mailbox
  /// whether the policy merges
  static constexpr bool coalescing = Coalesce::on;
 
+ /// whether the outboxes are sorted before a push
+ static constexpr bool ordered = ! std::same_as< Or , Unordered >;
+
  /// whether \f$ f \f$ merges a message into one pending
  template< class F >
  static constexpr bool merges = std::invocable< F & , Msg & , const Msg & >;
 
 /*--------------------------------------------------------------------------*/
  public:
- using Message = Msg;    ///< the type of the messages
- using Channels = Ch;    ///< the family of the channels
- using Coalescing = Co;  ///< the policy of the coalescing
+ using Message = Msg;     ///< the type of the messages
+ using Channels = Ch;     ///< the family of the channels
+ using Coalescing = Co;   ///< the policy of the coalescing
+ using Order = Or;        ///< the policy of the order of the outboxes
+ using Termination = Te;  ///< the policy of the termination
 
  /// the mailbox of \f$ p \f$ workers, all active, pushing batches of
  /// `batch` messages, on channels built from \f$ p \f$ and `args`
@@ -338,11 +402,12 @@ class Mailbox
  ADS_LEVEL_TAG explicit Mailbox( std::size_t p , std::size_t batch = 64 ,
 				 A &&... args )
      : f_ch( p , std::forward< A >( args )... ) , f_worker( p ) ,
-       f_batch( batch ) {
+       f_batch( batch ) , f_term( p ) {
   ADS_PRE( ( p >= 1 ) && ( batch >= 1 ) );
   for( auto & w : f_worker ) {
    w = std::make_unique< Worker >();
    w->out.resize( p );
+   w->head.assign( p , 0 );
    w->next.assign( p , batch );
    w->batch.assign( p , batch );
    w->listed.assign( p , 0 );
@@ -350,7 +415,6 @@ class Mailbox
    if constexpr( coalescing )
     w->slots.resize( p );
    }
-  f_count.value.store( std::int64_t( p ) , std::memory_order_relaxed );
   }
 
  /// the number \f$ p \f$ of the workers
@@ -458,12 +522,66 @@ class Mailbox
    push( me , to );
   }
 
+ /// the outbox of `me` for `to` pushed, as by `flush( me )`, true if it is
+ /// empty after it (since 0.2.0): the flush of one destination, e.g., of a
+ /// message that must not wait for its batch
+ /// \pre `me` and `to` are workers
+ ADS_LEVEL_TAG bool flush( std::size_t me , std::size_t to ) {
+  ADS_PRE( ( me < size() ) && ( to < size() ) );
+  Worker & w = *f_worker[ me ];
+  if( ! stopped() )
+   push( me , to );
+  return( live( w , to ) == 0 );
+  }
+
+ /// \f$ x \f$ sent from `me` to `to` and its outbox pushed at once, as
+ /// `send( me , to , x )` followed by `flush( me , to )` (since 0.2.0);
+ /// true if the outbox is empty after it
+ /// \pre as `send( me , to , x )`
+ bool sendNow( std::size_t me , std::size_t to , Msg x ) {
+  send( me , to , std::move( x ) );
+  return( flush( me , to ) );
+  }
+
+ /// \f$ x \f$ forwarded to the owner of the key \f$ k \f$,
+ /// `ownerOf( k , p , h )`: sent to it by `send()` if it is not `me`, and
+ /// handed to `local( x )` otherwise; true if sent (since 0.2.0). A worker
+ /// that drains a message of a key that it does not own (e.g., after the
+ /// owners changed between two phases, or a sender that guessed) routes it
+ /// from the handler of `poll()`, where it is active
+ ///
+ /// In pseudocode (beyond the book):
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{route}( \mathit{me} , k , x ,
+ ///     \mathit{local} ) \cr
+ /// 2 & \quad o \gets h( k ) \bmod p \cr
+ /// 3 & \quad \textbf{if}\ o = \mathit{me}\ \textbf{then}
+ ///     \ \mathit{local}( x );\ \textbf{return false} \cr
+ /// 4 & \quad \mathrm{send}( \mathit{me} , o , x );\ \textbf{return true}
+ /// \end{array}}
+ /// \f]
+ /// \pre as `send( me , o , x )`
+ template< class K , class F , class H = std::hash< K > >
+ ADS_LEVEL_TAG bool route( std::size_t me , const K & k , Msg x , F && local ,
+			   const H & h = H() ) {
+  ADS_PRE( me < size() );
+  const std::size_t o = ownerOf( k , size() , h );
+  if( o == me ) {
+   local( std::move( x ) );
+   return( false );
+   }
+  send( me , o , std::move( x ) );
+  return( true );
+  }
+
  /// the outboxes of `me` pushed, true if all of them are empty after it:
  /// a bounded family may refuse some messages, which stay in their outbox
  /// for a later push, and the call never waits; after `stop()` nothing is
  /// pushed
  ///
- /// In pseudocode (beyond the book), \f$ C \f$ the shared counter:
+ /// In pseudocode (beyond the book), \f$ C \f$ the shared counter (of
+ /// `SharedDeficit`), \f$ h_{\mathit{to}} \f$ the head of the outbox:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{flush}( \mathit{me} ) \cr
@@ -473,13 +591,14 @@ class Mailbox
  ///     \mathit{to} ) \cr
  /// 3 & \quad \textbf{return}\ \text{all the outboxes are empty} \cr
  /// 4 & \textbf{procedure}\ \mathrm{push}( \mathit{me} , \mathit{to} ) \cr
- /// 5 & \quad k \gets |O_{\mathit{to}}|;\ C \gets C + k\quad
+ /// 5 & \quad k \gets |O_{\mathit{to}}| - h_{\mathit{to}};\ C \gets C + k\quad
  ///     \triangleright\ \text{before the messages can be drained} \cr
  /// 6 & \quad j \gets \mathrm{tryPush}( \mathit{me} , \mathit{to} ,
  ///     O_{\mathit{to}} );\ C \gets C - ( k - j ) \cr
- /// 7 & \quad \text{remove the first } j \text{ messages of }
- ///     O_{\mathit{to}};\ N_{\mathit{to}} \gets |O_{\mathit{to}}| +
- ///     \mathit{batch}
+ /// 7 & \quad h_{\mathit{to}} \gets h_{\mathit{to}} + j;\ \text{empty or
+ ///     compact } O_{\mathit{to}} \text{ if } h_{\mathit{to}} \text{ is at
+ ///     its end or past its half} \cr
+ /// 8 & \quad N_{\mathit{to}} \gets |O_{\mathit{to}}| + \mathit{batch}
  /// \end{array}}
  /// \f]
  /// \pre `me` is a worker
@@ -492,7 +611,7 @@ class Mailbox
    const std::size_t to = w.dirty[ i ];
    if( go )
     push( me , to );
-   if( w.out[ to ].empty() )
+   if( live( w , to ) == 0 )
     w.listed[ to ] = 0;
    else
     w.dirty[ keep++ ] = to;
@@ -531,12 +650,12 @@ class Mailbox
   detail::CommitGuard uncount( [ & ] {
    if( k > 0 ) {
     w.received += k;
-    f_count.value.fetch_sub( std::int64_t( k ) , std::memory_order_acq_rel );
+    f_term.received( me , k );
     }
    } );
   f_ch.drain( me , [ & ]( Msg && x ) {
    if( ! w.active ) {  // back to work, counted
-    f_count.value.fetch_add( 1 , std::memory_order_acq_rel );
+    f_term.woken( me );
     w.active = true;
     }
    ++k;
@@ -573,17 +692,15 @@ class Mailbox
    if( ! flush( me ) )
     return( false );
    w.active = false;
-   if( f_count.value.fetch_sub( 1 , std::memory_order_acq_rel ) == 1 )
-    return( true );
+   return( f_term.passive( me ) );
    }
-  return( f_count.value.load( std::memory_order_acquire ) == 0 );
+  return( f_term.ended() );
   }
 
  /// true once the computation has ended or the mailbox has stopped (any
  /// thread may ask)
  [[nodiscard]] bool terminated( void ) const {
-  return( stopped() ||
-	   ( f_count.value.load( std::memory_order_acquire ) == 0 ) );
+  return( stopped() || f_term.ended() );
   }
 
  /// ends the computation at once, whatever the messages on their way: from
@@ -629,8 +746,9 @@ class Mailbox
    Worker & w = *f_worker[ me ];
    w.active = bool( active( me ) );
    n += w.active;
+   f_term.rearm( me , w.active );
    }
-  f_count.value.store( n , std::memory_order_release );
+  f_term.rearmed( std::size_t( n ) );
   f_stop.value.store( false , std::memory_order_release );
   }
 
@@ -707,9 +825,10 @@ class Mailbox
   for( ; d < w.dirty.size() ; ++d ) {
    const std::size_t to = w.dirty[ d ];
    auto & o = w.out[ to ];
-   std::size_t i = 0;
+   std::size_t i = w.head[ to ];
    detail::CommitGuard handed( [ & ] {
     o.erase( o.begin() , o.begin() + std::ptrdiff_t( i ) );
+    w.head[ to ] = 0;
     if constexpr( coalescing )  // the places have shifted
      w.slots[ to ].clear();
     } );
@@ -775,7 +894,7 @@ class Mailbox
   const Worker & w = *f_worker[ me ];
   std::size_t n = 0;
   for( const std::size_t to : w.dirty )
-   n += w.out[ to ].size();
+   n += live( w , to );
   return( n );
   }
 
@@ -838,7 +957,10 @@ class Mailbox
  struct alignas( 128 ) Worker
  {
   std::vector< std::vector< Msg > > out;  ///< the outboxes
-  std::vector< std::size_t > next;        ///< the size of the next push
+  std::vector< std::size_t > head;        ///< the first message of each
+					  ///< not yet pushed
+  std::vector< std::size_t > next;        ///< the size, head included, of
+					  ///< the next push
   std::vector< std::size_t > batch;       ///< the batch of each outbox
   std::vector< char > listed;             ///< whether in dirty
   std::vector< char > refused;            ///< whether its last push left
@@ -855,12 +977,6 @@ class Mailbox
   ADS_NO_UNIQUE_ADDRESS typename Coalesce::Slots slots{};
   };
 
- /// the shared counter, on lines of its own
- struct alignas( 128 ) Counter
- {
-  std::atomic< std::int64_t > value{ 0 };  ///< activities and messages
-  };
-
  /// the flag of the stop, on lines of its own, read at each send
  struct alignas( 128 ) Flag
  {
@@ -872,10 +988,9 @@ class Mailbox
  [[nodiscard]] bool rearmable( void ) const {
   for( const auto & w : f_worker )
    for( const std::size_t to : w->dirty )
-    if( ! w->out[ to ].empty() )
+    if( live( *w , to ) > 0 )
      return( false );
-  return( stopped() ||
-	   ( f_count.value.load( std::memory_order_acquire ) == 0 ) );
+  return( stopped() || f_term.ended() );
   }
 
  /// whether no inbox holds a message; drains them, so that it is only
@@ -905,25 +1020,47 @@ class Mailbox
  void push( std::size_t me , std::size_t to ) {
   Worker & w = *f_worker[ me ];
   auto & o = w.out[ to ];
-  const std::size_t k = o.size();
+  std::size_t & h = w.head[ to ];
+  const std::size_t k = o.size() - h;
   if( k == 0 )
    return;
-  f_count.value.fetch_add( std::int64_t( k ) , std::memory_order_acq_rel );
+  if constexpr( ordered )
+   if( k > 1 ) {
+    // the live part sorted stably by key; the places of the coalescing
+    // change with it, and the merges start again from this push
+    std::stable_sort( o.begin() + std::ptrdiff_t( h ) , o.end() ,
+		      []( const Msg & a , const Msg & b ) {
+		       const typename Or::KeyOf key;
+		       return( typename Or::Less()( key( a ) , key( b ) ) );
+		       } );
+    if constexpr( coalescing )
+     w.slots[ to ].clear();
+    }
+  f_term.pushing( me , k );
   // a push that throws pushes nothing (the exception contract of the
   // channels), and its messages, uncounted, stay in the outbox
-  detail::CommitGuard undo( [ & ] {
-   f_count.value.fetch_sub( std::int64_t( k ) , std::memory_order_acq_rel );
-   } );
-  const std::size_t j = f_ch.tryPush( me , to , std::span< const Msg >( o ) );
+  detail::CommitGuard undo( [ & ] { f_term.refused( me , k ); } );
+  const std::size_t j =
+    f_ch.tryPush( me , to , std::span< const Msg >( o.data() + h , k ) );
   undo.dismiss();
   if( j < k )
-   f_count.value.fetch_sub( std::int64_t( k - j ) ,
-			    std::memory_order_acq_rel );
+   f_term.refused( me , k - j );
   if( j > 0 ) {
    w.sent += j;
    ++w.batches;
-   o.erase( o.begin() , o.begin() + std::ptrdiff_t( j ) );
-   if constexpr( coalescing )  // the places have shifted
+   // the messages pushed passed by the head, and the outbox emptied or
+   // compacted only when it is empty or the head is past its half, so
+   // that a push that leaves a few messages moves none of them
+   h += j;
+   if( h == o.size() ) {
+    o.clear();
+    h = 0;
+    }
+   else if( 2 * h > o.size() ) {
+    o.erase( o.begin() , o.begin() + std::ptrdiff_t( h ) );
+    h = 0;
+    }
+   if constexpr( coalescing )  // the places may have shifted
     if( ! w.slots[ to ].empty() )
      w.slots[ to ].clear();
    }
@@ -935,13 +1072,20 @@ class Mailbox
    else
     --w.held;
    }
+  // the threshold on the size of the outbox, its head included, which stays
+  // until the next push or compaction
   w.next[ to ] = o.size() + w.batch[ to ];
+  }
+
+ /// the messages in the outbox of the worker w for to, past its head
+ [[nodiscard]] static std::size_t live( const Worker & w , std::size_t to ) {
+  return( w.out[ to ].size() - w.head[ to ] );
   }
 
  Ch f_ch;                                            ///< the channels
  std::vector< std::unique_ptr< Worker > > f_worker;  ///< one per worker
  std::size_t f_batch;  ///< the messages of a batch
- Counter f_count;      ///< the shared counter
+ Te f_term;            ///< the detection of the termination
  Flag f_stop;          ///< the stop
  };  // end( class Mailbox )
 

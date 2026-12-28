@@ -3164,7 +3164,7 @@ whether a push may refuse messages, and the memory for $p$ workers.
 | `LockedChannels` | a lock, $k$ copies amortized (a growth of the vector copies its backlog), a store of the size | a load of the size; if not 0, a lock and a swap of two vectors, then $k$ calls | no | the messages |
 | `InboxChannels` | a vector of $k$ copies, one place of the lane of the thread, one store of its count | the lanes of the senders in turn, a load of the count each, $k$ calls | no | the messages, a vector per batch, a lane per pair of a sending thread and an inbox that communicated |
 | `LaneChannels` | $k$ stores with release, no read-modify-write | the $p$ lanes in turn, a read of the count per block, $k$ calls | no | $p^2$ lanes of blocks |
-| `MeshChannels` | $k$ copies, one store of a tail | the $p$ queues of the worker, a load of a tail and a store of a head each, $k$ calls | yes, $c$ per pair | a pointer per pair, $c$ places per pair that communicated |
+| `MeshChannels` | $k$ copies, one store of a tail, a fence and at most one read-modify-write on the doorbell | the $\lceil p / 64 \rceil$ words of the doorbell, then the queues of the senders that rang it, a load of a tail and a store of a head each, $k$ calls (with `NoDoorbell`, the $p$ queues) | yes, $c$ per pair | a pointer per pair, $c$ places per pair that communicated, $\lceil p / 64 \rceil$ words per worker |
 
 The concept and the members that the four families share, here those of
 `MeshChannels`, are
@@ -3181,7 +3181,12 @@ concept ChannelFamily = requires( C & c , const C & k , std::size_t i ,
  { c.drain( i , f ) } -> std::convertible_to< std::size_t >;
  };
 
-template< class Msg >
+struct Doorbell;
+struct NoDoorbell;
+struct FixedRing;
+struct SegmentedRing;
+
+template< class Msg , class Bell = Doorbell , class Ring = FixedRing >
 class MeshChannels
 {
  public:
@@ -3225,6 +3230,8 @@ per sender, and on the mesh.
 --8<-- "generated/Channels-MeshChannels-tryPush.pseudo.md"
 
 --8<-- "generated/Channels-MeshChannels-drain.pseudo.md"
+
+--8<-- "generated/Channels-MeshChannels-drain-2.pseudo.md"
 
 <span id="lem-25-26"></span>**Lemma 25.26.** *Let a family of channels be
 used under the contracts of `Channels.h`, i.e., only the worker `from` pushes
@@ -3295,7 +3302,8 @@ ordered pair of workers a separate queue, as in the farms and in the all-to-all
 of FastFlow ([Aldinucci et al. 2012](Z-bibliography.md#ref-aldinucci2012)). Two
 senders then never touch the same line, and a push needs no read-modify-write.
 A drain, however, scans the $p$ queues of its worker, i.e., $O( p )$ loads even
-when they are empty, starting from a sender that turns at each drain. Also, the
+when they are empty, starting from a sender that turns at each drain, unless
+the doorbell below tells it which queues to visit. Also, the
 memory grows as $p^2$, which on the threads of one machine (tens of workers) is
 cheap ([Figure 25.7](25-parallel.md#fig-25-7)). The mesh makes the queue of a
 pair at the first push of its sender (since 0.2.0; before, all the $p^2$ at
@@ -3308,6 +3316,211 @@ made at once took about 2.4 GB. Unlike the others, the mesh is
 bounded: a push that finds its queue (an `SPSCQueue` of capacity $c$, 1024 by
 default) full pushes what fits and returns the number, and the mailbox of
 [§25.15](25-parallel.md#sec-25-15) keeps the rest.
+
+Since 0.2.0 the mesh rings a *doorbell* by default (the second parameter
+`Bell`, `Doorbell`; `NoDoorbell` keeps the scan). Each receiver has
+$\lceil p / 64 \rceil$ words on lines of their own, a bit per sender. A
+push that put messages in its queue makes a fence sequentially consistent
+and sets its bit, unless it reads it set already; a drain exchanges with 0
+the words that are not 0, makes a fence sequentially consistent if it took
+a bit, and consumes only the queues of the bits taken, from a sender that
+turns at each drain (the second pseudocode of [Algorithm
+25.34](25-parallel.md#alg-25-34)). A drain of a worker that $a$ senders
+have rung then costs $\lceil p / 64 \rceil$ loads plus $a$ consumes,
+instead of $p$ loads of tails, which matters when $p$ is large and few
+senders are active, e.g., at the end of a search; a push pays a fence, and
+a read-modify-write on a line of the receiver only when its bit was clear.
+A call of $f$ that throws sets again, by a fetch-or, the bits of the queues
+not drained, so that the next drain visits them.
+
+<span id="lem-25-27"></span>**Lemma 25.27.** *With the doorbell, let a
+push of the sender $f$ put the message $x$ into the queue of $f$ to the
+receiver $t$. Then the first exchange of a drain of $t$ that takes the bit
+of $f$ after the value of the bit that the push read (or wrote) is made by
+a drain that reads the tail of that queue after $x$, and hands $x$ unless
+an earlier drain did. Hence, if $t$ drains until its doorbell is clear,
+[Lemma 25.26](25-parallel.md#lem-25-26) holds as it is.*
+
+*Proof.* Let $F_p$ be the fence of the push, made after the store of the
+tail that publishes $x$, and $r$ its read of the bit, after $F_p$. If $r$
+reads the bit clear, the push sets it by a fetch-or, and the first exchange
+$E$ that follows it in the order of the word takes the bit; $E$ reads the
+fetch-or or a later read-modify-write, and since $F_p$ is a release fence
+before the fetch-or and $E$ has acquire, $F_p$ synchronizes with $E$, and
+the loads of the tail after $E$ see $x$. If $r$ reads the bit set, let $E$
+be the first exchange after the value read by $r$ in the order of the word,
+which takes the bit, and $F_d$ the fence of its drain. Were $F_d$ before
+$F_p$ in the single total order $S$ of the fences, the rule of the fences
+of [§24.1](24-concurrent.md#sec-24-1) (a write before a fence, that fence
+before a second one in $S$, a read after the second) would make $r$ read
+$E$ or a later value, against the choice of $E$; hence $F_p$ precedes
+$F_d$ in $S$, and by the same rule the loads of the tail after $F_d$ see
+the store of the tail of $x$. In both cases the drain of $E$ visits the
+queue of $f$, since it took the bit, reads its tail after $x$ and consumes
+the queue up to it. The bits not visited after a throw are set again before
+the exception leaves the drain, and the drain after it takes them. Finally,
+the pointer to the queue is published with release before the first push of
+the pair, which happens before the fetch-or, and therefore the drain sees
+it. $\square$
+
+Without the doorbell, the drains find each message by the scan, and the
+lemma is not needed.
+
+The queue of a pair takes its $c$ places at the first push of its sender,
+whether the pair then exchanges one message or a million. The third
+parameter of the mesh (since 0.2.0) may make it grow instead: with
+`SegmentedRing` the queue of a pair is a `SegmentedSPSCQueue`, a chain of
+`SPSCQueue` of $s = 64$ places (or $c$, if smaller) that the producer
+lengthens by a segment when the last one is full, up to $\lceil c / s
+\rceil$ segments, after the unbounded queue of segments of [Aldinucci et
+al. 2012](Z-bibliography.md#ref-aldinucci2012), here with a cap. The
+consumer drains the first segment and passes to the next one only when it
+finds the first empty and linked; the segment it leaves becomes the spare
+of the producer, which links it again before it allocates another. A drain
+calls the first segment once, as `SPSCQueue` does, and goes on only when it
+finds a link; it visits at most $m$ segments, all those that held items
+when it began, so that the doorbell of
+[Lemma 25.27](25-parallel.md#lem-25-27) still finds every message that rang
+before its exchange, and a producer that never stops does not keep it.
+
+```cpp
+// declarations of <ADS/concurrent/SPSCQueue.h>
+template< class T >
+class SegmentedSPSCQueue
+{
+ public:
+ explicit SegmentedSPSCQueue( std::size_t c , std::size_t s = 64 );
+ template< class It >
+ std::size_t pushMany( It first , std::size_t n );
+ bool push( const T & x );
+ template< class F >
+ std::size_t consume( F && f , std::size_t n = std::size_t( -1 ) );
+ std::size_t segments( void ) const;
+ std::size_t segment( void ) const;
+ std::size_t capacity( void ) const;
+ };
+```
+
+<span id="alg-25-35"></span>**Algorithm 25.35.** The push and the drain of
+`SegmentedSPSCQueue`; $L$ is the last segment, of the producer, $F$ the
+first, of the consumer, and $m = \lceil c / s \rceil$.
+
+--8<-- "generated/SPSCQueue-SegmentedSPSCQueue-pushMany.pseudo.md"
+
+--8<-- "generated/SPSCQueue-SegmentedSPSCQueue-consume.pseudo.md"
+
+<span id="lem-25-28"></span>**Lemma 25.28.** *A `SegmentedSPSCQueue` used by
+one producer and one consumer hands each item pushed once, in the order of
+the pushes and never holds more than $m$ segments; a call of `pushMany()`
+pushes a prefix of its items, and when building an item may throw, a prefix
+that goes into one segment, all the items that fit there or, if a build
+throws, none. Hence [Lemma 25.26](25-parallel.md#lem-25-26) holds
+for the mesh on `SegmentedRing`.*
+
+*Proof.* Each segment is an `SPSCQueue` of the same two threads, to which
+[Lemma 24.1](24-concurrent.md#lem-24-1) applies. The producer pushes only
+into the last segment, and it links a new one, with release, only after its
+pushes into the old one, which therefore happen before any read of the
+consumer that acquires the link. The consumer leaves a segment only after
+it acquired the link and then found the segment empty by a call that read
+its tail again; that read sees every push of the producer into it, so that
+no item is left behind, and the items of a segment precede those of the
+next in both orders. A segment left is not touched by the producer any
+more (it is not the last), and it is reused only as the spare, handed over
+by an exchange with acquire and release after the consumer drained it, so
+that the producer sees it empty. The producer counts the segments it
+linked and reads with acquire those that the consumer passed, which it
+publishes with release after it left them; the difference is at least the
+number of the segments alive, and the producer links a new one only when
+it is below $m$. Finally, when a build may throw, `pushMany()` returns
+after the first segment that took some items, and the contract of
+`pushMany()` of that segment gives the last claim. $\square$
+
+A pair that holds few messages takes then one segment instead of $c$
+places: 2112 bytes against 17024 for a queue of 1024 messages of 16 bytes,
+so that the $\ell$ pairs that communicate take about 8 times less memory.
+The price is in the instructions: a push and a drain of 16 items cost 19.9
+instructions per item against 17.9, of 256 items (four segments linked and
+passed) 19.6 against 15.2, and of a single item 87.1 against 56.0, the
+drain reading the link of its segment at each call (`callgrind`). The
+default stays `FixedRing`, and `SegmentedRing` suits the meshes of many
+workers whose pairs mostly hold few messages (test
+`engineered_runtime.channels-segmented`).
+
+The inbox of [§24.4](24-concurrent.md#sec-24-4) delivers the messages of
+each producer in their order, but those of two producers in any order, even
+when one push happens before the other through a third object (e.g., the
+producer $a$ pushes $x$ and then raises a flag, on which the producer $b$
+waits before pushing $y$). `OrderedMPSCInbox< T , B = 64 >` (since 0.2.0)
+delivers them in an order consistent with happens-before. Each push takes a
+stamp by one fetch-and-add sequentially consistent on a counter and sends
+the message with its stamp into an `MPSCInbox`, whose publication and reads
+are sequentially consistent; a take never waits for a push in flight, and
+delivers only the messages whose stamp is at most the largest stamp of what
+it had already taken before its second pass. Its public members are
+
+```cpp
+// declarations of <ADS/concurrent/MPSCInbox.h>
+template< class T , std::size_t B = 64 >
+class OrderedMPSCInbox
+{
+ public:
+ using Item = T;
+ OrderedMPSCInbox( void ) = default;
+ void push( T v );
+ template< class F >
+ std::size_t consume( F && f );
+ std::size_t takeInto( std::vector< T > & out );
+ std::vector< T > take( void );
+ bool empty( void ) const;
+ std::size_t held( void ) const;
+ };
+```
+
+where `held()` counts the messages that the takes keep for a later one.
+
+<span id="alg-25-36"></span>**Algorithm 25.36.** The push and the take of
+`OrderedMPSCInbox`; $H$ holds the messages taken and not delivered, with
+their stamps.
+
+--8<-- "generated/MPSCInbox-OrderedMPSCInbox-push.pseudo.md"
+
+--8<-- "generated/MPSCInbox-OrderedMPSCInbox-consume.pseudo.md"
+
+<span id="lem-25-29"></span>**Lemma 25.29.** *If a push of $y$ happens before
+a push of $x$ and a take delivers $x$, then $y$ is delivered by that take,
+before $x$, or by an earlier take; every message pushed is delivered once,
+by the first take after its push and the one after it at the latest.*
+
+*Proof.* Let the take deliver $x$; its stamp is at most $m$, the stamp of a
+message $z$ that this take read in its first pass or that an earlier take
+read and held (possibly $z = x$). The operations of the push of $y$, the
+fetch-and-add of $x$ and of $z$, the publication of $z$ and the reads of
+the two passes are all sequentially consistent, and hence they lie in the
+single total order $S$, consistent with happens-before. Since the
+publication of $y$ happens before the fetch-and-add of $x$, the stamp of
+$x$ is at most $m$ only if the fetch-and-add of $x$ precedes or is that of
+$z$ in the order of the counter, which is $S$; therefore, in $S$, the
+publication of $y$ precedes the fetch-and-add of $z$, which precedes the
+publication of $z$, which precedes its read, in the first pass of this take
+or of an earlier one, which precedes every read of the second pass of this
+take. A read sequentially consistent that follows in $S$ the publication of
+$y$ sees it (or the take that removed it), so that $y$ was taken by this
+take or an earlier one, i.e., delivered before or held. Its stamp is
+smaller than that of $x$, since its fetch-and-add happens before that of
+$x$; hence, if held, it is at most $m$, and the sort delivers it before
+$x$. Finally, a message taken in a pass is either delivered or held, and a
+held message has a stamp at most the largest stamp of the held messages,
+which the next take uses as a lower bound of its $m$, and is then
+delivered. $\square$
+
+The orders are needed as stated: with a release publication and acquire
+reads, the second pass could miss $y$ while the first sees $z$, the
+store-buffering pattern of [§24.1](24-concurrent.md#sec-24-1). A push costs
+that of `MPSCInbox` plus one fetch-and-add on a line that all the producers
+share, and a take of $k$ messages two takes of the inbox and $O( k \log k )$
+time for the sort; two pushes not ordered by happens-before come out in
+any order (test `engineered_queues.ordered-mpsc-inbox`).
 
 `DefaultChannels< Msg , E >` is the family to use on the executor `E`: the
 mesh on all the executors, which a specialization of `ChannelsOf` may
@@ -3334,7 +3547,7 @@ al. 2017](Z-bibliography.md#ref-aldinucci2017)).
 `start( emit )` once, and then `onResult( r , emit )` on each result $r$,
 which returns false to stop the farm. Meanwhile the workers call `work( t )`
 on the tasks, and the farm returns when all the calls have returned
-([Algorithm 25.35](25-parallel.md#alg-25-35)).
+([Algorithm 25.37](25-parallel.md#alg-25-37)).
 
 The farm is declared as
 
@@ -3347,7 +3560,7 @@ void feedbackFarm( E & ex , std::size_t w , S && start , O && onResult ,
 
 with an overload for `FastFlowExecutor`, which runs the farm of FastFlow.
 
-<span id="alg-25-35"></span>**Algorithm 25.35.** The farm with feedback on
+<span id="alg-25-37"></span>**Algorithm 25.37.** The farm with feedback on
 the `run()` of an executor, and its emitter on a farm of FastFlow.
 
 --8<-- "generated/Farm-feedbackFarm.pseudo.md"
@@ -3387,7 +3600,7 @@ farm.
 | `ThreadPool`, `OpenMPExecutor`, `TBBExecutor` | the caller | the call $i + 1$ of the run, a thread of the executor |
 | any, $w = 0$ | the caller, which is the master and the worker 0 | the caller |
 
-<span id="lem-25-27"></span>**Lemma 25.27.** *If `work()` returns on each
+<span id="lem-25-30"></span>**Lemma 25.30.** *If `work()` returns on each
 task and the master emits finitely many tasks, the farm ends; when it ends
 because no task is left, the master has seen the results of all the tasks it
 emitted.*
@@ -3423,7 +3636,7 @@ instead counted the messages sent and received, by waves that read the counters
 of all the processes.
 
 `Mailbox.h` solves it for the $p$ workers of a `run()` on any family of
-channels ([Algorithm 25.36](25-parallel.md#alg-25-36)). A worker `me` sends
+channels ([Algorithm 25.38](25-parallel.md#alg-25-38)). A worker `me` sends
 by `send( me , to , x )`, which appends $x$ to its *outbox* for `to`, and
 pushes the outbox as a batch when it holds `batch` messages (64 by default).
 Then `flush( me )` pushes all its outboxes, and `poll( me , f )` drains its
@@ -3450,8 +3663,18 @@ struct CoalesceBy
  using Map = M;
  };
 
+struct Unordered
+{ };
+template< class K , class L = std::less<> >
+struct OrderBy
+{
+ using KeyOf = K;
+ using Less = L;
+ };
+
 template< class Msg , ChannelFamily Ch = MeshChannels< Msg > ,
-          class Co = NoCoalescing >
+          class Co = NoCoalescing , MailboxTermination Te = SharedDeficit ,
+          MailboxOrder< Msg > Or = Unordered >
 class Mailbox
 {
  public:
@@ -3459,6 +3682,11 @@ class Mailbox
  explicit Mailbox( std::size_t p , std::size_t batch = 64 , A &&... args );
  std::size_t size( void ) const;
  void send( std::size_t me , std::size_t to , Msg x );
+ bool flush( std::size_t me , std::size_t to );
+ bool sendNow( std::size_t me , std::size_t to , Msg x );
+ template< class K , class F , class H = std::hash< K > >
+ bool route( std::size_t me , const K & k , Msg x , F && local ,
+             const H & h = H() );
  bool flush( std::size_t me );
  template< class F >
  std::size_t poll( std::size_t me , F && f );
@@ -3512,7 +3740,7 @@ pool.run( 4 , [ & ]( std::size_t me ) {
  } );  // nodes is 131071
 ```
 
-<span id="alg-25-36"></span>**Algorithm 25.36.** The operations of
+<span id="alg-25-38"></span>**Algorithm 25.38.** The operations of
 `Mailbox`; $O_{\mathit{to}}$ is the outbox of the worker for `to`,
 $N_{\mathit{to}}$ its threshold, at first $\mathit{batch}$, and $C$ the
 shared counter.
@@ -3549,7 +3777,7 @@ batch of three messages, which adds 3 to the counter $C$ (3 at the start,
 all the workers active) before the messages enter the
 queue.](../figures/parallel-mailbox.svg){#fig-25-7}
 
-<span id="lem-25-28"></span>**Lemma 25.28.** *At any time*
+<span id="lem-25-31"></span>**Lemma 25.31.** *At any time*
 
 $$
 C \ge A + M , \tag{25.14}
@@ -3583,6 +3811,100 @@ among the messages and detects the end when the weight is back whole, also
 needs no wave, but pays an arithmetic of fractions per message where the
 counter pays one addition per batch.
 
+The counter is the default policy of the fourth parameter of the mailbox,
+`SharedDeficit` (since 0.2.0, in `Termination.h`), on a `PendingCounter`,
+which the workers of a search on a relaxed queue may also use by
+themselves: `add( k )`, `replace( k )` (an item processed replaced by the
+$k$ it made, in one step, with no access when $k = 1$), `drop()`,
+`none()`, `set( n )`, and `share( b )`, a share of one worker whose
+`change( a , r )` applies at once a net increase and gathers the net
+decreases up to $b$, which `flush()` applies and `settled()` flushes and
+reads; the count then exceeds the items open by the decreases kept back,
+never less, and $0$ read after a flush still means the end. Its other
+value, `Waves`, is the method of the four counters of [Mattern
+1987](Z-bibliography.md#ref-mattern1987) on words of the shared memory
+that only their owners write, with no read-modify-write anywhere. Each
+worker $w$ keeps the messages it pushed, $s_w$, raised by a store of the
+owner before each push and lowered after it by the part refused, and the
+messages it had handled when it last became passive, $d_w$, plus 1 if it
+was active at the start (a virtual message that counts its first activity),
+published with release at that moment; the messages handled since are a
+count of its own. A worker that becomes passive reads all the $d_w$ with
+acquire, then all the $s_w$, and decides that the computation has ended
+when $\sum_w d_w = \sum_w s_w + V$, with $V$ the workers active at the
+start, setting a flag that every later question reads first ([Algorithm
+25.39](25-parallel.md#alg-25-39)).
+
+<span id="alg-25-39"></span>**Algorithm 25.39.** The change of a share of
+`PendingCounter`, with $d$ the decreases kept back, and the passive edge and
+the two passes of `Waves`, with $h_w$ the messages handled by $w$ and
+$v_w$ its virtual message.
+
+--8<-- "generated/PendingCounter-change.pseudo.md"
+
+--8<-- "generated/Termination-Waves-passive.pseudo.md"
+
+<span id="lem-25-32"></span>**Lemma 25.32.** *Let the first pass of `Waves`
+read the sum $D$ of the $d_w$ and the second the sum $S$ of the $s_w$.
+Then $D \le S + V$, and if $D = S + V$ the computation has terminated.*
+
+*Proof.* Let a message $x$ from $a$ to $b$ be counted in the $d_b$ read. It
+was handled before the store with release that published that $d_b$, which
+the read acquires; the store of $s_a$ that counts it is sequenced before the
+push of $x$, which the drain of $b$ acquires, and hence it happens before
+the read of $s_a$ in the second pass, which reads it or a later value. The
+values after it only add the messages of later pushes, or take away a part
+that a push did not push, so that every message counted in $D$, real or
+virtual, is counted in $S + V$, and $D \le S + V$. Let now $D = S + V$, so
+that the messages counted in $S$ and the virtual ones are exactly those
+counted in $D$, and suppose that some message escapes the second pass;
+let $x$ be one that is first in happens-before, sent by $u$. The worker
+$u$ was active when it sent $x$, by a last message $y$ that it received
+before $x$, or by its virtual one, and the push of $y$ happens before that
+of $x$; hence the second pass sees $y$ (by the choice of $x$), and $y$ is
+counted in the $d_u$ read. That $d_u$ was published at a passive edge of
+$u$ after it handled $y$; since $u$ sends only while active and becomes
+active only by receiving, that edge follows the send of $x$, whose store of
+$s_u$ is thus sequenced before the release of $d_u$, which the first pass
+acquires, and the second pass sees $x$, a contradiction. Thus every message
+ever pushed is counted in $S$, and handled, since it is counted in $D$; no
+message is on its way, every worker that was active has become passive
+after its last message, and none can become active again. $\square$
+
+`Waves` needs no order stronger than release and acquire, since the
+inclusion rests on happens-before only. It costs, per batch, two stores to
+a line of the sender (one when the channel takes the batch whole) and
+nothing at the receiver, where `SharedDeficit` makes one read-modify-write
+on the shared line at each end; a worker that becomes passive reads
+instead $2 p$ lines that their owners write only at their pushes and at
+their own passive edges, so that the policy suits computations with many
+batches per passive edge, while the counter suits those whose workers
+change activity often or whose $p$ is large (test
+`engineered_runtime.mailbox-waves`).
+
+The counter of `SharedDeficit` might be replaced by a scalable nonzero
+indicator [Ellen et al. 2007](Z-bibliography.md#ref-ellen2007), a tree whose
+root is nonzero while some leaf is, so that the workers of one leaf meet
+only there. We kept it out of the library: an arrive and a depart on a leaf
+that stays nonzero cost 14.3 instructions, against 4.3 for an addition and
+a subtraction on the counter (`callgrind`, uncontended), and 18.3 when the
+leaf empties and the root moves. The mailbox makes these operations once per
+batch and per passive edge, not per message, so that the contention on the
+counter is already divided by the batch, and `Waves` removes the shared
+read-modify-writes altogether.
+
+Nor does the mailbox carry a global virtual time, i.e., the least timestamp
+of the messages not yet handled, which a simulation or a search by bound
+would use as a watermark. A sound watermark must account for the messages
+in flight, and therefore needs a timestamp on every message, read at each
+drain, besides a cut of the counters such as that of `Waves`
+[Mattern 1993](Z-bibliography.md#ref-mattern1993). The timestamp alone
+costs 2.8 instructions and 8 bytes per message (51.6 against 48.8 on the
+ring of 16 workers, `callgrind`), which every user would pay. A client that
+needs it puts the timestamp in its message and computes the minimum at the
+barriers of `rearm()`, where no message is in flight, at the same cost and
+only when it uses it.
+
 No operation of the mailbox waits for another worker. A bounded family (the
 mesh) may take only part of a batch, when the queue of the pair is full; the
 rest stays in the outbox, not counted, while its owner stays active. `send()`
@@ -3590,20 +3912,28 @@ tries it again only when a batch more has come for that destination, since the
 threshold $N_{\mathit{to}}$ becomes the size of the outbox plus a batch. A full
 queue thus costs the sender one push, i.e., two atomic additions on $C$, per
 batch. Also, `flush()` tries all the outboxes, and returns false while one is
-not empty. Finally, the constructor takes $p$, the batch and the arguments of
+not empty, `flush( me , to )` (since 0.2.0) pushes one outbox, and
+`sendNow( me , to , x )` appends $x$ and pushes its outbox at once, e.g.,
+for a message that must not wait for its batch. Since 0.2.0 a push that
+leaves part of an outbox moves nothing: a head passes the messages pushed,
+and the outbox is emptied when the head reaches its end, or compacted when
+the head passes its half, so that the messages that a channel refuses over
+many pushes are moved a linear number of times in all, where the
+erasure of the pushed prefix at each push moved the rest each time.
+Finally, the constructor takes $p$, the batch and the arguments of
 the channels it builds (`channels()` gives them back), `size()` gives $p$, and
 `sent( me )`, `batches( me )` and `received( me )` count the messages that `me`
 pushed, the pushes that the channels took at least one message of, and the
 messages it drained.
 
-<span id="lem-25-29"></span>**Lemma 25.29.** *Let each worker whose
+<span id="lem-25-33"></span>**Lemma 25.33.** *Let each worker whose
 `quiescent()` returns false poll its inbox before it calls `quiescent()`
 again. Then each message retained in an outbox is pushed in finite time, and
-[Lemma 25.28](25-parallel.md#lem-25-28) holds as it is.*
+[Lemma 25.31](25-parallel.md#lem-25-31) holds as it is.*
 
 *Proof.* A worker with a message in an outbox fails its `flush()`, stays active
 and holds its activity in $C$. Hence, (25.14) and the argument of [Lemma
-25.28](25-parallel.md#lem-25-28) do not change: the retained messages are not
+25.31](25-parallel.md#lem-25-31) do not change: the retained messages are not
 in $M$, but their sender is in $A$. A queue is full only of messages pushed but
 not yet drained, and its receiver drains all its queues at each poll. By
 hypothesis, the workers poll between two calls of `quiescent()`, and therefore
@@ -3640,8 +3970,8 @@ operations of `me`, `retained( me )` is true if and only if some outbox of `me`
 holds a message and its last push, since it was last empty, took fewer messages
 than the outbox held; `pending( me )` is the number of the messages in the
 outboxes of `me`. Furthermore, the batches set by `flushAt()` leave [Lemma
-25.28](25-parallel.md#lem-25-28), [Lemma 25.29](25-parallel.md#lem-25-29) and
-[Lemma 25.30](25-parallel.md#lem-25-30) as they are.*
+25.31](25-parallel.md#lem-25-31), [Lemma 25.33](25-parallel.md#lem-25-33) and
+[Lemma 25.36](25-parallel.md#lem-25-36) as they are.*
 
 *Proof.* A push of $k > 0$ messages of the outbox $O_{\mathit{to}}$, of
 which the channel takes $j$, marks the outbox if $j < k$ and unmarks it
@@ -3656,6 +3986,63 @@ the proofs of the three lemmas use no property of the threshold: the
 messages in an outbox are not counted in $C$, and their sender is active,
 whatever the moment at which it pushes them. $\square$
 
+A receiver may want the messages of a batch in an order of their own, e.g.,
+the labels of a best-first search by their bound, so that it expands the
+best one first without a heap of its own over the batch. The fifth
+parameter of the mailbox (since 0.2.0) is `Unordered`, the default, or
+`OrderBy< K , L >`, by which a push sorts the live part of its outbox
+stably by the key `K()( x )` under `L` before it hands it to the channel;
+the messages must move without throwing, and the key and the order must not
+throw. The sort concerns one outbox at one push: the messages of one sender
+to one receiver still arrive batch by batch in the order of the pushes, the
+part of a batch that a channel refuses is sorted again with the messages
+sent after it, and the batches of different senders interleave as before.
+With a policy that merges, a sort moves the messages, and the merges start
+again from the next send.
+
+<span id="lem-25-34"></span>**Lemma 25.34.** *With `OrderBy< K , L >`,
+each batch that a channel takes from an outbox is sorted by $L$ on the
+keys, the messages of equal keys in the order of their sends, and
+[Lemma 25.31](25-parallel.md#lem-25-31),
+[Lemma 25.33](25-parallel.md#lem-25-33) and
+[Lemma 25.36](25-parallel.md#lem-25-36) hold as they are.*
+
+*Proof.* A push sorts the live part $O_{\mathit{to}}[ h , \ldots )$ by a
+stable sort, and the channel takes a prefix of it, which is sorted; the
+messages of equal keys keep their relative order, which is that of their
+sends, since the live part holds them in that order before the first sort
+and every later sort is stable and the sends append. The sort permutes
+messages inside an outbox, which only the sender touches, before the push
+counts them, so that no message enters or leaves an outbox, a channel or
+$C$ in another way, and the three proofs see the same moves. $\square$
+
+The sort costs $O( b \log b )$ comparisons on a batch of $b$ messages at
+the sender, 78 instructions per message on a batch of 64 random keys of
+8 bytes (160.3 against 82.4 for the unordered mailbox on the same ring,
+`callgrind`), which the receiver saves when it would otherwise sort or heap
+the batch itself.
+
+A worker that drains a message whose key it does not own (because the
+owners changed between two phases, or because a sender sent to a guess)
+forwards it. `route( me , k , x , local )` (since 0.2.0) sends $x$ to
+`ownerOf( k , p , h )` if that is not `me`, and hands it to `local( x )`
+otherwise; it returns true if it sent. A handler of `poll()` may call it,
+since the worker that drains is active.
+
+<span id="lem-25-35"></span>**Lemma 25.35.** *Let a handler of `poll()`
+route each message that it drains. Then each message reaches the owner of
+its key after at most one forward, and [Lemma 25.31](25-parallel.md#lem-25-31)
+holds as it is.*
+
+*Proof.* `route()` sends to the owner of the key, which is fixed during a
+phase, and the owner hands the message to `local()` without sending it
+again; hence one forward at most. The forward is a `send()` of a worker
+that is active, since it drains, and the received message stays counted in
+$C$ until the poll that drains it returns, after the `send()` has counted
+the forwarded copy in the outbox of an active worker; (25.14) then holds
+at every moment, as in the proof of
+[Lemma 25.31](25-parallel.md#lem-25-31). $\square$
+
 A computation may also end before its termination, when one of its workers, or
 another thread, knows that the rest of the work is useless (a limit on the work
 done, or a bound that closes the search). `stop()` sets a flag that all the
@@ -3667,7 +4054,7 @@ the outboxes and those of the inboxes (`leftovers( me , f )` those left to the
 worker `me`, `leftovers( f )` those of all), which a search puts back into its
 frontier, where they bound the optimum of what was not explored.
 
-<span id="lem-25-30"></span>**Lemma 25.30.** *Whatever the moment of
+<span id="lem-25-36"></span>**Lemma 25.36.** *Whatever the moment of
 `stop()`, also during the sends and the polls of the workers, each message
 given to `send()` is handed to a function exactly once, by a `poll()` before
 the stop or by `leftovers()` after the run.*
@@ -3702,7 +4089,7 @@ quiescence before the next one starts. `rearm( active )`, called by one thread
 at the barrier, sets the activity of each worker `me` to `active( me )` and
 $C$ to the number of the active workers, and withdraws the stop; `rearm()`
 makes them all active, as the constructor does ([Algorithm
-25.37](25-parallel.md#alg-25-37)). We keep the channels and the outboxes,
+25.40](25-parallel.md#alg-25-40)). We keep the channels and the outboxes,
 i.e., the $p^2$ queues of the mesh with their buffers, so that a phase costs
 $O( p )$ instead of their construction. Its precondition is the quiescence of
 the computation before: the outboxes are empty, and either $C = 0$ or the
@@ -3713,15 +4100,15 @@ from its last call of the computation before `rearm()`, and makes its first
 call of the next one after it. Also, the counts of `sent()`, `batches()`,
 `merged()` and `received()` go on across the computations.
 
-<span id="alg-25-37"></span>**Algorithm 25.37.** `rearm()` of `Mailbox`,
+<span id="alg-25-40"></span>**Algorithm 25.40.** `rearm()` of `Mailbox`,
 with $\mathit{active}_{\mathit{me}}$ the activity of the worker
 $\mathit{me}$.
 
 --8<-- "generated/Mailbox-rearm.pseudo.md"
 
-<span id="lem-25-31"></span>**Lemma 25.31.** *Let `rearm()` be called at a
-barrier under its precondition. Then [Lemma 25.28](25-parallel.md#lem-25-28)
-and [Lemma 25.30](25-parallel.md#lem-25-30) hold for the computation that
+<span id="lem-25-37"></span>**Lemma 25.37.** *Let `rearm()` be called at a
+barrier under its precondition. Then [Lemma 25.31](25-parallel.md#lem-25-31)
+and [Lemma 25.36](25-parallel.md#lem-25-36) hold for the computation that
 follows it, with $A$ the workers made active.*
 
 *Proof.* Under the precondition no message exists: the outboxes are empty,
@@ -3749,7 +4136,7 @@ place of the last message of that key sent with a merge since the last push. If
 there is one, `merge( pending , x )` either merges $x$ into it and returns
 true, or returns false; in the second case, as when the key is not found, $x$
 is appended and becomes the last of its key ([Algorithm
-25.38](25-parallel.md#alg-25-38)). A merge with no result always merges, and
+25.41](25-parallel.md#alg-25-41)). A merge with no result always merges, and
 one probe of the map serves both the search and the update. Note that a push
 that the channel takes $j > 0$ messages of shifts the rest of the outbox by $j$
 places, and therefore empties the map, while a push of which the channel takes
@@ -3762,7 +4149,7 @@ merge is then appended after $x$ (and recorded), so that no merge moves a
 message of the key ahead of $x$; with `NoCoalescing` the plain `send()` makes
 no probe, and its instructions are those it had before the policies existed.
 
-<span id="alg-25-38"></span>**Algorithm 25.38.** `send()` with a merge, with
+<span id="alg-25-41"></span>**Algorithm 25.41.** `send()` with a merge, with
 $S_{\mathit{to}}$ the map of the outbox for `to` and $\kappa$ the key, and
 `audit()` of `Mailbox`.
 
@@ -3770,7 +4157,7 @@ $S_{\mathit{to}}$ the map of the outbox for `to` and $\kappa$ the key, and
 
 --8<-- "generated/Mailbox-audit.pseudo.md"
 
-<span id="lem-25-32"></span>**Lemma 25.32.** *Let the merges be made by
+<span id="lem-25-38"></span>**Lemma 25.38.** *Let the merges be made by
 `send()` with a merge whose function does not throw and does not change the
 key of the message pending. Then (i) the map gives, for each key, either
 the place of the last message of that key sent with a merge since the last
@@ -3778,9 +4165,9 @@ push that took a message, if it is still in the outbox and no message of
 that key was sent without a merge after it, or $\bot$ if one was, and no
 other place; hence, a message of a key is never merged into one sent before
 a message of the same key sent without a merge. (ii)
-[Lemma 25.28](25-parallel.md#lem-25-28), [Lemma
-25.29](25-parallel.md#lem-25-29) and [Lemma 25.31](25-parallel.md#lem-25-31)
-hold as they are, and [Lemma 25.30](25-parallel.md#lem-25-30) holds with
+[Lemma 25.31](25-parallel.md#lem-25-31), [Lemma
+25.33](25-parallel.md#lem-25-33) and [Lemma 25.37](25-parallel.md#lem-25-37)
+hold as they are, and [Lemma 25.36](25-parallel.md#lem-25-36) holds with
 each message given to `send()` either handed once or merged into a message
 handed once. (iii) A message $x$ merged into a pending message $y$ reaches
 the receiver with $y$, in a batch pushed after the call that sent $x$.*
@@ -3797,7 +4184,7 @@ before a shifted place can be read, one that takes none moves no message, and
 before its push, so that the messages of an outbox are not in $C$ (cf.
 (25.14)). A merge removes $x$ before it is counted, and leaves $y$ uncounted
 where it was; $C$, $A$ and $M$ do not change, and the argument of [Lemma
-25.28](25-parallel.md#lem-25-28) stays as it is. Also, a `flush()` faces an
+25.31](25-parallel.md#lem-25-31) stays as it is. Also, a `flush()` faces an
 outbox no longer than without the merge, and succeeds no later. After a stop
 the merges go on in the outboxes, which `leftovers()` hands as they are. When
 the outboxes are empty the maps are empty by (i), and `rearm()` thus leaves no
@@ -3834,7 +4221,7 @@ a recomputation. Below the level of the audits the call compiles to no code;
 after a stop, `leftovers()` comes first, since the audit drains the inboxes to
 check them.
 
-<span id="lem-25-33"></span>**Lemma 25.33.** *Let `audit()` be called at a
+<span id="lem-25-39"></span>**Lemma 25.39.** *Let `audit()` be called at a
 barrier, after each worker has returned from its last call of the
 computation and before any makes its first call of the next one. If its
 precondition holds, the predicate reads the state that the workers left,
@@ -3862,7 +4249,7 @@ A table of the states that declares `nonmonotone_values< T >`
 `ConcurrentCuckooTable` does, by the version of its region, so that a value
 which holds the distance and the parent together needs no further
 discipline; a table without it is read only at the barriers, where
-[Lemma 25.33](25-parallel.md#lem-25-33) applies. The frontier of a worker,
+[Lemma 25.39](25-parallel.md#lem-25-39) applies. The frontier of a worker,
 over the states that it owns, may in turn be a `TableHeap`
 ([§1.15.5](01-introduction.md#sec-1-15-5)), which reads the keys from the
 owned part of the table and gives a band of them by `extract()`, as the
@@ -3949,7 +4336,7 @@ On `ThreadPool`, a group with tasks to make stands in a list $G$ of the pool;
 a worker idle in its loop (after the calls of a run and the tasks of the
 deques) takes the first task of the first group, which then goes last in $G$,
 and the groups thus share the idle workers in turn ([Algorithm
-25.39](25-parallel.md#alg-25-39)). On `TBBExecutor`, each `run()` enqueues in
+25.42](25-parallel.md#alg-25-42)). On `TBBExecutor`, each `run()` enqueues in
 the arena a task of oneTBB that makes the first task of $L_g$ left, if any;
 on `OpenMPExecutor`, inside a region, it makes a task of OpenMP that does the
 same, which a thread of the team takes at a point of scheduling (e.g., the
@@ -3960,7 +4347,7 @@ task. On `Sequential`, outside a region of OpenMP, and on an executor of one
 thread, the thread that waits makes all the tasks, `wait_any()` one at a time
 in the order of `run()`.
 
-<span id="alg-25-39"></span>**Algorithm 25.39.** A group of tasks on
+<span id="alg-25-42"></span>**Algorithm 25.42.** A group of tasks on
 `ThreadPool`: `run()`, the making of a task, the loop of a worker, `wait()`
 and `wait_any()`; $L_g$ the tasks of the group $g$ to make, $G$ the groups of
 the pool with tasks to make, $c_g$ the tasks of $g$ not returned and $R_g$
@@ -3980,7 +4367,7 @@ thread kept; a `bulk()` that it calls thus enters the pool by the rules of
 [§25.3](25-parallel.md#sec-25-3), on a worker by its own slot, and on a thread
 that waits outside the pool by the slot of the $p$-th, taken if free.
 
-<span id="lem-25-34"></span>**Lemma 25.34.** *Let every task of a group $g$
+<span id="lem-25-40"></span>**Lemma 25.40.** *Let every task of a group $g$
 return once it has begun, provided that the waits that it makes return, and
 let no task of $g$ wait for $g$. Then (i) each task handed to $g$ is made at
 most once, and exactly once if $g$ is not asked to stop; (ii) `wait()` returns
@@ -4094,11 +4481,11 @@ after the other by a compare-and-swap from idle, and then gives each its
 call, or lets them all go if they are fewer than $p - 1$; a worker takes a
 task only by the same compare-and-swap from idle to busy, and puts back on its
 deque a task that it stole meanwhile ([Algorithm
-25.40](25-parallel.md#alg-25-40)). `Sequential` grants the width 1,
+25.43](25-parallel.md#alg-25-43)). `Sequential` grants the width 1,
 `TBBExecutor` always $p$, since its runs add the threads that they lack
 ([Table 25.3](25-parallel.md#tab-25-3)).
 
-<span id="alg-25-40"></span>**Algorithm 25.40.** The runs of a given width
+<span id="alg-25-43"></span>**Algorithm 25.43.** The runs of a given width
 on `ThreadPool`; $m$ is the mutex of the runs of the team (of the pool, for
 its own runs), and $\sigma_s$ the state of the worker $s$.
 
@@ -4143,7 +4530,7 @@ pool.invoke( [ & ] { a.run_upto( 3 , call ); } ,
              [ & ] { b.run_upto( 3 , call ); } );
 ```
 
-<span id="lem-25-35"></span>**Lemma 25.35.** *Let the calls of every run not
+<span id="lem-25-41"></span>**Lemma 25.41.** *Let the calls of every run not
 wait for a call that has not begun except through the run itself, and let the
 tasks of the jobs nested in them not wait for a call that has not begun. Then
 (i) every run admitted by `try_run()` or `run_upto()` of a pool or of a team

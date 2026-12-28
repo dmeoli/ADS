@@ -101,8 +101,10 @@
 #include "ADS/concurrent/impl/Spin.tpp"
 
 #include <atomic>
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <thread>
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- NAMESPACE ------------------------------------*/
@@ -195,6 +197,47 @@ class EventCount
    if( std::int32_t( c - k ) > 0 )
     return;
    f_epoch.wait( c , std::memory_order_acquire );
+   }
+  }
+
+ /// sleeps until the epoch has passed \f$ k \f$ or the clock of
+ /// `std::chrono::steady_clock` reaches `deadline`, and returns true in the
+ /// first case (since 0.2.0); in the second the waiter is still announced,
+ /// and the caller withdraws it by `cancelWait( k )`. Since
+ /// `std::atomic::wait` has no timeout, the sleep is a sequence of sleeps of
+ /// the thread, of 50 \f$ \mu\mathrm{s} \f$ doubled up to 1 ms and cut at
+ /// the deadline, so that a notification is seen within 1 ms
+ ///
+ /// In pseudocode (beyond the book), the epochs compared modulo
+ /// \f$ 2^{32} \f$:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{commitWaitFor}( k , d ) \cr
+ /// 2 & \quad s \gets 50\ \mu\text{s} \cr
+ /// 3 & \quad \textbf{while}\ E \le k\ \textbf{do}\quad
+ ///     \triangleright\ \text{acquire} \cr
+ /// 4 & \qquad \textbf{if}\ \text{the clock is at } d\ \textbf{then return}
+ ///     \ \textbf{false} \cr
+ /// 5 & \qquad \text{sleep } \min( s , d - \text{now} );\ s \gets \min( 2 s
+ ///     , 1\ \text{ms} ) \cr
+ /// 6 & \quad \textbf{return true}
+ /// \end{array}}
+ /// \f]
+ [[nodiscard]] bool
+ commitWaitFor( Key k ,
+		std::chrono::steady_clock::time_point deadline ) noexcept {
+  std::chrono::microseconds step( 50 );
+  for( ; ; ) {
+   const Key c = f_epoch.load( std::memory_order_acquire );
+   if( std::int32_t( c - k ) > 0 )
+    return( true );
+   const auto now = std::chrono::steady_clock::now();
+   if( now >= deadline )
+    return( false );
+   std::this_thread::sleep_for(
+     std::min< std::chrono::steady_clock::duration >( step ,
+						      deadline - now ) );
+   step = std::min( 2 * step , std::chrono::microseconds( 1000 ) );
    }
   }
 
