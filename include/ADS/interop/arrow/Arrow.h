@@ -186,8 +186,8 @@ template< class X >
 struct IsPackedArray : std::false_type
 { };
 
-template< unsigned B , bool S >
-struct IsPackedArray< PackedArray< B , S > > : std::true_type
+template< unsigned B , bool S , class Al >
+struct IsPackedArray< PackedArray< B , S , Al > > : std::true_type
 { };
 
 /// the sequences of numbers, which are exported as columns of their type

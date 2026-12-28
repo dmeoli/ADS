@@ -1588,6 +1588,9 @@ allocator `A`, what they allocate from it and their default allocator;
 | `DenseHashMap` | the pairs and the groups | `std::allocator` |
 | `BucketCuckooTable`, `CuckooHashTable` | the tags and the places | `std::allocator` |
 | `PointerTable` | the places | `std::allocator` |
+| `CompactKeyTable` | the places, the tags and the words of use | `HugePageAllocator` |
+| `EpochTable` | the places | `ZeroPageAllocator` |
+| `PackedArray`, `BasicTritArray` | the words, the bytes | `HugePageAllocator` |
 | `BTreeMap` | the leaves and the internal nodes, pools | `HugePageAllocator` |
 | `JoinTree` and its aliases | the nodes, stateless | `std::allocator` |
 | `PairingHeap`, `FibonacciHeapPriorityQueue` | the nodes, a pool | `HugePageAllocator` |

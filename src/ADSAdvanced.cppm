@@ -364,11 +364,17 @@ using ADS::AdaptiveRadixTree;
 // dictionary/BucketCuckooTable.h
 using ADS::BucketCuckooTable;
 
+// dictionary/CompactKeyTable.h
+using ADS::CompactKeyTable;
+
 // dictionary/ConsensusRecSplit.h
 using ADS::ConsensusRecSplit;
 
 // dictionary/DenseHashMap.h
 using ADS::DenseHashMap;
+
+// dictionary/EpochTable.h
+using ADS::EpochTable;
 
 // dictionary/FastHash.h
 using ADS::DefaultHash;
@@ -391,6 +397,7 @@ using ADS::ExactSize;
 using ADS::IndexPlaces;
 using ADS::PointerTable;
 using ADS::PowerOfTwoSize;
+using ADS::SplitPointerTable;
 using ADS::StateEqual;
 using ADS::WidePlaces;
 using ADS::WithPlaces;
@@ -1039,6 +1046,7 @@ using ADS::LAVector;
 using ADS::MoveStructure;
 
 // succinct/PackedArray.h
+using ADS::BasicTritArray;
 using ADS::PackedArray;
 using ADS::TritArray;
 

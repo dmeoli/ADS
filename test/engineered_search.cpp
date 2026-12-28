@@ -24,6 +24,8 @@
 #include "ADSTest.h"
 
 #include "ADS/concurrent/Backoff.h"
+#include "ADS/dictionary/CompactKeyTable.h"
+#include "ADS/dictionary/EpochTable.h"
 #include "ADS/dictionary/PointerTable.h"
 #include "ADS/dictionary/RandomHashing.h"
 #include "ADS/memory/Arena.h"
@@ -42,6 +44,7 @@
 #include <atomic>
 #include <bit>
 #include <chrono>
+#include <deque>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -52,6 +55,7 @@
 #include <stdexcept>
 #include <span>
 #include <thread>
+#include <type_traits>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -924,6 +928,417 @@ ADS_TEST( "indexed-heap-pair-visit" )
   CHECK( t.key( id ) >= last );
   last = t.key( id );
   } ) == 16 );
+ }
+
+/// a store of the nodes for the places of 8 bytes of PointerTable: the
+/// nodes in a deque, which does not move them, each with its index in g
+struct SearchStore
+{
+ std::deque< Node > d;
+ Node * at( std::size_t i ) const {
+  return( const_cast< Node * >( &d[ i ] ) );
+  }
+ std::size_t index( const Node * p ) const { return( std::size_t( p->g ) ); }
+ Node * make( std::uint64_t s ) {
+  d.push_back( Node{ s , int( d.size() ) } );
+  return( &d.back() );
+  }
+ };
+
+/// find_or_insert_at(), at() and find_candidates() of the table `T` against
+/// a map, `make( s )` the node of the state s: the place of each object
+/// read by at() until the next growth, also from the insertion that grows,
+/// the candidates of a hash holding the place of its object, and none for
+/// a hash that is not there
+template< class T , class Make >
+void placesOf( T & t , std::uint64_t mask , Make && make )
+{
+ std::unordered_map< std::uint64_t , std::pair< Node * , std::size_t > > R;
+ std::mt19937 gen( 23 );
+ std::array< std::size_t , 4 > out{};
+ for( int op = 0 ; op < 6000 ; ++op ) {
+  const std::uint64_t s = gen() % 2000 , h = splitmix64( s ) & mask;
+  const std::size_t c = t.capacity();
+  const auto r =
+    t.find_or_insert_at( s , h , [ & ]( void ) { return( make( s ) ); } );
+  CHECK( r.object->state == s && t.at( r.place ) == r.object );
+  if( t.capacity() != c )  // a growth moved the places
+   for( auto & [ k , v ] : R )
+    v.second =
+      t.find_or_insert_at(
+	 k , splitmix64( k ) & mask ,
+	 [ & ]( void ) { return( static_cast< Node * >( nullptr ) ); } )
+	.place;
+  const auto it = R.find( s );
+  CHECK( r.inserted == ( it == R.end() ) );
+  if( r.inserted )
+   R[ s ] = std::pair( r.object , r.place );
+  else
+   CHECK( it->second.first == r.object && it->second.second == r.place );
+  const std::size_t n = t.find_candidates( h , out );
+  CHECK( n >= 1 );
+  CHECK( std::find( out.begin() , out.begin() + std::min( n , out.size() ) ,
+		    r.place ) != out.begin() + std::min( n , out.size() ) ||
+	 n > out.size() );
+  }
+ for( const auto & [ k , v ] : R )
+  CHECK( t.at( v.second ) == v.first );
+ std::size_t full = 0;
+ for( std::size_t i = 0 ; i < t.capacity() ; ++i )
+  full += t.at( i ) != nullptr;
+ CHECK( full == R.size() && t.size() == R.size() );
+ CHECK( t.find_candidates( splitmix64( 99999 ) & mask ,
+			   std::span< std::size_t >() ) <= t.size() );
+ CHECK_THROWS( ( void )t.at( t.capacity() ) , contract_violation );
+ }
+
+// the places given by find_or_insert_at() (since 0.2.0) on the places of
+// 16 and of 8 bytes, as many as a power of 2 or as the objects need, with
+// all the bits of the hashes and with the low 40 bits only, so that the
+// candidates of a hash are several; a table of 24 places, whose step goes
+// back from the last place to the first by a comparison, filled from the
+// last place, and the same table grown to a power of 2
+ADS_TEST( "pointer-table-places" )
+{
+ using Wide = PointerTable< Node , StateEqual , std::allocator< std::byte > ,
+			    WithPlaces< WidePlaces , NoObservers ,
+					ExactSize > >;
+ using Index = PointerTable<
+   Node , StateEqual , std::allocator< std::byte > ,
+   WithPlaces< IndexPlaces< SearchStore > , NoObservers , ExactSize > >;
+ for( std::uint64_t mask :
+      { ~std::uint64_t( 0 ) , ( std::uint64_t( 1 ) << 40 ) - 1 } ) {
+  Arena< Node > N;
+  // the places of ADS, a power of 2 of them, whatever ADS_WITH_BOOST
+  PointerTable< Node , StateEqual , ZeroPageAllocator< std::byte > > P;
+  placesOf( P , mask ,
+	    [ & ]( std::uint64_t s ) { return( N.make( Node{ s , 0 } ) ); } );
+  Wide W( 24 );
+  placesOf( W , mask ,
+	    [ & ]( std::uint64_t s ) { return( N.make( Node{ s , 0 } ) ); } );
+  SearchStore S;
+  Index I( 24 , StateEqual() , std::allocator< std::byte >() ,
+	   IndexPlaces< SearchStore >{ &S } );
+  placesOf( I , mask , [ & ]( std::uint64_t s ) { return( S.make( s ) ); } );
+  }
+ std::uint64_t h = 0;  // the last of 24 places
+ while( ( ( fibonacciPlace( h , 32 ) * 24 ) >> 32 ) != 23 )
+  ++h;
+ Arena< Node > N;
+ Wide E( 24 );
+ for( std::uint64_t s = 0 ; s < 16 ; ++s ) {  // past the end, from 0
+  const auto r = E.find_or_insert_at(
+    s , h , [ & ]( void ) { return( N.make( Node{ s , 0 } ) ); } );
+  CHECK( r.inserted && r.place == ( s == 0 ? 23 : s - 1 ) );
+  }
+ CHECK( E.capacity() == 24 );
+ for( std::uint64_t s = 0 ; s < 16 ; ++s )
+  CHECK( E.find( s , h )->state == s );
+ std::array< std::size_t , 32 > out{};
+ CHECK( E.find_candidates( h ,
+			   out ) == 16 && out[ 0 ] == 23 && out[ 1 ] == 0 &&
+	out[ 15 ] == 14 );
+ for( std::uint64_t s = 16 ; s < 40 ; ++s )
+  E.find_or_insert( s , splitmix64( s ) ,
+		    [ & ]( void ) { return( N.make( Node{ s , 0 } ) ); } );
+ CHECK( E.capacity() == 64 );  // a power of 2: the step by the mask
+ for( std::uint64_t s = 0 ; s < 40 ; ++s )
+  CHECK( E.find( s , s < 16 ? h : splitmix64( s ) )->state == s );
+ }
+
+// the tables of a SplitPointerTable against a map, with 1 and 8 tables,
+// the table of a hash its top bits, on the places of 16 and of 8 bytes; a
+// reserve() that leaves each table with no growth, and the growth of one
+// table alone, whose peak is one table more instead of all of them
+ADS_TEST( "split-pointer-table" )
+{
+ for( unsigned j : { 0u , 3u } ) {
+  Arena< Node > N;
+  SplitPointerTable< Node > T( j , 64 );
+  CHECK( T.tables() == ( std::size_t( 1 ) << j ) );
+  CHECK( T.which( ~std::uint64_t( 0 ) ) == T.tables() - 1 &&
+	 T.which( 0 ) == 0 );
+  std::unordered_map< std::uint64_t , Node * > R;
+  std::mt19937 gen( 29 + j );
+  for( int op = 0 ; op < 20000 ; ++op ) {
+   const std::uint64_t s = gen() % 6000 , h = splitmix64( s );
+   T.prefetch( h );
+   const auto [ p , fresh ] = T.find_or_insert(
+     s , h , [ & ]( void ) { return( N.make( Node{ s , op } ) ); } );
+   const auto it = R.find( s );
+   CHECK( fresh == ( it == R.end() ) );
+   if( fresh )
+    R[ s ] = p;
+   else
+    CHECK( it->second == p );
+   CHECK( T.find( s , h ) == p );
+   CHECK( T.table( T.which( h ) ).find( s , h ) == p );
+   }
+  CHECK( T.size() == R.size() );
+  std::size_t n = 0 , bytes = 0;
+  T.forEach( [ & ]( Node * ) { ++n; } );
+  for( std::size_t t = 0 ; t < T.tables() ; ++t )
+   bytes += T.table( t ).bytes();
+  CHECK( n == R.size() && bytes == T.bytes() );
+  T.clear();
+  CHECK( T.size() == 0 &&
+	 T.find( std::uint64_t( 1 ) , splitmix64( 1 ) ) == nullptr );
+  SplitPointerTable< Node > Q( j );
+  Q.reserve( 5000 );
+  const std::size_t c = Q.capacity();
+  for( std::uint64_t s = 0 ; s < 5000 ; ++s )
+   Q.find_or_insert( s , splitmix64( s ) ,
+		     [ & ]( void ) { return( N.make( Node{ s , 0 } ) ); } );
+  CHECK( Q.capacity() == c && Q.size() == 5000 );
+  }
+ SearchStore S;
+ using Index = PointerTable< Node , StateEqual , std::allocator< std::byte > ,
+			     WithPlaces< IndexPlaces< SearchStore > > >;
+ SplitPointerTable< Node , StateEqual , std::allocator< std::byte > ,
+		    WithPlaces< IndexPlaces< SearchStore > > >
+   I( 2 , 16 , StateEqual() , std::allocator< std::byte >() ,
+      IndexPlaces< SearchStore >{ &S } );
+ static_assert( std::is_same_v< decltype( I )::Table , Index > );
+ for( std::uint64_t s = 0 ; s < 3000 ; ++s ) {
+  const std::size_t before = I.capacity();
+  I.find_or_insert( s , splitmix64( s ) ,
+		    [ & ]( void ) { return( S.make( s ) ); } );
+  // a growth doubles one table, a quarter of the places at most
+  CHECK( I.capacity() == before || I.capacity() - before <= before / 2 + 16 );
+  }
+ for( std::uint64_t s = 0 ; s < 3000 ; ++s )
+  CHECK( I.find( s , splitmix64( s ) )->state == s );
+ CHECK_THROWS( SplitPointerTable< Node >( 17 ) , contract_violation );
+ }
+
+/// the keys of `CompactKeyTable< B , S >` against a map, `n` random ones
+/// with satellites: each found again, its key and its satellite read from
+/// its handle, the handles stable while the table does not grow, a
+/// satellite written again, and forEach() on all of them
+template< unsigned B , unsigned S >
+void compactKeys( std::size_t n , std::size_t reserve )
+{
+ CompactKeyTable< B , S > T( reserve );
+ std::map< std::uint64_t , std::uint64_t > R;
+ std::map< std::uint64_t , std::size_t > H;
+ std::mt19937_64 g( B * 64 + S );
+ const std::uint64_t kmask = ~std::uint64_t( 0 ) >> ( 64 - B );
+ const std::uint64_t smask = ( ~std::uint64_t( 0 ) >> ( 63 - S ) ) >> 1;
+ for( std::size_t i = 0 ; i < n ; ++i ) {
+  const std::uint64_t k = g() & kmask , s = g() & smask;
+  const std::size_t growths = T.growths();
+  const auto [ h , fresh ] = T.insert( k , s );
+  CHECK( fresh == ( R.find( k ) == R.end() ) );
+  if( fresh )
+   R[ k ] = s;
+  if( T.growths() != growths )  // new handles
+   for( auto & [ x , y ] : H )
+    y = T.find( x );
+  CHECK( T.key( h ) == k && T.satellite( h ) == R[ k ] );
+  CHECK( fresh || H[ k ] == h );
+  H[ k ] = h;
+  }
+ CHECK( T.size() == R.size() );
+ for( const auto & [ k , s ] : R ) {
+  const std::size_t h = T.find( k );
+  CHECK( h == H[ k ] && T.key( h ) == k && T.satellite( h ) == s );
+  T.set_satellite( h , ( s + 1 ) & smask );
+  CHECK( T.satellite( h ) == ( ( s + 1 ) & smask ) );
+  }
+ std::size_t m = 0;
+ T.forEach( [ & ]( std::uint64_t k , std::uint64_t s ) {
+  CHECK( R.count( k ) == 1 && s == ( ( R[ k ] + 1 ) & smask ) );
+  ++m;
+  } );
+ CHECK( m == R.size() );
+ std::size_t absent = 0;
+ for( int i = 0 ; i < 1000 ; ++i ) {
+  const std::uint64_t k = g() & kmask;
+  if( R.count( k ) == 0 ) {
+   CHECK( ! T.contains( k ) && T.find( k ) == T.npos );
+   ++absent;
+   }
+  }
+ CHECK( absent > 0 || B <= 12 );
+ const std::size_t q = std::size_t( std::bit_width( T.capacity() / 32 ) ) - 1;
+ CHECK( T.slotBits() == std::max( std::size_t( 8 + S ) , B - q + 1 + S ) );
+ }
+
+// the quotiented keys of 64 bits and of fewer (since 0.2.0): random keys
+// with satellites against a map, built small (with growths) and reserved
+// (with none); all the 1024 keys of 10 bits; the load before each growth
+// above 88 / 100, a place of 50 bits for 2^21 places of keys of 64 bits,
+// clear(), and the contracts on a key and a satellite too large
+ADS_TEST( "compact-key-table" )
+{
+ compactKeys< 64 , 0 >( 20000 , 0 );
+ compactKeys< 64 , 0 >( 20000 , 20000 );
+ compactKeys< 40 , 20 >( 20000 , 0 );
+ compactKeys< 20 , 7 >( 20000 , 100 );
+ compactKeys< 10 , 3 >( 3000 , 0 );
+ compactKeys< 1 , 0 >( 10 , 0 );
+ CompactKeyTable< 64 > R( 20000 );
+ CHECK( R.growths() == 0 );
+ for( std::uint64_t k = 0 ; k < 20000 ; ++k )
+  R.insert( k * 0x1000 );  // regular codes, spread by the bijection
+ CHECK( R.growths() == 0 && R.size() == 20000 );
+ CompactKeyTable< 10 > A;
+ for( std::uint64_t k = 0 ; k < 1024 ; ++k )
+  CHECK( A.insert( k ).second );
+ for( std::uint64_t k = 0 ; k < 1024 ; ++k )
+  CHECK( A.contains( k ) && A.key( A.find( k ) ) == k );
+ CompactKeyTable< 64 > L;
+ std::size_t at = 1000;
+ for( std::uint64_t k = 1 ; L.growths() < 9 ; ++k ) {
+  const std::size_t c = L.capacity() , n = L.size();
+  L.insert( splitmix64( k ) );
+  if( L.capacity() != c && c >= 1024 )
+   at = std::min( at , n * 1000 / c );  // the load before a growth, in 1000
+  }
+ CHECK( at >= 880 );
+ CompactKeyTable< 64 > M( std::size_t( 7 ) << 18 );
+ CHECK( M.capacity() == ( std::size_t( 1 ) << 21 ) && M.slotBits() == 49 );
+ CHECK( M.bytes() * 8 <= M.capacity() * 50 + 64 );
+ M.insert( 5 );
+ M.clear();
+ CHECK( M.size() == 0 && ! M.contains( 5 ) && M.insert( 5 ).second );
+ CompactKeyTable< 20 , 4 > C;
+ CHECK_THROWS( C.insert( std::uint64_t( 1 ) << 20 ) , contract_violation );
+ CHECK_THROWS( C.insert( 1 , 16 ) , contract_violation );
+ CHECK_THROWS( ( void )C.key( 0 ) , contract_violation );
+ }
+
+// the direct table cleared by epochs (since 0.2.0), with stamps of 8 bits,
+// against a map over 700 clears, past the wrap of the epochs at 255; the
+// interface of PointerTable on pointers, on the default allocator of 0s
+// and on std::allocator; erase(), assign(), resize() and the contracts
+template< class A >
+void epochTable( void )
+{
+ EpochTable< int , std::uint8_t , A > T( 1000 );
+ std::map< std::size_t , int > R;
+ std::mt19937 g( 31 );
+ for( int round = 0 ; round < 700 ; ++round ) {
+  for( int op = 0 ; op < 20 ; ++op ) {
+   const std::size_t k = g() % 1000;
+   const int v = int( g() % 100 );
+   switch( g() % 3 ) {
+    case 0: {
+     const auto [ p , fresh ] =
+       T.find_or_insert( k , [ & ]( void ) { return( v ); } );
+     CHECK( fresh == ( R.count( k ) == 0 ) );
+     if( fresh )
+      R[ k ] = v;
+     CHECK( *p == R[ k ] );
+     break;
+     }
+    case 1:
+     CHECK( T.assign( k , v ) == ( R.count( k ) == 0 ) );
+     R[ k ] = v;
+     break;
+    default:
+     CHECK( T.erase( k ) == ( R.erase( k ) == 1 ) );
+    }
+   CHECK( T.size() == R.size() );
+   }
+  for( const auto & [ k , v ] : R )
+   CHECK( T.find( k ) && *T.find( k ) == v );
+  std::size_t n = 0;
+  T.forEach( [ & ]( std::size_t k , int v ) {
+   CHECK( R.count( k ) == 1 && R[ k ] == v );
+   ++n;
+   } );
+  CHECK( n == R.size() && T.epoch() != 0 );
+  T.clear();
+  R.clear();
+  CHECK( T.empty() && T.find( g() % 1000 ) == nullptr );
+  }
+ Arena< Node > N;
+ EpochTable< Node * , std::uint16_t , A > P( 64 );
+ const auto a = P.find_or_insert( std::uint64_t( 7 ) , 9 , [ & ]( void ) {
+  return( N.make( Node{ 7 , 0 } ) );
+  } );
+ CHECK( a.second && P.find( std::uint64_t( 7 ) , 9 ) == a.first );
+ CHECK( ! P.find_or_insert(
+	     std::uint64_t( 7 ) , 9 ,
+	     [ & ]( void ) { return( static_cast< Node * >( nullptr ) ); } )
+	    .second );
+ CHECK_THROWS( P.find_or_insert( std::uint64_t( 8 ) , 10 ,
+				 [ & ]( void ) {
+				  return( static_cast< Node * >( nullptr ) );
+				  } ) ,
+	       contract_violation );
+ P.resize( 8 );
+ CHECK( P.capacity() == 8 && P.size() == 0 && P.epoch() == 1 );
+ CHECK_THROWS( ( void )T.find( 1000 ) , contract_violation );
+ }
+
+ADS_TEST( "epoch-table" )
+{
+ epochTable< ZeroPageAllocator< std::byte > >();
+ epochTable< std::allocator< std::byte > >();
+ EpochTable< std::uint32_t > Z( std::size_t( 1 ) << 20 );  // zero pages
+ CHECK( Z.bytes() == ( std::size_t( 8 ) << 20 ) &&
+	Z.find( 12345 ) == nullptr );
+ }
+
+// the tabulation over the bytes of a state packed in words (since 0.2.0):
+// hashWords() the XOR of the words of its bytes, updateWord() equal to the
+// hash computed again after random changes of one, of a few and of all the
+// bytes of a word, and the contracts
+ADS_TEST( "zobrist-words" )
+{
+ ZobristTable Z( 24 , 256 , 11 );
+ std::array< std::uint64_t , 3 > W = { 0x0123456789ABCDEFU , 0 ,
+				      ~std::uint64_t( 0 ) };
+ std::uint64_t h = 0;
+ for( std::size_t f = 0 ; f < 24 ; ++f )
+  h ^= Z( f , ( W[ f / 8 ] >> ( 8 * ( f % 8 ) ) ) & 0xFF );
+ CHECK( Z.hashWords( W ) == h );
+ std::mt19937_64 g( 13 );
+ for( int k = 0 ; k < 1000 ; ++k ) {
+  const std::size_t w = g() % 3;
+  const std::uint64_t old = W[ w ];
+  W[ w ] =
+    k % 3 == 0 ? g() : old ^ ( std::uint64_t( 0xFF ) << ( 8 * ( g() % 8 ) ) );
+  h = Z.updateWord( h , w , old , W[ w ] );
+  CHECK( h == Z.hashWords( W ) );
+  }
+ CHECK( Z.updateWord( h , 1 , W[ 1 ] , W[ 1 ] ) == h );
+ CHECK_THROWS( ( void )Z.updateWord( h , 3 , 0 , 1 ) , contract_violation );
+ ZobristTable Y( 8 , 9 );
+ CHECK_THROWS( ( void )Y.hashWords( std::span( W ).first( 1 ) ) ,
+	       contract_violation );
+ }
+
+// the allocator of the words of PackedArray and of the bytes of
+// TritArray (since 0.2.0): huge pages by default, a large array aligned
+// to a huge page, the same values on std::allocator
+ADS_TEST( "packed-array-allocator" )
+{
+ static_assert( std::is_same_v< PackedArray< 8 >::Word , std::uint64_t > );
+ static_assert( std::is_same_v< TritArray , BasicTritArray<> > );
+ const std::size_t n = std::size_t( 1 ) << 22;  // 4 MB of bytes
+ PackedArray< 8 > H( n , 7 );
+ PackedArray< 8 , false , std::allocator< std::uint64_t > > S( n , 7 );
+ CHECK( reinterpret_cast< std::uintptr_t >( H.words().data() ) %
+	  HugePageAllocator< std::uint64_t >::PAGE ==
+	0 );
+ H.set( 12345 , 200 );
+ S.set( 12345 , 200 );
+ CHECK( H.get( 12345 ) == 200 && S.get( 12345 ) == 200 &&
+	std::equal( H.words().begin() , H.words().end() , S.words().begin() ,
+		    S.words().end() ) );
+ BasicTritArray< std::allocator< std::uint8_t > > T( 5 * n , 2 );
+ TritArray U( 5 * n , 2 );
+ CHECK( reinterpret_cast< std::uintptr_t >( U.data().data() ) %
+	  HugePageAllocator< std::uint8_t >::PAGE ==
+	0 );
+ T.set( 3 , 1 );
+ U.set( 3 , 1 );
+ CHECK( T.get( 3 ) == 1 && U.get( 3 ) == 1 &&
+	std::equal( T.data().begin() , T.data().end() , U.data().begin() ,
+		    U.data().end() ) );
  }
 
 /*--------------------------------------------------------------------------*/

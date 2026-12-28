@@ -2391,6 +2391,12 @@ engineered_search  backoff-threads        attesa con backoff esponenziale
 engineered_search  affinity               thread fissati ai processori
 engineered_search  trit-array-bytes       TritArray dai byte di un altro
 engineered_search  indexed-heap-pair-visit  visita dei primi id senza estrarli
+engineered_search  pointer-table-places   posti di find_or_insert_at, candidati
+engineered_search  split-pointer-table    sottotabelle che crescono da sole
+engineered_search  compact-key-table      chiavi quozientate con satelliti
+engineered_search  epoch-table            tabella diretta svuotata per epoche
+engineered_search  zobrist-words          tabulazione sui byte di parole
+engineered_search  packed-array-allocator allocatore delle parole, pagine enormi
 
 # the structures that delegate to Boost with ADS_WITH_BOOST, beyond the
 # book, on the code of ADS and on that of Boost alike

@@ -125,13 +125,15 @@ template< class T , class Eq , class A , class P >
 void PointerTable< T , Eq , A ,
 		   P >::move( const std::vector< Slot , SA > & old )
 {
- for( const Slot & s : old )  // the objects are not touched
-  if( full( s ) ) {
-   std::size_t i = place( bitsOf( s ) );
-   while( full( f_S[ i ] ) )
-    i = next( i );
-   f_S[ i ] = s;
-   }
+ stepped( [ & ]( auto step ) {
+  for( const Slot & s : old )  // the objects are not touched
+   if( full( s ) ) {
+    std::size_t i = place( bitsOf( s ) );
+    while( full( f_S[ i ] ) )
+     i = step( i );
+    f_S[ i ] = s;
+    }
+  } );
  }
 
 template< class T , class Eq , class A , class P >
@@ -158,46 +160,73 @@ PointerTable< T , Eq , A , P >::find_or_insert( const K & key ,
 {
  if constexpr( Subject::template listened< Inserted > )
   if( f_sub.template live< Inserted >() ) [[unlikely]] {
+   Probe r;
+   if constexpr( Subject::dynamic )
+    r = insertCold( key , hash , make );
+   else
+    r = insertTold( key , hash , make );
+   return( std::pair( r.object , r.inserted ) );
+   }
+ if( f_S.empty() )  // moved from
+  reset( 16 );
+ const std::uint64_t b = bits( hash );
+ return( stepped( [ & ]( auto step ) -> std::pair< T * , bool > {
+  std::size_t i = place( b );
+  for( ; full( f_S[ i ] ) ; i = step( i ) )
+   if( ( bitsOf( f_S[ i ] ) == b ) && f_eq( object( f_S[ i ] ) , key ) )
+    return( std::pair( object( f_S[ i ] ) , false ) );
+  T * p = make();
+  ADS_POST( p != nullptr );
+  f_S[ i ] = slot( hash , p );
+  if( ++f_size * 10 > f_S.size() * 7 )
+   grow();
+  ADS_INVARIANT( ( f_size * 10 <= f_S.size() * 7 ) && reached( key , hash ) );
+  return( std::pair( p , true ) );
+  } ) );
+ }
+
+template< class T , class Eq , class A , class P >
+template< class K , class Make >
+auto PointerTable< T , Eq , A , P >::find_or_insert_at( const K & key ,
+						     std::uint64_t hash ,
+						     Make && make ) -> Probe
+{
+ if constexpr( Subject::template listened< Inserted > )
+  if( f_sub.template live< Inserted >() ) [[unlikely]] {
    if constexpr( Subject::dynamic )
     return( insertCold( key , hash , make ) );
    else
     return( insertTold( key , hash , make ) );
    }
- if( f_S.empty() )  // moved from
-  reset( 16 );
- const std::uint64_t b = bits( hash );
- std::size_t i = place( b );
- for( ; full( f_S[ i ] ) ; i = next( i ) )
-  if( ( bitsOf( f_S[ i ] ) == b ) && f_eq( object( f_S[ i ] ) , key ) )
-   return( std::pair( object( f_S[ i ] ) , false ) );
- T * p = make();
- ADS_POST( p != nullptr );
- f_S[ i ] = slot( hash , p );
- if( ++f_size * 10 > f_S.size() * 7 )
-  grow();
- ADS_INVARIANT( ( f_size * 10 <= f_S.size() * 7 ) && reached( key , hash ) );
- return( std::pair( p , true ) );
+ return( findOrInsertPlain( key , hash , make ) );
  }
 
 template< class T , class Eq , class A , class P >
 template< class K , class Make >
-std::pair< T * , bool > PointerTable< T , Eq , A , P >::findOrInsertPlain(
-  const K & key , std::uint64_t hash , Make && make )
+auto PointerTable< T , Eq , A , P >::findOrInsertPlain( const K & key ,
+						     std::uint64_t hash ,
+						     Make && make ) -> Probe
 {
  if( f_S.empty() )  // moved from
   reset( 16 );
  const std::uint64_t b = bits( hash );
- std::size_t i = place( b );
- for( ; full( f_S[ i ] ) ; i = next( i ) )
-  if( ( bitsOf( f_S[ i ] ) == b ) && f_eq( object( f_S[ i ] ) , key ) )
-   return( std::pair( object( f_S[ i ] ) , false ) );
- T * p = make();
- ADS_POST( p != nullptr );
- f_S[ i ] = slot( hash , p );
- if( ++f_size * 10 > f_S.size() * 7 )
-  grow();
- ADS_INVARIANT( ( f_size * 10 <= f_S.size() * 7 ) && reached( key , hash ) );
- return( std::pair( p , true ) );
+ return( stepped( [ & ]( auto step ) -> Probe {
+  std::size_t i = place( b );
+  for( ; full( f_S[ i ] ) ; i = step( i ) )
+   if( ( bitsOf( f_S[ i ] ) == b ) && f_eq( object( f_S[ i ] ) , key ) )
+    return( Probe{ object( f_S[ i ] ) , i , false } );
+  T * p = make();
+  ADS_POST( p != nullptr );
+  const Slot s = slot( hash , p );
+  f_S[ i ] = s;
+  if( ++f_size * 10 > f_S.size() * 7 ) {  // the places move
+   grow();
+   i = locate( b , s );
+   }
+  ADS_INVARIANT( ( f_size * 10 <= f_S.size() * 7 ) && reached( key , hash ) );
+  ADS_POST( at( i ) == p );
+  return( Probe{ p , i , true } );
+  } ) );
  }
 
 template< class T , class Eq , class A , class P >
@@ -208,10 +237,50 @@ T * PointerTable< T , Eq , A , P >::find( const K & key ,
  if( f_size == 0 )  // also moved from
   return( nullptr );
  const std::uint64_t b = bits( hash );
+ return( stepped( [ & ]( auto step ) -> T * {
+  for( std::size_t i = place( b ) ; full( f_S[ i ] ) ; i = step( i ) )
+   if( ( bitsOf( f_S[ i ] ) == b ) && f_eq( object( f_S[ i ] ) , key ) )
+    return( object( f_S[ i ] ) );
+  return( nullptr );
+  } ) );
+ }
+
+template< class T , class Eq , class A , class P >
+T * PointerTable< T , Eq , A , P >::at( std::size_t i ) const
+{
+ ADS_PRE( i < f_S.size() );
+ return( full( f_S[ i ] ) ? object( f_S[ i ] ) : nullptr );
+ }
+
+template< class T , class Eq , class A , class P >
+std::size_t PointerTable< T , Eq , A , P >::find_candidates(
+  std::uint64_t hash , std::span< std::size_t > out ) const
+{
+ if( f_size == 0 )  // also moved from
+  return( 0 );
+ const std::uint64_t b = bits( hash );
+ std::size_t n = 0;
  for( std::size_t i = place( b ) ; full( f_S[ i ] ) ; i = next( i ) )
-  if( ( bitsOf( f_S[ i ] ) == b ) && f_eq( object( f_S[ i ] ) , key ) )
-   return( object( f_S[ i ] ) );
- return( nullptr );
+  if( bitsOf( f_S[ i ] ) == b ) {
+   if( n < out.size() )
+    out[ n ] = i;
+   ++n;
+   }
+ return( n );
+ }
+
+template< class T , class Eq , class A , class P >
+std::size_t PointerTable< T , Eq , A , P >::locate( std::uint64_t b ,
+						 const Slot & s ) const
+{
+ std::size_t i = place( b );
+ if constexpr( kIndex )
+  while( f_S[ i ] != s )
+   i = next( i );
+ else
+  while( f_S[ i ].p != s.p )
+   i = next( i );
+ return( i );
  }
 
 template< class T , class Eq , class A , class P >
@@ -308,14 +377,14 @@ bool PointerTable< T , Eq , A , P >::reached( const K & key ,
 
 template< class T , class Eq , class A , class P >
 template< class K , class Make >
-std::pair< T * , bool >
-PointerTable< T , Eq , A , P >::insertTold( const K & key ,
-					    std::uint64_t hash ,
-					 Make & make )
+auto PointerTable< T , Eq , A , P >::insertTold( const K & key ,
+					      std::uint64_t hash ,
+					      Make & make )
+  -> Probe
 {
- const std::pair< T * , bool > r = findOrInsertPlain( key , hash , make );
- if( r.second ) {
-  f_sub.emit( Inserted{ r.first , hash } );
+ const Probe r = findOrInsertPlain( key , hash , make );
+ if( r.inserted ) {
+  f_sub.emit( Inserted{ r.object , hash } );
   f_sub.audit( *this );
   }
  return( r );

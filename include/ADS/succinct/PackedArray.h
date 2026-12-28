@@ -26,7 +26,13 @@
  * constructors on an executor [see `Executor.h`] fill the fields by blocks
  * of whole words (of whole bytes for `TritArray`), each block on one
  * thread, so that no two threads write the same word and no atomic is
- * needed. The widths that do not divide 64 are in `BitVector` [see
+ * needed. The words and the bytes come from the allocator `Alloc`, on
+ * huge pages by default (since 0.2.0) [see `HugePageAllocator.h`], which
+ * gives the blocks of 2 MB or more aligned to huge pages, so that a
+ * table of gigabytes read at random places misses the TLB once per huge
+ * page instead of once per page of 4 KB, and the smaller blocks as
+ * `std::allocator` does; `TritArray` is `BasicTritArray<>`, on that
+ * allocator. The widths that do not divide 64 are in `BitVector` [see
  * `get( i , len )` and `put( i , v , len )` in `BitVector.h`], whose fields
  * may cross two words (see \ref theory_succinct_packed).
  *
@@ -68,6 +74,7 @@
 #include "ADS/Contract.h"
 #include "ADS/external/MappedFile.h"
 #include "ADS/external/Persistence.h"
+#include "ADS/memory/HugePageAllocator.h"
 #include "ADS/parallel/Executor.h"
 
 #include <algorithm>
@@ -92,8 +99,10 @@ namespace ADS
 /*--------------------------------------------------------------------------*/
 
 /// \f$ n \f$ unsigned fields of \f$ B \f$ bits, \f$ 64 / B \f$ to a word, the
-/// values above \f$ 2^B - 1 \f$ clamped to it if `Saturate`
-template< unsigned B , bool Saturate = false >
+/// values above \f$ 2^B - 1 \f$ clamped to it if `Saturate`, the words
+/// from `Alloc` [see the file]
+template< unsigned B , bool Saturate = false ,
+	  class Alloc = HugePageAllocator< std::uint64_t > >
 class PackedArray
 {
 
@@ -192,7 +201,7 @@ class PackedArray
 
  /// the words, the field \f$ i \f$ in the word \f$ \lfloor i B / 64 \rfloor
  /// \f$, the bits past the last field 0
- [[nodiscard]] const std::vector< Word > & words( void ) const {
+ [[nodiscard]] const std::vector< Word , Alloc > & words( void ) const {
   return( f_w );
   }
 
@@ -226,9 +235,9 @@ class PackedArray
  /// the bits past the last field are 0
  [[nodiscard]] bool clean( void ) const;
 
- std::vector< Word > f_w;    ///< the words
- std::size_t f_n = 0;        ///< the fields
- std::size_t f_clamped = 0;  ///< the values clamped
+ std::vector< Word , Alloc > f_w;  ///< the words
+ std::size_t f_n = 0;             ///< the fields
+ std::size_t f_clamped = 0;       ///< the values clamped
 
  };  // end( class PackedArray )
 
@@ -236,18 +245,20 @@ class PackedArray
 /*--------------------------- CLASS TritArray ------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// \f$ n \f$ values in \f$ \{ 0 , 1 , 2 \} \f$, five to a byte in base 3
-class TritArray
+/// \f$ n \f$ values in \f$ \{ 0 , 1 , 2 \} \f$, five to a byte in base 3, the
+/// bytes from `Alloc` [see the file]
+template< class Alloc = HugePageAllocator< std::uint8_t > >
+class BasicTritArray
 {
 
 /*--------------------------------------------------------------------------*/
  public:
  /// the empty array
- TritArray( void ) = default;
+ BasicTritArray( void ) = default;
 
  /// \f$ n \f$ values \f$ v \f$
  /// \pre \f$ v \le 2 \f$
- ADS_LEVEL_TAG explicit TritArray( std::size_t n , unsigned v = 0 );
+ ADS_LEVEL_TAG explicit BasicTritArray( std::size_t n , unsigned v = 0 );
 
  /// the values `f( i )` for \f$ i \in [ 0 , n ) \f$, filled by blocks of
  /// whole bytes on the threads of `ex`
@@ -268,7 +279,7 @@ class TritArray
  /// \f]
  /// \pre `f( i )` is at most 2, and it may be called on any thread
  template< Executor E , class F >
- ADS_LEVEL_TAG TritArray( E & ex , std::size_t n , F && f );
+ ADS_LEVEL_TAG BasicTritArray( E & ex , std::size_t n , F && f );
 
  /// the \f$ n \f$ values of the bytes \f$ y \f$, five to a byte as in
  /// `data()`, e.g., read back from a file: the bytes copied and checked,
@@ -277,7 +288,8 @@ class TritArray
  ///         \f$ \lceil n / 5 \rceil \f$ bytes, a byte is not below 243, or
  ///         the digits past the last value of the last byte are not 0; the
  ///         array is then not made
- ADS_LEVEL_TAG TritArray( std::span< const std::uint8_t > y , std::size_t n );
+ ADS_LEVEL_TAG BasicTritArray( std::span< const std::uint8_t > y ,
+			       std::size_t n );
 
  /// the number of values, \f$ n \f$
  [[nodiscard]] std::size_t size( void ) const { return( f_n ); }
@@ -317,7 +329,7 @@ class TritArray
  ADS_LEVEL_TAG void push_back( unsigned v );
 
  /// the bytes, five values each, those past the last value 0
- [[nodiscard]] const std::vector< std::uint8_t > & data( void ) const {
+ [[nodiscard]] const std::vector< std::uint8_t , Alloc > & data( void ) const {
   return( f_y );
   }
 
@@ -325,7 +337,8 @@ class TritArray
  [[nodiscard]] std::size_t bytes( void ) const { return( f_y.size() ); }
 
  /// whether the two arrays have the same values
- friend bool operator==( const TritArray & a , const TritArray & b ) {
+ friend bool operator==( const BasicTritArray & a ,
+			 const BasicTritArray & b ) {
   return( ( a.f_n == b.f_n ) && ( a.f_y == b.f_y ) );
   }
 
@@ -365,10 +378,14 @@ class TritArray
  /// past the last value 0
  [[nodiscard]] bool clean( void ) const;
 
- std::vector< std::uint8_t > f_y;  ///< the bytes
- std::size_t f_n = 0;              ///< the values
+ std::vector< std::uint8_t , Alloc > f_y;  ///< the bytes
+ std::size_t f_n = 0;                     ///< the values
 
- };  // end( class TritArray )
+ };  // end( class BasicTritArray )
+
+/// the values in \f$ \{ 0 , 1 , 2 \} \f$ on the default allocator, huge
+/// pages for the large arrays
+using TritArray = BasicTritArray<>;
 
 /*--------------------------------------------------------------------------*/
 

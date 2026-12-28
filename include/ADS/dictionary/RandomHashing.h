@@ -17,7 +17,10 @@
  *   \f$ f \f$ and value \f$ v \f$, the hash of a state being the XOR of the
  *   words of its pairs: a move that changes the value of a feature updates
  *   the hash in \f$ O( 1 ) \f$ by two XOR, which makes it the hash of the
- *   board games and of the states of a search;
+ *   board games and of the states of a search; with a feature for each
+ *   byte of a state packed in words, `hashWords()` and `updateWord()`
+ *   (since 0.2.0) are the tabulation over its bytes, a move that changes
+ *   a word costing two XOR for each of its bytes that differ;
  * - `TabulationHash`, the simple tabulation of Carter and Wegman: a key of
  *   64 bits is cut into 8 bytes and the hash is the XOR of a random word
  *   of a table per byte; it is 3-independent, and Pătrașcu and Thorup
@@ -91,6 +94,7 @@
 #include <limits>
 #include <random>
 #include <ranges>
+#include <span>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -268,6 +272,26 @@ class ZobristTable
  /// \pre \f$ f < n \f$, \f$ a < m \f$ and \f$ b < m \f$
  [[nodiscard]] std::uint64_t update( std::uint64_t h , std::size_t f ,
 				     std::size_t a , std::size_t b ) const;
+
+ /// the hash of a state packed in the words \f$ w \f$, its features its
+ /// bytes, \f$ 256 \f$ values each: the feature \f$ 8 k + i \f$ is the
+ /// byte \f$ \lfloor w_k / 2^{8 i} \rfloor \bmod 256 \f$, whatever the
+ /// order of the bytes of the machine (since 0.2.0); the tabulation of
+ /// Carter and Wegman over the bytes of the state, a table of 256 words
+ /// for each of them
+ /// \pre \f$ m = 256 \f$ and \f$ 8 | w | \le n \f$
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t
+ hashWords( std::span< const std::uint64_t > w ) const;
+
+ /// the hash \f$ h \f$ of `hashWords()` after the word \f$ k \f$ of the
+ /// state changes from \f$ a \f$ to \f$ b \f$: `update()` on each byte
+ /// that differs, \f$ O( 1 ) \f$ time for a move that changes a few
+ /// bytes of a packed state (since 0.2.0)
+ /// \pre \f$ m = 256 \f$ and \f$ 8 ( k + 1 ) \le n \f$
+ ADS_LEVEL_TAG [[nodiscard]] std::uint64_t updateWord( std::uint64_t h ,
+						       std::size_t k ,
+						       std::uint64_t a ,
+						       std::uint64_t b ) const;
 
  private:
  std::size_t f_n , f_m;              ///< the features and the values
