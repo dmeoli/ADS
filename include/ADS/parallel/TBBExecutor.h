@@ -270,6 +270,13 @@ class TBBExecutor
   error.rethrow();
   }
 
+ /// a group of tasks on the arena [see the concept `TaskExecutor` in
+ /// `Executor.h`]: each task handed to it enqueues in the arena a task of
+ /// oneTBB that makes the first task of the group left to make, if any,
+ /// and the thread that waits for the group makes the tasks left, and no
+ /// other task (since 0.2.0)
+ class task_group;
+
 /*--------------------------------------------------------------------------*/
  private:
  /// the call `body()` in the arena of the executor: its own, that of the
@@ -303,6 +310,60 @@ class TBBExecutor
  std::once_flag f_once;                   ///< makes f_run once
  std::unique_ptr< detail::RunThreads > f_run;  ///< the threads of run()
  };  // end( class TBBExecutor )
+
+/*--------------------------------------------------------------------------*/
+/*---------------------- CLASS TBBExecutor::task_group ---------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// a group of tasks on an arena of oneTBB: `run( f )` puts the task last
+/// in the list of the group and enqueues in the arena (`task_arena::
+/// enqueue()`) a task of oneTBB that makes the first task of the group left
+/// to make, if any; the thread that waits makes the tasks left in the list
+/// and waits for those running by a pause, never by a wait of oneTBB, so
+/// that it takes no task of another job (the isolation of a wait). The
+/// enqueued tasks share the state of the group, which the last of them
+/// frees, so that a group may end before them; an executor of one thread
+/// enqueues nothing, and the thread that waits makes all the tasks
+class TBBExecutor::task_group
+    : public detail::TaskGroupFace< TBBExecutor::task_group >
+{
+ public:
+ /// a group on the arena of the executor (the arena of the thread for
+ /// `current`), which must outlive it
+ explicit task_group( TBBExecutor & ex )
+     : f_core( std::make_shared< detail::TaskGroupCore >() ) ,
+       f_arena( ex.f_user  ? ex.f_user
+		: ex.f_own ? &*ex.f_own
+			   : tl_arena ) ,
+       f_par( ex.concurrency() > 1 ) {
+  if( f_arena == nullptr ) {
+   f_here.emplace( tbb::task_arena::attach() );
+   f_arena = &*f_here;
+   }
+  }
+
+ /// the tasks not begun dropped, those running waited for and their
+ /// exceptions dropped: a group is waited for before its end, to see them
+ ~task_group() { f_core->finish(); }
+
+ private:
+ friend class detail::TaskGroupFace< task_group >;
+
+ detail::TaskGroupCore & core( void ) { return( *f_core ); }
+ const detail::TaskGroupCore & core( void ) const { return( *f_core ); }
+
+ /// a task of oneTBB enqueued in the arena, which makes the first task of
+ /// the group left to make, if any
+ void ticket( void ) {
+  if( f_par )
+   f_arena->enqueue( [ c = f_core ] { c->runOne(); } );
+  }
+
+ std::shared_ptr< detail::TaskGroupCore > f_core;  ///< the state, shared
+ tbb::task_arena * f_arena;                        ///< the arena of the tasks
+ std::optional< tbb::task_arena > f_here;          ///< the arena of the thread
+ bool f_par;                                       ///< more than one thread
+ };  // end( class TBBExecutor::task_group )
 
 /*--------------------------------------------------------------------------*/
 

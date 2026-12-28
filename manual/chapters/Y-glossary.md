@@ -1097,6 +1097,12 @@ task is ready to run, which takes at most $W / p + D$ time on $p$ threads
 of a y-fast trie, kept in a balanced tree that is the value of its
 representative ([§7.11.3](07-dictionary.md#sec-7-11-3)).
 
+**Group of tasks.** An object of an executor (`E::task_group`) that takes
+its tasks one at a time, returns when all have returned (`wait()`) or gives
+each as it returns (`wait_any()`), and stops those not begun (`cancel()`);
+the thread that waits makes only the tasks of its group, an isolated wait
+(since 0.2.0, [§25.16](25-parallel.md#sec-25-16)).
+
 **Half-cleaner.** The stage of a bitonic sorter of $k$ items that compares
 each item of the first half with the item $k / 2$ places after it
 ([§12.12](12-sort.md#sec-12-12)).
@@ -1261,6 +1267,12 @@ symmetric visit ([§8.1](08-tree.md#sec-8-1)).
 **I/O.** The transfer of one block between the disk and the memory, the
 unit of cost of the external-memory model
 ([§23.1](23-external.md#sec-23-1)).
+
+**Isolated wait.** A wait for a job or a group of tasks during which the
+waiting thread runs only the tasks of that job or group, never one of
+another, so that it never runs, below the wait, a task of another
+computation that needs a lock which the waiting thread holds (since 0.2.0,
+[§25.16](25-parallel.md#sec-25-16)).
 
 **Iterator.** A position in a container that can be read and moved, of the
 category its moves allow in constant time

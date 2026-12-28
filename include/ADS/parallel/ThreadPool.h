@@ -94,6 +94,17 @@
  * fairness promised: a caller of `run()` that holds the mutex of the runs
  * may wait while further calls of `bulk()` take the slot before it.
  *
+ * The groups of tasks [see `task_group`, since 0.2.0] take no slot: the
+ * tasks of a group wait in a list of the group, and the groups with tasks to
+ * make in a list of the pool, from which a worker idle in its loop, after
+ * the calls of a run and the tasks of the deques, takes the first task of
+ * the first group; the thread that waits for a group makes the tasks left
+ * in its list, and only those. Both lists are under one lock of the pool,
+ * held only to link and unlink a task or a group and under which no other
+ * lock is taken, so that it adds no link to a chain of waits; a task runs
+ * as a call of its thread, and enters the pool by the rules above if it
+ * calls it.
+ *
  * `run( p , f )` runs the \f$ p \f$ calls of long-lived workers (see
  * \ref theory_parallel_workers): the caller runs \f$ f( 0 ) \f$ (the call in
  * which `isRunCaller()` holds), and the other calls are claimed one at a time,
@@ -139,8 +150,10 @@
  * caller that is not inside a call of the pool (checked at every level,
  * `NDEBUG` included: a run nested in a call of `bulk()` or of another run
  * could wait forever for the workers held by the enclosing call), and
- * throws again the first exception of its calls once all have returned.
- * The operations are defined in `ThreadPool.tpp`.
+ * throws again the first exception of its calls once all have returned;
+ * the pool outlives its groups of tasks, and a wait of a group inside one
+ * of its tasks is refused at every level of the contracts, as the run
+ * above. The operations are defined in `ThreadPool.tpp`.
  *
  * \see D. Chase, Y. Lev, Dynamic circular work-stealing deque, ACM
  *      Symposium on Parallelism in Algorithms and Architectures (SPAA),
@@ -183,6 +196,7 @@
 #include "ADS/Portable.h"
 #include "ADS/concurrent/EventCount.h"
 #include "ADS/concurrent/WorkStealingDeque.h"
+#include "ADS/memory/ConcurrentPool.h"
 #include "ADS/parallel/Executor.h"
 
 #include <algorithm>
@@ -354,6 +368,12 @@ class ThreadPool
  template< class F >
  ADS_LEVEL_TAG void run( std::size_t p , F && f );
 
+ /// a group of tasks on the pool [see the concept `TaskExecutor` in
+ /// `Executor.h`]: its tasks are made by the workers idle in their loop
+ /// and by the thread that waits for the group, which makes only the tasks
+ /// of this group (since 0.2.0)
+ class task_group;
+
 /*--------------------------------------------------------------------------*/
  private:
  /// a task: the function that runs it
@@ -428,6 +448,29 @@ class ThreadPool
  /// claims a call of the open run and makes it; false if none was left
  bool claim( void );
 
+ /// makes a task of the first group with tasks to make, which then goes
+ /// last in the list of the groups; false if none was found
+ bool groupTask( void );
+
+ /// the group `g` put last in the list of the groups with tasks to make,
+ /// when its first task enters, under the lock of the groups
+ static void groupFilled( void * c , detail::TaskGroupCore * g ) noexcept;
+
+ /// the group `g` taken out of the list of the groups with tasks to make,
+ /// when its last task leaves, under the lock of the groups
+ static void groupEmptied( void * c , detail::TaskGroupCore * g ) noexcept;
+
+ /// the memory of a task of a group, from the pool of size classes shared
+ /// by the threads [see `ConcurrentPool.h`]
+ static void * groupAlloc( std::size_t b , std::size_t a ) {
+  return( ConcurrentPoolResource<>::global().allocate( b , a ) );
+  }
+
+ /// the memory of a task of a group given back, by any thread
+ static void groupFree( void * p , std::size_t b , std::size_t a ) noexcept {
+  ConcurrentPoolResource<>::global().deallocate( p , b , a );
+  }
+
  /// true if the running thread is inside a call of the pool: one of its
  /// workers, or a thread in a call of `bulk()`, `invoke()` or `run()` that
  /// has not returned, also below a call of another pool, where a run of
@@ -462,7 +505,119 @@ class ThreadPool
  void ( *f_runCall )( void * , std::size_t ) = nullptr;  ///< makes one
  void * f_runCtx = nullptr;                             ///< its function
  std::atomic< std::size_t > f_runDone{ 0 };             ///< the calls returned
+ /// the lists of the tasks of the groups of the pool, and the list of the
+ /// groups with tasks to make: held only to link and unlink a task or a
+ /// group, never across a wait or a call of the user, and no other lock
+ /// is taken under it
+ std::mutex f_groupLock;
+ detail::TaskGroupCore * f_groupHead = nullptr;  ///< the first group
+ detail::TaskGroupCore * f_groupTail = nullptr;  ///< the last group
+ std::atomic< bool > f_groupAny{ false };        ///< a group in the list
  };  // end( class ThreadPool )
+
+/*--------------------------------------------------------------------------*/
+/*---------------------- CLASS ThreadPool::task_group ----------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// a group of tasks on a pool: `run( f )` puts the task last in the list
+/// of the group, and the group, when its list was empty, last in the list
+/// of the groups of the pool with tasks to make, from which a worker idle
+/// in its loop, with no task in the deques, takes the first task of the
+/// first group (the group then going last); the thread that waits for the
+/// group by `wait()` or `wait_any()` makes the tasks left in the list of
+/// the group, and no other task, so that a wait never runs a task of
+/// another group or of a job of `bulk()`. A task that returns goes on a
+/// stack of the group by a compare-and-swap, from which the thread that
+/// waits takes them all at once, and the memory of the tasks comes from the
+/// pool of size classes shared by the threads [see `ConcurrentPool.h`]. A
+/// group takes no slot of the
+/// pool and waits for no mutex of the pool but the lock of the groups,
+/// which nobody holds across a wait or a call of the user; its tasks run
+/// on the workers as the tasks of the pool do (on their slot), and on a
+/// thread that waits as calls of that thread, which enter the pool by the
+/// rules of `bulk()` if they call it. A pool of one thread has no worker,
+/// and the thread that waits makes all the tasks
+///
+/// In pseudocode (beyond the book), \f$ L_g \f$ the list of the tasks to
+/// make of the group \f$ g \f$, \f$ G \f$ the list of the groups of the
+/// pool with tasks to make, \f$ c_g \f$ the tasks of \f$ g \f$ not
+/// returned and \f$ R_g \f$ the list of those returned:
+/// \f[
+/// \class{pseudocode}{\begin{array}{r@{\quad}l}
+/// 1 & \textbf{procedure}\ \mathrm{runInGroup}( g , f ) \cr
+/// 2 & \quad c_g \gets c_g + 1;\ \text{under the lock: append } f
+///     \text{ to } L_g \text{, and } g \text{ to } G \text{ if } L_g
+///     \text{ was empty};\ \text{wake the threads that sleep} \cr
+/// 3 & \textbf{procedure}\ \mathrm{make}( g , t )\quad \triangleright
+///     \ t \text{ taken out of } L_g \cr
+/// 4 & \quad \textbf{if}\ g \text{ was asked to stop}\ \textbf{then}
+///     \ \text{drop } t \cr
+/// 5 & \quad \textbf{else}\ t( \text{the token of } g );\ \text{keep}
+///     \text{ its first exception and ask } g \text{ to stop};
+///     \ \text{append } t \text{ to } R_g \cr
+/// 6 & \quad c_g \gets c_g - 1\quad \triangleright\ \text{the last}
+///     \text{ access to } g \cr
+/// 7 & \textbf{procedure}\ \mathrm{worker}()\quad \triangleright
+///     \ \text{in its loop, with no call of a run and no task to take}
+///     \cr
+/// 8 & \quad \text{under the lock: } g \gets \text{the first of } G;
+///     \ t \gets \text{the first of } L_g;\ \text{take } g
+///     \text{ out of } G \text{ if } L_g \text{ is empty, else move it}
+///     \text{ last};\ \mathrm{make}( g , t ) \cr
+/// 9 & \textbf{procedure}\ \mathrm{wait}( g ) \cr
+/// 10 & \quad \textbf{loop}\ \textbf{if}\ L_g \ne \emptyset
+///     \ \textbf{then}\ \mathrm{make}( g , \text{the first of } L_g )
+///     \ \textbf{else if}\ c_g = 0\ \textbf{then exit}\ \textbf{else}
+///     \ \text{pause} \cr
+/// 11 & \quad \text{throw again the first exception, if any} \cr
+/// 12 & \textbf{procedure}\ \mathrm{waitAny}( g ) \cr
+/// 13 & \quad \textbf{loop} \cr
+/// 14 & \qquad \textbf{if}\ R_g \ne \emptyset\ \textbf{then}
+///     \ \textbf{return}\ \text{the index of the first of } R_g
+///     \text{, taken out} \cr
+/// 15 & \qquad \textbf{if}\ L_g \ne \emptyset\ \textbf{then}
+///     \ \mathrm{make}( g , \text{the first of } L_g )\ \textbf{else if}
+///     \ c_g = 0\ \textbf{then return}\ \text{the first of } R_g
+///     \text{, or none}\ \textbf{else}\ \text{pause}
+/// \end{array}}
+/// \f]
+class ThreadPool::task_group
+    : public detail::TaskGroupFace< ThreadPool::task_group >
+{
+ public:
+ /// a group on the pool, which must outlive it
+ explicit task_group( ThreadPool & pool )
+     : f_pool( pool ) ,
+       f_core( pool.concurrency() > 1
+		 ? detail::TaskGroupCore::Host{ &pool.f_groupLock ,
+						&ThreadPool::groupFilled ,
+						&ThreadPool::groupEmptied ,
+						&pool ,
+						&ThreadPool::groupAlloc ,
+						&ThreadPool::groupFree }
+		 : detail::TaskGroupCore::Host{
+		     nullptr , nullptr , nullptr , nullptr ,
+		     &ThreadPool::groupAlloc , &ThreadPool::groupFree } ) { }
+
+ /// the tasks not begun dropped, those running waited for and their
+ /// exceptions dropped: a group is waited for before its end, to see them
+ ~task_group() = default;
+
+ private:
+ friend class detail::TaskGroupFace< task_group >;
+
+ detail::TaskGroupCore & core( void ) { return( f_core ); }
+ const detail::TaskGroupCore & core( void ) const { return( f_core ); }
+
+ /// the workers that sleep woken, if the pool has any
+ void ticket( void ) {
+  if( f_pool.concurrency() > 1 )
+   f_pool.f_event.notify();
+  }
+
+ ThreadPool & f_pool;           ///< the pool
+ detail::TaskGroupCore f_core;  ///< the state of the group
+ };  // end( class ThreadPool::task_group )
 
 /*--------------------------------------------------------------------------*/
 

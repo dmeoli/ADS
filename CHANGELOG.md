@@ -107,6 +107,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for calls that cannot begin (e.g., on a pool whose workers are not idle);
   below the level 3 it costs nothing. Section 25.5 of the manual says so,
   the test `engineered_runtime.run-witness` checks it
+- the groups of tasks, `task_group` of `ThreadPool`, `TBBExecutor`,
+  `OpenMPExecutor` and `Sequential`, and the concept `TaskExecutor`
+  (`Executor.h`) that they model, which `FastFlowExecutor` does not:
+  `run( f )` hands a group one task, `f()` or `f( token )` with the
+  `std::stop_token` of the group, from any thread or task, and returns its
+  index; `wait()` makes on the calling thread the tasks of the group that
+  no thread has begun, and no other task, and throws again the first
+  exception of a task, which stops the group as in `bulk()`; `wait_any()`
+  returns the index of the first task returned, each once, and `npos` when
+  none is left, without stopping the others; `cancel()` stops the tasks not
+  begun and sets the token of those running. On the pool a group takes no
+  slot, its lock is held only to link a task or a group, and the memory of
+  its tasks comes from `ConcurrentPoolResource`; a wait inside a task of
+  its own group is refused at every level of the contracts. Section 25.16
+  of the manual (Algorithm 25.39, Lemma 25.34) describes them, the tests
+  `engineered_runtime.task-group*` check them
 - `FlatHashTable::max_size()`, the most pairs of a table, past which
   `reserve()`, the constructor and an insertion throw `std::length_error`;
   the guarantees under exceptions of the hash tables and of the trees,

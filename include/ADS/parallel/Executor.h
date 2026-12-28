@@ -41,6 +41,22 @@
  * the detection of the termination are built on these [see `Channels.h`,
  * `Farm.h` and `Mailbox.h`].
  *
+ * A group of tasks (`E::task_group`, the concept `TaskExecutor`, since
+ * 0.2.0) is the third form: its `run( f )` hands it one task, from any
+ * thread and from its own tasks too, and returns the index of the task, its
+ * `wait()` returns when all have returned, and its `wait_any()` returns the
+ * index of the first task that has returned and that it has not returned
+ * before, while the others go on. A task may take the `std::stop_token` of
+ * its group, which `cancel()` and the first exception of a task set, and
+ * the tasks not begun are then never made; `wait()` throws again that
+ * exception, as `bulk()` does. The thread that waits makes the tasks of its
+ * group that no thread has begun, and no other task, so that the wait of a
+ * group is isolated: unlike the wait of `bulk()`, which runs the tasks that
+ * it steals, it never runs a task of another group or a call of a job (see
+ * \ref theory_parallel_groups). `ThreadPool`, `TBBExecutor`,
+ * `OpenMPExecutor` and `Sequential` have groups; `FastFlowExecutor`, whose
+ * threads take only the calls of its loops, has none.
+ *
  * On these the header builds the patterns that the algorithms share, each a
  * function of the executor:
  *
@@ -172,7 +188,9 @@
 #include <iterator>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <optional>
+#include <stop_token>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -231,6 +249,29 @@ concept WorkerExecutor =
    l.lock();
    l.unlock();
    { l.try_lock() } -> std::convertible_to< bool >;
+   };
+
+/// the executors with groups of tasks (since 0.2.0): `E::task_group`, made
+/// on the executor, whose `run( f )` hands it the task \f$ f \f$, a call
+/// `f()` or `f( token )` with the `std::stop_token` of the group, and
+/// returns its index, whose `wait()` returns when all its tasks have
+/// returned (throwing again the first exception of a task), whose
+/// `wait_any()` returns the index of a task that has returned and that no
+/// call of it has returned yet, and whose `cancel()` asks the tasks to
+/// stop; `ThreadPool`, `TBBExecutor`, `OpenMPExecutor` and `Sequential`
+/// model it, the executors that cannot spawn a task alone do not (see
+/// \ref theory_parallel_groups)
+template< class E >
+concept TaskExecutor =
+  Executor< E > && std::constructible_from< typename E::task_group , E & > &&
+  requires( typename E::task_group & g , void ( &f )( void ) ,
+	    void ( &h )( std::stop_token ) )
+{
+   { g.run( f ) } -> std::convertible_to< std::size_t >;
+   { g.run( h ) } -> std::convertible_to< std::size_t >;
+   g.wait();
+   { g.wait_any() } -> std::convertible_to< std::size_t >;
+   g.cancel();
    };
 
 namespace detail
@@ -404,6 +445,453 @@ class InsideCall
  }
 
 /*--------------------------------------------------------------------------*/
+/*------------------------- THE GROUPS OF TASKS ----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace detail
+{
+
+/// a pause of the processor in a loop that waits for another thread [see
+/// `Executor.tpp`]
+inline void spinPause( unsigned & k ) noexcept;
+
+/// the memory of a task of a group, \f$ b \f$ bytes aligned to \f$ a \f$,
+/// from the allocator of an executor [see `TaskGroupCore::Host`]
+using GroupAlloc = void * ( * )( std::size_t b , std::size_t a );
+
+/// the memory \f$ p \f$ of a task, of \f$ b \f$ bytes aligned to
+/// \f$ a \f$, given back to the allocator of the executor
+using GroupFree = void ( * )( void * p , std::size_t b ,
+			      std::size_t a ) noexcept;
+
+/// a task of a group [see `TaskGroupCore`]: the call, kept until it is
+/// made, its index, and the next task in the list of the group, first of
+/// the tasks to make and then of those made
+struct GroupTask
+{
+ /// what `act()` does to a task: its call made with the token of the
+ /// source given and then destroyed (`kCall`), or the task freed with its
+ /// call, if any is left (`kFree`)
+ enum Act : unsigned char { kCall , kFree };
+
+ /// does `a` to the task `t`: for `kCall` with the token of the source at
+ /// `s`, for `kFree` giving its memory to `d` (to `operator delete` if
+ /// `d` is `nullptr`)
+ void ( *act )( GroupTask * t , Act a , const std::stop_source * s ,
+		GroupFree d );
+ GroupTask * next = nullptr;  ///< the next task in its list
+ std::size_t index = 0;       ///< the calls of `run()` on the group before
+ };
+
+/// a task of a group whose call is \f$ f \f$, of the type `F`
+template< class F >
+struct GroupTaskOf : GroupTask
+{
+ /// the task of the call `f`
+ template< class G >
+ explicit GroupTaskOf( G && g ) : f( std::forward< G >( g ) ) {
+  act = &GroupTaskOf::apply;
+  }
+
+ /// a task of the call `g` in the memory of `a` (of `operator new` if
+ /// `a` is `nullptr`), given back to `d` if the call cannot be moved in
+ template< class G >
+ static GroupTaskOf * make( G && g , GroupAlloc a , GroupFree d ) {
+  void * m = ( a != nullptr )
+	       ? a( sizeof( GroupTaskOf ) , alignof( GroupTaskOf ) )
+	       : ::operator new( sizeof( GroupTaskOf ) ,
+				 std::align_val_t( alignof( GroupTaskOf ) ) );
+  try {
+   return( ::new( m ) GroupTaskOf( std::forward< G >( g ) ) );
+   }
+  catch( ... ) {
+   release( m , d );
+   throw;
+   }
+  }
+
+ /// the memory `m` of a task given back to `d`, or to `operator delete`
+ static void release( void * m , GroupFree d ) noexcept {
+  if( d != nullptr )
+   d( m , sizeof( GroupTaskOf ) , alignof( GroupTaskOf ) );
+  else
+   ::operator delete( m , std::align_val_t( alignof( GroupTaskOf ) ) );
+  }
+
+ /// does `a` to the task `t`: `f( token )` if \f$ f \f$ takes the token
+ /// of the group, `f()` otherwise
+ static void apply( GroupTask * t , Act a , const std::stop_source * s ,
+		    GroupFree d ) {
+  auto * me = static_cast< GroupTaskOf * >( t );
+  if( a == kFree ) {
+   me->~GroupTaskOf();
+   release( me , d );
+   return;
+   }
+  struct Reset  // the call destroyed also if it throws
+  {
+   std::optional< F > & f;
+   ~Reset() { f.reset(); }
+   } reset{ me->f };
+  if constexpr( std::is_invocable_v< F & , std::stop_token > )
+   ( *me->f )( s->get_token() );
+  else
+   ( *me->f )();
+  }
+
+ std::optional< F > f;  ///< the call, until it is made
+ };
+
+/// the state of a group of tasks, the same for every executor [see the
+/// concept `TaskExecutor`]: the list of the tasks to make, in the order of
+/// `run()`, the list of those made, in the order in which they returned,
+/// the number of the tasks not returned yet, the source of the stop of the
+/// group and its first exception. A thread makes a task by taking it out of
+/// the first list (`runOne()`), so that each task is made once, by the
+/// first thread that takes it: a thread of the executor, which the
+/// executor sends to the group (each executor its way), or the thread that
+/// waits for the group, which makes only the tasks of this group. The lock
+/// of the lists is the mutex of the group, or that of the pool of threads
+/// whose host it is told; it is held only to link and unlink a task (and,
+/// for a pool, to link and unlink the group in its list of the groups with
+/// tasks to make), never across a wait or a call of the user
+class TaskGroupCore
+{
+ public:
+ /// the index of no task, returned by `waitAny()` when none is left
+ static constexpr std::size_t npos = std::size_t( -1 );
+
+ /// the executor that sends its threads to the groups with tasks to make:
+ /// its lock, under which the lists of the groups change, the calls made
+ /// under it when the first task enters an empty list (`filled`) and when
+ /// the last one leaves it (`emptied`), and the allocator of the tasks
+ /// (`operator new` where they are `nullptr`)
+ struct Host
+ {
+  std::mutex * lock;                                      ///< the lock
+  void ( *filled )( void * , TaskGroupCore * ) noexcept;   ///< first in
+  void ( *emptied )( void * , TaskGroupCore * ) noexcept;  ///< last out
+  void * ctx;                                             ///< the host
+  GroupAlloc allocate = nullptr;   ///< the memory of a task
+  GroupFree deallocate = nullptr;  ///< and back
+  };
+
+ /// a group whose lock is its own, with no host
+ TaskGroupCore( void ) = default;
+
+ /// a group whose lock is that of the host `h` (its own if `h.lock` is
+ /// `nullptr`), which it tells when its list of the tasks to make fills
+ /// and empties
+ explicit TaskGroupCore( const Host & h ) noexcept
+     : f_lock( h.lock != nullptr ? h.lock : &f_own ) , f_filled( h.filled ) ,
+       f_emptied( h.emptied ) , f_ctx( h.ctx ) , f_alloc( h.allocate ) ,
+       f_free( h.deallocate ) { }
+
+ /// no copy, since the host and the tasks hold its address
+ TaskGroupCore( const TaskGroupCore & ) = delete;
+ /// no copy, since the host and the tasks hold its address
+ TaskGroupCore & operator=( const TaskGroupCore & ) = delete;
+
+ /// the tasks not begun are dropped, those running waited for, their
+ /// exceptions dropped
+ ~TaskGroupCore() { finish(); }
+
+ /// the task of the call \f$ f \f$ put last in the list of those to make;
+ /// its index
+ template< class F >
+ std::size_t push( F && f ) {
+  auto * t = GroupTaskOf< std::decay_t< F > >::make( std::forward< F >( f ) ,
+						     f_alloc , f_free );
+  f_pending.fetch_add( 1 , std::memory_order_relaxed );
+  std::lock_guard< std::mutex > g( *f_lock );
+  t->index = f_count++;
+  if( f_tail != nullptr )
+   f_tail->next = t;
+  else {
+   f_head = t;
+   if( f_filled != nullptr )
+    f_filled( f_ctx , this );
+   }
+  f_tail = t;
+  return( t->index );
+  }
+
+ /// the first task to make, taken out of its list, or `nullptr` if none
+ /// is left; under the lock of the group
+ GroupTask * popLocked( void ) noexcept {
+  GroupTask * t = f_head;
+  if( t == nullptr )
+   return( nullptr );
+  f_head = t->next;
+  t->next = nullptr;
+  if( f_head == nullptr ) {
+   f_tail = nullptr;
+   if( f_emptied != nullptr )
+    f_emptied( f_ctx , this );
+   }
+  return( t );
+  }
+
+ /// makes the task `t`, taken out of the list: its call, unless the group
+ /// has been asked to stop, with the mark of the caller of a run cleared
+ /// [see `isRunCaller()`] and the group on the stack of the groups of the
+ /// thread; then the task pushed on the stack of those made by a
+ /// compare-and-swap (or freed if its call was not made), and the count of
+ /// the tasks not returned decremented, the last access of the thread to
+ /// the group
+ void execute( GroupTask * t ) noexcept {
+  if( f_stop.stop_requested() )
+   t->act( t , GroupTask::kFree , nullptr , f_free );
+  else {
+   {
+    RunCaller frame( false );  // not a call of a run
+    const Frame here{ this , tl_frame };
+    tl_frame = &here;
+    try {
+     t->act( t , GroupTask::kCall , &f_stop , f_free );
+     }
+    catch( ... ) {
+     std::lock_guard< std::mutex > g( *f_lock );
+     if( ! f_error )
+      f_error = std::current_exception();
+     f_stop.request_stop();
+     }
+    tl_frame = here.below;
+    }
+   t->next = f_done.load( std::memory_order_relaxed );
+   while( ! f_done.compare_exchange_weak(
+     t->next , t , std::memory_order_release , std::memory_order_relaxed ) ) {
+    }
+   }
+  f_pending.fetch_sub( 1 , std::memory_order_release );
+  }
+
+ /// makes the first task to make, if any; false if none was left
+ bool runOne( void ) {
+  GroupTask * t;
+  {
+   std::lock_guard< std::mutex > g( *f_lock );
+   t = popLocked();
+   }
+  if( t == nullptr )
+   return( false );
+  execute( t );
+  return( true );
+  }
+
+ /// makes the tasks left to make, then waits for those running, and
+ /// throws again the first exception of a task; the group is then empty,
+ /// the stop and the exception cleared
+ void wait( void ) {
+  refuseNested( "wait" );
+  drain();
+  std::exception_ptr e;
+  {
+   std::lock_guard< std::mutex > g( *f_lock );
+   e = std::exchange( f_error , nullptr );
+   }
+  if( f_stop.stop_requested() )
+   f_stop = std::stop_source();
+  if( e )
+   std::rethrow_exception( e );
+  }
+
+ /// the index of the first task returned that no call has returned yet,
+ /// making the tasks to make while none has returned; `npos` if none is
+ /// left, made or to make
+ [[nodiscard]] std::size_t waitAny( void ) {
+  refuseNested( "wait_any" );
+  unsigned k = 0;
+  for( ; ; ) {
+   if( const std::size_t i = takeDone(); i != npos )
+    return( i );
+   if( runOne() )
+    continue;
+   if( f_pending.load( std::memory_order_acquire ) == 0 )
+    return( takeDone() );  // made before the count fell to 0, if any
+   detail::spinPause( k );
+   }
+  }
+
+ /// asks the tasks to stop: those not begun are not made, and those
+ /// running see it on their token
+ void cancel( void ) noexcept { f_stop.request_stop(); }
+
+ /// true if the group has been asked to stop since its last `wait()`
+ [[nodiscard]] bool cancelled( void ) const noexcept {
+  return( f_stop.stop_requested() );
+  }
+
+ /// the tasks not begun dropped and those running waited for, with no
+ /// exception: the end of a group
+ void finish( void ) noexcept {
+  f_stop.request_stop();
+  drain();
+  }
+
+ /// the neighbours of the group in the list of its host, which the host
+ /// alone reads and writes under its lock
+ TaskGroupCore * f_prev = nullptr;
+ TaskGroupCore * f_next = nullptr;  ///< see f_prev
+
+/*--------------------------------------------------------------------------*/
+ private:
+ /// a group whose task runs on the thread, and the entry below
+ struct Frame
+ {
+  const TaskGroupCore * group;  ///< the group of the task
+  const Frame * below;          ///< the entry below, `nullptr` for none
+  };
+
+ /// the refusal of a wait inside a task of the group, which would wait
+ /// for itself: checked at every level of the contracts, `NDEBUG`
+ /// included, since the alternative is a wait that never ends
+ void refuseNested( const char * func ) const {
+  for( const Frame * s = tl_frame ; s != nullptr ; s = s->below )
+   if( s->group == this )
+    detail::violated( "precondition" , "! waitNestedInATaskOfTheGroup()" ,
+		      func ,
+		      __FILE__ , __LINE__ );
+  }
+
+ /// makes the tasks to make and waits for those running, then frees the
+ /// tasks made
+ void drain( void ) noexcept {
+  unsigned k = 0;
+  for( ; ; ) {
+   if( runOne() )
+    continue;
+   if( f_pending.load( std::memory_order_acquire ) == 0 )
+    break;
+   detail::spinPause( k );
+   }
+  GroupTask * t = std::exchange( f_mine , nullptr );
+  while( t != nullptr )
+   t->act( std::exchange( t , t->next ) , GroupTask::kFree , nullptr ,
+	   f_free );
+  t = f_done.exchange( nullptr , std::memory_order_acquire );
+  while( t != nullptr )
+   t->act( std::exchange( t , t->next ) , GroupTask::kFree , nullptr ,
+	   f_free );
+  }
+
+ /// the index of the first task made and not taken, which is freed, or
+ /// `npos` if none: the first of the tasks taken before, else of the
+ /// stack of those made, taken whole by an exchange and reversed, so that
+ /// they come in the order in which they returned (the stack is pushed by
+ /// many threads and taken whole by one, hence no ABA)
+ std::size_t takeDone( void ) {
+  if( f_mine == nullptr ) {
+   GroupTask * s = f_done.exchange( nullptr , std::memory_order_acquire );
+   while( s != nullptr ) {
+    GroupTask * n = s->next;
+    s->next = f_mine;
+    f_mine = s;
+    s = n;
+    }
+   if( f_mine == nullptr )
+    return( npos );
+   }
+  GroupTask * t = f_mine;
+  f_mine = t->next;
+  const std::size_t i = t->index;
+  t->act( t , GroupTask::kFree , nullptr , f_free );
+  return( i );
+  }
+
+ /// the top of the stack of the groups whose tasks run on the thread
+ static inline thread_local const Frame * tl_frame = nullptr;
+
+ std::mutex f_own;              ///< the lock, with no host
+ std::mutex * f_lock = &f_own;  ///< the lock of the lists
+ void ( *f_filled )( void * , TaskGroupCore * ) noexcept = nullptr;
+ void ( *f_emptied )( void * , TaskGroupCore * ) noexcept = nullptr;
+ void * f_ctx = nullptr;        ///< the host
+ GroupAlloc f_alloc = nullptr;  ///< the memory of a task
+ GroupFree f_free = nullptr;    ///< and back
+ GroupTask * f_head = nullptr;  ///< the first task to make
+ GroupTask * f_tail = nullptr;  ///< the last task to make
+ /// the tasks made, the last on top, pushed by the threads that made them
+ std::atomic< GroupTask * > f_done{ nullptr };
+ /// the tasks made taken from f_done by the thread that waits, the first
+ /// returned first
+ GroupTask * f_mine = nullptr;
+ std::size_t f_count = 0;                    ///< the calls of run()
+ std::atomic< std::size_t > f_pending{ 0 };  ///< the tasks not returned
+ std::stop_source f_stop;                    ///< the stop of the group
+ std::exception_ptr f_error;                 ///< its first exception
+ };
+
+/// the operations of a group of tasks, on the state that the group `D`
+/// gives by `core()`, which `D::ticket()` tells the executor after each
+/// task handed to the group (see \ref theory_parallel_groups)
+template< class D >
+class TaskGroupFace
+{
+ public:
+ /// the index of no task, returned by `wait_any()` when none is left
+ static constexpr std::size_t npos = TaskGroupCore::npos;
+
+ /// hands the group the task \f$ f \f$, a call `f()`, or `f( token )`
+ /// with the `std::stop_token` of the group, which a long task reads to
+ /// return early after a `cancel()`; returns its index, the number of the
+ /// calls of `run()` on the group before it; any thread may call it, a
+ /// task of the group too
+ template< class F >
+ std::size_t run( F && f ) {
+  const std::size_t i = self().core().push( std::forward< F >( f ) );
+  self().ticket();
+  return( i );
+  }
+
+ /// returns when all the tasks handed to the group have returned, making
+ /// on the calling thread those that no thread has begun (only those of
+ /// this group), and throws again the first exception of a task; the
+ /// group may then be used again, its stop cleared
+ /// \pre the caller is not a task of the group, checked at every level of
+ /// the contracts (the wait would never end)
+ void wait( void ) { self().core().wait(); }
+
+ /// the index of a task that has returned and that no call of
+ /// `wait_any()` has returned yet, the first to return, making on the
+ /// calling thread the tasks that no thread has begun while none has
+ /// returned; `npos` if no task is left, returned or to make; the other
+ /// tasks go on (a `cancel()` stops them); a task that threw counts as
+ /// returned, its exception kept for `wait()`, and a task not made after
+ /// a `cancel()` is never returned
+ /// \pre the caller is not a task of the group, checked at every level of
+ /// the contracts
+ [[nodiscard]] std::size_t wait_any( void ) {
+  return( self().core().waitAny() );
+  }
+
+ /// asks the tasks to stop: those not begun are never made, and those
+ /// running see it on their `std::stop_token`
+ void cancel( void ) noexcept { self().core().cancel(); }
+
+ /// true if the group has been asked to stop, by `cancel()` or by the
+ /// exception of a task, since its last `wait()`
+ [[nodiscard]] bool cancelled( void ) const noexcept {
+  return( static_cast< const D & >( *this ).core().cancelled() );
+  }
+
+ protected:
+ /// no group of its own
+ TaskGroupFace( void ) = default;
+ /// no copy
+ TaskGroupFace( const TaskGroupFace & ) = delete;
+ /// no copy
+ TaskGroupFace & operator=( const TaskGroupFace & ) = delete;
+ /// destroyed only as a group
+ ~TaskGroupFace() = default;
+
+ private:
+ D & self( void ) { return( static_cast< D & >( *this ) ); }
+ };
+
+}  // end( namespace detail )
+
+/*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS Sequential ----------------------------*/
 /*--------------------------------------------------------------------------*/
 
@@ -445,6 +933,27 @@ class Sequential
   if( p == 1 )
    f( 0 );
   }
+
+ /// a group of tasks on the calling thread [see the concept
+ /// `TaskExecutor`]: the thread that waits makes the tasks, in the order
+ /// of `run()`, `wait_any()` one at a time and `wait()` all of them (since
+ /// 0.2.0)
+ class task_group : public detail::TaskGroupFace< task_group >
+ {
+  public:
+  /// a group on the executor
+  explicit task_group( Sequential & ) { }
+
+  private:
+  friend class detail::TaskGroupFace< task_group >;
+
+  detail::TaskGroupCore & core( void ) { return( f_core ); }
+  const detail::TaskGroupCore & core( void ) const { return( f_core ); }
+  /// nothing to tell, the tasks waiting for the thread that waits
+  static void ticket( void ) { }
+
+  detail::TaskGroupCore f_core;  ///< the state of the group
+  };
  };  // end( class Sequential )
 
 /*--------------------------------------------------------------------------*/

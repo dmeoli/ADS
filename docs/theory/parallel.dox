@@ -429,6 +429,32 @@
  loop claims a call and a thread that waits inside a call never runs another
  call of the run (\manual{25-parallel,lem-25-5,Lemma 25.5}).
 
+ \section theory_parallel_groups Groups of tasks
+
+ A group of tasks (`E::task_group`, the concept `TaskExecutor` of
+ `Executor.h`, since 0.2.0) takes its tasks one at a time: `run( f )` hands
+ it a call `f()` or `f( token )`, with the `std::stop_token` of the group,
+ and returns its index; `wait()` returns when all have returned, throwing
+ again the first exception of a task, which also stops the group;
+ `wait_any()` returns the index of the first task returned that it has not
+ returned before, or `npos` when none is left, while the others go on; and
+ `cancel()` stops the tasks not begun and sets the token of those running.
+ The executors share the state of a group: the tasks to make, those
+ returned and the count of those not returned. A thread makes a task by
+ taking it out of the list under a lock, so that each task is made once, and
+ the thread that waits makes the tasks of its group left in the list and
+ no other task, so that its wait is isolated, unlike the wait of `bulk()`,
+ which runs any task that it steals. On `ThreadPool` the groups with tasks
+ stand in a list of the pool, from which the idle workers take them in turn
+ (\manual{25-parallel,alg-25-39,Algorithm 25.39}); on `TBBExecutor` and on
+ `OpenMPExecutor`, inside a region, each task enqueues a task of the runtime
+ that makes the first task left. Every wait returns, provided that the
+ tasks return when their own waits do and that no task waits for its own
+ group, which the group refuses at every level of the contracts, and the
+ lock of the groups adds no cycle to the waits among the threads of a pool
+ (\manual{25-parallel,lem-25-34,Lemma 25.34};
+ \manual{25-parallel,sec-25-16,section 25.16}).
+
  \section theory_parallel_channels Channels between workers
 
  Each of \f$ p \f$ workers has an <em>inbox</em>, into which the others

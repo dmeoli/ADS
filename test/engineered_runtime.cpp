@@ -11,7 +11,11 @@
  * begin, at the level 3; the order of the locks of the pool, with calls of
  * a pool nested below those of another and crossed between two threads;
  * a task stolen by a caller that waits, in a frame of its own), the
- * families of channels (one
+ * groups of tasks on every executor that has them (each task once, its
+ * index, its token, trees of tasks and of groups, groups nested in bulk(),
+ * run() and tasks, the first exception, cancel(), wait_any() racing with
+ * the tasks, a wait inside a task of its group refused, a wait that makes
+ * only the tasks of its group), the families of channels (one
  * worker sending to itself, empty batches, a mesh of capacity 2 that takes
  * part of a batch, the order of the messages of each pair of workers, the
  * counts of random traffic), the farm with feedback (no task, a tree of
@@ -923,6 +927,444 @@ ADS_TEST( "run-caller" )
    }
   } );
  CHECK( ! isRunCaller() );
+ }
+
+namespace
+{
+
+/// f( ex ) on each executor with groups of tasks: Sequential, pools of 1,
+/// 2, 3 and 8 threads, a pool whose workers sleep at once, and OpenMP (out
+/// of a region) and oneTBB if compiled in
+template< class F >
+void onEachGroup( F && f )
+{
+ Sequential s;
+ f( s );
+ for( std::size_t p : { 1 , 2 , 3 , 8 } ) {
+  ThreadPool pool( p );
+  f( pool );
+  }
+ {
+  ThreadPool lazy( 4 , 0 , 0 );  // workers that sleep at once
+  f( lazy );
+  }
+#if defined( _OPENMP )
+ OpenMPExecutor omp( 4 );
+ f( omp );
+#endif
+#if defined( ADS_WITH_TBB )
+ TBBExecutor tbb( tbbThreads() );
+ f( tbb );
+#endif
+ }
+
+/// the nodes of the random tree of the seed below v, counted by a group of
+/// tasks: each node a task of the same group, handed to it by its father
+template< class G >
+void groupTree( G & g , Node v , std::uint32_t d , std::uint64_t seed ,
+		std::atomic< std::uint64_t > & n )
+{
+ n.fetch_add( 1 );
+ children( v , d , seed , [ & ]( Node c ) {
+  g.run( [ &g , c , d , seed , &n ] { groupTree( g , c , d , seed , n ); } );
+  } );
+ }
+
+/// the nodes of the random tree of the seed below v, counted by a group of
+/// tasks per node, each waited for by its node
+template< class E >
+std::uint64_t groupsTree( E & ex , Node v , std::uint32_t d ,
+			  std::uint64_t seed )
+{
+ std::vector< Node > kids;
+ children( v , d , seed , [ & ]( Node c ) { kids.push_back( c ); } );
+ std::vector< std::uint64_t > n( kids.size() , 0 );
+ typename E::task_group g( ex );
+ for( std::size_t i = 0 ; i < kids.size() ; ++i )
+  g.run( [ & , i ] { n[ i ] = groupsTree( ex , kids[ i ] , d , seed ); } );
+ g.wait();
+ std::uint64_t s = 1;
+ for( auto k : n )
+  s += k;
+ return( s );
+ }
+
+}  // end( namespace )
+
+// the models of TaskExecutor, and the executors that cannot spawn a task
+// alone, which do not model it
+ADS_TEST( "task-group-concept" )
+{
+ static_assert( TaskExecutor< Sequential > );
+ static_assert( TaskExecutor< ThreadPool > );
+#if defined( _OPENMP )
+ static_assert( TaskExecutor< OpenMPExecutor > );
+#endif
+#if defined( ADS_WITH_TBB )
+ static_assert( TaskExecutor< TBBExecutor > );
+#endif
+#if defined( ADS_WITH_FASTFLOW )
+ static_assert( ! TaskExecutor< FastFlowExecutor > );
+#endif
+ CHECK( true );
+ }
+
+// a group on each executor: 1000 tasks, each once, with their indices in
+// the order of run(); tasks that take the token; the group used again
+// after wait(); a tree of tasks of one group, each node handed to it by its
+// father, against its sequential count; a tree of groups, one per node;
+// inside a region of OpenMP, the tasks made by the team
+ADS_TEST( "task-group" )
+{
+ within( 300 , [] {
+  onEachGroup( []( auto & ex ) {
+   using E = std::remove_reference_t< decltype( ex ) >;
+   typename E::task_group g( ex );
+   for( int round = 0 ; round < 2 ; ++round ) {
+    const std::size_t n = 1000;
+    std::vector< std::atomic< int > > hit( n );
+    std::atomic< std::uint64_t > sum{ 0 };
+    bool order = true;
+    const std::size_t base = round * ( n + 1 );
+    for( std::size_t i = 0 ; i < n ; ++i )
+     if( g.run( [ & , i ] {
+	  hit[ i ].fetch_add( 1 );
+	  sum.fetch_add( i );
+	  } ) != base + i )
+      order = false;
+    std::atomic< int > tokens{ 0 };
+    g.run( [ & ]( std::stop_token t ) {
+     if( ! t.stop_requested() )
+      tokens.fetch_add( 1 );
+     } );
+    g.wait();
+    CHECK( order );
+    CHECK( sum.load() == n * ( n - 1 ) / 2 );
+    CHECK( tokens.load() == 1 );
+    for( auto & h : hit )
+     CHECK( h.load() == 1 );
+    CHECK( ! g.cancelled() );
+    CHECK( g.wait_any() == E::task_group::npos );
+    }
+   for( std::uint64_t seed : { 1u , 2u , 3u } ) {
+    std::atomic< std::uint64_t > n{ 0 };
+    typename E::task_group t( ex );
+    t.run( [ & ] { groupTree( t , Node{ seed , 0 } , 9 , seed , n ); } );
+    t.wait();
+    CHECK( n.load() == treeSize( 9 , seed ) );
+    CHECK( groupsTree( ex , Node{ seed , 0 } , 7 , seed ) == treeSize( 7 ,
+								       seed ) );
+    }
+   } );
+#if defined( _OPENMP )
+  OpenMPExecutor team( 0 );
+  std::atomic< std::uint64_t > sum{ 0 };
+  #pragma omp parallel num_threads( 4 )
+  {
+   #pragma omp single
+   {
+    OpenMPExecutor::task_group g( team );
+    for( std::size_t i = 0 ; i < 200 ; ++i )
+     g.run( [ & , i ] { sum.fetch_add( i ); } );
+    g.wait();
+    }
+   }
+  CHECK( sum.load() == 200 * 199 / 2 );
+#endif
+  } );
+ }
+
+// groups nested in the calls of bulk() and of run(), and in the tasks of a
+// group, each waited for in its call; in a call of run() the mark of the
+// caller comes back after the wait
+ADS_TEST( "task-group-nested" )
+{
+ within( 300 , [] {
+  onEachGroup( []( auto & ex ) {
+   using E = std::remove_reference_t< decltype( ex ) >;
+   std::atomic< std::size_t > made{ 0 };
+   ex.bulk( 16 , [ & ]( std::size_t ) {
+    typename E::task_group g( ex );
+    for( int k = 0 ; k < 32 ; ++k )
+     g.run( [ & ] { made.fetch_add( 1 ); } );
+    g.wait();
+    } );
+   CHECK( made.load() == 16 * 32 );
+   made = 0;
+   const std::size_t p = std::min< std::size_t >( ex.concurrency() , 2 );
+   std::atomic< int > marks{ 0 } , inTask{ 0 };
+   ex.run( p , [ & ]( std::size_t i ) {
+    const bool before = isRunCaller();
+    typename E::task_group g( ex );
+    for( int k = 0 ; k < 64 ; ++k )
+     g.run( [ & ] {
+      if( isRunCaller() )
+       inTask.fetch_add( 1 );
+      typename E::task_group h( ex );
+      for( int j = 0 ; j < 4 ; ++j )
+       h.run( [ & ] { made.fetch_add( 1 ); } );
+      h.wait();
+      } );
+    g.wait();
+    if( ( isRunCaller() == before ) && ( ( i != 0 ) || before ) )
+     marks.fetch_add( 1 );
+    } );
+   CHECK( made.load() == p * 64 * 4 );
+   CHECK( marks.load() == int( p ) );
+   CHECK( inTask.load() == 0 );
+   CHECK( ! isRunCaller() );
+   } );
+  } );
+ }
+
+// the first exception of the tasks thrown again by wait(), the group
+// stopped by it and used again after; a task that threw is returned by
+// wait_any(), and its exception is kept for wait(); the end of a group
+// not waited for drops its exceptions
+ADS_TEST( "task-group-exceptions" )
+{
+ within( 300 , [] {
+  onEachGroup( []( auto & ex ) {
+   using E = std::remove_reference_t< decltype( ex ) >;
+   typename E::task_group g( ex );
+   std::atomic< int > made{ 0 };
+   for( int i = 0 ; i < 100 ; ++i )
+    g.run( [ & , i ] {
+     if( ( i == 7 ) || ( i == 50 ) )
+      throw( std::runtime_error( "task" ) );
+     made.fetch_add( 1 );
+     } );
+   CHECK_THROWS( g.wait() , std::runtime_error );
+   CHECK( made.load() <= 98 );
+   CHECK( ! g.cancelled() );
+   made = 0;
+   for( int i = 0 ; i < 10 ; ++i )
+    g.run( [ & ] { made.fetch_add( 1 ); } );
+   g.wait();
+   CHECK( made.load() == 10 );
+   const std::size_t bad =
+     g.run( [] { throw( std::logic_error( "only" ) ); } );
+   CHECK( g.wait_any() == bad );
+   CHECK( g.cancelled() );
+   CHECK( g.wait_any() == E::task_group::npos );
+   CHECK_THROWS( g.wait() , std::logic_error );
+   {
+    typename E::task_group h( ex );
+    h.run( [] { throw( std::runtime_error( "dropped" ) ); } );
+    }
+   CHECK( true );
+   } );
+  } );
+ }
+
+// cancel() from a task, once another has begun (or after 0.2 s): the
+// tasks not begun are never made, and those running see the stop on their
+// token and return; a task handed after the
+// cancel and before the wait is never made; the group used again after
+// wait(); the end of a group not waited for stops its tasks
+ADS_TEST( "task-group-cancel" )
+{
+ within( 300 , [] {
+  onEachGroup( []( auto & ex ) {
+   using E = std::remove_reference_t< decltype( ex ) >;
+   typename E::task_group g( ex );
+   using clock = std::chrono::steady_clock;
+   std::atomic< int > begun{ 0 } , stopped{ 0 } , late{ 0 };
+   std::atomic< bool > timeout{ false };
+   const auto end = clock::now() + std::chrono::seconds( 30 );
+   const std::size_t n = 64;
+   g.run( [ & ] {  // first: cancels once a task has begun, or after 0.2 s
+    const auto wait = clock::now() + std::chrono::milliseconds( 200 );
+    while( ( begun.load() == 0 ) && ( clock::now() < wait ) )
+     std::this_thread::yield();
+    g.cancel();
+    } );
+   for( std::size_t i = 0 ; i < n ; ++i )
+    g.run( [ & ]( std::stop_token t ) {
+     begun.fetch_add( 1 );
+     while( ! t.stop_requested() ) {
+      if( clock::now() > end ) {
+       timeout = true;
+       return;
+       }
+      std::this_thread::yield();
+      }
+     stopped.fetch_add( 1 );
+     } );
+   g.wait();
+   CHECK( ! timeout.load() );
+   CHECK( begun.load() == stopped.load() );
+   CHECK( ! g.cancelled() );
+   g.cancel();
+   g.run( [ & ] { late.fetch_add( 1 ); } );
+   g.wait();
+   CHECK( late.load() == 0 );
+   g.run( [ & ] { late.fetch_add( 1 ); } );
+   g.wait();
+   CHECK( late.load() == 1 );
+   std::atomic< int > ended{ 0 };
+   {
+    typename E::task_group h( ex );
+    for( int i = 0 ; i < 8 ; ++i )
+     h.run( [ & ]( std::stop_token t ) {
+      while( ! t.stop_requested() && ( clock::now() < end ) )
+       std::this_thread::yield();
+      ended.fetch_add( 1 );
+      } );
+    }
+   CHECK( ended.load() <= 8 );
+   CHECK( clock::now() < end );
+   } );
+  } );
+ }
+
+// wait_any() returns each task once, in the order in which they return,
+// and then npos, over many rounds of empty tasks racing with the waits;
+// tasks handed by the tasks; the first task returned found while the
+// others go on, which a cancel() then stops
+ADS_TEST( "task-group-wait-any" )
+{
+ within( 300 , [] {
+  onEachGroup( []( auto & ex ) {
+   using E = std::remove_reference_t< decltype( ex ) >;
+   typename E::task_group g( ex );
+   std::size_t next = 0;
+   for( int round = 0 ; round < 200 ; ++round ) {
+    const std::size_t n = 1 + std::size_t( round % 17 );
+    std::vector< char > seen( n , 0 );
+    for( std::size_t i = 0 ; i < n ; ++i )
+     g.run( [] { } );
+    std::size_t got = 0;
+    for( std::size_t i ; ( i = g.wait_any() ) != E::task_group::npos ; ) {
+     CHECK( ( i >= next ) && ( i < next + n ) );
+     CHECK( ! seen[ i - next ] );
+     seen[ i - next ] = 1;
+     ++got;
+     }
+    CHECK( got == n );
+    next += n;
+    }
+   g.wait();
+   std::atomic< int > spawned{ 0 };
+   for( int i = 0 ; i < 8 ; ++i )
+    g.run( [ & ] { g.run( [ & ] { spawned.fetch_add( 1 ); } ); } );
+   std::size_t got = 0;
+   while( g.wait_any() != E::task_group::npos )
+    ++got;
+   CHECK( ( got == 16 ) && ( spawned.load() == 8 ) );
+   g.wait();
+   using clock = std::chrono::steady_clock;
+   std::atomic< int > made{ 0 };
+   const std::size_t quick = g.run( [ & ] { made.fetch_add( 1 ); } );
+   for( int i = 0 ; i < 16 ; ++i )
+    g.run( [ & ]( std::stop_token t ) {
+     const auto end = clock::now() + std::chrono::milliseconds( 100 );
+     while( ! t.stop_requested() && ( clock::now() < end ) )
+      std::this_thread::yield();
+     made.fetch_add( 1 );
+     } );
+   const std::size_t first = g.wait_any();
+   CHECK( first != E::task_group::npos );
+   if( ex.concurrency() == 1 )
+    CHECK( first == quick );
+   g.cancel();
+   g.wait();
+   CHECK( ( made.load() >= 1 ) && ( made.load() <= 17 ) );
+   } );
+  } );
+ }
+
+// a wait of a group inside one of its tasks refused at every level of the
+// contracts, wait() and wait_any() alike, instead of a wait that never
+// ends; a wait of another group there allowed
+ADS_TEST( "task-group-nested-wait" )
+{
+ within( 120 , [] {
+  onEachGroup( []( auto & ex ) {
+   using E = std::remove_reference_t< decltype( ex ) >;
+   typename E::task_group g( ex );
+   std::atomic< int > refused{ 0 } , inner{ 0 };
+   g.run( [ & ] {
+    try {
+     g.wait();
+     }
+    catch( const contract_violation & ) {
+     refused.fetch_add( 1 );
+     }
+    try {
+     ( void )g.wait_any();
+     }
+    catch( const contract_violation & ) {
+     refused.fetch_add( 1 );
+     }
+    typename E::task_group h( ex );
+    h.run( [ & ] { inner.fetch_add( 1 ); } );
+    h.wait();
+    } );
+   g.wait();
+   CHECK( refused.load() == 2 );
+   CHECK( inner.load() == 1 );
+   } );
+  } );
+ }
+
+// the wait of a group makes only the tasks of its group: on a pool of 3,
+// the call 0 of a run of 2 waits for a group while the call 1 holds a
+// bulk() of 64 calls and a group of its own whose tasks wait until the
+// first group has returned; no call of the bulk() and no task of the other
+// group runs on the thread of the call 0, whose tasks see isRunCaller()
+// false, and which sees it true again after the wait
+ADS_TEST( "task-group-isolation" )
+{
+ within( 120 , [] {
+  ThreadPool pool( 3 );
+  using clock = std::chrono::steady_clock;
+  const auto end = clock::now() + std::chrono::seconds( 20 );
+  std::atomic< std::thread::id > zero{};
+  std::atomic< bool > ready{ false } , done{ false };
+  std::atomic< int > foreign{ 0 } , mine{ 0 } , caller{ 0 } , made{ 0 };
+  bool before = false , after = false;
+  auto hold = [ & ] {
+   if( std::this_thread::get_id() == zero.load() )
+    foreign.fetch_add( 1 );
+   while( ! done.load() && ( clock::now() < end ) )
+    std::this_thread::yield();
+   };
+  pool.run( 2 , [ & ]( std::size_t i ) {
+   if( i == 1 ) {
+    ThreadPool::task_group h( pool );
+    for( int k = 0 ; k < 8 ; ++k )
+     h.run( hold );
+    ready.store( true );
+    pool.bulk( 64 , [ & ]( std::size_t ) { hold(); } );
+    h.wait();
+    return;
+    }
+   zero.store( std::this_thread::get_id() );
+   while( ! ready.load() && ( clock::now() < end ) )
+    std::this_thread::yield();
+   before = isRunCaller();
+   ThreadPool::task_group g( pool );
+   for( int k = 0 ; k < 256 ; ++k )
+    g.run( [ & ] {
+     if( std::this_thread::get_id() == zero.load() ) {
+      mine.fetch_add( 1 );
+      if( isRunCaller() )
+       caller.fetch_add( 1 );
+      }
+     made.fetch_add( 1 );
+     } );
+   g.wait();
+   after = isRunCaller();
+   zero.store( std::thread::id() );  // the run may steal the calls now
+   done.store( true );
+   } );
+  CHECK( clock::now() < end );
+  CHECK( made.load() == 256 );
+  CHECK( foreign.load() == 0 );
+  CHECK( caller.load() == 0 );
+  CHECK( before && after && ! isRunCaller() );
+  } );
  }
 
 namespace

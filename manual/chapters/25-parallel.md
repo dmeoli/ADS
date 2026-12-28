@@ -33,7 +33,9 @@ and the shortest paths by steps ([§25.12](25-parallel.md#sec-25-12)). Last, we
 describe the runtime of the long-lived workers that talk by messages: their
 channels ([§25.13](25-parallel.md#sec-25-13)), the farm with feedback
 ([§25.14](25-parallel.md#sec-25-14)) and the mailbox with the detection of the
-termination ([§25.15](25-parallel.md#sec-25-15)). We use the concurrent
+termination ([§25.15](25-parallel.md#sec-25-15)), and the groups of tasks,
+which take their tasks one at a time and return each as it ends
+([§25.16](25-parallel.md#sec-25-16)). We use the concurrent
 structures on which the executors rest (the deque of work stealing, the queues,
 the event count) through their operations only; they are described in [Chapter
 24](24-concurrent.md#ch-24). In the sets of [§1.9](01-introduction.md#sec-1-9),
@@ -3799,7 +3801,166 @@ over the states that it owns, may in turn be a `TableHeap`
 owned part of the table and gives a band of them by `extract()`, as the
 stepping algorithms take theirs.
 
-## 25.16 Discussion and references {#sec-25-16}
+## 25.16 Groups of tasks {#sec-25-16}
+
+The calls of `bulk( n , f )` are known when the job begins, and those of
+`run( p , f )` are $p$ workers that live as long as the computation; neither
+fits a computation that discovers its tasks one at a time and wants to act on
+each as soon as it returns, e.g., a pool of evaluations of which the caller
+takes the first result, starts another evaluation, and stops the others when
+one suffices. For this purpose, since 0.2.0 the executors that can make a task
+alone have a *group of tasks*, `E::task_group`, made on the executor, and the
+concept `TaskExecutor` of `Executor.h` names them:
+
+```cpp
+// declarations of <ADS/parallel/Executor.h>
+template< class E >
+concept TaskExecutor =
+  Executor< E > && std::constructible_from< typename E::task_group , E & > &&
+  requires( typename E::task_group & g , void ( &f )( void ) ,
+            void ( &h )( std::stop_token ) )
+{
+   { g.run( f ) } -> std::convertible_to< std::size_t >;
+   { g.run( h ) } -> std::convertible_to< std::size_t >;
+   g.wait();
+   { g.wait_any() } -> std::convertible_to< std::size_t >;
+   g.cancel();
+   };
+```
+
+`run( f )` hands the group one task, a call `f()` or `f( token )` with the
+`std::stop_token` of the group, from any thread (a task of the group
+included), and returns its index, i.e., the number of the calls of `run()` on
+the group before it. `wait()` returns when all the tasks handed to the group
+have returned, and throws again the first exception of a task; that exception
+also stops the group, as the first exception of a call stops the claims of
+`bulk()`, and the group may be used again after the wait, its stop cleared.
+`wait_any()` returns the index of the first task that has returned and that it
+has not returned before (each task once, in the order in which they return),
+or `npos` when no task is left, while the other tasks go on; a task that threw
+counts as returned, and its exception is kept for `wait()`. After `cancel()` a
+task not begun is never made (nor returned by `wait_any()`), and a task that
+runs finds the stop on its token, which a long task reads to return early. The
+end of a group not waited for cancels it and waits for its tasks, dropping
+their exceptions. `ThreadPool`, `TBBExecutor`, `OpenMPExecutor` and
+`Sequential` model the concept, while `FastFlowExecutor` (whose threads take
+only the calls of its loops) does not; code that needs groups states
+`TaskExecutor` as its constraint, and an executor without them is then refused
+at compile time.
+
+```cpp
+ADS::ThreadPool pool( 4 );
+ADS::ThreadPool::task_group g( pool );
+std::vector< double > value( 8 , 0.0 );
+for( std::size_t i = 0 ; i < 8 ; ++i )
+ g.run( [ & , i ]( std::stop_token t ) {
+  if( ! t.stop_requested() )
+   value[ i ] = double( i * i );
+  } );
+const std::size_t first = g.wait_any();  // the first evaluation returned
+g.cancel();                              // the others are not needed
+g.wait();
+( void )first;
+```
+
+All the executors share the state of a group (`detail::TaskGroupCore` of
+`Executor.h`): the list $L_g$ of the tasks to make, in the order of `run()`,
+the list $R_g$ of those returned, in the order in which they returned, and
+the count $c_g$ of the tasks not returned. A thread makes a task by taking it
+out of $L_g$ under a lock, hence each task is made once, by the first thread
+that takes it; the thread then appends the task to $R_g$ and decrements $c_g$,
+its last access to the group. The thread that waits for the group takes tasks
+out of $L_g$ and makes them while any is left, and then waits for $c_g = 0$ by
+a pause. It makes no other task: the wait of a group is *isolated*, in the
+sense of the isolation of oneTBB ([Voss, Asenjo and Reinders
+2019](Z-bibliography.md#ref-voss2019)). Unlike the wait of `bulk()`, which
+runs the tasks that it steals from any deque, it never runs a task of another
+group or a call of a job of `bulk()`, and therefore never runs, below its
+wait, a task of another computation that needs a lock which the waiting
+thread holds. The executors differ only in how their threads find the tasks.
+On `ThreadPool`, a group with tasks to make stands in a list $G$ of the pool;
+a worker idle in its loop (after the calls of a run and the tasks of the
+deques) takes the first task of the first group, which then goes last in $G$,
+and the groups thus share the idle workers in turn ([Algorithm
+25.39](25-parallel.md#alg-25-39)). On `TBBExecutor`, each `run()` enqueues in
+the arena a task of oneTBB that makes the first task of $L_g$ left, if any;
+on `OpenMPExecutor`, inside a region, it makes a task of OpenMP that does the
+same, which a thread of the team takes at a point of scheduling (e.g., the
+barrier at the end of an `omp single`). These tasks share the state of the
+group, which the last of them frees (a group may end before them), and the
+thread that waits never enters a wait of the runtime, which would take any
+task. On `Sequential`, outside a region of OpenMP, and on an executor of one
+thread, the thread that waits makes all the tasks, `wait_any()` one at a time
+in the order of `run()`.
+
+<span id="alg-25-39"></span>**Algorithm 25.39.** A group of tasks on
+`ThreadPool`: `run()`, the making of a task, the loop of a worker, `wait()`
+and `wait_any()`; $L_g$ the tasks of the group $g$ to make, $G$ the groups of
+the pool with tasks to make, $c_g$ the tasks of $g$ not returned and $R_g$
+those returned.
+
+--8<-- "generated/ThreadPool-runInGroup.pseudo.md"
+
+A group takes no place of the pool: neither the slot of the $p$-th, which
+`bulk()` and `invoke()` take on a thread outside the pool, nor the mutex of
+the runs. Its lists, $L_g$, $R_g$ and $G$ of all the groups of a pool, are
+under one lock of the pool, held only to link or unlink a task or a group,
+under which no other lock is taken and no function of the user is called (as
+the lock of the claims of a run). A task runs as a call of the thread that
+makes it, with the mark of the caller of a run cleared (it is not a call of a
+run, [§25.5](25-parallel.md#sec-25-5)) and the stack of the pools of the
+thread kept; a `bulk()` that it calls thus enters the pool by the rules of
+[§25.3](25-parallel.md#sec-25-3), on a worker by its own slot, and on a thread
+that waits outside the pool by the slot of the $p$-th, taken if free.
+
+<span id="lem-25-34"></span>**Lemma 25.34.** *Let every task of a group $g$
+return once it has begun, provided that the waits that it makes return, and
+let no task of $g$ wait for $g$. Then (i) each task handed to $g$ is made at
+most once, and exactly once if $g$ is not asked to stop; (ii) `wait()` returns
+once every task handed to $g$ has returned or has been dropped, `wait_any()`
+returns as soon as a task has returned that it has not returned before, or
+once no task is left, and the thread that waits makes no task but those of
+$g$; and (iii) on `ThreadPool` the lock of the groups adds no cycle to the
+waits among the threads, so that the rules of [§25.3](25-parallel.md#sec-25-3)
+still exclude a deadlock on the locks of the pool.*
+
+*Proof.* A task is made only by the thread that takes it out of $L_g$, under
+the lock, and a task leaves $L_g$ once; hence (i), since the thread drops the
+task only if $g$ has been asked to stop. For (ii), the thread that waits takes
+out of $L_g$ only tasks of $g$, and makes them, and each of them returns, by
+the hypothesis, if its own waits return; these are waits for other groups, or
+for jobs, nested deeper than the wait of $g$, and they return by induction on
+the depth of the nesting (which the second hypothesis makes well founded,
+since a task of $g$ never waits for $g$). Once $L_g$ is empty, each task of $g$
+not returned has been taken out of $L_g$ by a thread that is making it, and
+returns as well. A task handed to $g$ by a task of $g$ is counted in $c_g$
+before the latter returns; hence $c_g$ falls to 0 only once every task handed
+to $g$ has returned or has been dropped, and then `wait()` exits its loop.
+`wait_any()` returns as soon as $R_g$ is not empty, and otherwise makes the
+tasks of $L_g$ and waits as `wait()` does, until either a task enters $R_g$ or
+$c_g$ falls to 0; in the latter case it returns the first task of $R_g$, if
+any, since a task enters $R_g$ before it decrements $c_g$. For (iii), a
+thread that holds the lock of the groups waits for no lock and calls no
+function of the user before it releases it, after a constant number of steps.
+A thread that waits for that lock therefore waits for a thread that waits for
+nothing, and the lock adds to a chain of waits one link at its end, never a
+cycle; a group, in turn, takes neither the slot of the $p$-th nor the mutex of
+the runs. $\square$
+
+The lemma says that a wait returns, not how soon. The thread that waits makes
+the tasks of $L_g$ itself, and `wait_any()` may thus return a task that another
+thread finished while the waiting one made a long task of its own; a caller
+that needs the first result at once hands the group short tasks, or gives the
+executor enough threads to begin the tasks before it waits. On `ThreadPool` a
+task costs its memory (from the pool of size classes shared by the threads,
+[§5.8](05-memory.md#sec-5-8)), two sections under the lock and one
+compare-and-swap, i.e., more than ten times the instructions of a call of a
+`bulk()` of 64 calls, which allocates nothing (as counted by callgrind on
+empty calls). Of course, `bulk()` remains the form of a loop whose calls are
+known in advance, and a group pays off when its tasks are long, or are found
+one at a time.
+
+## 25.17 Discussion and references {#sec-25-17}
 
 The model of work and depth and the greedy bound go back to [Graham
 1969](Z-bibliography.md#ref-graham1969) and [Brent
@@ -3815,7 +3976,13 @@ pool, the jobs of `bulk()` push one token per thread instead of splitting a
 range recursively, which trades the logarithmic spread of the tasks of a
 recursive split for a job that allocates nothing. [Lemma
 25.4](25-parallel.md#lem-25-4) shows that the price is a startup linear in $p$,
-which matters (arguably) only for loops of a few blocks per thread. The scan by
+which matters (arguably) only for loops of a few blocks per thread. The groups
+of tasks of [§25.16](25-parallel.md#sec-25-16) follow the `task_group` of
+oneTBB, and the isolation of its waits ([Voss, Asenjo and Reinders
+2019](Z-bibliography.md#ref-voss2019)), and add `wait_any()`, which it lacks;
+their tasks are begun in the order in which they are handed to the group, as
+the tasks that oneTBB enqueues rather than those that it spawns, since a caller
+that waits for the first result wants the oldest task begun first. The scan by
 decoupled look-back is that of [Merrill and Garland
 2016a](Z-bibliography.md#ref-merrill2016a), written there for the graphics
 cards, against the two passes of [Blelloch
@@ -3896,7 +4063,7 @@ chapter). Finally, we leave the comparisons between the executors, the families
 of channels and the sorts, which this chapter describes without figures, to the
 benchmark campaign of the appendix on the benchmarks.
 
-## 25.17 Exercises {#sec-25-17}
+## 25.18 Exercises {#sec-25-18}
 
 Each exercise names the test of the library that solves it (run it with
 `ctest -R <name>`).
@@ -3976,3 +4143,11 @@ Each exercise names the test of the library that solves it (run it with
     `engineered_runtime.mailbox-termination`,
     `engineered_runtime.mailbox-full`, `engineered_runtime.mailbox-stop`,
     `engineered_runtime.owner-of`.
+20. Hand a group of tasks its tasks one at a time, from its own tasks too,
+    return each task once as it ends, stop the tasks not begun, throw again
+    the first exception, and refuse a wait inside a task of the group,
+    whose wait makes no task of another group. Tests:
+    `engineered_runtime.task-group`, `engineered_runtime.task-group-wait-any`,
+    `engineered_runtime.task-group-cancel`,
+    `engineered_runtime.task-group-exceptions`,
+    `engineered_runtime.task-group-isolation`.

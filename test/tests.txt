@@ -2120,6 +2120,14 @@ engineered_runtime  tbb-run-together     run di oneTBB insieme, oltre i suoi thr
 engineered_runtime  run-witness          testimone delle chiamate di run che non partono
 engineered_runtime  worker-locks         il lock di ogni esecutore, try_lock
 engineered_runtime  run-caller           il lavoratore che gira sul chiamante
+engineered_runtime  task-group-concept   esecutori con gruppi di task, e senza
+engineered_runtime  task-group           gruppi: indici, token, alberi, OpenMP
+engineered_runtime  task-group-nested    gruppi annidati in bulk, run e task
+engineered_runtime  task-group-exceptions  prima eccezione rilanciata da wait
+engineered_runtime  task-group-cancel    cancel: non iniziati scartati, token
+engineered_runtime  task-group-wait-any  wait_any: ogni task una volta, npos
+engineered_runtime  task-group-nested-wait  wait in un suo task, rifiutata
+engineered_runtime  task-group-isolation  l'attesa fa solo i suoi task
 engineered_runtime  fastflow-loops       i due loop di FastFlow, bulk e run
 engineered_runtime  fastflow-bulk-sizes  bulk di FastFlow, meno indici che lavoratori
 engineered_runtime  channels             canali fra lavoratori, ogni famiglia

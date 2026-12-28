@@ -949,6 +949,7 @@ using ADS::maxinterval;
 // parallel/Executor.h
 using ADS::Executor;
 using ADS::Sequential;
+using ADS::TaskExecutor;
 using ADS::WorkerExecutor;
 using ADS::blocksOf;
 using ADS::exact_associative;
