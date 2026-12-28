@@ -1721,6 +1721,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `SPSCQueue` (since 0.2.0, `SPSCQueue.h`, section 24.3 of the manual):
+  each index sits with the copy that its own thread keeps of the other
+  index on one line of its own, two lines of 64 bytes in place of four, so
+  that a push and a pop touch one line each of their own
+
 - `FraserEpochs` (since 0.2.0, `EpochReclaim.h`, section 24.14 of the
   manual): the label of a node retired is the epoch read after a
   sequentially consistent fence, once per `kSeal` = min( R , 64 ) nodes

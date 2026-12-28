@@ -363,11 +363,14 @@ the copy before it reads the index of the other thread (lines 3 to 5 of
 writes.
 
 Two "details" of engineering change the time of a queue between two cores
-several times over, without changing its argument. First, the two indices
-and the two copies lie on four separate lines of cache, grouped in pairs of
-lines. A thread that spins on a full or empty queue rewrites its copy, and
-this layout keeps it from invalidating the line that the other thread
-writes, also through the prefetch of the adjacent line. Also, the places
+several times over, without changing its argument. First, each index lies
+with the copy of its own thread on a line of cache (since 0.2.0; the two
+indices and the two copies took four lines before), the two lines in
+different pairs of lines, so that a push or a pop writes one line, which
+the other thread reads only for the index. A thread that spins on a full or
+empty queue rewrites its copy, and this layout keeps it from invalidating a
+line that the other thread writes or reads often, also through the prefetch
+of the adjacent line. Also, the places
 are raw memory with a line of padding at each end, and the first and the last
 items share no line with other data. Second, a consumer that is right
 behind a "streaming" producer, and looks again at once, would take from it
