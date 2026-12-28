@@ -59,12 +59,16 @@ void listInsertionSort( Store && A , C less , std::size_t * moves )
  for( std::size_t q = L[ 0 ] ; q != 0 ; q = L[ q ] )
   B.push_back( std::move( A[ q - 1 ] ) );
  if constexpr( std::is_same_v< std::remove_cvref_t< Store > ,
-			       std::vector< T > > )
-  A = std::move( B );
- else
+			       std::vector< T > > ) {
+  A = std::move( B );  // the buffer, no item moves
+  if( moves )
+   *moves = n;
+  }
+ else {
   std::ranges::move( B , A.begin() );  // into the places of A
- if( moves )
-  *moves = n;
+  if( moves )
+   *moves = 2 * n;
+  }
  ADS_AUDIT( detail::sortedPermutation( A , before , less ) );
  }
 

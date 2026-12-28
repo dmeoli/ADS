@@ -2542,7 +2542,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   large array is a view of the file, and the comparisons of the natural
   merge sort of a list and of `lowerBound()`; the test `complexity`
   counts those of `listSort()`, `lowerBound()`, `insertionSort()` and the
-  places of a cuckoo table after removals
+  places of a cuckoo table after removals. The counter of the moves of
+  `listInsertionSort()` gives $2 n$ on a store other than a vector, where
+  it gave $n$
 - The filters and the perfect hash functions of strings read the files
   written under another standard library: their `persistTag()` counted
   the size of `std::string`, 32 bytes in libstdc++ and in the library of

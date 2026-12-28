@@ -65,6 +65,7 @@
 #include "ADS/sequence/SmallVector.h"
 #include "ADS/sort/Heapsort.h"
 #include "ADS/sort/InsertionSort.h"
+#include "ADS/sort/KnuthSorts.h"
 #include "ADS/sort/PdqSort.h"
 #include "ADS/sort/SampleSort.h"
 #include "ADS/string/EditDistance.h"
@@ -914,6 +915,24 @@ ADS_TEST( "ch12" )
   moves = 0;
   insertionSort( B );
   CHECK( moves == inversions + 2 * ( m - 1 ) );
+  }
+ // listInsertionSort() in n moves on a vector and 2 n on a span (Lemma
+ // 12.7), as its counter says
+ for( const bool span : { false , true } ) {
+  const std::size_t m = 1000;
+  const auto P = permutation( m , 3 );
+  std::uint64_t moves = 0;
+  std::vector< Moved > B;
+  B.reserve( m );
+  for( const auto p : P )
+   B.emplace_back( p , &moves );
+  moves = 0;
+  std::size_t said = 0;
+  if( span )
+   listInsertionSort( std::span< Moved >( B ) , std::less<>() , &said );
+  else
+   listInsertionSort( B , std::less<>() , &said );
+  CHECK( ( moves == ( span ? 2 : 1 ) * m ) && ( said == moves ) );
   }
  }
 
