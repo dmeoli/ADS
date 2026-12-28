@@ -577,6 +577,10 @@ using ADS::floydWarshall;
 // graph/ArrayGraph.h
 using ADS::ArrayGraph;
 
+// graph/CsrRows.h
+using ADS::scatterRows;
+using ADS::sortRows;
+
 // graph/EulerianCycle.h
 using ADS::eulerianCycle;
 using ADS::eulerianTrail;

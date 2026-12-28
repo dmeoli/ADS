@@ -1,7 +1,8 @@
 # 14. Graphs {#ch-14}
 
 [Source: `include/ADS/graph/Graph.h`, `MatrixGraph.h`, `ListGraph.h`,
-`ArrayGraph.h`, `StaticGraph.h`, `GraphBuilder.h`, `PointerGraph.h`,
+`ArrayGraph.h`, `StaticGraph.h`, `CsrRows.h`, `GraphBuilder.h`,
+`PointerGraph.h`,
 `IncidenceGraph.h`, `PackedGraph.h`, `Visit.h`, `StrongComponents.h`,
 `Grid.h`, `GridGraph.h`, `Paths.h`, `Properties.h`, `ShortestPaths.h`,
 `AllPairsShortestPaths.h`, `MinimumSpanningTree.h`, `MaxFlow.h`,
@@ -492,16 +493,37 @@ is weighted, their weights in the same places. A visit that needs only the
 heads thus reads no weight, and a library that takes a graph in compressed rows
 (`xadj`, `adjncy` and `adjwgt` of METIS, the arrays `Ap`, `Aj` and `Ax` of
 GraphBLAS) receives the pointers `offsets()`, `heads()` and `weightData()`
-without a copy. In all, the graph takes $4 ( n + 1 ) + ( 4 + s ) a$ bytes, $s$
-the size of a weight (0 if unweighted), with no padding between a head and its
-weight; an interleaved pair would round 12 bytes up to 16 for a `double`.
+without a copy. In all, the graph takes $o ( n + 1 ) + ( 4 + s ) a$ bytes, $o$
+the size of an offset (4 for `int`) and $s$ that of a weight (0 if unweighted),
+with no padding between a head and its weight; an interleaved pair would round
+12 bytes up to 16 for a `double`.
 Second, the arcs of each node are sorted by head. This makes the reads of a
 visit that follows them go forward in memory, and lets `weight( u , v )` and
 `setWeight()` find an arc by a binary search of the heads, in $O( \log d( u )
-)$. The rows come out sorted from two passes of counting sort, the first by
-head and the second, stable, by tail ([Algorithm 14.4](14-graph.md#alg-14-4)),
-again in $\Theta( n + a )$ time. An unoriented edge $[ u , v ]$ gives the two
-arcs $( u , v )$ and $( v , u )$, and parallel arcs are kept. [Figure
+)$. The rows are made (since 0.2.0) by the counting sort on the tails of
+`ArrayGraph`, which writes each arc once in its row, and then each row is
+sorted by head, stably ([Algorithm 14.4](14-graph.md#alg-14-4)): by insertion
+up to 16 arcs, and the longer rows by the two passes of counting sort, by head
+and then stably by tail, when their arcs are at least $( h + 1 ) / 4$, $h$ the
+largest of their heads, by a stable sort of each row otherwise. Both steps
+are the functions `scatterRows()` and
+`sortRows()` of `CsrRows.h`, the former of which `ArrayGraph` shares.
+The build takes $\Theta( n + a )$ time when the degrees are bounded or the
+long rows hold $n / 4$ arcs or more, and $O( n \log \Delta + a )$ in general,
+$\Delta$ the largest degree. Before, the two passes of counting sort ran on
+all the arcs, in $\Theta( n + a )$ time always; on the random oriented graph
+of $n = 1.6$ million nodes and $4 n$ arcs with `int` weights, the single pass
+executes 42 instructions per arc instead of 70, misses the first level of the
+cache 4.6 times per arc instead of 8.3 and needs 9 bytes per arc of memory
+beyond the input instead of 23, by the counts of callgrind and of massif.
+With the tails of a power law (the tail $\lfloor n x^4 \rfloor$, $x$ uniform
+in $[ 0 , 1 )$, so that 40% of the arcs lie in rows longer than 16) the
+figures are 53 instructions against 70, 7.5 misses against 8.0 and 16 bytes
+against 23. The price is 1 mispredicted branch per arc in the first case and
+0.6 in the second, by the model of callgrind, where the passes had almost
+none. An
+unoriented edge $[ u , v ]$ gives the two arcs $( u , v )$ and $( v , u )$,
+and parallel arcs are kept, in the order of $E$. [Figure
 14.4](14-graph.md#fig-14-4) compares the two forms on the same edges. The
 members that `StaticGraph` adds to those of the concept `Graph` are
 
@@ -521,11 +543,12 @@ enum class ArcLayout
  };
 
 template< class W = std::monostate , ArcLayout L = ArcLayout::Separate ,
-          class Policy = NoObservers >
+          class Policy = NoObservers , class Offset = int >
 class StaticGraph
 {
  public:
  using Weight = W;
+ using offset_type = Offset;
  using modifications = RebuildableGraphModifications< W >;
  using Subject = typename Policy::template bind< modifications >;
  static constexpr bool weighted = ! std::is_same_v< W , std::monostate >;
@@ -560,9 +583,9 @@ class StaticGraph
   requires( ! weighted );
  template< Graph G >
  explicit StaticGraph( const G & g );
- [[nodiscard]] int m( void ) const;
- [[nodiscard]] int arcs( void ) const;
- [[nodiscard]] int degree( int u ) const;
+ [[nodiscard]] Offset m( void ) const;
+ [[nodiscard]] Offset arcs( void ) const;
+ [[nodiscard]] Offset degree( int u ) const;
  template< class F >
  void forEachEdge( int u , F && f ) const
   requires( weighted );
@@ -574,7 +597,7 @@ class StaticGraph
  int attach( D & o )
   requires( Subject::dynamic );
  [[nodiscard]] ArcRange out( int u ) const;
- [[nodiscard]] const int * offsets( void ) const;
+ [[nodiscard]] const Offset * offsets( void ) const;
  [[nodiscard]] const int * heads( void ) const
   requires( ! interleaved );
  [[nodiscard]] const W * weightData( void ) const
@@ -600,17 +623,29 @@ concept CsrArrays =
      { g.weightData() } -> std::same_as< const typename G::Weight * >;
      } );
 
-template< class W , ArcLayout L , class P >
-std::vector< int > bfsOrder( const StaticGraph< W , L , P > & g , int r = 0 );
+template< class W , ArcLayout L , class P , class O >
+std::vector< int > bfsOrder( const StaticGraph< W , L , P , O > & g ,
+                             int r = 0 );
 ```
 
 with `arcs()` the number $a$ of the arcs and a default constructor that
 makes the graph with no node. The changes of the weights are told (since 0.2.0)
 as in `ArrayGraph`, through the policy `Policy`, with `Rebuilt` also after a
-load ([§23.7](23-external.md#sec-23-7)).
+load ([§23.7](23-external.md#sec-23-7)). The offsets, and the numbers of the
+arcs that `m()`, `arcs()` and `degree()` give, are of the type `Offset`
+(since 0.2.0), a signed integer of at least the size of `int`, which is the
+default; with `std::int64_t` the graph holds more than $2^{31} - 1$ arcs (the
+heads stay `int`, and the nodes fewer than $2^{31}$), at the price of 4 more
+bytes per node. A graph whose arcs would be the largest `Offset` or more is
+refused with `std::length_error`, as are, at the same limit for `int`, an
+`ArrayGraph` and a `GraphBuilder` whose arcs ($2 m$ if unoriented) would
+reach it, where before the latter accepted the edges and its conversions
+failed. Only the offsets of `int` satisfy `CsrArrays`, whose libraries take
+them as such.
 
 <span id="alg-14-4"></span>**Algorithm 14.4.** The compressed rows of
-`StaticGraph`, sorted by two passes of counting sort.
+`StaticGraph`, by the counting sort on the tails and a sort of each row by
+head.
 
 --8<-- "generated/StaticGraph-build.pseudo.md"
 
@@ -658,8 +693,8 @@ with the separate one run again as the row A/A, which measures the noise.
 `transpose()` builds the graph with the arcs reversed, which the visits from
 the bottom up and the strongly connected components of a reversed graph need,
 and `relabel( p )` the same graph with the node $u$ renamed $p[ u ]$. Both
-rebuild the rows by [Algorithm 14.4](14-graph.md#alg-14-4), in
-$\Theta( n + a )$ time.
+rebuild the rows by [Algorithm 14.4](14-graph.md#alg-14-4), in the time of the
+build.
 
 --8<-- "generated/StaticGraph-transpose.pseudo.md"
 
@@ -755,7 +790,7 @@ class GraphBuilder
 ```
 
 When the graph is complete, `toStaticGraph()` and `toArrayGraph()` freeze it
-into either form in $\Theta( n + a )$ time, by the constructors above. We
+into either form by the constructors above, in their time. We
 remark that the two keep a different order of the arcs of a node (the order of
 insertion and the order of the heads). One may give a graph whose edges are
 already in a vector to the constructors directly: the builder adds only the
@@ -781,18 +816,19 @@ std::optional< double > w = g.weight( x , z );  // w is 2.5
 time, and `addEdge()` $O( 1 )$ amortized time ($O( 1 )$ in the worst case
 while the room given by `reserve()` lasts). After any sequence of these
 calls on a builder of $n$ nodes, `toArrayGraph()` and `toStaticGraph()`
-return in $\Theta( n + a )$ time a graph on the nodes $0 , \ldots , n - 1$
+return a graph on the nodes $0 , \ldots , n - 1$
 whose arcs are those of the edges added, parallel ones included, each row in
 the order of insertion for `ArrayGraph` and sorted by head for
-`StaticGraph`.*
+`StaticGraph`, in $\Theta( n + a )$ time for the former and in the time of
+the build of the latter.*
 
 *Proof.* `addNode()` increments the number of the nodes, and `addEdge()`
 appends a tuple to a `std::vector`, whose growth by doubling gives the
 amortized bound ([§2.2](02-sequence.md#sec-2-2)). The two conversions pass
 $n$, the vector of the edges and the orientation to the constructors, whose
-rows are those of [Lemma 14.1](14-graph.md#lem-14-1) and of the two
-passes of [Algorithm 14.4](14-graph.md#alg-14-4), the second of which is
-stable. $\square$
+rows are those of [Lemma 14.1](14-graph.md#lem-14-1) and of
+[Algorithm 14.4](14-graph.md#alg-14-4), whose sort of each row is stable.
+$\square$
 
 ### 14.4.2 A graph of objects linked by pointers {#sec-14-4-2}
 

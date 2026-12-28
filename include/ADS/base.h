@@ -94,6 +94,7 @@
 #include "ADS/geometry/ConvexHull.h"
 #include "ADS/graph/AllPairsShortestPaths.h"
 #include "ADS/graph/ArrayGraph.h"
+#include "ADS/graph/CsrRows.h"
 #include "ADS/graph/EulerianCycle.h"
 #include "ADS/graph/FlowApplications.h"
 #include "ADS/graph/Graph.h"

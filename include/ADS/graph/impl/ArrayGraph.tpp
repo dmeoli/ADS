@@ -40,26 +40,25 @@ void ArrayGraph< W , Policy >::build(
  if( E.size() > std::size_t( std::numeric_limits< int >::max() - 1 ) /
 		  ( directed ? 1 : 2 ) )
   throw( std::length_error( "ArrayGraph: INT_MAX arcs or more" ) );
- f_off.assign( n + 1 , 0 );
- for( const auto & [ u , v , w ] : E ) {
-  ADS_PRE( ( u >= 0 ) && ( u < n ) && ( v >= 0 ) && ( v < n ) && ( u != v ) );
-  ++f_off[ u + 1 ];
-  if( ! directed )
-   ++f_off[ v + 1 ];
-  }
- for( int u = 0 ; u < n ; ++u )
-  f_off[ u + 1 ] += f_off[ u ];
- f_to.resize( f_off[ n ] );
- f_w.resize( f_off[ n ] );
- std::vector< int > next( f_off.begin() , f_off.end() - 1 );
- for( const auto & [ u , v , w ] : E ) {
-  f_to[ next[ u ] ] = v;
-  f_w[ next[ u ]++ ] = w;
-  if( ! directed ) {
-   f_to[ next[ v ] ] = u;
-   f_w[ next[ v ]++ ] = w;
+ // the arcs in the order of E, both ways if unoriented, by one counting
+ // sort by tail [see CsrRows.h], each written once
+ const auto arcs = [ & ]( auto && f ) {
+  for( const auto & [ u , v , w ] : E ) {
+   ADS_PRE( ( u >= 0 ) && ( u < n ) && ( v >= 0 ) && ( v < n ) && ( u != v ) );
+   f( u , v , w );
+   if( ! directed )
+    f( v , u , w );
    }
-  }
+  };
+ const std::size_t na = ( directed ? 1 : 2 ) * E.size();
+ f_off.resize( std::size_t( n ) + 1 );
+ f_to.resize( na );
+ f_w.resize( na );
+ scatterRows( std::size_t( n ) , f_off.data() , arcs ,
+	      [ & ]( int p , int v , const W & w ) {
+	       f_to[ std::size_t( p ) ] = v;
+	       f_w[ std::size_t( p ) ] = w;
+	       } );
  f_m = int( E.size() );
  ADS_INVARIANT( consistent() );
  }

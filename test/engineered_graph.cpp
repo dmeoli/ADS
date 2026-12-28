@@ -10,12 +10,13 @@
  * shortest paths, the spanning trees and the visit in breadth of the book
  * on every priority queue, queue, stack, deque and union-find, which must
  * give the same results and the same counts; the implicit graph of a grid
- * map against the explicit graphs of the same grid, and the builder of the
- * graphs in compressed rows against their constructors. On random graphs
- * with fixed seeds and on the edge cases (no node, one node, no edge,
- * parallel edges, unreachable nodes, ties, a negative cycle, grids of one
- * row, of no free cell and of 2^31 - 1 cells), at the level 3 of the
- * contracts.
+ * map against the explicit graphs of the same grid, the builder of the
+ * graphs in compressed rows against their constructors, the scatter and the
+ * sort of the rows of `CsrRows.h` against a sort of the arcs, and the
+ * offsets of 64 bits. On random graphs with fixed seeds and on the edge
+ * cases (no node, one node, no edge, parallel edges, unreachable nodes,
+ * ties, a negative cycle, grids of one row, of no free cell and of
+ * 2^31 - 1 cells), at the level 3 of the contracts.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -31,6 +32,7 @@
 
 #include "ADS/graph/ArrayGraph.h"
 #include "ADS/graph/Assignment.h"
+#include "ADS/graph/CsrRows.h"
 #include "ADS/graph/EulerianCycle.h"
 #include "ADS/graph/GraphBuilder.h"
 #include "ADS/graph/Grid.h"
@@ -1403,6 +1405,176 @@ ADS_TEST( "graph-builder" )
  CHECK_THROWS( B.addEdge( 0 , 3 , 0 ) , contract_violation );
  CHECK_THROWS( B.addEdge( -1 , 0 , 0 ) , contract_violation );
  CHECK_THROWS( GraphBuilder<>( -1 ) , contract_violation );
+ }
+
+/// the rows of the arcs E by tail as a reference: the arcs ( v , w ) of
+/// each tail sorted by head, stably
+std::vector< std::vector< std::pair< int , int > > >
+sortedRows( int n , const Edges & E , bool directed )
+{
+ std::vector< std::vector< std::pair< int , int > > > R(
+   static_cast< std::size_t >( n ) );
+ for( const auto & [ u , v , w ] : E ) {
+  R[ std::size_t( u ) ].emplace_back( v , w );
+  if( ! directed )
+   R[ std::size_t( v ) ].emplace_back( u , w );
+  }
+ for( auto & r : R )
+  std::stable_sort( r.begin() , r.end() ,
+		    []( const auto & a , const auto & b ) {
+   return( a.first < b.first );
+   } );
+ return( R );
+ }
+
+// scatterRows() and sortRows() of CsrRows.h: the offsets of the arcs of
+// random tails, the arcs of a row in the order of the enumeration, then
+// sorted by head, stably (the weights tell the parallel arcs apart), on
+// rows of 0 to 60 arcs, i.e., by insertion, by counting and by the
+// indirect sort, already sorted or not; no node, and a tail out of range
+ADS_TEST( "csr-rows" )
+{
+ std::mt19937 g( 17 );
+ for( int t = 0 ; t < 30 ; ++t ) {
+  const int n = 1 + int( g() % 9 );
+  const int a = int( g() % unsigned( 60 * n ) );
+  // keys below 7, the long rows by counting, or below 10^5, by comparisons
+  const unsigned K = ( t % 4 == 1 ) ? 100000 : 7;
+  std::vector< std::tuple< int , int , int > > A;
+  for( int k = 0 ; k < a ; ++k )
+   A.emplace_back( int( g() % unsigned( n ) ) , int( g() % K ) ,
+		   t % 3 ? k : 0 );
+  if( t % 5 == 0 )  // the rows already sorted
+   std::stable_sort( A.begin() , A.end() );
+  std::vector< long long > off( std::size_t( n ) + 1 , -7 );
+  std::vector< int > h( A.size() , -1 ) , w( A.size() , -1 );
+  scatterRows(
+    std::size_t( n ) , off.data() ,
+    [ & ]( auto && f ) {
+     for( const auto & [ u , v , x ] : A )
+      f( u , v , x );
+     } ,
+    [ & ]( long long p , int v , int x ) {
+     h[ std::size_t( p ) ] = v;
+     w[ std::size_t( p ) ] = x;
+     } );
+  std::vector< std::vector< std::pair< int , int > > > R(
+    static_cast< std::size_t >( n ) );
+  for( const auto & [ u , v , x ] : A )
+   R[ std::size_t( u ) ].emplace_back( v , x );
+  bool ok = ( off[ 0 ] == 0 ) && ( off[ std::size_t( n ) ] == a );
+  for( int u = 0 ; u < n ; ++u ) {
+   const auto b = std::size_t( off[ std::size_t( u ) ] ) ,
+	      e = std::size_t( off[ std::size_t( u ) + 1 ] );
+   ok = ok && ( e - b == R[ std::size_t( u ) ].size() );
+   for( std::size_t k = b ; ok && ( k < e ) ; ++k )
+    ok = R[ std::size_t( u ) ][ k - b ] == std::pair( h[ k ] , w[ k ] );
+   }
+  CHECK( ok );
+  sortRows(
+    std::size_t( n ) , off.data() , []( int x ) { return( x ); } , h.data() ,
+    w.data() );
+  for( auto & r : R )
+   std::stable_sort( r.begin() , r.end() ,
+		     []( const auto & x , const auto & y ) {
+    return( x.first < y.first );
+    } );
+  for( int u = 0 ; u < n ; ++u )
+   for( auto k = off[ std::size_t( u ) ] ; k < off[ std::size_t( u ) + 1 ] ;
+	++k )
+    ok =
+      ok &&
+      ( R[ std::size_t( u ) ][ std::size_t( k - off[ std::size_t( u ) ] ) ] ==
+	std::pair( h[ std::size_t( k ) ] , w[ std::size_t( k ) ] ) );
+  CHECK( ok );
+  }
+ int z = 5;
+ scatterRows( 0 , &z , []( auto && ) { } , []( int ) { } );
+ CHECK( z == 0 );
+ std::vector< int > o( 3 );
+ CHECK_THROWS( scatterRows(
+		 2 , o.data() , []( auto && f ) { f( 2 ); } , []( int ) { } ) ,
+	       contract_violation );
+ }
+
+// the build of StaticGraph by one scatter and the sort of the rows: the
+// rows of the two counting sorts that it replaces (sorted by head, the
+// parallel arcs in the order of the edges, an unoriented edge both ways),
+// in both layouts, weighted or not; the offsets of 64 bits giving the same
+// graph and their limit, the limit of the int offsets, and the limit of
+// the arcs, not of the edges, of an unoriented GraphBuilder
+ADS_TEST( "static-graph-offsets" )
+{
+ std::mt19937 g( 29 );
+ using S64 =
+   StaticGraph< int , ArcLayout::Separate , NoObservers , std::int64_t >;
+ static_assert(
+   std::is_same_v< decltype( std::declval< const S64 & >().offsets() ) ,
+		   const std::int64_t * > );
+ static_assert( std::is_same_v< StaticGraph< int >::offset_type , int > );
+ static_assert( CsrArrays< StaticGraph< int > > && ! CsrArrays< S64 > );
+ static_assert( Graph< S64 > );
+ for( bool directed : { true , false } )
+  for( int t = 0 ; t < 6 ; ++t ) {
+   const int n = 2 + int( g() % 40 );
+   Edges E = randomEdges( n , int( g() % 400 ) , 0 , 3 , g );
+   for( int k = 0 ; k < 20 ; ++k )  // parallel edges, other weights
+    if( ! E.empty() ) {
+     auto e = E[ g() % E.size() ];
+     std::get< 2 >( e ) = 100 + k;
+     E.push_back( e );
+     }
+   const auto R = sortedRows( n , E , directed );
+   const StaticGraph< int > S( n , E , directed );
+   const StaticGraph< int , ArcLayout::Interleaved > I( n , E , directed );
+   const S64 L( n , E , directed );
+   bool ok = ( L.arcs() == S.arcs() ) && ( I.arcs() == S.arcs() ) &&
+	     ( L.m() == S.m() );
+   for( int u = 0 ; u < n ; ++u ) {
+    std::vector< std::pair< int , int > > x , y , z;
+    S.forEachEdge( u , [ & ]( int v , int w ) { x.emplace_back( v , w ); } );
+    I.forEachEdge( u , [ & ]( int v , int w ) { y.emplace_back( v , w ); } );
+    L.forEachEdge( u , [ & ]( int v , int w ) { z.emplace_back( v , w ); } );
+    ok = ok && ( x == R[ std::size_t( u ) ] ) && ( y == x ) && ( z == x ) &&
+	 ( L.offsets()[ u ] == S.offsets()[ u ] ) &&
+	 ( L.degree( u ) == S.degree( u ) );
+    }
+   CHECK( ok );
+   CHECK( bfsOrder( L , 0 ) == bfsOrder( S , 0 ) );
+   StaticGraph<> U(
+     n ,
+     [ & ] {
+      std::vector< std::pair< int , int > > P;
+      for( const auto & [ u , v , w ] : E )
+       P.emplace_back( u , v );
+      return( P );
+      }() ,
+     directed );
+   for( int u = 0 ; u < n ; ++u ) {
+    std::vector< int > hv;
+    for( const auto & [ v , w ] : R[ std::size_t( u ) ] )
+     hv.push_back( v );
+    CHECK( U.adj( u ) == hv );
+    }
+   }
+ // the limits, at a cap of the tests on the sizes [see Contract.h]
+ const Edges E3{ { 0 , 1 , 1 } , { 1 , 2 , 1 } , { 2 , 0 , 1 } };
+ detail::limitCap = 6;
+ CHECK( StaticGraph< int >( 3 , E3 , false ).arcs() == 6 );
+ detail::limitCap = 5;
+ CHECK_THROWS( StaticGraph< int >( 3 , E3 , false ) , std::length_error );
+ CHECK_THROWS( S64( 3 , E3 , false ) , std::length_error );
+ CHECK( S64( 3 , E3 , true ).arcs() == 3 );
+ // 2 arcs for an unoriented edge: the third would make 6
+ GraphBuilder< int > B( 3 , false );
+ B.addEdge( 0 , 1 , 1 );
+ B.addEdge( 1 , 2 , 1 );
+ CHECK_THROWS( B.addEdge( 2 , 0 , 1 ) , std::length_error );
+ GraphBuilder< int > D( 3 , true );
+ for( int k = 0 ; k < 5 ; ++k )
+  D.addEdge( k % 3 , ( k + 1 ) % 3 , 1 );
+ CHECK_THROWS( D.addEdge( 0 , 1 , 1 ) , std::length_error );
+ detail::limitCap = std::numeric_limits< std::uint64_t >::max();
  }
 
 /// whether the labels a and b of the nodes make the same partition, i.e.,

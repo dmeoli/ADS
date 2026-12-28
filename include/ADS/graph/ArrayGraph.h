@@ -42,6 +42,8 @@
 #include "ADS/Contract.h"
 #include "ADS/Modification.h"
 #include "ADS/Portable.h"
+#include "ADS/external/MappedFile.h"
+#include "ADS/graph/CsrRows.h"
 #include "ADS/graph/Graph.h"
 #include "ADS/graph/Observable.h"
 
@@ -246,11 +248,14 @@ class ArrayGraph : public mod::Observed< ArrayGraph< W , Policy > >
  /// setWeight() when someone listens, out of the hot code
  ADS_TOLD_PATH bool setWeightCold( int u , int v , const W & w );
 
- bool f_directed;           ///< oriented or not
- std::vector< int > f_off;  ///< the adjacent nodes of u from f_off[ u ]
- std::vector< int > f_to;   ///< the adjacent nodes
- std::vector< W > f_w;      ///< the weights
- int f_m = 0;               ///< the number of edges
+ bool f_directed;  ///< oriented or not
+ /// the adjacent nodes of u from f_off[ u ]
+ std::vector< int , MappableAllocator< int , false > > f_off;
+ /// the adjacent nodes, made with no initialization, since the build
+ /// writes each place once
+ std::vector< int , MappableAllocator< int , false > > f_to;
+ std::vector< W , MappableAllocator< W , false > > f_w;  ///< the weights
+ int f_m = 0;                                          ///< the number of edges
 
  friend class mod::Observed< ArrayGraph< W , Policy > >;
  ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications >

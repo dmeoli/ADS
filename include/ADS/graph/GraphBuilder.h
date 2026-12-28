@@ -107,7 +107,8 @@ class GraphBuilder
  /// the edge \f$ ( u , v ) \f$, or \f$ [ u , v ] \f$ if unoriented, of weight
  /// \f$ w \f$, after those already there, even if parallel to one of them
  /// \pre \f$ u \f$ and \f$ v \f$ are two distinct nodes
- /// \throw std::length_error if there are \f$ 2^{31} - 1 \f$ edges already
+ /// \throw std::length_error if the edge makes the arcs, two for each
+ ///        unoriented edge, \f$ 2^{31} - 1 \f$ or more
  ADS_LEVEL_TAG void addEdge( int u , int v , const W & w = W() );
 
  /// the graph in compressed rows, each row sorted by head

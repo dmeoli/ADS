@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `scatterRows()` and `sortRows()` (since 0.2.0,
+  `include/ADS/graph/CsrRows.h`, section 14.4.1 of the manual): the counting
+  sort on the tails that writes each arc once in its row, with no array
+  beyond the offsets, and the stable sort of each row by a key, by insertion
+  up to 16 arcs and, for the longer rows, by two passes of counting sort or
+  by comparisons; the builders of `ArrayGraph` and `StaticGraph` share
+  them. Test `engineered_graph.csr-rows`.
+- The type of the offsets of `StaticGraph`, its fourth parameter `Offset`
+  (since 0.2.0, section 14.4.1 of the manual), `int` by default, so that with
+  `std::int64_t` a graph holds more than $2^{31} - 1$ arcs with the heads
+  still `int`; `m()`, `arcs()`, `degree()`, `offsets()` and `find()` give
+  `Offset`, and the tag of the persistence of a graph whose offsets are not
+  `int` differs from that of `int`. Test
+  `engineered_graph.static-graph-offsets`.
+
 - The harnesses of `test/genmc` and the job `genmc` of the workflow (since
   0.2.0, section A.10 of the manual): small programs in C that copy the
   accesses of the scan of the hazard pointers, of the seal of the epochs,
@@ -1721,6 +1736,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The builds of `StaticGraph` and `ArrayGraph` (since 0.2.0, section 14.4.1
+  of the manual) by `scatterRows()`, with the arrays of the arcs made with no
+  initialization, and, for `StaticGraph`, `sortRows()` in place of the two
+  passes of counting sort on all the arcs: on the random oriented graph of
+  1.6 million nodes and $4 n$ arcs with `int` weights, 42 instructions per
+  arc instead of 70, 4.6 misses of the first level per arc instead of 8.3 and
+  9 bytes of memory per arc beyond the input instead of 23 (callgrind and
+  massif), and 53 instructions instead of 70 with the tails of a power law;
+  the price is up to 1 mispredicted branch per arc, and the time is
+  $O( n \log \Delta + a )$ in general, $\Theta( n + a )$ as before when the
+  degrees are bounded or the long rows hold $n / 4$ arcs or more. The rows of
+  `StaticGraph`, and those of `ArrayGraph`, are the same as before.
+
 - `FraserEpochs` (since 0.2.0, `EpochReclaim.h`, section 24.14 of the
   manual): the label of a node retired is the epoch read after a
   sequentially consistent fence, once per `kSeal` = min( R , 64 ) nodes
@@ -2947,6 +2975,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Table 22.2 of the manual, the theory page and the README say so
 
 ### Fixed
+
+- `GraphBuilder::addEdge()` refuses with `std::length_error`, at every level
+  of the contracts, an edge that would bring the arcs ($2 m$ if unoriented)
+  to $2^{31} - 1$, where before the edges were accepted and the conversions
+  to `StaticGraph` and `ArrayGraph` failed (since 0.2.0); the limit of the
+  arcs of `StaticGraph` is that of its `Offset`. Test
+  `engineered_graph.static-graph-offsets`.
 
 - the reclamations of `Reclaim.h` free a node only after a sequentially
   consistent fence that follows its unlink, so that an unlink of any order

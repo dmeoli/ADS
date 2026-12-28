@@ -18,11 +18,20 @@
  *   \mathit{off}( u ) \leq k < \mathit{off}( u + 1 ) , \qquad
  *   \mathit{off}( 0 ) = 0 , \quad \mathit{off}( n ) = a ,
  * \f]
- * so that the graph takes \f$ 4 ( n + 1 ) + ( 4 + s ) a \f$ bytes, s the
- * size of a weight (0 if unweighted), with no padding between a head and a
- * weight wider than it. The graph is built from a list of
- * edges in \f$ \Theta( n + a ) \f$ time by two passes of counting sort, by
- * head and then, stably, by tail, and an unoriented edge [ u , v ] gives
+ * so that the graph takes \f$ o ( n + 1 ) + ( 4 + s ) a \f$ bytes, o the
+ * size of an offset and s that of a weight (0 if unweighted), with no
+ * padding between a head and a weight wider than it. The offsets have the
+ * type `Offset`, `int` by default, so that a graph has fewer than
+ * \f$ 2^{31} \f$ arcs, and `std::int64_t` for more, the heads staying of 32
+ * bits, since the nodes are fewer than \f$ 2^{31} \f$ (the layout of GBBS,
+ * Ligra and GAPBS). The graph is built from a list of edges by the counting
+ * sort by tail of `scatterRows()` [see `CsrRows.h`], each arc written once
+ * in its row, and each row then sorted by head by `sortRows()`, stably, so
+ * that the parallel arcs keep the order of the edges, in
+ * \f$ O( n + a ) \f$ time on the graphs of bounded degree and
+ * \f$ O( n + a \log \Delta ) \f$ in general (since 0.2.0; before, two
+ * passes of counting sort, by head and then, stably, by tail, which give
+ * the same rows with twice the writes); an unoriented edge [ u , v ] gives
  * the two arcs ( u , v ) and ( v , u ). There may be parallel arcs.
  *
  * An arc is still read as a whole, a head with its weight: `out( u )` is the
@@ -57,7 +66,7 @@
  * to it.
  *
  * The contracts [see `Contract.h`]: the graph has n >= 0 nodes and fewer
- * than \f$ 2^{31} \f$ arcs, its edges join two distinct nodes; the
+ * arcs than the largest `Offset`, its edges join two distinct nodes; the
  * operations on a node need a node, `relabel()` a permutation of the nodes;
  * the invariant is that the offsets do not decrease and end at a, and that
  * the heads are nodes, in increasing order for each tail. The operations
@@ -100,6 +109,7 @@
 #include "ADS/Portable.h"
 #include "ADS/external/MappedFile.h"
 #include "ADS/external/Persistence.h"
+#include "ADS/graph/CsrRows.h"
 #include "ADS/graph/Graph.h"
 #include "ADS/graph/Observable.h"
 
@@ -280,15 +290,25 @@ class WeightedArcCursor
 /// by head, their heads and their weights in two arrays or, with
 /// `ArcLayout::Interleaved`, in one array of pairs, whose changes of the
 /// weights are told through the subject policy `Policy` [see
-/// Modification.h]
+/// Modification.h], the offsets of the type `Offset` (since 0.2.0), a
+/// signed integer
 template< class W = std::monostate , ArcLayout L = ArcLayout::Separate ,
-	  class Policy = NoObservers >
-class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
+	  class Policy = NoObservers , class Offset = int >
+class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy ,
+						       Offset > >
 {
+
+ static_assert(
+   std::is_integral_v< Offset > && std::is_signed_v< Offset > &&
+     ( sizeof( Offset ) >= sizeof( int ) ) ,
+   "StaticGraph: the offsets are a signed integer, at least an int" );
 
 /*--------------------------------------------------------------------------*/
  public:
  using Weight = W;  ///< the type of the weights
+ /// the type of the offsets, of the places of the arcs and of their
+ /// numbers (since 0.2.0)
+ using offset_type = Offset;
  /// the events [see Observable.h]
  using modifications = RebuildableGraphModifications< W >;
  /// the subject
@@ -340,32 +360,25 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
  /// the graph of the nodes \f$ 0 , \ldots , n - 1 \f$ and of the given edges;
  /// an unoriented edge \f$ [ u , v ] \f$ is given once
  ///
- /// In pseudocode (two passes of counting sort, the second stable, so that the
- /// heads of each row come sorted):
+ /// In pseudocode (the counting sort by tail and a sort of each row by head
+ /// [see `CsrRows.h`]):
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{build}( n , E ) \cr
  /// 2 & \quad A \gets \text{the arcs of } E \text{ , both } ( u , v ) \text{ }
  ///     \text{and } ( v , u ) \text{ if unoriented} \cr
- /// 3 & \quad A \gets \text{the arcs of } A \text{ sorted by head, by }
- ///     \text{counting} \cr
- /// 4 & \quad \textbf{foreach}\ ( u , v ) \in A\ \textbf{do}\ \mathit{off}[ u
- ///     + 1 ] \gets \mathit{off}[ u + 1 ] + 1 \cr
- /// 5 & \quad \textbf{for}\ u \gets 1\ \textbf{to}\ n\ \textbf{do}
- ///     \ \mathit{off}[ u ] \gets \mathit{off}[ u ] + \mathit{off}[ u - 1 ]
- ///     \cr
- /// 6 & \quad \textbf{foreach}\ ( u , v , w ) \in A \text{ in order }
- ///     \ \textbf{do}\ p \gets \mathit{next}[ u ];\ \mathit{next}[ u ]
- ///     \gets p + 1\quad \triangleright\ \mathit{next}[ u ] \text{ starts }
- ///     \text{at } \mathit{off}[ u ] \cr
- /// 7 & \qquad \mathit{head}[ p ] \gets v;\ \mathit{weight}[ p ] \gets w
- ///     \cr
- /// 8 & \quad \textbf{return}\ ( \mathit{off} , \mathit{head} ,
+ /// 3 & \quad \mathrm{scatterRows}( n , \mathit{off} , A )\quad
+ ///     \triangleright\ ( v , w ) \text{ written in } \mathit{head}
+ ///     \text{ and } \mathit{weight} \text{ in the row of } u \cr
+ /// 4 & \quad \mathrm{sortRows}( n , \mathit{off} , \mathit{head} ,
+ ///     \mathit{weight} )\quad \triangleright\ \text{by head, stably} \cr
+ /// 5 & \quad \textbf{return}\ ( \mathit{off} , \mathit{head} ,
  ///     \mathit{weight} )
  /// \end{array}}
  /// \f]
  /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes
- /// \throw std::length_error if there are \f$ 2^{31} - 1 \f$ arcs or more
+ /// \throw std::length_error if the arcs are the largest `Offset` or more,
+ ///        \f$ 2^{31} - 1 \f$ for `int`
  StaticGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
 	      bool directed = true );
 
@@ -373,7 +386,8 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
  /// edges, with the static observers `o...` of `Policy`, which must outlive
  /// it
  /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes
- /// \throw std::length_error if there are \f$ 2^{31} - 1 \f$ arcs or more
+ /// \throw std::length_error if the arcs are the largest `Offset` or more,
+ ///        \f$ 2^{31} - 1 \f$ for `int`
  template< class... O >
   requires( sizeof...( O ) > 0 )
  StaticGraph( int n , const std::vector< std::tuple< int , int , W > > & E ,
@@ -382,7 +396,8 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
  /// the unweighted graph of the nodes \f$ 0 , \ldots , n - 1 \f$ and of the
  /// edges \f$ E \f$
  /// \pre \f$ n \ge 0 \f$, each edge joins two distinct nodes
- /// \throw std::length_error if there are \f$ 2^{31} - 1 \f$ arcs or more
+ /// \throw std::length_error if the arcs are the largest `Offset` or more,
+ ///        \f$ 2^{31} - 1 \f$ for `int`
  StaticGraph( int n , const std::vector< std::pair< int , int > > & E ,
 	      bool directed = true )
   requires( ! weighted );
@@ -399,11 +414,11 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
  [[nodiscard]] int n( void ) const { return( int( f_off.size() ) - 1 ); }
 
  /// the number of edges, an unoriented one counted once
- [[nodiscard]] int m( void ) const { return( f_m ); }
+ [[nodiscard]] Offset m( void ) const { return( f_m ); }
 
  /// the number of arcs, 2 `m()` if the graph is unoriented
- [[nodiscard]] int arcs( void ) const {
-  return( int( interleaved ? f_arc.size() : f_head.size() ) );
+ [[nodiscard]] Offset arcs( void ) const {
+  return( Offset( interleaved ? f_arc.size() : f_head.size() ) );
   }
 
  [[nodiscard]] int bound( void ) const { return( n() ); }
@@ -413,7 +428,7 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
   }
 
  /// \pre \f$ u \f$ is a node
- ADS_LEVEL_TAG [[nodiscard]] int degree( int u ) const;
+ ADS_LEVEL_TAG [[nodiscard]] Offset degree( int u ) const;
 
  [[nodiscard]] std::vector< int > V( void ) const;
 
@@ -470,7 +485,9 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
  /// the offsets of the rows: the arcs of u are those in the places
  /// [ `offsets()`[ u ] , `offsets()`[ u + 1 ] ) of `arcData()`, of
  /// `heads()` and of `weightData()`, \f$ n + 1 \f$ of them
- [[nodiscard]] const int * offsets( void ) const { return( f_off.data() ); }
+ [[nodiscard]] const Offset * offsets( void ) const {
+  return( f_off.data() );
+  }
 
  /// the heads of all the arcs, row by row, `arcs()` of them, an array of
  /// the separate layout
@@ -566,14 +583,16 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
  /// the name of the structure in a file [see `Persistence.h`]
  static constexpr std::string_view persistName = "StaticGraph";
 
- /// the type of the weights, in a file
+ /// the type of the weights, in a file, and that of the offsets if not
+ /// `int`
  [[nodiscard]] static constexpr std::uint64_t persistTag( void ) {
+  std::uint64_t t = 0;
   if constexpr( weighted )
-   return( detail::persistMix(
-     { sizeof( W ) , std::is_floating_point_v< W > ,
-       std::is_signed_v< W > } ) );
-  else
-   return( 0 );
+   t = detail::persistMix(
+     { sizeof( W ) , std::is_floating_point_v< W > , std::is_signed_v< W > } );
+  if constexpr( ! std::is_same_v< Offset , int > )
+   t = detail::persistMix( { t , sizeof( Offset ) , 0x0FF5E7 } );
+  return( t );
   }
 
  /// the members written to, or read from, the archive \f$ a \f$ [see
@@ -590,19 +609,19 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
  /// the rows of a file read by \f$ a \f$ with \f$ \mathit{na} \f$ arcs
  /// checked in \f$ O( 1 ) \f$: \f$ \mathit{na} \f$ is \f$ m \f$, or
  /// \f$ 2 m \f$ if unoriented, the offsets are \f$ n + 1 \f$ from
- /// \f$ 0 \f$ to \f$ \mathit{na} \f$, and all fit `int`
+ /// \f$ 0 \f$ to \f$ \mathit{na} \f$, and all fit `Offset`
  template< class A >
  void persistRows( A & a , std::size_t na ) const;
 
  /// the rows of the arcs \f$ ( u , \mathit{head} , \mathit{weight} ) \f$ of
- /// \f$ E \f$, both ways if unoriented, by counting sort on the head and then
- /// on the tail
+ /// \f$ E \f$, both ways if unoriented, by the counting sort on the tail and
+ /// the sort of each row by head
  template< class Edges , class Get >
  ADS_LEVEL_TAG void build( int n , const Edges & E , Get && get );
 
  /// the place of the first arc \f$ ( u , v ) \f$, \f$ -1 \f$ if there is
  /// none
- [[nodiscard]] int find( int u , int v ) const;
+ [[nodiscard]] Offset find( int u , int v ) const;
 
  /// the weight of the first arc \f$ ( u , v ) \f$ set to \f$ w \f$, and
  /// that of \f$ ( v , u ) \f$ if unoriented, with no event
@@ -614,7 +633,7 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
   requires( weighted );
 
  /// the weight of the arc of the place \f$ k \f$, to be written
- [[nodiscard]] W & weightAt( int k )
+ [[nodiscard]] W & weightAt( Offset k )
   requires( weighted )
  {
   if constexpr( interleaved )
@@ -628,17 +647,20 @@ class StaticGraph : public mod::Observed< StaticGraph< W , L , Policy > >
  [[nodiscard]] bool consistent( void ) const;
 
  bool f_directed = true;  ///< oriented or not
- /// the arcs of u from f_off[ u ]
- std::vector< int , MappableAllocator< int > > f_off;
- /// the heads of the arcs, row by row, empty if interleaved
- std::vector< int , MappableAllocator< int > > f_head;
+ /// the arcs of u from f_off[ u ], written by the build
+ std::vector< Offset , MappableAllocator< Offset , false > > f_off;
+ /// the heads of the arcs, row by row, empty if interleaved; made with no
+ /// initialization, since the build writes each place once
+ std::vector< int , MappableAllocator< int , false > > f_head;
  /// their weights, empty if unweighted or interleaved
- std::vector< W , MappableAllocator< W > > f_w;
+ std::vector< W , MappableAllocator< W , false > > f_w;
  /// the pairs of the arcs, row by row, empty unless interleaved
- std::vector< WeightedArc< W > > f_arc;
- int f_m = 0;  ///< the number of edges
+ std::vector< WeightedArc< W > ,
+	      MappableAllocator< WeightedArc< W > , false > >
+   f_arc;
+ Offset f_m = 0;  ///< the number of edges
 
- friend class mod::Observed< StaticGraph< W , L , Policy > >;
+ friend class mod::Observed< StaticGraph< W , L , Policy , Offset > >;
  ADS_NO_UNIQUE_ADDRESS mod::SubjectMember< Policy , modifications >
    f_sub;  ///< the observers
 
@@ -690,8 +712,9 @@ concept CsrArrays = requires( const G & g )
 /// \end{array}}
 /// \f]
 /// \pre \f$ r \f$ is a node, or the graph has none
-template< class W , ArcLayout L , class P >
-ADS_LEVEL_TAG std::vector< int > bfsOrder( const StaticGraph< W , L , P > & g ,
+template< class W , ArcLayout L , class P , class O >
+ADS_LEVEL_TAG std::vector< int > bfsOrder( const StaticGraph< W , L , P ,
+							      O > & g ,
 					   int r = 0 );
 
 /*--------------------------------------------------------------------------*/
