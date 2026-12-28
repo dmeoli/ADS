@@ -559,6 +559,16 @@ class SpqHalf
  std::size_t f_pops = 0;             ///< the pops so far
  };
 
+/// whether two bounds of type `B` add to a `B`, the condition of
+/// `StealingFrontier::bandable`, which Breathe could not read in place
+template< class B >
+constexpr bool spqAdds( void )
+{
+ return( requires( const B & a ) {
+  { a + a } -> std::convertible_to< B >;
+  } );
+ }
+
 /// a heap of the pairs of a `StealablePriorityQueue` without bounds, a
 /// 4-ary heap [see `DaryHeap.h`]
 template< class E , class By , class BdLess >
@@ -1030,9 +1040,7 @@ class StealingFrontier
 
  /// whether `band()` is there: the bounds of `peekBound()`, which add
  /// (since 0.2.0)
- static constexpr bool bandable = peekable && requires( const Bound & a ) {
-  { a + a } -> std::convertible_to< Bound >;
-  };
+ static constexpr bool bandable = peekable && detail::spqAdds< Bound >();
 
  /// the frontier of \f$ p \f$ empty queues, the victims drawn from the
  /// seed `seed`, its idle workers parked or spinning by `idle`; the

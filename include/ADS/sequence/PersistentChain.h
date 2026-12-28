@@ -22,7 +22,7 @@
  *   \mathit{jump}( x ) = \left\{ \begin{array}{ll}
  *     \mathit{jump}( \mathit{jump}( p ) ) & \mbox{if } d( p ) -
  *       d( \mathit{jump}( p ) ) = d( \mathit{jump}( p ) ) -
- *       d( \mathit{jump}( \mathit{jump}( p ) ) ) , \\
+ *       d( \mathit{jump}( \mathit{jump}( p ) ) ) , \cr
  *     p & \mbox{otherwise,}
  *   \end{array} \right.
  * \f]
