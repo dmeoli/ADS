@@ -1199,7 +1199,9 @@ using ADS::IterableSet;
 
 // set/SortedIntersection.h
 using ADS::PermutedBuckets;
+using ADS::SeekCursor;
 using ADS::intersectBinarySearch;
+using ADS::intersectCursors;
 using ADS::intersectDoubling;
 using ADS::intersectMerge;
 using ADS::intersectMergeExternal;
@@ -1471,6 +1473,7 @@ using ADS::selectInWord;
 using ADS::BasicEliasFano;
 using ADS::EliasFano;
 using ADS::LazyEliasFano;
+using ADS::SelectEliasFano;
 using ADS::WideEliasFano;
 
 // succinct/EliasFanoGraph.h

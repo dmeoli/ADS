@@ -2735,7 +2735,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `succinct/BitStream.h` | base | `BitWriter`, `BitReader` | [22](22-succinct.md#ch-22) |
 | `succinct/BitVector.h` | base | `SubscriptIterator`, `BitVector` | [22](22-succinct.md#ch-22) |
 | `succinct/CompactRankSelect.h` | advanced | `CompactRankSelect` | [22](22-succinct.md#ch-22) |
-| `succinct/EliasFano.h` | base | `BasicEliasFano`, `EliasFano`, `LazyEliasFano`, `WideEliasFano` | [22](22-succinct.md#ch-22) |
+| `succinct/EliasFano.h` | base | `BasicEliasFano`, `EliasFano`, `LazyEliasFano`, `WideEliasFano`, `SelectEliasFano` | [22](22-succinct.md#ch-22) |
 | `succinct/EliasFanoGraph.h` | base | `EliasFanoGraph` | [22](22-succinct.md#ch-22) |
 | `succinct/HuffmanWaveletTree.h` | base | `HuffmanWaveletTree` | [22](22-succinct.md#ch-22) |
 | `succinct/InterleavedRankSelect.h` | advanced | `InterleavedRankSelect` | [22](22-succinct.md#ch-22) |
@@ -2748,6 +2748,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `succinct/PartitionedEliasFano.h` | advanced | `PartitionedEliasFano` | [22](22-succinct.md#ch-22) |
 | `succinct/RRRBitVector.h` | advanced | `RRRBitVector` | [22](22-succinct.md#ch-22) |
 | `succinct/RankSelect.h` | base | `RankSelectOptions`, `BasicRankSelect`, `RankSelect`, `LazyRankSelect` | [22](22-succinct.md#ch-22) |
+| `succinct/SelectDirectory.h` | advanced | `SelectDirectory` | [22](22-succinct.md#ch-22) |
 | `succinct/TinyRankSelect.h` | advanced | `BasicTinyRankSelect` (deprecated since 0.2.0), `TinyRankSelect` (deprecated since 0.2.0) | [22](22-succinct.md#ch-22) |
 | `succinct/WaveletMatrix.h` | advanced | `WaveletMatrix` | [22](22-succinct.md#ch-22) |
 | `external/BlockBTree.h` | base | `BlockBTree` | [23](23-external.md#ch-23) |

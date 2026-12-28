@@ -55,6 +55,16 @@
  *   keys that are uniform and independent (\f$ \pi \f$ is fixed by the
  *   \f$ a \f$ and \f$ c \f$ of the caller), and
  *   the lists need not be sorted beforehand, only their images are.
+ * - `intersectCursors()` intersects \f$ k \ge 1 \f$ sequences read by
+ *   cursors that seek forward (`SeekCursor`, e.g., the cursor of
+ *   `EliasFano` [see `EliasFano.h`], whose `advance_to()` scans the
+ *   words near its place and jumps by a select farther): the adaptive
+ *   algorithm of Demaine, López-Ortiz and Munro, the candidate sought in
+ *   each sequence in turn and replaced by the item found when this is
+ *   larger, so that the cost is that of the seeks of the shortest
+ *   sequence that bounds the result, with no item decoded but those met
+ *   (since 0.2.0); passing the shortest sequence first gives the SvS
+ *   order of Barbay et al.
  *
  * Compared with the literature: the experiments of Sanders and Transier,
  * and of Barbay et al., find the lookup best up to lists of similar length,
@@ -120,9 +130,11 @@
 #include "ADS/sort/Sorted.h"
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -132,6 +144,47 @@
 
 namespace ADS
 {
+
+/// a cursor forward on a sorted sequence that seeks a value: `valid()`,
+/// `value()` (if valid), `next()` and `advance_to( x )`, on the first item
+/// \f$ \ge x \f$ from the current one, past the last if there is none,
+/// as the cursor of `EliasFano` [see `EliasFano.h`] (since 0.2.0)
+template< class C >
+concept SeekCursor = requires( C c , const C & k )
+{
+ { k.valid() } -> std::convertible_to< bool >;
+ k.value();
+ c.next();
+ c.advance_to( k.value() );
+ };
+
+/// the items common to the sequences of the cursors
+/// \f$ c_0 , \ldots , c_{k-1} \f$, passed in increasing order to
+/// \f$ \mathit{emit} \f$ (since 0.2.0); the cursors are moved
+///
+/// In pseudocode (the adaptive intersection of Demaine, López-Ortiz and
+/// Munro, beyond the book), for \f$ k \ge 2 \f$:
+/// \f[
+/// \class{pseudocode}{\begin{array}{r@{\quad}l}
+/// 1 & \textbf{procedure}\ \mathrm{intersectCursors}( c , \mathit{emit} )
+///     \cr
+/// 2 & \quad x \gets \mathrm{value}( c_0 );\ a \gets 1;\ j \gets 1
+///     \quad \triangleright\ a \text{ the cursors on } x \cr
+/// 3 & \quad \textbf{loop} \cr
+/// 4 & \qquad \mathrm{advance\_to}( c_j , x );\ \textbf{if}\ c_j
+///     \text{ is past its last item}\ \textbf{then return} \cr
+/// 5 & \qquad \textbf{if}\ \mathrm{value}( c_j ) = x\ \textbf{then}\ a
+///     \gets a + 1\ \textbf{else}\ x \gets \mathrm{value}( c_j );\ a
+///     \gets 1 \cr
+/// 6 & \qquad \textbf{if}\ a = k\ \textbf{then}\ \mathit{emit}( x );
+///     \ \mathrm{next}( c_j );\ x \gets \mathrm{value}( c_j );\ a \gets 1
+///     \quad \triangleright\ \text{unless past the last} \cr
+/// 7 & \qquad j \gets ( j + 1 ) \bmod k
+/// \end{array}}
+/// \f]
+/// \pre each sequence strictly increasing from its cursor
+template< SeekCursor C , class F >
+void intersectCursors( std::span< C > c , F emit );
 
 /// the items common to \f$ A \f$ and \f$ B \f$, by merging
 ///

@@ -259,6 +259,19 @@ inline Word BitVector::get( std::size_t i , int len ) const
  return( r & detail::lowMask( len ) );
  }
 
+inline Word BitVector::getUnaligned( std::size_t i , int len ) const
+{
+ ADS_PRE( ( len >= 0 ) && ( len <= 57 ) );
+ ADS_PRE( i + std::size_t( len ) <= f_n );
+ if constexpr( std::endian::native != std::endian::little )
+  return( get( i , len ) );
+ Word r;
+ std::memcpy( &r ,
+	      reinterpret_cast< const unsigned char * >( f_w.data() ) + i / 8 ,
+	      sizeof( r ) );
+ return( ( r >> ( i % 8 ) ) & detail::lowMask( len ) );
+ }
+
 inline void BitVector::put( std::size_t i , Word v , int len )
 {
  ADS_PRE( ( len >= 0 ) && ( len <= 64 ) );

@@ -1061,6 +1061,9 @@ using ADS::PartitionedEliasFano;
 // succinct/RRRBitVector.h
 using ADS::RRRBitVector;
 
+// succinct/SelectDirectory.h
+using ADS::SelectDirectory;
+
 // succinct/TinyRankSelect.h
 using ADS::BasicTinyRankSelect;
 using ADS::TinyRankSelect;

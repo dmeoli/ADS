@@ -48,7 +48,8 @@
  * directory of select, and a range \f$ [ a , b ] \f$ with \f$ b - a < r \f$
  * meets at most two blocks, whose images are at most two cyclic ranges of
  * \f$ [ 0 , r ) \f$ of \f$ \ell \f$ codes in all: the answer is whether a
- * code lies in them, one `nextGEQ()` and one `access()` each, in
+ * code lies in them, one `cursorGEQ()` each (the place of `nextGEQ()`
+ * and its code by one search), in
  * \f$ O( 1 ) \f$ time for a constant \f$ B \f$. By
  * \manual{10-set,lem-10-25,Lemma 10.25} of the manual (Theorem 3.4 and
  * Corollary 3.5 of the paper, which generalize the construction of
@@ -83,8 +84,8 @@
  * Elias-Fano the buckets \f$ \lfloor x / s \rfloor \f$ that hold a key, in
  * at most \f$ B \f$ bits per key; \f$ [ a , b ] \f$ may hold a key if a kept
  * bucket is in \f$ [ \lfloor a / s \rfloor , \lfloor b / s \rfloor ] \f$,
-  * one `nextGEQ()` and one `access()`. A query whose range is out of the
- * buckets of \f$ S \f$ is answered right, and on keys and queries drawn
+ * one `cursorGEQ()`. A query whose range is out of the buckets of
+ * \f$ S \f$ is answered right, and on keys and queries drawn
  * independently at random from the universe a range of \f$ \ell \f$ keys,
  * which meets at most \f$ \ell / s + 2 \f$ buckets, each kept with
  * probability at most about \f$ n s / 2^{64} \approx 2^{-(B-2)} \f$, is a

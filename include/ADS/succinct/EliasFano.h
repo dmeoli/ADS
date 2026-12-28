@@ -44,6 +44,17 @@
  *   \f$ n ( 2 + \log( u / n ) ) + o( n ) \f$ bits rather than
  *   \f$ u + o( u ) \f$.
  *
+ * Beyond the queries at random (since 0.2.0), `cursorGEQ( x )` gives the
+ * place of `nextGEQ( x )` and its item by the same search, with no
+ * \f$ \mathrm{select}_1 \f$; `Cursor::advance_to( x )` moves a cursor
+ * forward to the first item \f$ \ge x \f$, looking for the 0s of the
+ * buckets in the words near its place before any select, for a stream of
+ * sorted probes; `Builder` codes a sorted stream one item at a time with no
+ * copy of it; and the directory of \f$ H \f$ is a parameter, the
+ * `BasicRankSelect` of the default or `SelectDirectory` [see
+ * `SelectDirectory.h`], which answers the two selects with no rank in about
+ * 0.44 bits per item fewer (`SelectEliasFano`).
+ *
  * Ferragina's book computes the rank of \f$ B \f$ by a binary search on
  * the select, in \f$ O( \log n ) \f$ time; the bucket found by
  * \f$ \mathrm{select}_0 \f$ makes it \f$ O( 1 + \log c ) \f$ beyond the
@@ -106,6 +117,7 @@
 #include "ADS/external/Persistence.h"
 #include "ADS/succinct/BitVector.h"
 #include "ADS/succinct/RankSelect.h"
+#include "ADS/succinct/SelectDirectory.h"
 
 #include <algorithm>
 #include <bit>
@@ -116,6 +128,7 @@
 #include <iterator>
 #include <span>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -145,8 +158,12 @@ struct EfItem;
 /// the inventories of select of \f$ H \f$ built in the constructor if not
 /// `Lazy` and at the first select of each value if `Lazy` [see
 /// `RankSelect.h`], the items of the type `U`: `std::uint64_t`, or
-/// `Word128` for a universe above \f$ 2^{64} \f$
-template< bool Lazy , class U = std::uint64_t >
+/// `Word128` for a universe above \f$ 2^{64} \f$; the directory of
+/// \f$ H \f$ of the type `H`, `BasicRankSelect< Lazy >`, or
+/// `SelectDirectory` [see `SelectDirectory.h`], with the selects and no
+/// rank, in about 0.44 bits per item fewer (since 0.2.0)
+template< bool Lazy , class U = std::uint64_t ,
+	  class H = BasicRankSelect< Lazy > >
 class BasicEliasFano
 {
 
@@ -301,10 +318,12 @@ class BasicEliasFano
  ///     \ \text{if } h = 0 \text{, else } \mathrm{select}_0( H , h ) + 1 \cr
  /// 4 & \quad p \gets \mathit{pos} - h\quad \triangleright\ \text{the first }
  ///     \text{item of the bucket } h \cr
- /// 5 & \quad \textbf{while}\ H[ \mathit{pos} ] = 1\ \textbf{and}
- ///     \ \mathit{low}( p ) < x \bmod 2^\ell\ \textbf{do} \cr
- /// 6 & \qquad p \gets p + 1;\ \mathit{pos} \gets \mathit{pos} + 1\quad
- ///     \triangleright\ \text{past 8 items, a binary search} \cr
+ /// 5 & \quad c \gets \text{the 1s of } H \text{ from } \mathit{pos}
+ ///     \text{, by the trailing 1s of its word}\quad \triangleright
+ ///     \ \text{the items of the bucket } h \cr
+ /// 6 & \quad \textbf{while}\ c > 0\ \textbf{and}\ \mathit{low}( p )
+ ///     < x \bmod 2^\ell\ \textbf{do}\ p \gets p + 1;\ c \gets c - 1
+ ///     \quad \triangleright\ \text{past 8 items, a binary search} \cr
  /// 7 & \quad \textbf{return}\ p
  /// \end{array}}
  /// \f]
@@ -312,7 +331,8 @@ class BasicEliasFano
  ///       \f$ \ge x \f$
  ADS_LEVEL_TAG [[nodiscard]] std::size_t nextGEQ( U x ) const;
 
- /// whether \f$ x \f$ is an item, by `nextGEQ()`
+
+ /// whether \f$ x \f$ is an item, by `cursorGEQ()`
  [[nodiscard]] bool contains( U x ) const;
 
  /// the number of low bits of each item, \f$ \ell \f$
@@ -322,7 +342,7 @@ class BasicEliasFano
  [[nodiscard]] const BitVector & low( void ) const;
 
  /// the high bits, \f$ H \f$, with their directory
- [[nodiscard]] const BasicRankSelect< Lazy > & high( void ) const;
+ [[nodiscard]] const H & high( void ) const;
 
  /// the bits of \f$ L \f$ and \f$ H \f$, without the directory of \f$ H \f$
  [[nodiscard]] std::size_t codeBits( void ) const;
@@ -390,9 +410,43 @@ class BasicEliasFano
    return( *this );
    }
 
+  /// on the first item \f$ \ge x \f$ from the current one, past the last
+  /// one if there is none, and nowhere else if the current one is
+  /// \f$ \ge x \f$ or past the last one (since 0.2.0): the 0 that closes
+  /// the bucket before that of \f$ x \f$ is looked for in the word of the
+  /// current 1 and in the next one, and found by a select only farther,
+  /// so that a stream of sorted probes costs no select per probe where
+  /// they are dense
+  ///
+  /// In pseudocode (beyond the book), \f$ q \f$ the place of the current
+  /// 1 in \f$ H \f$ and \f$ h_c = q - i \f$ its bucket:
+  /// \f[
+  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+  /// 1 & \textbf{procedure}\ \mathrm{advance\_to}( x ) \cr
+  /// 2 & \quad \textbf{if}\ i = n\ \textbf{or}\ x_i \ge x\ \textbf{then}
+  ///     \ \textbf{return} \cr
+  /// 3 & \quad h \gets \lfloor x / 2^\ell \rfloor \cr
+  /// 4 & \quad \textbf{if}\ h = h_c\ \textbf{then}\ \mathit{pos} \gets
+  ///     q + 1 \cr
+  /// 5 & \quad \textbf{else}\ \mathit{pos} \gets 1 + \text{the }
+  ///     ( h - h_c ) \text{-th 0 of } H \text{ after } q \text{, in two}
+  ///     \text{ words, else } \mathrm{select}_0( H , h ) \cr
+  /// 6 & \quad i \gets \mathit{pos} - h \text{, then as lines 5-6 of }
+  ///     \mathrm{nextGEQ}
+  /// \end{array}}
+  /// \f]
+  ADS_LEVEL_TAG void advance_to( U x );
+
   private:
   /// on the item \f$ i \f$ of \f$ e \f$, or past the last one
   Cursor( const BasicEliasFano * e , std::size_t i );
+
+  /// on the item \f$ i < n \f$ of \f$ e \f$, whose 1 is at the place
+  /// \f$ q \f$ of \f$ H \f$
+  Cursor( const BasicEliasFano * e , std::size_t i , std::size_t q );
+
+  /// on the item \f$ i < n \f$, whose 1 is at the place \f$ q \f$
+  void place( std::size_t i , std::size_t q );
 
   const BasicEliasFano * f_e = nullptr;  ///< the sequence
   std::size_t f_i = 0;                   ///< the place
@@ -408,11 +462,54 @@ class BasicEliasFano
  /// \pre \f$ i \le \f$ `size()`
  ADS_LEVEL_TAG [[nodiscard]] Cursor cursor( std::size_t i = 0 ) const;
 
+ /// the cursor on the first item \f$ \ge x \f$, past the last one if there
+ /// is none: the place of `nextGEQ()` and its item by the same search, with
+ /// no select for the item (since 0.2.0)
+ /// \post the items before it are \f$ < x \f$, the one at it is
+ ///       \f$ \ge x \f$
+ ADS_LEVEL_TAG [[nodiscard]] Cursor cursorGEQ( U x ) const;
+
+/*------------------------------- THE BUILDER ------------------------------*/
+
+ /// the builder of a sequence of \f$ n \f$ items in \f$ [ 0 , u ) \f$
+ /// from a sorted stream, one item at a time with no copy of the stream,
+ /// the same sequence as the constructor from the items (since 0.2.0)
+ class Builder
+ {
+  public:
+  /// the builder of \f$ n \f$ items below \f$ u \f$
+  /// \throws malformed_input if \f$ n > 0 \f$ and \f$ u = 0 \f$
+  Builder( std::size_t n , U u );
+
+  /// the items pushed so far
+  [[nodiscard]] std::size_t size( void ) const { return( f_i ); }
+
+  /// the item \f$ x \f$ after those pushed
+  /// \pre fewer than \f$ n \f$ items pushed, \f$ x \f$ not below the last
+  ///      one
+  /// \throws malformed_input if \f$ x \f$ is not below \f$ u \f$
+  ADS_LEVEL_TAG void push( U x );
+
+  /// the sequence, and the builder empty
+  /// \pre \f$ n \f$ items pushed
+  ADS_LEVEL_TAG [[nodiscard]] BasicEliasFano finish( void ) &&;
+
+  private:
+  std::size_t f_n = 0;  ///< the items
+  U f_u{};              ///< the universe
+  int f_l = 0;          ///< the low bits of an item
+  BitVector f_L , f_H;   ///< the bits of L and of H
+  std::size_t f_i = 0;  ///< the items pushed
+  U f_last{};           ///< the last one
+  };
+
 /*----------------------------- THE PERSISTENCE ----------------------------*/
 
  /// the name of the structure in a file [see `Persistence.h`]
  static constexpr std::string_view persistName =
-   Lazy ? "LazyEliasFano" : "EliasFano";
+   std::is_same_v< H , SelectDirectory >
+     ? "SelectEliasFano"
+     : ( Lazy ? "LazyEliasFano" : "EliasFano" );
 
  /// the members written to, or read from, the archive \f$ a \f$ [see
  /// `Persistence.h`], for the items of 64 bits
@@ -464,14 +561,34 @@ class BasicEliasFano
  /// the low bits of the item i
  [[nodiscard]] U lowOf( std::size_t i ) const;
 
+ /// the place of the first item >= x and that of its 1 in H (if Place),
+ /// n if there is none
+ struct Found
+ {
+  std::size_t i = 0;  ///< the place of the item
+  std::size_t q = 0;  ///< the place of its 1 in H
+  };
+
+ /// from the item i, whose 1 is at the place q of H, the first one of
+ /// the bucket h, or 0 if the bucket is empty, with low bits >= xl, and,
+ /// if Place, the place of its 1 in H
+ template< bool Place >
+ [[nodiscard]] Found inBucket( std::size_t i , std::size_t q ,
+			       std::uint64_t h ,
+			       U xl ) const;
+
+ /// the first item >= x, as nextGEQ()
+ template< bool Place >
+ [[nodiscard]] Found geq( U x ) const;
+
  /// n, u and ell set, and H of the right size, for n items below u
  [[nodiscard]] BitVector shape( std::size_t n , U u );
 
  std::size_t f_n = 0;
  U f_u{};
- int f_l = 0;                     ///< the low bits of an item
- BitVector f_low;                 ///< L
- BasicRankSelect< Lazy > f_high;  ///< H
+ int f_l = 0;      ///< the low bits of an item
+ BitVector f_low;  ///< L
+ H f_high;         ///< H
 
  };  // end( class BasicEliasFano )
 
@@ -488,6 +605,12 @@ using LazyEliasFano = BasicEliasFano< true >;
 /// fewer than \f$ n \f$, and the low bits of an item, \f$ \ell \le 128
 /// \f$ of them, in one or two fields of \f$ L \f$
 using WideEliasFano = BasicEliasFano< false , Word128 >;
+
+/// Elias-Fano with the directory of \f$ H \f$ of `SelectDirectory`, the
+/// selects and no rank, about 0.44 bits per item fewer than `EliasFano`
+/// at about the same instructions per query (since 0.2.0)
+using SelectEliasFano =
+  BasicEliasFano< false , std::uint64_t , SelectDirectory >;
 
 /*--------------------------------------------------------------------------*/
 

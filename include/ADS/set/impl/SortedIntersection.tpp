@@ -18,6 +18,41 @@
 namespace ADS
 {
 
+template< SeekCursor C , class F >
+inline void intersectCursors( std::span< C > c , F emit )
+{
+ const std::size_t k = c.size();
+ for( const C & d : c )
+  if( ! d.valid() )
+   return;
+ if( k == 1 ) {
+  for( ; c[ 0 ].valid() ; c[ 0 ].next() )
+   emit( c[ 0 ].value() );
+  return;
+  }
+ auto x = c[ 0 ].value();
+ std::size_t a = 1;  // the cursors on x
+ for( std::size_t j = 1 ; ; j = j + 1 == k ? 0 : j + 1 ) {
+  c[ j ].advance_to( x );
+  if( ! c[ j ].valid() )
+   return;
+  if( c[ j ].value() == x )
+   ++a;
+  else {
+   x = c[ j ].value();
+   a = 1;
+   }
+  if( a == k ) {
+   emit( x );
+   c[ j ].next();
+   if( ! c[ j ].valid() )
+    return;
+   x = c[ j ].value();
+   a = 1;
+   }
+  }
+ }
+
 namespace detail
 {
 

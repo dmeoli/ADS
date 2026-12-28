@@ -148,6 +148,14 @@ a field of `BitVector`; $W$ are the words.
 
 --8<-- "generated/BitVector-get.pseudo.md"
 
+A field of at most 57 bits lies in the 8 bytes that start at the byte of its
+first bit, since $i \bmod 8 + \mathit{len} \le 64$, and these bytes are in
+the words, since a word always follows the last bit: `getUnaligned( i , len
+)` (since 0.2.0) reads them by one load, where the processor is
+little-endian (and by `get()` elsewhere), instead of the two words of
+`get()`, which may lie on two lines of the cache; the low parts of
+Elias-Fano are read so ([§22.6](22-succinct.md#sec-22-6)).
+
 Finding the place of the $k$-th 1 of a word, by `selectInWord()`, is the last
 step of each select of the library, in place of the tables of the small blocks
 of the classical analysis ([Jacobson 1989](Z-bibliography.md#ref-jacobson1989);
@@ -871,9 +879,12 @@ it, up to the next 0, are the items of the bucket $h$. $\square$
 
 Hence `nextGEQ()` costs a $\mathrm{select}_0$ and a search of the low
 bits of the bucket, and `contains( x )` tests its result ($\ell$ itself is
-`lowWidth()`). The first 8 items of the bucket are scanned; past them,
-which the clusters of a sequence may give, the end of the bucket is found
-by $\mathrm{select}_0$ too and its low bits by a binary search, so that a
+`lowWidth()`). The items of the bucket are counted first, by the trailing 1s
+of the word of $H$ that holds the first of them (since 0.2.0), and by
+$\mathrm{select}_0$ of the 0
+that closes the bucket only when they reach the end of that word. Up to 8
+items are then compared one by one; past them, which the clusters of a
+sequence may give, their low bits are searched by a binary search, so that a
 bucket of $c$ items costs $O( 1 + \log c )$ steps beyond the selects. The
 $n$ items fall in $\lceil u / 2^\ell \rceil$ buckets, at most $n$ by the
 proof of [Theorem 22.2](22-succinct.md#thm-22-2), and hence a bucket holds
@@ -931,6 +942,65 @@ time and the words of $H$ between two consecutive 1s once, i.e., in $O( 1 + (
 q_{j+1} - q_j ) / 64 )$ time; the sum telescopes, and $q_{n-1} < \lvert H
 \rvert \le 2 n + 1$ by the proof of [Theorem 22.2](22-succinct.md#thm-22-2).
 $\square$
+
+A search of the successor often needs the item as well as its place, as the
+range filters of [§10.11](10-set.md#sec-10-11) do, and a stream of sorted
+probes, such as the subtraction of a sorted run from another, moves forward
+through the sequence. `cursorGEQ( x )` (since 0.2.0) gives the cursor on the
+first item $\ge x$, i.e., on the place of `nextGEQ( x )`, by the same search.
+Indeed, the 1 of that item in $H$ is the first 1 of the bucket of $x$ plus
+the items passed in the bucket, or, when all of them are below $x$, the next
+1 after the 0 that closes it, so that the item is read with no
+$\mathrm{select}_1$; `contains()` is written on it. `Cursor::advance_to( x )`
+(since 0.2.0) moves a cursor forward, onto the first item $\ge x$ from the
+current one, and leaves it where it is when the current item is already
+$\ge x$. Let $q$ be the place of the current 1 of $H$, $i$ that of the item,
+$h_c = q - i$ its bucket and $h = \lfloor x / 2^\ell \rfloor$. By [Lemma
+22.10](22-succinct.md#lem-22-10) the items of the bucket $h$ start after the
+$h$-th 0 of $H$, which is the $( h - h_c )$-th 0 after $q$, since the $h_c$
+0s before $q$ close the buckets below $h_c$; the cursor looks for it in the
+word of $q$ and in the next one, and only farther by $\mathrm{select}_0$.
+Probes less than about 64 buckets apart thus
+cost no select, and the bucket of $x$ is searched as in `nextGEQ()`.
+
+--8<-- "generated/EliasFano-BasicEliasFano-advance_to.pseudo.md"
+
+The sorted sequences that a program writes in order (the runs of a sorted
+open list of a search, for instance) need not be stored before they are
+coded: `BasicEliasFano::Builder( n , u )` (since 0.2.0) takes the $n$ items
+below $u$ one at a time by `push()`, and `finish()` gives the sequence that
+the constructor gives from the same items, so that the items take only the
+bits of their code while they are written.
+
+The third parameter of `BasicEliasFano` (since 0.2.0) is the type of the
+directory of $H$: `BasicRankSelect< Lazy >` by default, or
+`SelectDirectory` (`SelectEliasFano`), which keeps the inventories of the
+two selects and no rank, since `access()`, `nextGEQ()` and the cursors never
+ask a rank of $H$. Its inventories are those of the simple select of [Vigna
+2008](Z-bibliography.md#ref-vigna2008): for each value $b$, the bits $b$
+are cut in blocks of $2^{10}$ and the blocks in groups of $2^6$; a block
+keeps the place of its first bit $b$ in a word and the places of the first
+bits of its 16 groups relative to it in fields of 16 bits, 5 words in all
+that a select reads together, and the bit is reached from the first of its
+group by the sideways sums of the words that follow and `selectInWord()`. A
+block whose bits $b$ span more than $2^{16}$ places keeps instead the places
+of its groups in full, and a group that spans more than $2^{16}$ places
+keeps the places of all its bits $b$, so that a select scans fewer than
+$2^{10}$ words, about 2 on the $H$ of Elias-Fano, whose density of 1s is
+between $1/2$ and $2/3$. The directory takes $320 / 1024 = 0.3125$ bits per
+bit selected, more only in the sparse blocks and groups, i.e., about 0.63
+bits per item on $H$ against the 1.06 of `RankSelect` (9.63 bits per item in
+all on $10^6$ uniform items with $u = 128 n$, against 10.06), and it is
+built in one pass on the words of $H$; a file keeps the bits of $H$ alone,
+and the directory is built again when it is read. We remark that the
+instructions of a query do not drop as much as the bits: the selects of
+`RankSelect` on $H$ are already in $O( 1 )$ with no binary search, and the
+cost of both is dominated by `selectInWord()` and its broadword code (cf.
+[§22.2](22-succinct.md#sec-22-2)). The default stays `BasicRankSelect`,
+whose `high()` also answers rank and whose files are those of 0.1.0, and
+which costs about 0.3 instructions per item less to build.
+
+--8<-- "generated/SelectDirectory-select.pseudo.md"
 
 The universe of a sequence may exceed $2^{64}$ (e.g., the ranks of the
 permutations of 21 tiles or more, since $21! > 2^{64}$), while $n$ still fits
@@ -2199,6 +2269,7 @@ class BitVector
  void push_back( bool b );
  void append( Word v , int len );
  Word get( std::size_t i , int len ) const;
+ Word getUnaligned( std::size_t i , int len ) const;
  void put( std::size_t i , Word v , int len );
  std::size_t count( void ) const;
  const Words & words( void ) const;
@@ -2319,7 +2390,8 @@ class EliasFanoGraph
 
 ```cpp
 // declarations of <ADS/succinct/EliasFano.h>
-template< bool Lazy , class U = std::uint64_t >
+template< bool Lazy , class U = std::uint64_t ,
+          class H = BasicRankSelect< Lazy > >
 class BasicEliasFano
 {
  public:
@@ -2346,7 +2418,7 @@ class BasicEliasFano
  bool contains( U x ) const;
  int lowWidth( void ) const;
  const BitVector & low( void ) const;
- const BasicRankSelect< Lazy > & high( void ) const;
+ const H & high( void ) const;
  std::size_t codeBits( void ) const;
  std::size_t sizeInBits( void ) const;
  std::vector< U > decode( void ) const;
@@ -2360,8 +2432,18 @@ class BasicEliasFano
   void next( void );
   U operator*( void ) const;
   Cursor & operator++( void );
+  void advance_to( U x );
   };
  Cursor cursor( std::size_t i = 0 ) const;
+ Cursor cursorGEQ( U x ) const;
+ class Builder
+ {
+  public:
+  Builder( std::size_t n , U u );
+  std::size_t size( void ) const;
+  void push( U x );
+  BasicEliasFano finish( void ) &&;
+  };
  using const_iterator = SubscriptIterator< BasicEliasFano , U >;
  const_iterator begin( void ) const;
  const_iterator end( void ) const;
@@ -2369,6 +2451,8 @@ class BasicEliasFano
 using EliasFano = BasicEliasFano< false >;
 using LazyEliasFano = BasicEliasFano< true >;
 using WideEliasFano = BasicEliasFano< false , Word128 >;
+using SelectEliasFano =
+  BasicEliasFano< false , std::uint64_t , SelectDirectory >;
 ```
 
 `HuffmanWaveletTree.h` ([§22.6](22-succinct.md#sec-22-6)).
@@ -2672,6 +2756,29 @@ class RRRBitVector
  std::size_t select1( std::size_t k ) const;
  std::size_t select0( std::size_t k ) const;
  std::size_t sizeInBits( void ) const;
+ };
+```
+
+`SelectDirectory.h` ([§22.6](22-succinct.md#sec-22-6)).
+
+```cpp
+// declarations of <ADS/succinct/SelectDirectory.h>
+class SelectDirectory : public RankSelectOptions
+{
+ public:
+ SelectDirectory( void );
+ explicit SelectDirectory( BitVector b , Selects s = Selects::BOTH );
+ template< Executor E >
+ SelectDirectory( E & ex , BitVector b , Selects s = Selects::BOTH );
+ const BitVector & bits( void ) const;
+ std::size_t size( void ) const;
+ bool operator[]( std::size_t i ) const;
+ std::size_t ones( void ) const;
+ std::size_t zeros( void ) const;
+ bool selects( bool b ) const;
+ std::size_t select1( std::size_t k ) const;
+ std::size_t select0( std::size_t k ) const;
+ std::size_t directoryBits( void ) const;
  };
 ```
 

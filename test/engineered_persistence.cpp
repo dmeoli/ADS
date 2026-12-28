@@ -62,6 +62,7 @@
 #include "ADS/succinct/PartitionedEliasFano.h"
 #include "ADS/succinct/RRRBitVector.h"
 #include "ADS/succinct/RankSelect.h"
+#include "ADS/succinct/SelectDirectory.h"
 #include "ADS/succinct/TinyRankSelect.h"
 #include "ADS/succinct/WaveletMatrix.h"
 #include "ADS/dictionary/ConsensusRecSplit.h"
@@ -1058,6 +1059,19 @@ ADS_TEST( "persistence-succinct" )
     detail::BasicTinyRankSelect<>( b ) ,
     sameRanks< detail::BasicTinyRankSelect<> > );
   roundTrip< RRRBitVector >( RRRBitVector( b ) , sameRanks< RRRBitVector > );
+  // the bits alone, the directory built again when they are read
+  roundTrip< SelectDirectory , RankSelect >(
+    SelectDirectory( b ) ,
+    []( const SelectDirectory & x , const SelectDirectory & y ) {
+     for( std::size_t k = 1 ; k <= x.ones() ; k += 7 )
+      if( x.select1( k ) != y.select1( k ) )
+       return( false );
+     for( std::size_t k = 1 ; k <= x.zeros() ; k += 7 )
+      if( x.select0( k ) != y.select0( k ) )
+       return( false );
+     return( ( x.size() == y.size() ) &&
+	      ( x.directoryBits() == y.directoryBits() ) );
+     } );
   }
  for( const std::size_t n :
       { std::size_t( 0 ) , std::size_t( 1 ) , std::size_t( 3000 ) } ) {
@@ -1068,6 +1082,7 @@ ADS_TEST( "persistence-succinct" )
      return( a.decode() == b.decode() && a.universe() == b.universe() );
      } );
   roundTrip< LazyEliasFano >( LazyEliasFano( x ) , sameItems );
+  roundTrip< SelectEliasFano , EliasFano >( SelectEliasFano( x ) , sameItems );
   roundTrip< PartitionedEliasFano >( PartitionedEliasFano( x ) , sameItems );
   roundTrip< LAVector >( LAVector( x ) , sameItems );
   }
