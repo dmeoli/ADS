@@ -25,8 +25,9 @@ target_link_libraries(use-cmake PRIVATE ADS::ADS)
 enable_testing()
 add_test(NAME use-cmake COMMAND use-cmake)
 
-# ADS::core: the threads, libatomic and Highway (where ADS::ADS has it),
-# and none of the macros and of the libraries of the other backends, also
+# ADS::core: the threads, libatomic, Highway (where ADS::ADS has it) and
+# ADS::runtime (where the build shares the state of the threads), and none
+# of the macros and of the libraries of the other backends, also
 # in the program that links it (by ldd, or by otool on macOS, where there
 # is one)
 add_executable(use-core core.cpp)
@@ -34,7 +35,7 @@ target_link_libraries(use-core PRIVATE ADS::core)
 add_test(NAME use-core COMMAND use-core)
 get_target_property(_ads_libs ADS::core INTERFACE_LINK_LIBRARIES)
 foreach (l IN LISTS _ads_libs)
-    if (NOT l MATCHES "^(Threads::Threads|atomic|ADS::Highway)$")
+    if (NOT l MATCHES "^(Threads::Threads|atomic|ADS::Highway|ADS::runtime)$")
         message(FATAL_ERROR "ADS::core links ${l}")
     endif ()
 endforeach ()
