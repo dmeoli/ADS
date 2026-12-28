@@ -36,8 +36,13 @@
  * Besides \f$ T \f$ and the \f$ n \f$ words of \f$ \mathit{SA} \f$, a level
  * takes at most \f$ 15 K \f$ words for the counts of the kinds, the sizes
  * and the heads of the buckets, the seeds and the parts of the partial
- * induction, and \f$ n / 32 \f$ words for two bit vectors, and the levels
- * together \f$ O( n ) \f$ words. As engineered here:
+ * induction, and \f$ n / 32 \f$ words for two bit vectors; its stages
+ * also take work arrays of \f$ O( m ) \f$ words for the \f$ m \f$ LMS
+ * places (the items of a bucket of the direct sort, the keys and the
+ * groups of the suffixes still tied, the count of each name) and the
+ * packed text of the direct sort, \f$ \lceil \beta n / 8 \rceil \f$
+ * bytes for \f$ \beta \le 8 \f$ bits a symbol, and the levels together
+ * take \f$ O( n ) \f$ words. As engineered here:
  *
  * - the types, 64 places a word: with \f$ G \f$ the bits of the places
  *   where \f$ T[ i ] < T[ i + 1 ] \f$ and \f$ E \f$ of those where they
