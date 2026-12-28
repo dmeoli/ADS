@@ -407,7 +407,7 @@ class Mailbox
      w.slots[ to ]
        .try_emplace( typename Coalesce::KeyOf()( o.back() ) , kClosed )
        .first ) = kClosed;
-  if( ( o.size() - w.head[ to ] >= w.next[ to ] ) && ! stopped() )
+  if( ( o.size() >= w.next[ to ] ) && ! stopped() )
    push( me , to );
   }
 
@@ -468,7 +468,7 @@ class Mailbox
     }
    detail::mappedOf( it ) = i;
    }
-  if( ( o.size() - w.head[ to ] >= w.next[ to ] ) && ! stopped() )
+  if( ( o.size() >= w.next[ to ] ) && ! stopped() )
    push( me , to );
   }
 
@@ -516,8 +516,7 @@ class Mailbox
  /// 7 & \quad h_{\mathit{to}} \gets h_{\mathit{to}} + j;\ \text{empty or
  ///     compact } O_{\mathit{to}} \text{ if } h_{\mathit{to}} \text{ is at
  ///     its end or past its half} \cr
- /// 8 & \quad N_{\mathit{to}} \gets |O_{\mathit{to}}| - h_{\mathit{to}} +
- ///     \mathit{batch}
+ /// 8 & \quad N_{\mathit{to}} \gets |O_{\mathit{to}}| + \mathit{batch}
  /// \end{array}}
  /// \f]
  /// \pre `me` is a worker
@@ -860,7 +859,7 @@ class Mailbox
   Worker & w = *f_worker[ me ];
   w.next[ to ] = w.next[ to ] - w.batch[ to ] + n;
   w.batch[ to ] = n;
-  if( ( live( w , to ) >= w.next[ to ] ) && ! stopped() )
+  if( ( w.out[ to ].size() >= w.next[ to ] ) && ! stopped() )
    push( me , to );
   }
 
@@ -878,7 +877,8 @@ class Mailbox
   std::vector< std::vector< Msg > > out;  ///< the outboxes
   std::vector< std::size_t > head;        ///< the first message of each
 					  ///< not yet pushed
-  std::vector< std::size_t > next;        ///< the size of the next push
+  std::vector< std::size_t > next;        ///< the size, head included, of
+					  ///< the next push
   std::vector< std::size_t > batch;       ///< the batch of each outbox
   std::vector< char > listed;             ///< whether in dirty
   std::vector< char > refused;            ///< whether its last push left
@@ -978,7 +978,9 @@ class Mailbox
    else
     --w.held;
    }
-  w.next[ to ] = ( o.size() - h ) + w.batch[ to ];
+  // the threshold on the size of the outbox, its head included, which stays
+  // until the next push or compaction
+  w.next[ to ] = o.size() + w.batch[ to ];
   }
 
  /// the messages in the outbox of the worker w for to, past its head
