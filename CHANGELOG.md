@@ -2800,6 +2800,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `MPIMailbox` refuses with `std::length_error`, at every level of the
+  contracts, a batch whose bytes do not fit the `int` of `MPI_Isend`, at
+  `post()` before the count of the messages sent, where before the size
+  was narrowed in silence (since 0.2.0)
+
 - the shortest paths poll a `metered` policy at each node lost and at each
   extraction of a repair with its work so far, with which a repair that
   grows is abandoned (with the polls of the fixed thresholds, at the

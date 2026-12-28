@@ -387,9 +387,13 @@ A batch is posted by `MPI_Isend`, which does not block: its buffer stays, with
 its request, in a list of the sends in flight until MPI has completed it,
 which `MPI_Testsome` finds at each poll ([Figure
 26.2](26-distributed.md#fig-26-2)). Hence a process never waits for a
-receiver. Incoming batches are found by `MPI_Iprobe` from any source and
-received by `MPI_Recv`, at most 64 batches per poll, and `poll( f )` calls
-`f( x )` on each of their messages. The messages of a process to itself do not
+receiver. The bytes of a batch must fit the `int` count of `MPI_Isend`:
+`post()` checks them before it counts the messages as sent, and throws
+`std::length_error` at every level of the contracts if they do not
+(since 0.2.0), instead of passing MPI a size wrapped around. Incoming
+batches are found by `MPI_Iprobe` from any source and received by
+`MPI_Recv`, at most 64 batches per poll, and `poll( f )` calls `f( x )` on
+each of their messages. The messages of a process to itself do not
 go through MPI: a post to itself moves the outbox to a list, which the next
 poll hands first. Each message is passed to $f$ as `const Msg &`, read in
 place in the buffer that `MPI_Recv` filled and that the next batch reuses;

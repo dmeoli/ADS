@@ -190,7 +190,7 @@ if (ADS_USE_MPI)
                                ADS_CONTRACTS=${ADS_TEST_CONTRACTS})
     foreach (t distributed-sort distributed-sort-counts mpi-executor
                mpi-mailbox mpi-termination mpi-min mpi-bytes mpi-codec
-               mpi-stop mpi-edges)
+               mpi-stop mpi-edges mpi-batch-limit)
         foreach (np 1 2 3 4)
             add_test(NAME engineered_mpi.${t}.np${np}
                      COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG}
