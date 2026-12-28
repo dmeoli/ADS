@@ -14,8 +14,10 @@
  * \f$ m ( 2 + \lceil \log_2 ( n^2 / m ) \rceil ) +
  * n ( 2 + \lceil \log_2 ( m / n ) \rceil ) \f$ bits, plus the directories,
  * and answers in \f$ O( 1 ) \f$ time the outdegree and the \f$ i \f$-th
- * successor of a node, and the existence of an edge by `nextGEQ()` in
- * \f$ O( 1 ) \f$ expected time.
+ * successor of a node (each a select, \f$ O( \log( N / 256 ) ) \f$ in a
+ * sparse group, \f$ N \f$ the bits of the vector [see `RankSelect.h`]),
+ * and the existence of an edge by `nextGEQ()`, in \f$ O( 1 + \log c ) \f$
+ * time beyond the selects for a bucket of \f$ c \f$ edges.
  *
  * The same chapter codes each list on its own, with its own universe: since
  * \f$ \sum_u d_u \log ( n / d_u ) \le m \log ( n^2 / m ) \f$ by the

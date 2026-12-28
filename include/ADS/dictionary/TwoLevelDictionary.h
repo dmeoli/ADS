@@ -10,10 +10,12 @@
  * [see `PatriciaTrie.h`] on the anchors alone. A search by prefix is the
  * blind search of the pattern among the anchors, which reads one anchor,
  * and the scan of the one bucket where the pattern falls, decoded on the
- * fly: with the trie in memory and the coding on disk,
- * \f$ O( p / B + | s | / B ) \f$ transfers of blocks for a pattern of
- * \f$ p \f$ characters, \f$ s \f$ being the string read by the blind
- * search, plus the bucket (chapter 9 of Ferragina), in
+ * fly: with the trie in memory and the coding on disk, a model that the
+ * class does not implement (it keeps both levels in memory, and its trie a
+ * second copy of the anchors, i.e., \f$ O( n_a ) \f$ words plus their
+ * characters), \f$ O( p / B + | s | / B ) \f$ transfers of blocks for a
+ * pattern of \f$ p \f$ characters, \f$ s \f$ being the string read by the
+ * blind search, plus the bucket (chapter 9 of Ferragina), in
  * \f$ O( n_a ) \f$ words of memory for \f$ n_a \f$ anchors and
  * \f$ ( 1 + \epsilon ) \mathrm{FC}( D ) \f$ characters on disk with the
  * locality-preserving coding. The upper level is independent of the lower

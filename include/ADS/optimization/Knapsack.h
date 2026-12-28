@@ -12,11 +12,12 @@
  * + p_{i-1} \} \f$ otherwise. The volumes here may also be 0, and then the
  * column \f$ c = 0 \f$ follows the same maximum instead of being 0.
  *
- * `knapsack()` fills the table bottom up in \f$ \Theta( n C ) \f$ time and
- * reads the set back; `knapsackMemo()` (`zaino()` in the book) is the
- * memoization, top down, which solves only the subproblems it reaches, in a
- * hash table per object, of key \f$ c \f$, rather than in a table of
- * \f$ n C \f$ places, whose
+ * `knapsack()` fills the table of \f$ ( n + 1 ) ( C + 1 ) \f$ places bottom
+ * up in \f$ \Theta( ( n + 1 ) ( C + 1 ) ) \f$ time, i.e.,
+ * \f$ \Theta( n C ) \f$ for \f$ n , C \ge 1 \f$, and reads the set back;
+ * `knapsackMemo()` (`zaino()` in the book) is the memoization, top down,
+ * which solves only the subproblems it reaches, in a hash table per object,
+ * of key \f$ c \f$, rather than in a table of \f$ n C \f$ places, whose
  * initialization alone would cost \f$ \Theta( n C ) \f$; so any capacity up to
  * the largest `long` is allowed. Either is pseudopolynomial: \f$ C \f$ takes
  * \f$ \log C \f$ bits of the input.

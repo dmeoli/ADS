@@ -116,7 +116,8 @@ namespace ADS
 /// a DICTIONARY that one thread writes and many threads read at once, by
 /// linear probing on atomic words, with no read-modify-write per
 /// insertion, readers that read on while it grows, and no removal; cleared
-/// in \f$ O( 1 ) \f$ by the policy `EpochClear`
+/// in \f$ O( 1 + c / 2^{|S|} ) \f$ amortized time for \f$ c \f$ places by
+/// the policy `EpochClear< S >`
 template< class K , class V , class H = DefaultHash< K > ,
 	  class Eq = std::equal_to< K > , class C = ZeroingClear >
 class SingleWriterFlatTable
@@ -144,7 +145,8 @@ class SingleWriterFlatTable
  using Value = V;  ///< the type of the values
  using Clear = C;  ///< the policy of `clear()`
 
- /// whether `clear()` takes \f$ O( 1 ) \f$ by epochs
+ /// whether `clear()` goes by epochs, in \f$ O( 1 + c / 2^{|S|} ) \f$
+ /// amortized time for \f$ c \f$ places
  static constexpr bool epochs = detail::ClearStamps< C >::epochs;
 
  /// the table of the least vector that holds \f$ n \f$ pairs with no
@@ -288,9 +290,12 @@ class SingleWriterFlatTable
  /// \pre the caller is the writer
  void reserve( std::size_t n );
 
- /// no pair, in time linear in the places, or \f$ O( 1 ) \f$ with
- /// `EpochClear` but once per \f$ 2^{|S|} - 2 \f$ calls; the vectors
- /// replaced are freed
+ /// no pair, in time linear in the places \f$ c \f$, or with
+ /// `EpochClear< S >` in \f$ O( 1 ) \f$ but once per
+ /// \f$ 2^{|S|} - 2 \f$ calls, which write the vector whole, i.e.,
+ /// \f$ O( 1 + c / 2^{|S|} ) \f$ amortized, \f$ O( 1 ) \f$ when
+ /// \f$ 2^{|S|} \f$ is at least about \f$ c \f$; the vectors replaced
+ /// are freed
  /// \pre no other thread accesses the table
  void clear( void );
 

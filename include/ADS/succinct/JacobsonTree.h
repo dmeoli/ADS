@@ -13,9 +13,11 @@
  * \f$ \mathrm{rank}_1( p ) \f$-th one, and the \f$ x \f$-th node is at the
  * place \f$ \mathrm{select}_1( x ) \f$, a child of the
  * \f$ \lfloor \mathrm{select}_1( x ) / 2 \rfloor \f$-th one. Hence, with rank
- * and select in \f$ O( 1 ) \f$ time [see `RankSelect.h`], `left()`, `right()`
- * and `parent()` take \f$ O( 1 ) \f$ time, in \f$ 2 n + 1 + o( n ) \f$ bits,
- * as Jacobson proves, against the \f$ \Theta( n \log n ) \f$ bits of the
+ * and select [see `RankSelect.h`], `left()` and `right()` take
+ * \f$ O( 1 ) \f$ time, and so does `parent()`, a select, when its group is
+ * not sparse (\f$ O( \log( n / 128 ) ) \f$ otherwise), in
+ * \f$ 2 n + 1 + o( n ) \f$ bits, as Jacobson proves, against the
+ * \f$ \Theta( n \log n ) \f$ bits of the
  * pointers. The \f$ 2 n - \Theta( \log n ) \f$ bits needed to tell apart the
  * \f$ C_n \approx 4^n / ( n^{3/2} \sqrt{\pi} ) \f$ binary trees of \f$ n \f$
  * nodes show that the representation is within \f$ O( \log n ) \f$ bits of the

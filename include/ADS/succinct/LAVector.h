@@ -49,8 +49,11 @@
  *
  * - `access( i )` finds the segment of \f$ i \f$ through a table of the
  *   segment of every \f$ 2^t \f$-th place (\f$ 2^t \approx n / m \f$, so
- *   that a block of places meets one segment or two on the average), and
- *   returns \f$ f_j( i ) + C[ i ] \f$, in \f$ O( 1 ) \f$ expected time;
+ *   that a block of places meets one segment or two on average), walks
+ *   the segments that start before \f$ i \f$ in its block and returns
+ *   \f$ f_j( i ) + C[ i ] \f$, in \f$ O( 1 ) \f$ time on average over the
+ *   places and \f$ O( \min\{ m , 2^t \} ) \f$ for a place in the worst
+ *   case;
  * - `nextGEQ( x )`, the place of the first item \f$ \ge x \f$, finds the
  *   last segment whose first item is smaller than \f$ x \f$ through a table
  *   on the high bits of the items (\f$ m \f$ buckets, the first segment of

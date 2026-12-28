@@ -5,7 +5,10 @@
  * The engineered range minimum query, beyond the book [see `RangeMinimum.h`
  * for the sparse table and the solution of Bender and Farach-Colton]: the
  * place of the leftmost minimum of \f$ A[ i .. j ] \f$, in \f$ O( 1 ) \f$
- * time with a few accesses to the memory and \f$ O( n ) \f$ words of space.
+ * time with a few accesses to the memory and
+ * \f$ O( n + ( n / 64 ) \log n ) \f$ words of space and time of
+ * construction, i.e., \f$ O( n ) \f$ for the \f$ n < 2^{32} \f$ items that
+ * the class admits.
  *
  * The array is cut into blocks of 64 items, the bits of a word. Inside a
  * block that starts at \f$ b \f$, the stack of the minima from the right is

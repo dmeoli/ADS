@@ -5,7 +5,11 @@
  * The cuckoo hashing of Pagh and Rodler, beyond the book: each key \f$ k \f$
  * is in one of the two places \f$ h_1( k ) \f$ and \f$ h_2( k ) \f$ of a
  * table of \f$ m \f$ places, so that a search and a removal look at two
- * places, \f$ O( 1 ) \f$ time in the worst case. An insertion puts \f$ k \f$
+ * places, \f$ O( 1 ) \f$ time in the worst case (with the stash below, while
+ * it holds \f$ O( 1 ) \f$ keys); a removal that takes the load below
+ * \f$ \mathit{maxLoad} / 4 \f$, however, halves the table and places all
+ * its keys again, so that a removal takes \f$ O( 1 ) \f$ amortized expected
+ * time, the halvings included. An insertion puts \f$ k \f$
  * in the first empty one of its two places, else in \f$ h_1( k ) \f$,
  * evicting the key \f$ y \f$ there, which moves to its other place, possibly
  * evicting another key, and so on; after \f$ \mathit{MaxLoop} \f$ evictions
@@ -35,17 +39,19 @@
  * last one puts the keys still homeless in new places at the end of the
  * stash, where the next homeless keys go too, with no rebuild, until a
  * rebuild finds them a place. A search then scans the longer stash, but the
- * table keeps its size, at most \f$ \max( m_0 , 2 n / \mathit{maxLoad} )
- * \f$ places for \f$ n \f$ keys. The two functions are simple tabulation [see
- * `TabulationHash` in `RandomHashing.h`] of the hash of the key, which, as
- * Pătrașcu and Thorup proved, keeps the failure probability of cuckoo
- * hashing at \f$ O( 1 / n^{1/3} ) \f$, while the analysis of Pagh and
- * Rodler asks for \f$ O( \log n ) \f$-independent functions (Aumueller,
- * Dietzfelbinger and Woelfel give explicit ones that suffice with a
- * stash). Compared with the open addressing [see `OpenHashTable.h`], a
- * search has no cluster to walk; the variants of today put several keys in
- * a place (blocked cuckoo hashing, loads above 90 %) or use \f$ d > 2 \f$
- * functions (Fotakis et al.).
+ * table keeps the size that its load asks, at most
+ * \f$ \max( m_0 , 4 ( n + 1 ) / \mathit{maxLoad} ) \f$ places for
+ * \f$ n \f$ keys, since the removals may take the load down to
+ * \f$ \mathit{maxLoad} / 4 \f$ before a halving. The two functions are
+ * simple tabulation [see `TabulationHash` in `RandomHashing.h`] of the hash
+ * of the key, which, as Pătrașcu and Thorup proved, keeps the failure
+ * probability of cuckoo hashing at \f$ O( 1 / n^{1/3} ) \f$, while the
+ * analysis of Pagh and Rodler asks for \f$ O( \log n ) \f$-independent
+ * functions (Aumueller, Dietzfelbinger and Woelfel give explicit ones that
+ * suffice with a stash). Compared with the open addressing [see
+ * `OpenHashTable.h`], a search has no cluster to walk; the variants of
+ * today put several keys in a place (blocked cuckoo hashing, loads above
+ * 90 %) or use \f$ d > 2 \f$ functions (Fotakis et al.).
  *
  * \f$ \mathit{MaxLoop} \f$ is the larger of \f$ 8 \lceil \log_2 m \rceil +
  * 16 \f$, which suits the small tables, and the \f$ \lceil 3 \log_\gamma m
@@ -155,8 +161,10 @@ class CuckooHashTable
 					 const A & alloc = A() );
 
  /// the value of the key \f$ k \f$, or nothing, from its two places
- /// \f$ h_1( k ) \f$ and \f$ h_2( k ) \f$ and the stash, \f$ O( 1 ) \f$ in the
- /// worst case
+ /// \f$ h_1( k ) \f$ and \f$ h_2( k ) \f$ and the stash,
+ /// \f$ O( 1 + s + x ) \f$ in the worst case, \f$ x \f$ the places added to
+ /// the stash past its \f$ s \f$ ones (none but when all the functions of a
+ /// rebuild fail, as with more than \f$ s + 2 \f$ keys of one hash)
  [[nodiscard]] std::optional< V > lookup( const K & k ) const;
 
  /// associates the value \f$ v \f$ to the key \f$ k \f$, in \f$ O( 1 ) \f$

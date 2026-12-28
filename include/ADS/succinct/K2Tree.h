@@ -27,7 +27,10 @@
  * zeros are large. A larger \f$ k \f$ gives fewer levels and faster queries, a
  * smaller one fewer bits; the authors use a larger \f$ k \f$ at the top levels
  * and a smaller one below, and the construction here works from the edges, by
- * levels, in \f$ O( m h ) \f$ time, without the matrix that the recursive
+ * levels, in \f$ O( m \log m + m h k^2 ) \f$ time (a sort of the edges,
+ * then \f$ O( k^2 ) \f$ per node of each level, at most \f$ m \f$ of
+ * them), i.e., \f$ O( m h ) \f$ for a constant \f$ k \f$, since
+ * \f$ \log m \le 2 h \log k \f$, without the matrix that the recursive
  * construction of the same chapter visits whole.
  *
  * The contracts [see `Contract.h`]: \f$ k \ge 2 \f$, the edges join nodes

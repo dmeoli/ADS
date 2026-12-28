@@ -7,8 +7,9 @@
  * beyond the book: the engineered cuckoo table of ADS [see
  * `CuckooHashing.h` for the cuckoo hashing of Pagh and Rodler, one key per
  * place]. A key with the hash \f$ h \f$ may be in any of the 4 places of two
- * buckets, so that a search looks at 8 places in the worst case, and the
- * table reaches a load of 95 % and more before an insertion fails, against
+ * buckets, so that a search looks at 8 places in the worst case while the
+ * stash below is empty (and at the stash too otherwise), and the table
+ * reaches a load of 95 % and more before an insertion fails, against
  * less than 50 % with one key per place.
  *
  * Each place has a tag of 8 bits, 0 when empty and otherwise 8 bits of the

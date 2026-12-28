@@ -8,11 +8,14 @@
  * a prefix of another being the smaller. The occurrences of a pattern
  * \f$ P \f$ of \f$ p \f$ symbols are the suffixes prefixed by \f$ P \f$,
  * which lie in a contiguous range of \f$ \mathit{SA} \f$, found by binary
- * search; the array takes \f$ n \f$ integers besides \f$ T \f$, against the
- * 10 to 20 \f$ n \f$ bytes of a suffix tree [see `SuffixTree.h`]. The places
- * count from 0, and no terminator is stored: chapter 10, Searching Strings
- * by Substring, of Ferragina's book writes \f$ T \f$ with a final
- * \f$ \$ \f$, whose suffix would be the first of \f$ \mathit{SA} \f$.
+ * search; the array that the free functions return takes \f$ n \f$
+ * integers besides \f$ T \f$, against the 10 to 20 \f$ n \f$ bytes of a
+ * suffix tree [see `SuffixTree.h`], while the class `SuffixArray` also keeps
+ * the text as words, the ranks, the LCP and the structures of its searches,
+ * at least \f$ 48 n \f$ bytes. The places count from 0, and no terminator
+ * is stored: chapter 10, Searching Strings by Substring, of Ferragina's book
+ * writes \f$ T \f$ with a final \f$ \$ \f$, whose suffix would be the
+ * first of \f$ \mathit{SA} \f$.
  *
  * The constructions, each giving the same array:
  *

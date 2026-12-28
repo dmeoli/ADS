@@ -47,7 +47,8 @@
  * the prediction is the place of the answer within
  * \f$ \pm ( \epsilon + 2 ) \f$, whose lines of cache are all prefetched at
  * once, so that their misses overlap, and searched in the same way:
- * \f$ O( \log \epsilon_r \log_{2 \epsilon_r} m + \log \epsilon ) \f$ time.
+ * \f$ O( \log \epsilon_r \log_{2 \epsilon_r + 1} m + \log \epsilon ) \f$
+ * time on distinct keys.
  * The items are a copy on huge pages [see `HugePageAllocator.h`], so that
  * the window of a search costs no miss of the TLB of its own. On repeated
  * keys, whose places a line cannot all approximate, the search goes on past

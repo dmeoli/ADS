@@ -198,8 +198,11 @@ class ChainedHashTable
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;
 
- /// the address of the key \f$ k \f$, nil if absent, in \f$ O( 1 ) \f$
- /// expected time: the `find( x )` of a USet of Morin, which makes
+ /// the address of the key \f$ k \f$, nil if absent, in the time of a scan
+ /// of its list, \f$ O( 1 + \alpha ) \f$ expected with a universal hash or a
+ /// `PlaceHash`, while with the default `std::hash`, the identity on the
+ /// integers, the keys \f$ 0 , m , 2 m , \ldots \f$ share one list and take
+ /// \f$ \Theta( n ) \f$; it is the `find( x )` of a USet of Morin, which makes
  /// `DictionarySet` a `USet` [see `SetInterfaces.h`]; valid until the next
  /// change of the table
  [[nodiscard]] const K * findKey( const K & k ) const;

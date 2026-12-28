@@ -121,8 +121,9 @@
  *
  * The sorts of comparisons of the direct sort and of the ties, and the at
  * most 17 rounds of the doubling, cost \f$ O( m \log m ) \f$ at a level,
- * so that the worst case is \f$ O( n \log n ) \f$, and \f$ O( n ) \f$ when
- * the radix sorts and the recursion do the work.
+ * which costs \f$ O( n + K + m \log m ) \f$ in all, so that the worst case
+ * is \f$ O( ( n + K ) \log n ) \f$, and \f$ O( n + K ) \f$ when the radix
+ * sorts and the recursion settle the order of the LMS-suffixes.
  *
  * `lcpArrayPhi()` is the algorithm of Kärkkäinen, Manzini and Puglisi: with
  * \f$ \Phi[ \mathit{SA}[ r ] ] = \mathit{SA}[ r - 1 ] \f$, the permuted LCP

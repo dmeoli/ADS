@@ -23,16 +23,19 @@
  *
  * - `access( i )`, \f$ x_i \f$ in \f$ O( 1 ) \f$ time, as
  *   \f$ \mathrm{select}_1( i + 1 ) - i \f$ followed by the \f$ i \f$-th
- *   field of \f$ L \f$;
+ *   field of \f$ L \f$, as long as the group of the select is not sparse
+ *   (otherwise the select takes \f$ O( \log( m / 256 ) ) \f$, \f$ m \f$
+ *   the bits of \f$ H \f$ [see `RankSelect.h`]);
  * - `nextGEQ( x )`, the place of the first item \f$ \ge x \f$, which is the
  *   rank of \f$ x \f$ (the items \f$ < x \f$) and gives the predecessor and
  *   the successor: \f$ \mathrm{select}_0 \f$ of the bucket of \f$ x \f$
- *   gives the first item of that bucket, and the scan stops at its end, in
- *   \f$ O( 1 + c ) \f$ time for a bucket of \f$ c \f$ items, expected
- *   \f$ O( 1 ) \f$ since \f$ 2^\ell \approx u / n \f$; past 8 items (the
- *   clusters of a sequence fill some buckets) the end of the bucket is found
- *   by \f$ \mathrm{select}_0 \f$ too and its low bits, sorted, by a binary
- *   search, \f$ O( \log c ) \f$ time;
+ *   gives the first item of that bucket, and the scan stops at its end;
+ *   past 8 items (the clusters of a sequence fill some buckets) the end of
+ *   the bucket is found by \f$ \mathrm{select}_0 \f$ too and its low bits,
+ *   sorted, by a binary search, so that a bucket of \f$ c \f$ items costs
+ *   \f$ O( 1 + \log c ) \f$ time beyond the selects (the \f$ n \f$ items
+ *   fall in at most \f$ n \f$ buckets, at least one item per bucket on
+ *   average);
  * - viewed as the places of the 1s of a vector of bits \f$ B \f$ of
  *   \f$ u \f$ bits with \f$ n \f$ 1s (as in chapter 15, Compressed Data
  *   Structures, of Ferragina's book), `access( i )` is
@@ -43,7 +46,8 @@
  *
  * Ferragina's book computes the rank of \f$ B \f$ by a binary search on
  * the select, in \f$ O( \log n ) \f$ time; the bucket found by
- * \f$ \mathrm{select}_0 \f$ makes it \f$ O( 1 ) \f$ expected, the design of
+ * \f$ \mathrm{select}_0 \f$ makes it \f$ O( 1 + \log c ) \f$ beyond the
+ * selects, \f$ c \f$ the items of the bucket of \f$ x \f$, the design of
  * the quasi-succinct indices of Vigna and of the sdarray of
  * Okanohara and Sadakane. \f$ H \f$ is written with the 1s for the items
  * and the 0s for the buckets, as in its chapter 11 (its chapter 15 swaps
