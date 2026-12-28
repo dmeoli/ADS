@@ -18,6 +18,14 @@ namespace ADS
 {
 
 template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+BucketQueue< T , K , Tie , P , Sh >::BucketQueue( BucketWindow w )
+{
+ ADS_PRE( w.width <= ( std::size_t( 1 ) << 30 ) );
+ f_k =
+   unsigned( std::bit_width( std::max< std::size_t >( w.width , 64 ) - 1 ) );
+ }
+
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
 inline void BucketQueue< T , K , Tie , P , Sh >::push( const T & x , K f ,
 						       K g )
 {
@@ -44,13 +52,54 @@ inline void BucketQueue< T , K , Tie , P , Sh >::pushPlain( const T & x , K f ,
  ADS_PRE( ( f >= 0 ) && ( g >= 0 ) );
  // the keys in 64 bits, which hold every K, and not in a std::size_t,
  // which has 32 bits on some targets
- const auto F = std::uint64_t( f ) , G = std::uint64_t( g );
- if( F >= f_layers.size() ) {
-  if( F >= f_layers.max_size() )
-   throw( std::length_error( "BucketQueue::push: too many layers" ) );
-  f_layers.resize( std::size_t( F ) + 1 );
+ const auto F = std::uint64_t( f );
+ const std::uint64_t j = F >> f_k;  // the block of f
+ if( f_size == 0 )                  // the window where the first key is
+  f_block = j;
+ if( j != f_block ) {  // out of the window, out of the line too
+  pushFar( x , f , g );
+  return;
   }
- Layer & l = f_layers[ std::size_t( F ) ];
+ pushWindow( x , F , g );
+ ++f_size;
+ ADS_INVARIANT( counted() );
+ }
+
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+void BucketQueue< T , K , Tie , P , Sh >::pushFar( const T & x , K f , K g )
+{
+ const auto F = std::uint64_t( f );
+ const std::uint64_t j = F >> f_k;
+ if( j < f_block ) {  // x may be an item of the queue, which moves
+  const T y = x;
+  lower( j );
+  pushWindow( y , F , g );
+  }
+ else {  // beyond the window
+  if( f_size >= NIL )
+   throw( std::length_error( "BucketQueue::push: more than 2^32 - 1 items" ) );
+  if( std::uint64_t( g ) >= NIL )  // a dense layer would not hold it
+   throw( std::length_error( "BucketQueue::push: a second key past "
+			     "2^32 - 2 beyond the window" ) );
+  pushOver( Over{ x , f , g } );
+  }
+ ++f_size;
+ ADS_INVARIANT( counted() );
+ }
+
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+void BucketQueue< T , K , Tie , P , Sh >::pushWindow( const T & x ,
+						      std::uint64_t F ,
+						  K g )
+{
+ const auto G = std::uint64_t( g );
+ const std::size_t i =
+   std::size_t( F & ( ( std::uint64_t( 1 ) << f_k ) - 1 ) );
+ if( i >= f_layers.size() ) {  // the window grows up to W layers
+  f_used.resize( ( i >> 6 ) + 1 , 0 );
+  f_layers.resize( i + 1 );
+  }
+ Layer & l = f_layers[ i ];
  if( ( G < D ) || l.dense() || ! pushRun( l , x , g ) ) {  // a dense list
   if( ( G >= S ) && ( G - S >= l.big.size() ) ) {
    if( G >= NIL )  // topG would not hold it
@@ -60,6 +109,8 @@ inline void BucketQueue< T , K , Tie , P , Sh >::pushPlain( const T & x , K f ,
    }
   Index & h = l.head( std::size_t( G ) );  // G < 2^32 - 1
   const Index c = cell( x );
+  if( ( G < D ) && ( h == NIL ) )  // the list in use
+   l.bits[ G >> 6 ] |= std::uint64_t( 1 ) << ( G & 63 );
   f_cells[ c ].next = h;
   h = c;
   if constexpr( Tie::least ) {
@@ -69,10 +120,163 @@ inline void BucketQueue< T , K , Tie , P , Sh >::pushPlain( const T & x , K f ,
   else if( ( l.count == 0 ) || ( G > l.topG ) )
    l.topG = Index( G );
   }
- ++l.count;
- if( ( f_size++ == 0 ) || ( F < f_minF ) )
-  f_minF = std::size_t( F );
- ADS_INVARIANT( counted() && ordered( l ) );
+ if( l.count++ == 0 )
+  f_used[ i >> 6 ] |= std::uint64_t( 1 ) << ( i & 63 );
+ if( ( f_inWindow++ == 0 ) || ( i < f_minF ) )
+  f_minF = i;
+ ADS_INVARIANT( ordered( l ) );
+ }
+
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+void BucketQueue< T , K , Tie , P , Sh >::pushOver( Over && e )
+{
+ const std::uint64_t j = std::uint64_t( e.f ) >> f_k , s = j >> f_k;
+ const std::uint64_t S = f_block >> f_k;
+ if( s == S ) {  // a block of the same superblock: its list, in order
+  const std::size_t m =
+    std::size_t( j & ( ( std::uint64_t( 1 ) << f_k ) - 1 ) );
+  if( m >= f_mid.size() ) {
+   f_midUsed.resize( ( m >> 6 ) + 1 , 0 );
+   f_mid.resize( m + 1 );
+   }
+  f_mid[ m ].push_back( std::move( e ) );
+  f_midUsed[ m >> 6 ] |= std::uint64_t( 1 ) << ( m & 63 );
+  ++f_midSize;
+  }
+ else {  // the radix heap on the superblocks
+  const auto r = std::size_t( std::bit_width( s ^ S ) );  // 1 at least
+  std::vector< Over > & v = f_over[ r ];
+  const bool fresh = v.empty();
+  v.push_back( std::move( e ) );
+  if( fresh || ( s < f_overMin[ r ] ) )
+   f_overMin[ r ] = s;
+  f_overUsed |= std::uint64_t( 1 ) << r;
+  }
+ ++f_overSize;
+ }
+
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+void BucketQueue< T , K , Tie , P , Sh >::drain( void )
+{
+ if( f_midSize == 0 ) {
+  // the first bucket in use holds the least superblock, whose items go to
+  // the lists of its blocks; the others of the bucket differ from it below
+  // the bit r - 1, and the other buckets keep their index for it
+  const auto r = std::size_t( std::countr_zero( f_overUsed ) );
+  std::vector< Over > v;
+  v.swap( f_over[ r ] );
+  f_overUsed &= ~( std::uint64_t( 1 ) << r );
+  f_overSize -= v.size();
+  f_block = f_overMin[ r ] << f_k;  // the window empty, before them all
+  for( Over & e : v )               // in the order of their pushes
+   if( ( std::uint64_t( e.f ) >> f_k ) == f_block )
+    pushWindow( e.item , std::uint64_t( e.f ) , e.g );
+   else
+    pushOver( std::move( e ) );
+  if( f_inWindow > 0 )
+   return;
+  }
+ // the window to the first block with items of the superblock
+ std::size_t w = 0;
+ while( f_midUsed[ w ] == 0 )
+  ++w;
+ const std::size_t m =
+   ( w << 6 ) + std::size_t( std::countr_zero( f_midUsed[ w ] ) );
+ f_midUsed[ w ] &= f_midUsed[ w ] - 1;
+ std::vector< Over > v;  // its memory freed after, as that of a bucket
+ v.swap( f_mid[ m ] );
+ f_block = ( ( f_block >> f_k ) << f_k ) | std::uint64_t( m );
+ f_midSize -= v.size();
+ f_overSize -= v.size();
+ for( Over & e : v )  // in the order of their pushes
+  pushWindow( e.item , std::uint64_t( e.f ) , e.g );
+ }
+
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+void BucketQueue< T , K , Tie , P , Sh >::spill( Index & h , K f , K g ,
+					     std::vector< Over > & out )
+{
+ const std::size_t first = out.size();
+ for( Index c = h ; c != NIL ; ) {  // from the last pushed
+  Cell & x = f_cells[ c ];
+  out.push_back( Over{ std::move( x.item ) , f , g } );
+  const Index next = x.next;
+  x.next = f_free;  // the cell is free
+  f_free = c;
+  c = next;
+  }
+ std::reverse( out.begin() + std::ptrdiff_t( first ) , out.end() );
+ h = NIL;
+ }
+
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+void BucketQueue< T , K , Tie , P , Sh >::lower( std::uint64_t j )
+{
+ std::vector< Over > all;
+ all.reserve( f_inWindow + f_overSize );
+ for( std::size_t i = 0 ; ( f_inWindow > 0 ) && ( i < f_layers.size() ) ;
+      ++i ) {
+  Layer & l = f_layers[ i ];
+  if( l.count == 0 )
+   continue;
+  const K f = K( ( f_block << f_k ) | std::uint64_t( i ) );
+  for( std::size_t g = 0 ; g < l.lists() ; ++g )
+   if( l.head( g ) != NIL )
+    spill( l.head( g ) , f , K( g ) , all );
+  if( l.runs != NIL ) {
+   for( Run & u : f_runs[ l.runs ] )
+    spill( u.head , f , u.g , all );
+   release( l );
+   }
+  f_inWindow -= l.count;
+  l = Layer();
+  }
+ std::fill( f_used.begin() , f_used.end() , std::uint64_t( 0 ) );
+ for( std::vector< Over > & v : f_mid ) {  // equal keys in one list
+  for( Over & e : v )
+   all.push_back( std::move( e ) );
+  v.clear();
+  }
+ std::fill( f_midUsed.begin() , f_midUsed.end() , std::uint64_t( 0 ) );
+ for( std::vector< Over > & v : f_over ) {  // or in one bucket
+  for( Over & e : v )
+   all.push_back( std::move( e ) );
+  v.clear();
+  }
+ f_overUsed = 0;
+ f_overSize = 0;
+ f_midSize = 0;
+ f_block = j;
+ for( Over & e : all )  // every block above j
+  pushOver( std::move( e ) );
+ }
+
+template< class T , std::integral K , BucketTie Tie , class P , class Sh >
+auto BucketQueue< T , K , Tie , P , Sh >::sortedOverflow( void ) const
+  -> std::shared_ptr< const std::vector< const Over * > >
+{
+ std::vector< std::pair< const Over * , std::size_t > > v;
+ v.reserve( f_overSize );
+ for( const std::vector< Over > & b : f_mid )
+  for( const Over & e : b )
+   v.emplace_back( &e , v.size() );
+ for( const std::vector< Over > & b : f_over )
+  for( const Over & e : b )
+   v.emplace_back( &e , v.size() );
+ // by f, then g by the ties, then the last pushed first: the items of one
+ // key are in one bucket, in the order of their pushes
+ std::sort( v.begin() , v.end() , []( const auto & a , const auto & b ) {
+  if( a.first->f != b.first->f )
+   return( a.first->f < b.first->f );
+  if( a.first->g != b.first->g )
+   return( Tie::least ? a.first->g < b.first->g : a.first->g > b.first->g );
+  return( a.second > b.second );
+  } );
+ auto r = std::make_shared< std::vector< const Over * > >();
+ r->reserve( v.size() );
+ for( const auto & e : v )
+  r->push_back( e.first );
+ return( r );
  }
 
 template< class T , std::integral K , BucketTie Tie , class P , class Sh >
@@ -197,16 +401,42 @@ template< class T , std::integral K , BucketTie Tie , class P , class Sh >
 inline auto BucketQueue< T , K , Tie , P , Sh >::front( void ) -> Layer &
 {
  ADS_PRE( f_size > 0 );
- while( f_layers[ f_minF ].count == 0 )  // forward to the least f
-  ++f_minF;
+ if( f_inWindow == 0 )  // the window to the least block of the overflow
+  drain();
+ if( f_layers[ f_minF ].count == 0 ) {  // forward to the least f, by the bits
+  std::size_t w = f_minF >> 6;
+  std::uint64_t m = f_used[ w ] & ( ~std::uint64_t( 0 ) << ( f_minF & 63 ) );
+  while( m == 0 )
+   m = f_used[ ++w ];
+  f_minF = ( w << 6 ) + std::size_t( std::countr_zero( m ) );
+  }
  Layer & l = f_layers[ f_minF ];
+ const auto & bits = l.bits;
  if constexpr( Tie::least ) {  // forward to the least g
+  if( ( l.topG < D ) && ( l.head( l.topG ) == NIL ) ) {  // by the bits
+   std::size_t k = l.topG >> 6;
+   std::uint64_t b = bits[ k ] & ( ~std::uint64_t( 0 ) << ( l.topG & 63 ) );
+   while( ( b == 0 ) && ( ++k < D / 64 ) )
+    b = bits[ k ];
+   l.topG = ( b == 0 )
+	      ? Index( D )
+	      : Index( ( k << 6 ) + std::size_t( std::countr_zero( b ) ) );
+   }
   while( ( l.topG < l.lists() ) && ( l.head( l.topG ) == NIL ) )
    ++l.topG;
   }
- else if( l.runs == NIL )
-  while( l.head( l.topG ) == NIL )  // backward to the largest g
+ else if( l.runs == NIL ) {  // backward to the largest g
+  while( ( l.topG >= D ) && ( l.head( l.topG ) == NIL ) )
    --l.topG;
+  if( ( l.topG < D ) && ( l.head( l.topG ) == NIL ) ) {  // by the bits
+   std::size_t k = l.topG >> 6;
+   std::uint64_t b =
+     bits[ k ] & ( ~std::uint64_t( 0 ) >> ( 63 - ( l.topG & 63 ) ) );
+   while( b == 0 )
+    b = bits[ --k ];
+   l.topG = Index( ( k << 6 ) + 63 - std::size_t( std::countl_zero( b ) ) );
+   }
+  }
  return( l );
  }
 
@@ -220,13 +450,13 @@ template< class T , std::integral K , BucketTie Tie , class P , class Sh >
 inline K BucketQueue< T , K , Tie , P , Sh >::topF( void )
 {
  front();
- return( f_off.raised( K( f_minF ) ) );
+ return( f_off.raised( minF() ) );
  }
 
 template< class T , std::integral K , BucketTie Tie , class P , class Sh >
 auto BucketQueue< T , K , Tie , P , Sh >::popEntry( void ) -> Entry
 {
- const K g = topKey( front() ) , f = f_off.raised( K( f_minF ) );
+ const K g = topKey( front() ) , f = f_off.raised( minF() );
  return( Entry{ pop() , f , g } );  // front() is now O( 1 )
  }
 
@@ -234,8 +464,9 @@ template< class T , std::integral K , BucketTie Tie , class P , class Sh >
 auto BucketQueue< T , K , Tie , P , Sh >::topEntry( void ) -> TopEntry
 {
  Layer & l = front();
- return( TopEntry{ f_cells[ top( l ) ].item , f_off.raised( K( f_minF ) ) ,
-		    topKey( l ) } );
+ return(
+   TopEntry{ f_cells[ top( l ) ].item , f_off.raised( minF() ) ,
+	     topKey( l ) } );
  }
 
 template< class T , std::integral K , BucketTie Tie , class P , class Sh >
@@ -269,7 +500,10 @@ inline T BucketQueue< T , K , Tie , P , Sh >::popPlain( void )
  Layer & l = front();
  if( inRuns( l ) )  // from the last run
   return( popRun( l ) );
- T x = take( l.head( l.topG ) );
+ Index & h = l.head( l.topG );
+ T x = take( h );
+ if( ( h == NIL ) && ( l.topG < D ) )  // the list no longer in use
+  l.bits[ l.topG >> 6 ] &= ~( std::uint64_t( 1 ) << ( l.topG & 63 ) );
  taken( l );
  ADS_INVARIANT( counted() && ordered( l ) );
  return( x );
@@ -305,10 +539,13 @@ inline T BucketQueue< T , K , Tie , P , Sh >::take( Index & h )
 template< class T , std::integral K , BucketTie Tie , class P , class Sh >
 inline void BucketQueue< T , K , Tie , P , Sh >::taken( Layer & l )
 {
+ --f_inWindow;
  if( --l.count == 0 ) {  // free the heads of large g
   if( ! l.big.empty() )
    std::vector< Index >().swap( l.big );
   l.topG = 0;
+  const std::size_t i = std::size_t( &l - f_layers.data() );
+  f_used[ i >> 6 ] &= ~( std::uint64_t( 1 ) << ( i & 63 ) );
   }
  }
 
@@ -331,9 +568,19 @@ void BucketQueue< T , K , Tie , P , Sh >::clear( void )
  f_cells = Cells();
  std::vector< Runs >().swap( f_runs );
  std::vector< Index >().swap( f_spare );
+ std::vector< std::uint64_t >().swap( f_used );
+ for( std::vector< Over > & v : f_over )
+  std::vector< Over >().swap( v );
+ std::vector< std::vector< Over > >().swap( f_mid );
+ std::vector< std::uint64_t >().swap( f_midUsed );
+ f_overUsed = 0;
+ f_overSize = 0;
+ f_midSize = 0;
  f_free = NIL;
  f_minF = 0;
  f_size = 0;
+ f_block = 0;
+ f_inWindow = 0;
  f_off.reset();
  if constexpr( heard< mod::Cleared > )
   if( f_sub.template live< mod::Cleared >() ) {
@@ -378,7 +625,14 @@ std::size_t BucketQueue< T , K , Tie , P , Sh >::bytes( void ) const
  std::size_t b = f_layers.capacity() * sizeof( Layer ) +
 		 f_cells.capacity() * sizeof( Cell ) +
 		 f_runs.capacity() * sizeof( Runs ) +
-		 f_spare.capacity() * sizeof( Index );
+		 f_spare.capacity() * sizeof( Index ) +
+		 f_used.capacity() * sizeof( std::uint64_t );
+ for( const std::vector< Over > & v : f_over )
+  b += v.capacity() * sizeof( Over );
+ b += f_mid.capacity() * sizeof( std::vector< Over > ) +
+      f_midUsed.capacity() * sizeof( std::uint64_t );
+ for( const std::vector< Over > & v : f_mid )
+  b += v.capacity() * sizeof( Over );
  for( const Layer & l : f_layers )
   b += l.big.capacity() * sizeof( Index );
  for( const Runs & r : f_runs )
@@ -429,10 +683,15 @@ void BucketQueue< T , K , Tie , P , Sh >::shift_all( const Offset & delta )
 template< class T , std::integral K , BucketTie Tie , class P , class Sh >
 bool BucketQueue< T , K , Tie , P , Sh >::counted( void ) const
 {
- std::size_t n = 0;
+ std::size_t n = 0 , o = 0 , m = 0;
  for( const Layer & l : f_layers )
   n += l.count;
- return( n == f_size );
+ for( const std::vector< Over > & v : f_mid )
+  m += v.size();
+ for( const std::vector< Over > & v : f_over )
+  o += v.size();
+ return( ( n == f_inWindow ) && ( m == f_midSize ) &&
+	  ( m + o == f_overSize ) && ( n + m + o == f_size ) );
  }
 
 template< class T , std::integral K , BucketTie Tie , class P , class Sh >

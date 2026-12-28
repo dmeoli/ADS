@@ -795,6 +795,7 @@ using ADS::ThreadPool;
 using ADS::BucketHeap;
 using ADS::BucketQueue;
 using ADS::BucketTie;
+using ADS::BucketWindow;
 using ADS::LargestSecondKey;
 using ADS::LeastSecondKey;
 using ADS::keyF;

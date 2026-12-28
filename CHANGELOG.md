@@ -2160,6 +2160,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   address of the block at each access to a cell; the order of the items,
   the interface and `cellBytes()` stay as they were. Section 9.9 of the
   manual says it, the test `heaps.bucket-queue-blocks` checks it
+- the layers of `BucketQueue` are those of a window of 2^12 first keys
+  (`BucketWindow{ w }` to the constructor for another power of 2, at least
+  64, `window()` to read it); the keys of the blocks of the same superblock
+  are in a list per block, those of the larger superblocks in a radix heap
+  that fills the lists when the window has none left, and a push below the
+  window moves it down. The layers in use and the dense lists of each
+  layer in use are found by their bits, with no scan one by one. The
+  memory of the outer level is O(M + n) instead of one layer per first key
+  up to the largest, plus 32 bytes per layer of the window for the bits of
+  its dense lists; the order of the items and the interface are those of
+  before, and `overflow()` counts the items beyond the window. Section 9.9
+  of the manual says it, with Lemma 9.18 and Table 9.1; the test
+  `heaps.bucket-queue-window` checks it against a model of the order
 - section 25.5 of the manual says how several independent jobs share one
   pool: under `bulk()` the threads of a job that ends move by themselves to
   the jobs still open, while a pool holds one run at a time, so that jobs

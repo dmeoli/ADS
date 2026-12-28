@@ -37,6 +37,7 @@
 #include "ADS/priority/WorkingSetHeap.h"
 
 #include <algorithm>
+#include <bit>
 #include <climits>
 #include <iterator>
 #include <cstdint>
@@ -207,6 +208,95 @@ ADS_TEST( "bucket-queue-limits" )
 {
  bucketLimits< BucketQueue< int , std::int64_t > >();
  bucketLimits< BucketQueue< int , std::int64_t , LeastSecondKey > >();
+ }
+
+// the window of the bucket queue against a model of its order (least f,
+// then g by the policy, then the last pushed): pushes and pops interleaved
+// with first keys within the window, far beyond it (through the overflow,
+// up to 2^40) and below it (the window moved down), on windows of 64 and
+// 4096 first keys; the view in the order of the pops, the overflow counted
+// apart, the memory of the layers bounded by the window
+template< class Tie >
+void bucketWindow( unsigned seed , std::size_t w , std::int64_t spread ,
+		   int steps )
+{
+ using Q = BucketQueue< int , std::int64_t , Tie >;
+ Q q( BucketWindow{ w } );
+ CHECK( q.window() == std::max< std::size_t >( std::bit_ceil( w ) , 64 ) );
+ std::map< std::pair< std::int64_t , std::int64_t > , std::vector< int > > R;
+ std::size_t n = 0;
+ auto rank = []( std::int64_t g ) { return( Tie::least ? g : -g ); };
+ std::mt19937_64 r( seed );
+ std::int64_t base = spread;
+ auto check = [ & ]( void ) {  // the view against the model
+  std::vector< int > v( q.begin() , q.end() ) , m;
+  for( const auto & [ k , s ] : R )
+   m.insert( m.end() , s.rbegin() , s.rend() );
+  CHECK( v == m );
+  };
+ for( int t = 0 ; t < steps ; ++t ) {
+  if( ( n == 0 ) || ( r() % 5 < 3 ) ) {
+   std::int64_t f = base + std::int64_t( r() % std::uint64_t( spread ) );
+   if( r() % 50 == 0 )  // far beyond the window
+    f = base + std::int64_t( r() % ( std::uint64_t( 1 ) << 40 ) );
+   else if( ( r() % 100 == 0 ) && ( base > 0 ) )  // below it
+    f = std::int64_t( r() % std::uint64_t( base ) );
+   const auto g = std::int64_t( r() % ( r() % 8 == 0 ? 400 : 6 ) );
+   q.push( t , f , g );
+   R[ { f , rank( g ) } ].push_back( t );
+   ++n;
+   }
+  else {
+   auto it = R.begin();
+   const auto e = q.popEntry();
+   CHECK( ( e.f == it->first.first ) && ( rank( e.g ) == it->first.second ) &&
+	  ( e.item == it->second.back() ) );
+   it->second.pop_back();
+   if( it->second.empty() )
+    R.erase( it );
+   --n;
+   base = std::max( base , e.f );
+   }
+  CHECK( q.size() == n );
+  if( t % 997 == 0 )
+   check();
+  }
+ check();
+ CHECK( q.overflow() <= q.size() );
+ while( ! R.empty() ) {
+  auto it = R.begin();
+  CHECK( q.topF() == it->first.first && q.pop() == it->second.back() );
+  it->second.pop_back();
+  if( it->second.empty() )
+   R.erase( it );
+  }
+ CHECK( q.empty() && ( q.overflow() == 0 ) );
+ }
+
+ADS_TEST( "bucket-queue-window" )
+{
+ for( unsigned seed = 1 ; seed <= 4 ; ++seed ) {
+  bucketWindow< LargestSecondKey >( seed , 64 , 300 , 20000 );
+  bucketWindow< LeastSecondKey >( seed , 64 , 300 , 20000 );
+  bucketWindow< LargestSecondKey >( seed , 4096 , 100000 , 20000 );
+  bucketWindow< LeastSecondKey >( seed , 10 , 50 , 20000 );
+  }
+ BucketQueue< int , std::int64_t > q( BucketWindow{ 64 } );
+ q.push( 1 , 1000 , 0 );                     // the window of the block 15
+ q.push( 2 , std::int64_t( 1 ) << 40 , 0 );  // beyond it
+ CHECK( q.overflow() == 1 );
+ q.push( 3 , 5 , 0 );  // below: the window moves down to the block 0
+ CHECK( q.overflow() == 2 && q.topF() == 5 && q.pop() == 3 );
+ CHECK( q.pop() == 1 && q.overflow() == 1 );
+ CHECK( q.topF() == ( std::int64_t( 1 ) << 40 ) && q.pop() == 2 );
+ CHECK( q.empty() );
+ // the layers of the window only, whatever the first keys
+ BucketQueue< int , std::int64_t > a;
+ for( int i = 0 ; i < 1000 ; ++i )
+  a.push( i , std::int64_t( i ) * 1000003 , 0 );
+ CHECK( a.bytes() < 128 * a.window() + 64 * 1000 + 4096 );
+ for( int i = 0 ; i < 1000 ; ++i )
+  CHECK( a.pop() == i );
  }
 
 /// the Dial queue of window for c against a multiset, the keys pushed up

@@ -262,11 +262,12 @@ each view is given with its queue.
 <span id="tab-9-1"></span>**Table 9.1.** The realizations of the priority
 queues in `ADS/priority` and the costs of their operations ($^*$ amortized,
 $^\dagger$ expected, $^\ddagger$ amortized when each layer is filled and then
-emptied and the first keys are monotone, plus $\Theta( F )$ in all for the
-outer vector, $F$ the largest first key, and $\Theta( G_f )$ for each
-filling of a layer $f$ that more than $R = 64$ distinct second keys
-$g \ge D = 256$ turn dense, $G_f$ its largest second key, by Lemmas
-[9.17](09-priority.md#lem-9-17) and [9.18](09-priority.md#lem-9-18)); $n$ is
+emptied and the first keys are monotone, plus $O( M / 64 )$ for each block of
+$M$ first keys that the window reaches and $O( W )$ moves in the overflow for
+each item, $M = 2^{12}$ by default, and $\Theta( G_f )$ for each filling of a
+layer $f$ that more than $R = 64$ distinct second keys $g \ge D = 256$ turn
+dense, $G_f$ its largest second key, by Lemmas [9.17](09-priority.md#lem-9-17)
+and [9.18](09-priority.md#lem-9-18)); $n$ is
 the number of items, $d$ the arity of a heap, $W$ the bits of an integer key,
 $B$ those of a digit, $N$ the buckets of the window of `DialQueue` and
 $\mathit{ws}$ the working set of the item deleted
@@ -1720,12 +1721,35 @@ the last item pushed first among equal pairs, which is the order of the search
 A* (least $f$, ties toward the deeper nodes). It is the two-level queue of
 the search code of [Burns, Hatem, Leighton and Ruml
 2012](Z-bibliography.md#ref-burns2012), with no monotonicity required. Its
-outer level is a vector of *layers* indexed by $f$, scanned forward from a
-lazy least $f$ that only moves forward between two pushes of a smaller $f$. A
-layer, i.e., the items of one $f$, keeps a LIFO list per $g$ in one of two
+outer level is a window of *layers*, one for each $f$ of a block of
+$M = 2^k$ consecutive first keys (since 0.2.0), the layer of $f$ at the index
+$f \bmod M$, with a bit per layer in use, so that the least $f$ is found by a
+find-first-set of the words of these bits from a lazy least $f$ that only
+moves forward between two pushes of a smaller $f$. The width is $M = 2^{12}$,
+or the one given to the constructor by `BucketWindow{ w }`, rounded up to a
+power of 2 of at least 64, and `window()` returns it. A key of a larger block
+goes to the *overflow*, of two levels. The blocks $\lfloor f / M \rfloor$ of
+the *superblock* of the window, i.e., of the same $\lfloor f / M^2 \rfloor$,
+have a list each, in the order of the pushes, with a bit per list in use; the
+larger superblocks are in the radix heap of [§9.9](09-priority.md#sec-9-9),
+whose bucket $r$ holds, in the order of their pushes, the items whose
+superblock differs from that of the window first in the bit $r - 1$, and the
+least superblock of each bucket. When the window empties, it moves to the
+first block with a list in use, whose items go to the window; if there is
+none, the superblock moves first to the least one of the first bucket in use,
+whose items go, in their order, to the window, to the lists of their blocks or
+to the buckets below. The items of one key move together and keep their
+order, and the other buckets stay valid, since their superblocks differ from
+the new one in the same bit as from the old one. A push of
+a block below the window moves the window down to it, and its items and those
+of the overflow are put again in the overflow, in $O( n + M )$ time, which a
+search A* on a consistent estimate never pays, since its keys are not below
+the least one. `overflow()` gives the number of the items beyond the window.
+A layer, i.e., the items of one $f$, keeps a LIFO list per $g$ in one of two
 ways ([Figure 9.17](09-priority.md#fig-9-17)). The lists of $g < D$
 ($D = 256$) are *dense*: an array of heads indexed by $g$, the first $S = 4$
-in the layer itself and the others in a vector, scanned backward from a bound
+in the layer itself and the others in a vector, with a bit per list in use
+(since 0.2.0), from which a find-last-set gives the largest $g$ below a bound
 that only moves down between two pushes of a larger $g$. The lists of
 $g \ge D$ are *runs* while they are at most $R = 64$: a vector of pairs
 $( g , h )$, $h$ the head of the list of $g$, sorted by increasing $g$, whose
@@ -1762,11 +1786,16 @@ The public members of `BucketQueue` are the following:
 
 ```cpp
 // declarations of <ADS/priority/BucketQueue.h>
+struct BucketWindow
+{
+ std::size_t width = std::size_t( 1 ) << 12;
+ };
 template< class T , std::integral K = int , BucketTie Tie = LargestSecondKey ,
           class Policy = NoObservers , class Sh = NoShift >
 class BucketQueue
 {
  public:
+ explicit BucketQueue( BucketWindow w );
  static constexpr bool shifts = Off::on;
  using Offset = typename Off::type;
  struct Entry
@@ -1799,6 +1828,8 @@ class BucketQueue
  template< class F >
  void prefetch( std::size_t d , F && f );
  std::size_t bytes( void ) const;
+ std::size_t window( void ) const;
+ std::size_t overflow( void ) const;
  static constexpr std::size_t cellBytes( void );
  };
 ```
@@ -1864,16 +1895,16 @@ of the layers that empty are kept for the next layers that need one. The
 memory is
 
 $$
-O\Bigl( n + F + \sum_f H_f + R L \Bigr) \text{ words,} \tag{9.7}
+O\Bigl( n + M + \sum_f H_f + R L \Bigr) \text{ words,} \tag{9.7}
 $$
 
-$F$ the largest $f$ pushed, $H_f$ the heads of the layer $f$ while it is in
-use (at most $D$ if it is sparse, its largest $g$ if it is dense) and $L$
-the most layers that had runs at the same time. `topF()` and `topG()` read
-the keys of the top, `topEntry()` returns the top with both keys as a
-`TopEntry`, whose item is a reference into the queue valid up to its next
-change, and `popEntry()` removes the top and returns it with both keys as
-an `Entry`; both find the top once instead of three times (tests
+$M$ the width of the window (since 0.2.0), $H_f$ the heads of the layer $f$
+while it is in use (at most $D$ if it is sparse, its largest $g$ if it is
+dense) and $L$ the most layers that had runs at the same time. `topF()` and
+`topG()` read the keys of the top, `topEntry()` returns the top with both
+keys as a `TopEntry`, whose item is a reference into the queue valid up to
+its next change, and `popEntry()` removes the top and returns it with both
+keys as an `Entry`; both find the top once instead of three times (tests
 `engineered.bucket-queue`, `engineered.bucket-queue-sparse`,
 `heaps.bucket-queue-cells` and `heaps.bucket-queue-blocks`).
 
@@ -1884,8 +1915,9 @@ node in an arena, cf. [§5.4](05-memory.md#sec-5-4)), and 16 for a pointer on a
 machine of 64 bits, where the alignment of the pointer pads the index.
 `bytes()` (since 0.2.0) is the memory of the queue, i.e., the blocks of the
 cells and the
-vectors of the layers, of their dense heads and of the runs at their capacity,
-in $O( F + L )$ time, which a search adds to its count of the memory per node.
+vectors of the layers, of their dense heads, of the runs and of the overflow at
+their capacity, in $O( M + L )$ time, which a search adds to its count of the
+memory per node.
 We give the queue a prefetch too (since 0.2.0). `prefetch( d )` issues the
 prefetch of the
 first $d$ items of the list of `top()`, i.e., of the next items of `pop()` as
@@ -1900,31 +1932,45 @@ hence the costs of [Lemma 9.17](09-priority.md#lem-9-17) hold with each call
 counted as a `top()` plus $O( d )$ (test `heaps.bucket-queue-prefetch`).
 
 The outer level adds the scan for the least $f$, which a bound of the same
-kind covers. Let $\varphi$ be the least $f$ known to the queue: a push sets
-it to its $f$ when the queue is empty or when $f < \varphi$, and `top()`
-and `pop()` move it forward to the first layer in use.
+kind covers. Let $\varphi$ be the least $f$ of the window known to the queue:
+a push into the window sets it to its $f$ when the window is empty or when
+$f < \varphi$, and `top()` and `pop()` move it forward to the first layer in
+use, a word of 64 bits at a time.
 
 <span id="lem-9-18"></span>**Lemma 9.18.** *Over any sequence of
-operations, the scans of the outer level make at most
-$F + \sum ( \varphi - f )$ steps, $F$ the largest $f$ pushed and the sum
-over the pushes of an $f < \varphi$; hence
-at most $2 F$ steps in all when no push has an $f$ smaller than the last
-$f$ popped.*
+operations during which the window stays on one block of $M$ first keys,
+the scans of the outer level read at most
+$( M + \sum ( \varphi - f ) ) / 64 + m$ words, $m$ the number of the scans
+and the sum over the pushes of an $f < \varphi$; hence at most
+$2 M / 64 + m$ words when no push has an $f$ smaller than the last $f$
+popped. Each item moves at most $W - 2 k$ times in the radix heap, $W$ the
+bits of the key, once from it to the list of its block and once from there to
+the window.*
 
-*Proof.* A step of a scan raises $\varphi$ by 1, a push lowers it by
-$\varphi - f$ when $f < \varphi$ and otherwise leaves it or, into an empty
-queue, raises it, and $\varphi$ stays between 0 and $F$, since a scan stops
-at a layer in use. The steps are thus at most $F$ plus the total of the
-lowerings. A pop leaves $\varphi$ at the $f$ that it
-popped, and pushes only lower it; hence, when no push has an $f$ smaller
-than the last $f$ popped, no push after the first pop lowers $\varphi$,
-and those before it lower it by at most $F$ in all, from the $f$ of the
-first push down to the least $f$ pushed. $\square$
+*Proof.* A scan reads one word, and one more for each 64 steps by which it
+raises $\varphi$; a push lowers $\varphi$ by $\varphi - f$ when
+$f < \varphi$ and otherwise leaves it or, into an empty window, raises it,
+and $\varphi$ stays in the $M$ keys of the block, since a scan stops at a
+layer in use. The words are thus at most $m$ plus $1 / 64$ of $M$ and of the
+total of the lowerings. A pop leaves $\varphi$ at the $f$ that it popped,
+and pushes only lower it; hence, when no push has an $f$ smaller than the
+last $f$ popped, no push after the first pop lowers $\varphi$, and those
+before it lower it by at most $M$ in all. An item of the radix heap moves only
+when the window reaches the least superblock of its bucket $r$, and then to a
+bucket below $r$, to the list of its block or to the window, the bits above
+$r - 1$ of the new superblock being those of the old one; hence at most
+$W - 2 k$ times, and the list of a block moves to the window once. $\square$
 
 In the search A* with a consistent estimate, whose pops come by
 nondecreasing $f$ and whose pushes are not below the $f$ of the node
-expanded, the outer level thus costs $O( F )$ in all, i.e., $O( 1 )$
-amortized per operation when the operations are $\Omega( F )$.
+expanded, the window only moves up and the outer level thus costs
+$O( 1 + M / 64 )$ for each block that the window reaches, plus 2 moves for
+each item pushed beyond the window into its superblock and $O( W - 2 k )$ for
+each one beyond the superblock, which the keys within $M$ of the least one
+never make. Note that a vector of one layer per first key up to
+the largest one, $F$, would cost $\Theta( F )$ words and a scan of
+$\Theta( F )$ steps whatever the number of items, with its layers spread over
+the memory when the first keys are spread.
 
 `BucketHeap< E , C >` puts a `BucketQueue` behind the interface of a heap
 of pairs $( k , x )$, whose key $k$ of 64 bits is made by `packFG( f , g )`

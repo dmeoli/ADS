@@ -2595,7 +2595,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `tree/ThreadedTree.h` | base | `ThreadedTree` | [8](08-tree.md#ch-8) |
 | `tree/Treap.h` | base | `Treap` | [8](08-tree.md#ch-8) |
 | `tree/Tree.h` | base | `Tree` | [8](08-tree.md#ch-8) |
-| `priority/BucketQueue.h` | advanced | `BucketQueue`, `BucketHeap`, `LargestSecondKey`, `LeastSecondKey` | [9](09-priority.md#ch-9) |
+| `priority/BucketQueue.h` | advanced | `BucketWindow`, `BucketQueue`, `BucketHeap`, `LargestSecondKey`, `LeastSecondKey` | [9](09-priority.md#ch-9) |
 | `priority/DaryHeap.h` | advanced | `DaryHeap` | [9](09-priority.md#ch-9) |
 | `priority/DialQueue.h` | advanced | `DialQueue` | [9](09-priority.md#ch-9) |
 | `priority/FibonacciHeapPriorityQueue.h` | base | `FibonacciHeapPriorityQueue` | [9](09-priority.md#ch-9) |

@@ -3,16 +3,45 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * A priority queue for small nonnegative integer keys, beyond the book: a
- * two-level bucket queue, whose outer level is a vector indexed by the
- * first key \f$ f \f$ and whose inner one, for each \f$ f \f$, a set of LIFO
- * lists, one per second key \f$ g \f$. `top()` is an item of least \f$ f \f$
- * and, among those, of largest \f$ g \f$, the last one pushed (the order that
- * A* wants: least \f$ f \f$, ties broken toward the deeper nodes). The least
- * \f$ f \f$ is found by a scan that only moves forward between two pushes of
- * a smaller \f$ f \f$, so that the outer level costs \f$ O( 1 ) \f$ amortized
- * per operation when the keys are bounded, against the \f$ O( \log n ) \f$ of
- * a heap: the queue of Dial for the shortest paths with integer weights,
- * nested as in the search code of Burns et al.
+ * two-level bucket queue, whose outer level is a window of layers indexed
+ * by the first key \f$ f \f$ and whose inner one, for each \f$ f \f$, a set
+ * of LIFO lists, one per second key \f$ g \f$. `top()` is an item of least
+ * \f$ f \f$ and, among those, of largest \f$ g \f$, the last one pushed (the
+ * order that A* wants: least \f$ f \f$, ties broken toward the deeper
+ * nodes). The least \f$ f \f$ is found by a bitmap of the layers with items,
+ * a find-first-set from a bound that only moves forward between two pushes
+ * of a smaller \f$ f \f$, so that the outer level costs \f$ O( 1 ) \f$
+ * amortized per operation when the keys are bounded, against the
+ * \f$ O( \log n ) \f$ of a heap: the queue of Dial for the shortest paths
+ * with integer weights, nested as in the search code of Burns et al.
+ *
+ * The layers are those of a window of \f$ M = 2^k \f$ first keys (since
+ * 0.2.0), \f$ M = 2^{12} \f$ by default or set by the constructor that takes
+ * a `BucketWindow`: the keys \f$ f \f$ with \f$ \lfloor f / M \rfloor = b
+ * \f$, \f$ b \f$ the block of the window, the key \f$ f \f$ in the layer
+ * \f$ f \bmod M \f$. An item of a larger block goes to the overflow, of two
+ * levels. The blocks of the superblock of the window, \f$ \lfloor b / M
+ * \rfloor \f$, have a list each, in the order of the pushes, with a bit per
+ * list in use; the larger superblocks are in a radix heap [see
+ * `RadixHeap.h`], whose bucket \f$ r \f$ holds the items whose superblock
+ * differs from that of the window first in the bit \f$ r - 1 \f$, in the
+ * order of their pushes, with the least superblock of each bucket. When the
+ * window empties, it moves to the first block with a list in use, whose
+ * items go to the window; if there is none, the superblock moves first to
+ * the least one of the first bucket in use, whose items go, in their order,
+ * to the window, to the lists of their blocks or to the buckets below, the
+ * other buckets staying valid for the new superblock. An item thus moves at
+ * most \f$ 64 - 2 k \f$ times in the radix heap, and twice when its key is
+ * in the superblock of the window, \f$ M^2 \f$ keys; the items of one key
+ * keep the order of their pushes, so that the order of `pop()` is the one
+ * above. A push of a block below the window moves the window down to it,
+ * the items of the window and those of the overflow pushed again to the
+ * overflow in their order, in \f$ O( n + M ) \f$ time: with the keys of A*
+ * on a consistent heuristic, never below the least \f$ f \f$, the window
+ * only moves up. The memory of the outer level is that of the \f$ M \f$
+ * layers, of up to \f$ M \f$ lists and of the \f$ n \f$ items, whatever
+ * the largest \f$ f \f$, where a vector of the layers would hold one per
+ * first key up to the largest.
  *
  * The order among the items of one \f$ f \f$ is a policy, the third
  * parameter: `LargestSecondKey`, the default, is the one above, while
@@ -29,11 +58,13 @@
  * A layer (the items of one \f$ f \f$) keeps the heads of its lists in two
  * ways. The lists of \f$ g < D \f$ (\f$ D = 256 \f$) are dense: an array
  * indexed by \f$ g \f$, the first \f$ S = 4 \f$ heads in the layer itself and
- * the others in a vector, whose largest \f$ g \f$ with items is found by a
- * scan backward from a bound that only moves down between two pushes of a
- * larger \f$ g \f$. The lists of \f$ g \ge D \f$ are sparse while they are at
- * most \f$ R = 64 \f$: a vector of runs \f$ ( g , h ) \f$, sorted by
- * increasing \f$ g \f$, whose last run is the top of the layer. A push of
+ * the others in a vector, whose largest \f$ g \f$ with items is found from
+ * a bound that only moves down between two pushes of a larger \f$ g \f$, by
+ * a bitmap of the lists with items below \f$ D \f$ in the layer (since
+ * 0.2.0) and by a scan backward above it. The lists of \f$ g \ge D \f$ are
+ * sparse while they are at most \f$ R = 64 \f$: a vector of runs
+ * \f$ ( g , h ) \f$, sorted by increasing \f$ g \f$, whose last run is the
+ * top of the layer. A push of
  * any \f$ g \ge D \f$, new or not, into a layer of \f$ R \f$ runs turns it
  * dense on all its \f$ g \f$, moving the heads of the runs, not the items,
  * into the vector, and the layer stays dense until it empties, when it frees
@@ -46,7 +77,7 @@
  * filling, even of one item; with the pushes and the pops interleaved, each
  * push that raises the bound of the scan may cost up to \f$ D \f$ (or
  * \f$ G_f \f$) steps of the scan at a later pop. The argument and the memory,
- * \f$ O( n + F + \sum_f H_f + R L ) \f$ words, are in the theory of the area
+ * \f$ O( n + M + \sum_f H_f + R L ) \f$ words, are in the theory of the area
  * (see \ref theory_priority_monotone).
  *
  * The items lie in cells, each with the index of the next cell of its
@@ -64,9 +95,11 @@
  * come out.
  *
  * The cells and the second keys of the dense lists are numbered by 32 bits:
- * a push that would hold more than \f$ 2^{32} - 1 \f$ items at once, or
- * give a dense layer a second key past \f$ 2^{32} - 2 \f$, throws
- * `std::length_error` and leaves the items of the queue as they were.
+ * a push that would hold more than \f$ 2^{32} - 1 \f$ items at once, give
+ * a dense layer a second key past \f$ 2^{32} - 2 \f$, or put one past
+ * \f$ 2^{32} - 2 \f$ in the overflow, which may bring it to a dense layer,
+ * throws `std::length_error` and leaves the items of the queue as they
+ * were.
  *
  * `extract( theta , out )` moves to `out` the items of first key at most
  * \f$ \theta \f$, in the order of `pop()`, as the bulk-synchronous searches
@@ -121,14 +154,18 @@
 
 #include "ADS/Contract.h"
 #include "ADS/Modification.h"
+#include "ADS/Portable.h"
 #include "ADS/memory/Prefetch.h"
 #include "ADS/priority/KeyShift.h"
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <memory>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -165,6 +202,13 @@ struct LeastSecondKey
 template< class P >
 concept BucketTie = requires {
  { P::least } -> std::convertible_to< bool >;
+ };
+
+/// the width of the window of the first keys of a `BucketQueue`, rounded
+/// up to a power of 2 of at least 64 (since 0.2.0)
+struct BucketWindow
+{
+ std::size_t width = std::size_t( 1 ) << 12;  ///< the first keys
  };
 
 /*--------------------------------------------------------------------------*/
@@ -209,8 +253,13 @@ class BucketQueue
  /// the subject
  using Subject = typename Policy::template bind< modifications , BucketQueue >;
 
- /// the empty queue
+ /// the empty queue, its window of \f$ 2^{12} \f$ first keys
  BucketQueue( void ) = default;
+
+ /// the empty queue, its window of \f$ w \f$ first keys, rounded up to a
+ /// power of 2 of at least 64 (since 0.2.0)
+ /// \pre \f$ w \le 2^{30} \f$
+ ADS_LEVEL_TAG explicit BucketQueue( BucketWindow w );
 
  /// the empty queue, the static observers `o...`
  template< class... O >
@@ -226,31 +275,35 @@ class BucketQueue
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{push}( x , f , g ) \cr
- /// 2 & \quad \ell \gets \text{the layer of } f \cr
- /// 3 & \quad \textbf{if}\ g \ge D\ \textbf{and}\ \ell \text{ is sparse}
+ /// 2 & \quad \textbf{if}\ f \text{ is in a block above the window}
+ ///     \ \textbf{then}\ \text{put } ( x , f , g ) \text{ in the}
+ ///     \text{ overflow};\ \textbf{return}\quad \triangleright
+ ///     \ \text{below it, the window moved down first} \cr
+ /// 3 & \quad \ell \gets \text{the layer of } f \text{ in the window} \cr
+ /// 4 & \quad \textbf{if}\ g \ge D\ \textbf{and}\ \ell \text{ is sparse}
  ///     \ \textbf{and}\ |v| = R\ \textbf{then}\quad \triangleright\ \text{to}
  ///     \text{ dense} \cr
- /// 4 & \qquad \textbf{foreach}\ ( g' , h ) \in v\ \textbf{do}
+ /// 5 & \qquad \textbf{foreach}\ ( g' , h ) \in v\ \textbf{do}
  ///     \ \ell.\mathit{head}[ g' ] \gets h \cr
- /// 5 & \qquad v \gets \emptyset;\ \ell.\mathit{topG} \gets \text{the }
+ /// 6 & \qquad v \gets \emptyset;\ \ell.\mathit{topG} \gets \text{the }
  ///     \text{largest } g' \cr
- /// 6 & \quad \textbf{if}\ g < D\ \textbf{or}\ \ell \text{ is dense}
+ /// 7 & \quad \textbf{if}\ g < D\ \textbf{or}\ \ell \text{ is dense}
  ///     \ \textbf{then} \cr
- /// 7 & \qquad \text{prepend } x \text{ to the list of }
+ /// 8 & \qquad \text{prepend } x \text{ to the list of }
  ///     \ell.\mathit{head}[ g ];\ \ell.\mathit{topG} \gets \max\{
  ///     \ell.\mathit{topG} , g \} \cr
- /// 8 & \quad \textbf{else if}\ v = \emptyset\ \textbf{or}\ g > \text{the }
+ /// 9 & \quad \textbf{else if}\ v = \emptyset\ \textbf{or}\ g > \text{the }
  ///     \text{last } g' \text{ of } v\ \textbf{then}\ \text{append the run }
  ///     ( g , ( x ) ) \text{ to } v \cr
- /// 9 & \quad \textbf{else}\ \text{find the run of } g \text{ in } v
+ /// 10 & \quad \textbf{else}\ \text{find the run of } g \text{ in } v
  ///     \text{ by binary search, or insert it;}\ \text{prepend } x
  ///     \text{ to it} \cr
- /// 10 & \quad \ell.\mathit{count} \gets \ell.\mathit{count} + 1;
+ /// 11 & \quad \ell.\mathit{count} \gets \ell.\mathit{count} + 1;
  ///     \ \mathit{minF} \gets \min\{ \mathit{minF} , f \}
  /// \end{array}}
  /// \f]
- /// With `LeastSecondKey` the runs are kept by decreasing \f$ g \f$ (line 8
- /// appends a run of a \f$ g \f$ less than the last), and line 7 lowers
+ /// With `LeastSecondKey` the runs are kept by decreasing \f$ g \f$ (line 9
+ /// appends a run of a \f$ g \f$ less than the last), and line 8 lowers
  /// \f$ \ell.\mathit{topG} \f$ to \f$ g \f$ instead of raising it.
  /// \pre \f$ f \ge 0 \f$ and \f$ g \ge 0 \f$
  ADS_LEVEL_TAG void push( const T & x , K f , K g );
@@ -259,24 +312,26 @@ class BucketQueue
  /// least \f$ g \f$ with `LeastSecondKey`), the last pushed
  ///
  /// In pseudocode, the two scans moving only forward in \f$ f \f$ and
- /// backward in \f$ g \f$ between two pushes:
+ /// backward in \f$ g \f$ between two pushes, both by the bits of the
+ /// layers and of the dense lists with items:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{top}() \cr
- /// 2 & \quad \textbf{while}\ \text{the layer of } \mathit{minF} \text{ is }
- ///     \text{empty}\ \textbf{do}\ \mathit{minF} \gets \mathit{minF} + 1 \cr
- /// 3 & \quad \ell \gets \text{the layer of } \mathit{minF} \cr
- /// 4 & \quad \textbf{if}\ \ell \text{ has runs}\ \textbf{then return}
+ /// 2 & \quad \textbf{if}\ \text{the window is empty}\ \textbf{then}
+ ///     \ \text{move it to the least block of the overflow} \cr
+ /// 3 & \quad \mathit{minF} \gets \text{the first layer in use from }
+ ///     \mathit{minF}\text{, by the bits} \cr
+ /// 4 & \quad \ell \gets \text{the layer of } \mathit{minF} \cr
+ /// 5 & \quad \textbf{if}\ \ell \text{ has runs}\ \textbf{then return}
  ///     \ \text{the head of its last run} \cr
- /// 5 & \quad \textbf{while}\ \ell.\mathit{head}[ \ell.\mathit{topG} ] =
- ///     \textbf{nil}\ \textbf{do}\ \ell.\mathit{topG} \gets
- ///     \ell.\mathit{topG} - 1 \cr
- /// 6 & \quad \textbf{return}\ \text{the item of } \ell.\mathit{head}[
+ /// 6 & \quad \ell.\mathit{topG} \gets \text{the last list in use up to }
+ ///     \ell.\mathit{topG}\text{, by the bits below } D \cr
+ /// 7 & \quad \textbf{return}\ \text{the item of } \ell.\mathit{head}[
  ///     \ell.\mathit{topG} ]
  /// \end{array}}
  /// \f]
- /// With `LeastSecondKey`, line 5 moves \f$ \ell.\mathit{topG} \f$
- /// forward, up to the dense lists' end, and the runs are looked at, line 4,
+ /// With `LeastSecondKey`, line 6 moves \f$ \ell.\mathit{topG} \f$
+ /// forward, up to the dense lists' end, and the runs are looked at, line 5,
  /// only if no dense list has items.
  /// \pre the queue is not empty
  [[nodiscard]] const T & top( void );
@@ -389,10 +444,18 @@ class BucketQueue
  void prefetch( std::size_t d , F && f );
 
  /// the memory of the queue, in bytes: the vectors of the cells, of the
- /// layers, of their dense heads and of the runs, at their capacity, in
- /// \f$ O( F + L ) \f$ time for \f$ F \f$ layers and \f$ L \f$ vectors
- /// of runs
+ /// layers of the window, of their dense heads, of the runs and of the
+ /// overflow, at their capacity, in \f$ O( M + L ) \f$ time for the
+ /// \f$ M \f$ layers of the window and \f$ L \f$ vectors of runs
  [[nodiscard]] std::size_t bytes( void ) const;
+
+ /// the width \f$ M \f$ of the window of the first keys (since 0.2.0)
+ [[nodiscard]] std::size_t window( void ) const {
+  return( std::size_t( 1 ) << f_k );
+  }
+
+ /// the number of items in the overflow, beyond the window (since 0.2.0)
+ [[nodiscard]] std::size_t overflow( void ) const { return( f_overSize ); }
 
  /// the bytes of a cell, i.e., of an item in the queue: 8 for an item of
  /// 4 bytes (an index into an arena of the nodes, cf. `Arena::at()`),
@@ -485,6 +548,8 @@ class BucketQueue
   Index runs = NIL;                           ///< its runs in f_runs, if any
   Index small[ S ] = { NIL , NIL , NIL , NIL };  ///< the heads, g < S
   std::vector< Index > big;                   ///< the dense heads, g >= S
+  std::uint64_t bits[ D / 64 ] = {};          ///< the dense lists of g < D
+					      ///< with items
 
   Index & head( std::size_t g ) {
    return( g < S ? small[ g ] : big[ g - S ] );
@@ -497,6 +562,17 @@ class BucketQueue
   /// whether the lists of g >= D are dense too
   bool dense( void ) const { return( big.size() > D - S ); }
   };
+
+ /// an item beyond the window, with its keys
+ struct Over
+ {
+  T item;
+  K f , g;
+  };
+
+ /// the buckets of the overflow, by the highest bit in which the
+ /// superblock of an item differs from that of the window
+ static constexpr std::size_t kOver = 64;
 
  public:
 /*------------------------- THE STANDARD INTERFACE -------------------------*/
@@ -526,12 +602,20 @@ class BucketQueue
    }
 
   /// the item
-  reference operator*( void ) const { return( f_q->f_cells[ f_c ].item ); }
+  reference operator*( void ) const {
+   if( f_f < f_q->f_layers.size() )
+    return( f_q->f_cells[ f_c ].item );
+   return( ( *f_snap )[ f_o ]->item );
+   }
   /// the address of the item
   pointer operator->( void ) const { return( &**this ); }
 
   /// on the next item in the order of the extractions
   const_iterator & operator++( void ) {
+   if( f_f >= f_q->f_layers.size() ) {  // in the overflow
+    ++f_o;
+    return( *this );
+    }
    f_c = f_q->f_cells[ f_c ].next;
    if( f_c == NIL ) {
     ++f_g;
@@ -548,10 +632,17 @@ class BucketQueue
 
   /// whether on the same item, or both at the end
   bool operator==( const const_iterator & o ) const {
-   return( ( f_f == o.f_f ) && ( f_g == o.f_g ) && ( f_c == o.f_c ) );
+   return( ( f_f == o.f_f ) && ( f_g == o.f_g ) && ( f_c == o.f_c ) &&
+	    ( f_o == o.f_o ) );
    }
 
   private:
+  friend class BucketQueue;
+
+  /// the end of the queue `q`
+  const_iterator( const BucketQueue * q , std::size_t f , std::size_t o )
+      : f_q( q ) , f_f( f ) , f_o( o ) { }
+
   /// on the head of the list f_g from the top of the layer f_f (the runs
   /// first, then the dense lists), or at the end ( size of the layers , 0
   /// , NIL )
@@ -575,11 +666,16 @@ class BucketQueue
     }
    f_g = 0;
    f_c = NIL;
+   if( ( f_q->f_overSize > 0 ) && ! f_snap )  // the overflow in order
+    f_snap = f_q->sortedOverflow();
    }
 
   const BucketQueue * f_q = nullptr;
   std::size_t f_f = 0 , f_g = 0;
   Index f_c = NIL;
+  std::size_t f_o = 0;  ///< the place in the overflow, past the window
+  /// the items of the overflow in the order of the extractions
+  std::shared_ptr< const std::vector< const Over * > > f_snap;
   };
 
  using value_type = T;                    ///< the type of the items
@@ -595,7 +691,7 @@ class BucketQueue
   }
  /// past the last item
  [[nodiscard]] const_iterator end( void ) const {
-  return( const_iterator( this , f_layers.size() ) );
+  return( const_iterator( this , f_layers.size() , f_overSize ) );
   }
  /// `begin()`
  [[nodiscard]] const_iterator cbegin( void ) const { return( begin() ); }
@@ -619,8 +715,43 @@ class BucketQueue
  ADS_TOLD_PATH T popCold( void );  ///< as pushCold()
 
  /// the layer of the least f, its topG moved to its largest dense g if
- /// it has no run
+ /// it has no run; the window moved to the overflow if it is empty
  ADS_LEVEL_TAG Layer & front( void );
+
+ /// the least f of the window, after front()
+ [[nodiscard]] K minF( void ) const {
+  return( K( ( f_block << f_k ) | std::uint64_t( f_minF ) ) );
+  }
+
+ /// the push of x with the keys f and g out of the window, in the list of
+ /// its block, in the overflow or, below it, into the window moved down
+ ADS_LEVEL_TAG ADS_NOINLINE void pushFar( const T & x , K f , K g );
+
+ /// x pushed into the window with the keys F (of its block) and g, the
+ /// size of the queue not counted
+ ADS_LEVEL_TAG void pushWindow( const T & x , std::uint64_t F , K g );
+
+ /// e, beyond the window, put in the list of its block if it is in the
+ /// superblock of the window, in its bucket of the overflow otherwise
+ ADS_ALWAYS_INLINE void pushOver( Over && e );
+
+ /// the window, empty, moved to the least block beyond it: the least
+ /// superblock of the overflow first if no list of a block has items, its
+ /// items in the lists of their blocks and the others of its bucket in the
+ /// buckets below, then the first list with items emptied into the window
+ void drain( void );
+
+ /// the window moved down to the block j, its items and those of the
+ /// overflow put again in the overflow, in their order
+ void lower( std::uint64_t j );
+
+ /// the items of the list of head h, keys f and g, appended to out from
+ /// the first pushed, their cells freed
+ void spill( Index & h , K f , K g , std::vector< Over > & out );
+
+ /// the items of the overflow in the order of the extractions
+ [[nodiscard]] std::shared_ptr< const std::vector< const Over * > >
+ sortedOverflow( void ) const;
 
  /// whether top() is in the runs of l, after front()
  [[nodiscard]] static bool inRuns( const Layer & l );
@@ -657,18 +788,33 @@ class BucketQueue
  /// the runs of l, empty, back to the spare ones
  void release( Layer & l );
 
- /// the counts of the layers add up to size(), \f$ O( F ) \f$
+ /// the counts of the layers and of the overflow add up to size(),
+ /// \f$ O( M ) \f$
  [[nodiscard]] bool counted( void ) const;
 
  /// the runs of l are at most R, of g >= D, increasing (decreasing,
  /// least g first) and with items, and none if l is dense, \f$ O( R ) \f$
  [[nodiscard]] bool ordered( const Layer & l ) const;
 
- std::vector< Layer > f_layers;    ///< a layer per f
- Cells f_cells;                    ///< the cells of the items
- Index f_free = NIL;               ///< the cells freed, the last first
- std::size_t f_minF = 0;           ///< no layer below it has items
- std::size_t f_size = 0;           ///< the number of items
+ std::vector< Layer > f_layers;        ///< a layer per f of the window
+ Cells f_cells;                        ///< the cells of the items
+ Index f_free = NIL;                   ///< the cells freed, the last first
+ std::size_t f_minF = 0;               ///< no layer of the window below it
+				       ///< has items
+ std::size_t f_size = 0;               ///< the number of items
+ unsigned f_k = 12;                    ///< the window of 2^k first keys
+ std::uint64_t f_block = 0;            ///< the block of the window, f >> k
+ std::size_t f_inWindow = 0;           ///< the items in the window
+ std::vector< std::uint64_t > f_used;  ///< a bit per layer with items
+ std::vector< std::vector< Over > > f_mid;  ///< the items of the blocks of
+					    ///< the superblock, by block
+ std::vector< std::uint64_t > f_midUsed;    ///< a bit per block with items
+ std::size_t f_midSize = 0;                 ///< the items in f_mid
+ std::array< std::vector< Over > , kOver > f_over;  ///< the overflow
+ std::array< std::uint64_t , kOver > f_overMin{};   ///< the least
+ ///< superblock of each bucket
+ std::uint64_t f_overUsed = 0;     ///< a bit per bucket in use
+ std::size_t f_overSize = 0;       ///< the items beyond the window
  ADS_NO_UNIQUE_ADDRESS Off f_off;  ///< the offset of the first keys
  std::vector< Runs > f_runs;       ///< the runs of the layers that have
  std::vector< Index > f_spare;     ///< the runs of no layer, empty
