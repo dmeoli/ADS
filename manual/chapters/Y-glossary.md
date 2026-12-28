@@ -1066,6 +1066,12 @@ which a garbage collector reclaims ([§5.10](05-memory.md#sec-5-10)).
 no longer reach, by marking those reachable from the roots and sweeping the
 others into the free list ([§5.10](05-memory.md#sec-5-10)).
 
+**GenMC.** The model checker of [Kokologiannakis and Vafeiadis
+2021](Z-bibliography.md#ref-kokologiannakis2021), which runs a program in C
+over all the executions that a model of the memory allows (RC11, IMM),
+and which checks the harnesses of `test/genmc`
+([§A.10](A-writing-structure.md#sec-A-10)).
+
 **Generator.** A function that visits all the combinatorial objects of a
 kind, each once, in a fixed order; it is loopless when the work between two
 consecutive objects is bounded by a constant

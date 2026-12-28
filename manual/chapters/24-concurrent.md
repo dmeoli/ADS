@@ -111,7 +111,13 @@ no other access, and two threads that each write one word and then read
 the word of the other, with release and acquire, may both miss the write
 of the other; only $S$ excludes it. Several lemmas below (the last item of
 a deque, the growth of a hash table, the sleep of a waiter) rest on this
-pattern, and we prove them by placing four accesses in $S$.
+pattern, and we prove them by placing four accesses in $S$. We also use
+one rule of the fences of the standard: if a sequentially consistent
+access $r$ reads a value of a word older, in the order of the
+modifications of that word, than a write $u$ that happens before a
+sequentially consistent fence $f$, then $r$ precedes $f$ in $S$. A fence
+thus lets the write $u$ have any order (e.g., `acq_rel`), at the price of
+the fence, which a structure may share among many writes.
 
 We now recall two facts of the hardware that decide the costs. Indeed, a write
 to a line of cache takes the line away from the caches of the other cores,
@@ -2396,9 +2402,22 @@ epoch of a waiter that the second notifier withdrew, and that waiter would
 sleep with the condition true and no thread to wake it. Hence the copy is only
 raised, by a compare-and-swap with release that compares the epochs modulo
 $2^{32}$: the epoch $e$ is ahead of the copy $E$ when $0 < ( e - E ) \bmod
-2^{32} < 2^{31}$. Under the sanitizer of threads, which does not model the
-fences, the notifier reads the word by a read-modify-write instead, which reads
-the last value in the order of its modifications.
+2^{32} < 2^{31}$. For the same reason, `commitWait( e )` sleeps until $E$
+has passed $e$, not until $E$ differs from $e$ (since 0.2.0): a waiter
+whose announcement reached the word after an advance not yet copied into
+$E$ reads $E < e$, and the wait that returned when $E \ne e$ returned at
+once, so that the waiter looked again with its announcement still in $w$,
+and a later `prepareWait()` of the same thread added a second one, i.e.,
+$w$ counted more waiters than the threads that wait. The harness
+`test/genmc/eventcount.c` checks the loop with the model checker GenMC
+of [Kokologiannakis and Vafeiadis
+2021](Z-bibliography.md#ref-kokologiannakis2021) under the models RC11 and
+IMM, for 2 waiters and 2 notifiers over 3 rounds: no waiter sleeps for
+ever, and $w$ never exceeds the waiting threads; without the fence after
+the announcement, or with the old wait, GenMC finds the violation. Under
+the sanitizer of threads, which does not model the fences, the notifier
+reads the word by a read-modify-write instead, which reads the last value
+in the order of its modifications.
 
 Finally, `await( p )` packs the loop of [Algorithm
 24.10](24-concurrent.md#alg-24-10). It returns when `p()` is true, $p$ being
@@ -3705,7 +3724,12 @@ compare-and-swap of the cut of $x$ and of its restructure, by [Lemma
 thread of $u$, and the reads by which a thread reaches a node are all
 sequentially consistent (the `protect()` of the policies, and the reads
 `kWalk` of the skiplist); we recall that on x86-64 these are the plain
-loads of an acquire, and on AArch64 the same `ldar`.
+loads of an acquire, and on AArch64 the same `ldar`. Since 0.2.0 the
+reclamations also accept an unlink $u$ of any order (e.g., a
+compare-and-swap with `acq_rel`, in a structure of the client): a read
+then follows $u$ when it reads the value of $u$, or a later one, of its
+word, and the proofs below cover the case through the fences that the
+reclamations run before they read the guards.
 
 **The epochs.** The domain keeps an epoch $E$, from 2, and a list of
 records. A record announces $2 e + 1$ while its thread runs a guard of the
@@ -3720,7 +3744,16 @@ residue receives a node of a newer label.
 
 Under `FraserEpochs< R >` the label of a node is $E$, read after its
 unlink, and the node is freed once its thread reads $E \ge \ell + 2$ for
-the label $\ell$. A guard that ends after $R$ retirements of its record
+the label $\ell$. Since 0.2.0 the label is not read at each retirement: the
+nodes retired wait in a list of the record without a label, and once 64 of
+them are there (`kSeal`), or when the record is given back, the thread
+runs a sequentially consistent fence, reads $E$ and gives that label to
+all of them (the *seal*), as the bags of the epochs of
+[Fraser 2004](Z-bibliography.md#ref-fraser2004) do. The fence costs once
+per 64 nodes, and it lets the unlink have any order, e.g., a
+compare-and-swap with `acq_rel`, as [Lemma 24.38](24-concurrent.md#lem-24-38)
+shows; up to 63 nodes wait for their label, which adds them to the bound
+of the nodes waiting. A guard that ends after $R$ retirements of its record
 since the last attempt reads all the records, and raises $E$ by a CAS from
 $e$ to $e + 1$ if no record announces an odd value other than $2 e + 1$.
 With $R = 1$ the attempt follows each retirement (in
@@ -3744,8 +3777,14 @@ let a guard $g$ reach $x$. Then $x$ is not freed before $g$ ends.*
 *Proof.* The reads of $g$ follow its announce in the order of its thread,
 and hence in $S$. If the announce followed $u$ in $S$, so would the read by
 which $g$ reaches $x$, against the definition of $u$; thus the announce
-precedes $u$, which precedes the read of $E = \ell$ by the retirement of
-$x$. The read of $E$ by which $g$ made its announce $2 a + 1$ precedes the
+precedes $u$, which precedes the fence $f$ of the seal of $x$ (sequenced
+after $u$) and the read of $E = \ell$ after $f$. When $u$ is not
+sequentially consistent, the read $r$ by which $g$ reaches $x$ reads a
+value of its word older than $u$ in the order of its modifications; since
+$u$ is sequenced before $f$, the rules of the fences of
+[§24.1](24-concurrent.md#sec-24-1) put $r$ before $f$ in $S$, and the
+announce, which precedes $r$, precedes $f$ and the read of $E$ all the
+same. The read of $E$ by which $g$ made its announce $2 a + 1$ precedes the
 announce, and therefore $a \le \ell$. The CAS that raises $E$ to $\ell + 2$
 follows a scan of the records that read $E = \ell + 1$, after the CAS from
 $\ell$ to $\ell + 1$, which follows in $S$ the read of $E = \ell$. The scan
@@ -3802,15 +3841,21 @@ and `Local::retire()` of `HazardDomain`).
 --8<-- "generated/HazardPointer-HazardDomain-retire.pseudo.md"
 
 <span id="lem-24-39"></span>**Lemma 24.39.** *Let a thread write $x$ in
-its slot $h$ by the store $s$, and then make a read $r$ that precedes in
-$S$ the write $u$ that unlinks $x$, after which $x$ is retired. Then no scan
-frees $x$ before $h$ is written again.*
+its slot $h$ by the store $s$, and then make a read $r$ that precedes the
+write $u$ that unlinks $x$ (in $S$, or, when $u$ is not sequentially
+consistent, by reading a value of the word of $u$ older than $u$), after
+which $x$ is retired. Then no scan frees $x$ before $h$ is written again.*
 
-*Proof.* The store $s$ precedes $r$ in $S$, being sequenced before it, and
-$r$ precedes $u$. In turn, $u$ happens before each scan that may free $x$:
-the scans of the thread that retired $x$ are sequenced after $u$, and those
-of a thread that took its bin later follow the release of the bin, which
-their acquire read. Such a scan reads the first slot after $s$ in $S$, and
+*Proof.* The store $s$ precedes $r$ in $S$, being sequenced before it. A
+scan begins with a sequentially consistent fence $f$ (since 0.2.0), and
+$u$ happens before each $f$ that may free $x$: the scans of the thread
+that retired $x$ are sequenced after $u$, and those of a thread that took
+its bin later follow the release of the bin, which their acquire read.
+Hence $r$ precedes $f$ in $S$: directly if $u$ is sequentially consistent,
+and otherwise by the rule of the fences of
+[§24.1](24-concurrent.md#sec-24-1), since $r$ reads a value older than $u$
+and $u$ happens before $f$. Thus $s$ precedes $f$, and so do the reads of
+the scan after $f$. Such a scan reads the first slot after $s$ in $S$, and
 hence after the push of $h$, which precedes $s$; it therefore reaches $h$,
 and reads it after $s$. A sequentially consistent read that preceded a
 write in the order of the modifications of its word would precede it in

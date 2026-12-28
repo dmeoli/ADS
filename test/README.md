@@ -3,9 +3,11 @@
 The tests of ADS are the programs of this folder, listed in
 [`tests.txt`](tests.txt) with their source and run by `ctest` or by `make
 test` (section 1.10.2 of the manual); appendix A.6 of the manual describes
-how they are written. This page tells, for each section of the textbook of
-A. Montresor and for the other sources, which header realizes it and which
-tests check it.
+how they are written. The folder [`genmc`](genmc) holds, apart, the
+harnesses in C that the model checker GenMC verifies (`genmc/run.sh`, the
+job `genmc` of the workflow; appendix A.10 of the manual). This page
+tells, for each section of the textbook of A. Montresor and for the other
+sources, which header realizes it and which tests check it.
 
 ## Where each test comes from
 

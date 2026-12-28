@@ -2041,7 +2041,7 @@ ADS_TEST( "lockfree-pq-epochs" )
 	       contract_violation );
  const long alive = Counted::alive;
  // under an attempt per R retirements, the nodes of the last three epochs
- // wait, R each at most
+ // wait, R each at most, and fewer than a seal not yet labelled
  auto check = [ & ]( auto policy , long bound ) {
   using P = decltype( policy );
   LockFreePriorityQueue< std::uint64_t , Counted , std::less<> , P > Q( 1 ,
@@ -2069,8 +2069,9 @@ ADS_TEST( "lockfree-pq-epochs" )
    }
   CHECK( Q.empty() && h.empty() );
   };
- check( FraserEpochs<>() , 16 );
- check( FraserEpochs< 64 >() , 16 + 3 * 63 );
+ constexpr long seal = long( FraserEpochs<>::Domain::kSeal );
+ check( FraserEpochs<>() , 16 + seal );
+ check( FraserEpochs< 64 >() , 16 + 3 * 63 + seal );
  CHECK( Counted::alive == alive );
  }
 
@@ -2543,9 +2544,11 @@ ADS_TEST( "hazard-pointers-stalled" )
      typename P::template Local< 0 >::Guard g( l );
      l.retire( makeRNode( nullptr ) );
      }
-    // the nodes of the last two epochs wait, R per attempt
+    // the nodes of the last two epochs wait, R per attempt, and those not
+    // yet labelled, fewer than a seal
     CHECK( D.pending() <=
-	   std::max< std::size_t >( 64 , 2 * perAttempt( policy ) + 8 ) );
+	   std::max< std::size_t >( 64 , 2 * perAttempt( policy ) + 8 ) +
+	     P::Domain::kSeal );
     }
    }
   } );
@@ -2582,7 +2585,8 @@ ADS_TEST( "epoch-reclaim" )
       l.retire( makeRNode( &F[ i ] , i ) );
       }
      const std::size_t most =
-       3 * std::max< std::size_t >( 16 , perAttempt( policy ) );
+       3 * std::max< std::size_t >( 16 , perAttempt( policy ) ) +
+       P::Domain::kSeal;
      CHECK( D.epoch() > e && D.pending() <= most );
      CHECK( D.records() == 1 );
      }
@@ -2614,6 +2618,58 @@ ADS_TEST( "epoch-reclaim" )
   };
  forPolicies( check );
  CHECK( RNode::frees.load() == frees + 3 * 1000 );
+ }
+
+/// the labels of the epochs read once per seal (since 0.2.0): kSeal - 1
+/// nodes retired wait unlabelled through any number of guards, the next
+/// one seals the batch, which the guards that follow free once the epoch
+/// is 2 past its label, and the nodes of a record given back are sealed
+/// then and freed by the next thread that takes it
+ADS_TEST( "epoch-reclaim-seal" )
+{
+ using D1 = FraserEpochs<>::Domain;
+ constexpr std::size_t S = D1::kSeal;
+ std::vector< std::atomic< int > > F( S + 4 );
+ {
+  D1 D;
+  {
+   D1::Local l( D );
+   for( std::size_t i = 0 ; i + 1 < S ; ++i ) {
+    D1::Local::Guard g( l );
+    l.retire( makeRNode( &F[ i ] , i ) );
+    }
+   for( int i = 0 ; i < 10 ; ++i ) {
+    D1::Local::Guard g( l );
+    }
+   CHECK( D.freed() == 0 && D.pending() == S - 1 );
+   {
+    D1::Local::Guard g( l );
+    l.retire( makeRNode( &F[ S - 1 ] , S - 1 ) );
+    }
+   for( int i = 0 ; i < 4 ; ++i ) {
+    D1::Local::Guard g( l );
+    l.retire( makeRNode( &F[ S + std::size_t( i ) ] ) );
+    }
+   CHECK( D.freed() == S && D.pending() == 4 );
+   }
+  {
+   // the 4 nodes sealed when the record was given back, freed by the
+   // guards of the next thread on it once the epoch has moved
+   D1::Local l( D );
+   for( int i = 0 ; i < 4 ; ++i ) {
+    D1::Local::Guard g( l );
+    l.retire( makeRNode( nullptr ) );
+    }
+   CHECK( D.freed() == S + 4 );
+   CHECK( std::all_of( F.begin() + S , F.begin() + S + 4 ,
+		       []( std::atomic< int > & x ) {
+			return( x.load() == 2 );
+			} ) );
+   }
+  }
+ CHECK( std::all_of( F.begin() , F.end() , []( std::atomic< int > & x ) {
+  return( x.load() == 2 );
+  } ) );
  }
 
 /// the stack of Treiber under each policy, on one thread against a vector:

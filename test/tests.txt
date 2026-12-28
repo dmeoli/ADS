@@ -650,6 +650,7 @@ engineered_queues  lockfree-pq-policies    coda esatta con le epoche di Fraser, 
 engineered_queues  hazard-pointers         puntatori di pericolo di C++26
 engineered_queues  hazard-pointers-stalled thread fermo, nodi in attesa limitati
 engineered_queues  epoch-reclaim           epoche di Fraser, limbo
+engineered_queues  epoch-reclaim-seal      epoche di Fraser, etichette dopo un fence
 engineered_queues  lockfree-stack          pila di Treiber, ogni politica
 engineered_queues  lockfree-stack-threads  pila di Treiber su più thread
 engineered_queues  lockfree-queue          coda di Michael e Scott, ogni politica

@@ -10,7 +10,7 @@
  * word of 64 bits on a line of its own. A waiter announces itself
  * (`prepareWait()`, which adds 1 to the waiters and reads the epoch
  * \f$ e \f$ in the same read-modify-write), looks at the condition once
- * more, and if it is still false sleeps until the epoch is no longer
+ * more, and if it is still false sleeps until the epoch has passed
  * \f$ e \f$ (`commitWait( e )`, by `std::atomic::wait`); otherwise it
  * withdraws (`cancelWait( e )`). A notifier makes the condition true, then
  * `notify()` reads the word after a fence and, only if there are waiters,
@@ -41,7 +41,10 @@
  * either precedes (and the wait on \f$ e \f$ returns at once or is woken)
  * or follows, reading the new epoch with an acquire and seeing the
  * condition made true.
- * A spurious wake-up only makes the waiter look again.
+ * A spurious wake-up only makes the waiter look again. The harness
+ * `test/genmc/eventcount.c` checks the protocol with GenMC, under the
+ * models RC11 and IMM: no waiter sleeps for ever, and the waiters
+ * announced are never more than the threads that wait.
  *
  * `await( p )` packs the loop: it returns when `p()` is true, and `p` is
  * called by the waiting thread only, so that it may take an item; it first
@@ -64,6 +67,11 @@
  * \see H. Boehm, S. V. Adve, Foundations of the C++ concurrency memory
  *      model, ACM SIGPLAN Conference on Programming Language Design and
  *      Implementation (PLDI), 68-78, 2008, doi:10.1145/1375581.1375591
+ * \see M. Kokologiannakis, V. Vafeiadis, GenMC: a model checker for weak
+ *      memory models, International Conference on Computer Aided
+ *      Verification (CAV), LNCS 12759, 427-440, 2021,
+ *      doi:10.1007/978-3-030-81685-8_20 (the model checker of the harness
+ *      `test/genmc/eventcount.c`)
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -165,21 +173,29 @@ class EventCount
    }
   }
 
- /// sleeps while the epoch is \f$ k \f$; the notifier that advanced it
- /// withdrew the waiter
+ /// sleeps until the epoch has passed \f$ k \f$; the notifier that
+ /// advanced it past \f$ k \f$ withdrew the waiter. The copy \f$ E \f$
+ /// may still be behind \f$ k \f$, if the notifier that advanced the word
+ /// to \f$ k \f$ has not yet raised it (since 0.2.0; before, the wait
+ /// returned at once, and `await()` announced the waiter again and again
+ /// without withdrawing it): the waiter then sleeps on that older value
  ///
  /// In pseudocode (beyond the book), \f$ E \f$ the copy of the epoch on
- /// which the waiters sleep:
+ /// which the waiters sleep, the epochs compared modulo \f$ 2^{32} \f$:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{commitWait}( k ) \cr
- /// 2 & \quad \textbf{while}\ E = k\ \textbf{do}\ \text{sleep until } E
- ///     \text{ changes}\quad \triangleright\ \text{acquire}
+ /// 2 & \quad \textbf{while}\ ( c \gets E ) \le k\ \textbf{do}\ \text{sleep}
+ ///     \text{ until } E \ne c\quad \triangleright\ \text{acquire}
  /// \end{array}}
  /// \f]
  void commitWait( Key k ) noexcept {
-  while( f_epoch.load( std::memory_order_acquire ) == k )
-   f_epoch.wait( k , std::memory_order_acquire );
+  for( ; ; ) {
+   const Key c = f_epoch.load( std::memory_order_acquire );
+   if( std::int32_t( c - k ) > 0 )
+    return;
+   f_epoch.wait( c , std::memory_order_acquire );
+   }
   }
 
  /// wakes the waiters, after the condition was made true: it advances the

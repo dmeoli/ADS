@@ -44,6 +44,21 @@
  * time, and the guards of one record do not overlap. There is no
  * operation to define.
  *
+ * The order of the memory (since 0.2.0): a policy frees a node only after a
+ * sequentially consistent fence that follows the unlink of the node in
+ * the thread that retired it, or in one that synchronized with it, and
+ * reads the protections after that fence (the scan of the hazard pointers,
+ * the label of the epochs), while `protect()` publishes its protection and
+ * reads the word again, both sequentially consistent. Hence the unlink may
+ * have any order, a compare-and-swap with `acq_rel` included: a guard that
+ * read a node before its unlink is seen by the reclamation, since under
+ * C++20 the read, being coherence-ordered before the unlink, comes before
+ * the fence in the single total order \f$ S \f$ of the sequentially
+ * consistent operations (see \ref theory_concurrent_reclaim). Without
+ * the fence an `acq_rel` unlink would let the reader see the old word and
+ * the reclamation miss its protection (store buffering), a case that the
+ * harnesses of `test/genmc` show to the model checker GenMC.
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
