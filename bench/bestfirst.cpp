@@ -38,11 +38,19 @@
  *   written at random places and built by a scan of a function:
  *   `ADS::PackedArray` (plain and saturated) and `ADS::TritArray` against
  *   a byte per field (`std::vector< std::uint8_t >`), and, for 1 bit,
- *   `std::vector< bool >` and `boost::dynamic_bitset`.
+ *   `std::vector< bool >` and `boost::dynamic_bitset`;
+ * - nodes: the best-first branch and bound of a knapsack of \f$ n \f$
+ *   weakly correlated items, by the least bound: the frontier as a vector
+ *   of slots and an `ADS::IndexedHeapPair` made again twice as large when
+ *   full, the trails of the items taken as chains of `std::shared_ptr`,
+ *   against `ADS::SlotHeapPair` with one heap and `ADS::PersistentChain`,
+ *   in nanoseconds per run (the nodes popped on the error stream);
+ * - arena: `ADS::Arena::index()` on random objects of an arena of 16, 256
+ *   and 4096 blocks of 64 objects, once, whatever the sizes.
  *
  * Each cell is the median of r runs, in nanoseconds per operation, and the
  * contracts are off (ADS_CONTRACTS=0); ADS_BESTFIRST_CASE set to closed,
- * frontier, open, ordered or packed runs only that family.
+ * frontier, open, ordered, packed, nodes or arena runs only that family.
  *
  *   bestfirst [ -r runs ] [ -s seed ] n1 n2 ...
  *
@@ -66,6 +74,7 @@
 #include "ADS/priority/DaryHeap.h"
 #include "ADS/priority/IndexedDaryHeap.h"
 #include "ADS/priority/IndexedHeapPair.h"
+#include "ADS/sequence/PersistentChain.h"
 #include "ADS/priority/PairingHeap.h"
 #include "ADS/succinct/PackedArray.h"
 #include "ADS/tree/BTreeMap.h"
@@ -78,7 +87,9 @@
  #define ADS_HAS_BOOST 1
 #endif
 
+#include <algorithm>
 #include <array>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
@@ -90,6 +101,7 @@
 #include <random>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 using namespace ADS::bench;
@@ -921,6 +933,258 @@ void openCases( std::size_t n , const Options & o )
     } );
  }
 
+/// a knapsack of weakly correlated items, by decreasing profit per weight:
+/// weights in [ 1 , 1000 ], profits within 100 of the weight, half the
+/// total weight as the capacity, and the sums of the profits and of the
+/// weights of the first items, for the bound in O( log n )
+struct Knap
+{
+ std::vector< std::int64_t > p , w , P , Ws;
+ std::int64_t C = 0;
+
+ Knap( std::size_t n , unsigned seed ) {
+  std::mt19937_64 g( seed );
+  std::vector< std::pair< std::int64_t , std::int64_t > > I;  // ( p , w )
+  std::int64_t W = 0;
+  for( std::size_t i = 0 ; i < n ; ++i ) {
+   const std::int64_t wi = 1 + std::int64_t( g() % 1000 );
+   const std::int64_t pi =
+     std::max< std::int64_t >( 1 , wi - 100 + std::int64_t( g() % 201 ) );
+   I.emplace_back( pi , wi );
+   W += wi;
+   }
+  std::sort( I.begin() , I.end() , []( const auto & a , const auto & b ) {
+   return( a.first * b.second > b.first * a.second );
+   } );
+  P.push_back( 0 );
+  Ws.push_back( 0 );
+  for( const auto & [ pi , wi ] : I ) {
+   p.push_back( pi );
+   w.push_back( wi );
+   P.push_back( P.back() + pi );
+   Ws.push_back( Ws.back() + wi );
+   }
+  C = W / 2;
+  }
+
+ /// the floor of the fractional knapsack of the items from i on, within c
+ [[nodiscard]] std::int64_t bound( std::size_t i , std::int64_t c ) const {
+  // the items i to j - 1 whole, a part of the item j
+  const auto e = std::upper_bound( Ws.begin() + std::ptrdiff_t( i ) ,
+				   Ws.end() ,
+				   Ws[ i ] + c );
+  const auto j = std::size_t( e - Ws.begin() ) - 1;
+  std::int64_t b = P[ j ] - P[ i ];
+  if( j < p.size() )
+   b += p[ j ] * ( c - ( Ws[ j ] - Ws[ i ] ) ) / w[ j ];
+  return( b );
+  }
+ };
+
+/// a node of the branch and bound: the next item, the capacity left, the
+/// profit and the bound, and the trail of the items taken
+template< class Trail >
+struct KnapNode
+{
+ int i;
+ std::int64_t c , profit , ub;
+ Trail taken;
+ };
+
+/// the trail as a chain of std::shared_ptr, one allocation per link, with
+/// its length
+struct SharedLink
+{
+ int item;
+ std::size_t depth;
+ std::shared_ptr< const SharedLink > next;
+ };
+
+/// the best-first branch and bound of the knapsack on a frontier pushed
+/// by push( node , key ), popped by pop() (a node of least key: largest
+/// bound, ties to the last pushed, so that every frontier pops the same
+/// nodes) and asked by
+/// empty(), the trail extended by extend( trail , item ); the number of
+/// the nodes popped, the best profit and the length of its trail in s
+template< class Trail , class Push , class Pop , class Empty , class Extend ,
+	  class Length >
+std::size_t knapBB( const Knap & K , Trail root , Push && push , Pop && pop ,
+		    Empty && empty , Extend && extend , Length && length ,
+		    std::uint64_t & s )
+{
+ using Node = KnapNode< Trail >;
+ const std::size_t n = K.p.size();
+ std::int64_t best = 0;
+ std::size_t pops = 0 , len = 0;
+ std::int64_t seq = 0;
+ constexpr std::int64_t ties = std::int64_t( 1 ) << 24;
+ auto key = [ & ]( std::int64_t ub ) {  // the bound, then the last pushed
+  seq = std::min( seq + 1 , ties - 1 );
+  return( -ub * ties + ( ties - 1 - seq ) );
+  };
+ const std::int64_t ub0 = K.bound( 0 , K.C );
+ push( Node{ 0 , K.C , 0 , ub0 , root } , key( ub0 ) );
+ while( ! empty() ) {
+  Node x = pop();
+  ++pops;
+  if( x.ub <= best )
+   break;  // best first: no node left can do better
+  if( x.profit > best ) {
+   best = x.profit;
+   len = length( x.taken );
+   }
+  const std::size_t i = std::size_t( x.i );
+  if( i == n )
+   continue;
+  if( K.w[ i ] <= x.c ) {  // the item taken
+   const std::int64_t c = x.c - K.w[ i ] , p = x.profit + K.p[ i ];
+   const std::int64_t ub = p + K.bound( i + 1 , c );
+   if( ub > best )
+    push( Node{ int( i + 1 ) , c , p , ub , extend( x.taken , int( i ) ) } ,
+	  key( ub ) );
+   }
+  const std::int64_t ub = x.profit + K.bound( i + 1 , x.c );  // the item left
+  if( ub > best )
+   push( Node{ int( i + 1 ) , x.c , x.profit , ub , std::move( x.taken ) } ,
+	 key( ub ) );
+  }
+ s = std::uint64_t( best ) + len;
+ return( pops );
+ }
+
+/// the frontier of the branch and bound as it is often written: the nodes
+/// in a vector of slots with a free list, their ids in an IndexedHeapPair
+/// by the bound (key and bound), the slots and the queue made again twice
+/// as large when they are full, every id pushed again
+struct RebuiltFrontier
+{
+ using Node = KnapNode< std::shared_ptr< const SharedLink > >;
+ std::vector< Node > slot;
+ std::vector< int > free;
+ ADS::IndexedHeapPair< std::int64_t , std::int64_t > q;
+
+ void push( Node && x , std::int64_t k ) {
+  if( free.empty() ) {  // full: 2 i + 16 slots, the queue rebuilt
+   const int old = int( slot.size() ) , m = 2 * old + 16;
+   ADS::IndexedHeapPair< std::int64_t , std::int64_t > r( m );
+   for( int id = 0 ; id < old ; ++id )
+    if( q.contains( id ) )
+     r.push( id , q.key( id ) , q.bound( id ) );
+   q = std::move( r );
+   slot.resize( std::size_t( m ) );
+   for( int id = m - 1 ; id >= old ; --id )
+    free.push_back( id );
+   }
+  const int id = free.back();
+  free.pop_back();
+  slot[ std::size_t( id ) ] = std::move( x );
+  q.push( id , k , k );
+  }
+
+ Node pop( void ) {
+  const int id = q.pop();
+  free.push_back( id );
+  return( std::move( slot[ std::size_t( id ) ] ) );
+  }
+ };
+
+void nodesCases( std::size_t n , const Options & o )
+{
+ const Knap K( n , o.seed );
+ // the trails as chains of std::shared_ptr, the frontier rebuilt
+ using ST = std::shared_ptr< const SharedLink >;
+ using SNode = RebuiltFrontier::Node;
+ const std::string old = "IndexedHeapPair rebuilt, shared_ptr trail";
+ if( ! skip( old ) ) {
+  std::uint64_t s = 0;
+  std::size_t pops = 0;
+  print(
+    "bestfirst" , "knapsack bb" , n , old ,
+    median(
+      []() { return( RebuiltFrontier() ); } ,
+      [ & ]( RebuiltFrontier & f ) {
+       pops = knapBB(
+	 K , ST() ,
+	 [ & ]( SNode && x ,
+		std::int64_t k ) { f.push( std::move( x ) , k ); } ,
+	 [ & ]() { return( f.pop() ); } , [ & ]() { return( f.q.empty() ); } ,
+	 []( const std::shared_ptr< const SharedLink > & t , int it ) {
+	  return( std::make_shared< const SharedLink >(
+	    SharedLink{ it , t ? t->depth + 1 : 1 , t } ) );
+	  } ,
+	 []( const std::shared_ptr< const SharedLink > & t ) {
+	  return( t ? t->depth : std::size_t( 0 ) );
+	  } ,
+	 s );
+       sink = sink + s;
+       } ,
+      o.runs , 1 ) );
+  std::fprintf( stderr , "# %s: %zu pops, %llu\n" , old.c_str() , pops ,
+		static_cast< unsigned long long >( s ) );
+  }
+ // the trails in a PersistentChain, the frontier a SlotHeapPair
+ using PC = ADS::PersistentChain< int >;
+ using PNode = KnapNode< PC::Chain >;
+ using SF = ADS::SlotHeapPair< PNode , std::int64_t , ADS::KeyIsBound >;
+ const std::string now = "SlotHeapPair, PersistentChain trail";
+ if( ! skip( now ) ) {
+  std::uint64_t s = 0;
+  std::size_t pops = 0;
+  struct State
+  {
+   SF f;
+   PC pc;
+   };
+  print( "bestfirst" , "knapsack bb" , n , now ,
+	 median( []() { return( std::make_unique< State >() ); } ,
+		 [ & ]( std::unique_ptr< State > & st ) {
+		  pops = knapBB(
+		    K , PC::Chain( nullptr ) ,
+		    [ & ]( PNode && x , std::int64_t k ) {
+		     st->f.emplace( k , std::move( x ) );
+		     } ,
+		    [ & ]() { return( st->f.pop() ); } ,
+		    [ & ]() { return( st->f.empty() ); } ,
+		    [ & ]( PC::Chain t , int it ) {
+		     return( st->pc.push( t , it ) );
+		     } ,
+		    []( PC::Chain t ) { return( PC::depth( t ) ); } , s );
+		  sink = sink + s;
+		  } ,
+		 o.runs , 1 ) );
+  std::fprintf( stderr , "# %s: %zu pops, %llu\n" , now.c_str() , pops ,
+		static_cast< unsigned long long >( s ) );
+  }
+ }
+
+/// index( p ) of an arena of b blocks of 64 objects on random objects of
+/// the blocks before the one in use, in nanoseconds per call
+void arenaIndexCases( const Options & o )
+{
+ for( std::size_t b : { 16 , 256 , 4096 } ) {
+  const std::string who = "ADS::Arena::index";
+  if( skip( who ) )
+   continue;
+  ADS::Arena< std::uint64_t > a( 64 );
+  std::vector< const std::uint64_t * > P;
+  for( std::size_t i = 0 ; i < 64 * b ; ++i )
+   P.push_back( a.make( i ) );
+  std::mt19937_64 g( o.seed );
+  std::vector< const std::uint64_t * > Q( 100000 );
+  for( auto & q : Q )
+   q = P[ std::size_t( g() % ( 64 * ( b - 1 ) ) ) ];
+  print( "bestfirst" , "arena index" , b , who ,
+	 median( []() { return( 0 ); } ,
+		 [ & ]( int & ) {
+		  std::size_t s = 0;
+		  for( const auto * q : Q )
+		   s += a.index( q );
+		  sink = sink + s;
+		  } ,
+		 o.runs , Q.size() ) );
+  }
+ }
+
 }  // end( namespace )
 
 int main( int argc , char ** argv )
@@ -944,7 +1208,11 @@ int main( int argc , char ** argv )
    orderedCases( n , o );
   if( on( "packed" ) )
    packedCases( n , o );
+  if( on( "nodes" ) )
+   nodesCases( n , o );
   }
+ if( on( "arena" ) )
+  arenaIndexCases( o );
  }
 
 /*--------------------------------------------------------------------------*/
