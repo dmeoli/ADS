@@ -2636,7 +2636,7 @@ ADS_TEST( "knapsack-heuristics" )
  // to 2^60 and prunes the optimum, 2^60 + 1; a bound of 10.5 against an
  // incumbent of 10 prunes (where a long has 64 bits)
  if constexpr( sizeof( long ) >= 8 ) {
-  const long t = long( 1 ) << 60;
+  const long t = std::numeric_limits< long >::max() / 8 + 1;  // 2^60
   for( const auto & r :
        { knapsackBB( VL( { t , 1 } ) , VL( { 1 , 1 } ) , 2 ) ,
 	 knapsackBacktrack( VL( { t , 1 } ) , VL( { 1 , 1 } ) , 2 ) } )

@@ -2984,8 +2984,8 @@ ADS_TEST( "epoch-reclaim-seal" )
    CHECK( D.freed() >= S && D.freed() + D.pending() == S + more );
    CHECK( std::all_of( F.begin() , F.begin() + S ,
 		       []( std::atomic< int > & x ) {
-			return( x.load() == 2 );
-			} ) );
+    return( x.load() == 2 );
+    } ) );
    }
   // the 4 nodes not sealed when the record was given back are sealed then
   CHECK( D.freed() + D.pending() == S + more );

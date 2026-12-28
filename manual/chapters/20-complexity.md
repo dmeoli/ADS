@@ -1193,13 +1193,14 @@ fractional greedy is optimal for the relaxation ([Lemma
 13.26](13-algorithm.md#lem-13-26)), and so is its floor, the profits being
 integers; the search prunes on the floor, computed exactly in integers (the
 profits of the objects that fit whole, and $\lfloor p_k c / v_k \rfloor$ of
-the first that does not, on 128 bits when $p_k c$ exceeds a word), so that no node is expanded for the fraction of a
-bound and none is pruned by the rounding of a `double` above $2^{53}$ (since
-0.2.0). The function `knapsackBacktrack()` is the
-same visit with the objects in their order and the simple bound, the sum of the
-profits still to decide. In turn, `knapsackGreedy()` is the heuristic that
-takes the objects by decreasing profit per volume while they fit, which is not
-optimal in general ([Algorithm 20.20](20-complexity.md#alg-20-20)). The test
+the first that does not, on 128 bits when $p_k c$ exceeds a word), so that
+no node is expanded for the fraction of a bound and none is pruned by the
+rounding of a `double` above $2^{53}$ (since 0.2.0). The function
+`knapsackBacktrack()` is the same visit with the objects in their order and
+the simple bound, the sum of the profits still to decide. In turn,
+`knapsackGreedy()` is the heuristic that takes the objects by decreasing
+profit per volume while they fit, which is not optimal in general
+([Algorithm 20.20](20-complexity.md#alg-20-20)). The test
 `beyond.knapsack-heuristics` checks that the two visits find the optimum of
 `knapsack()` and that the greedy finds no more.
 

@@ -123,8 +123,7 @@ void EpochDomain< R >::seal( Record & r ) noexcept
  // read an epoch E that the label read before it, so that it saw the
  // unlink [see the theory page]
  std::atomic_thread_fence( std::memory_order_seq_cst );
- label( r , f_epoch.load( std::memory_order_seq_cst ) , r.waiting ,
-	r.last );
+ label( r , f_epoch.load( std::memory_order_seq_cst ) , r.waiting , r.last );
  r.waiting = r.last = nullptr;
  r.unsealed = 0;
  }
@@ -156,8 +155,7 @@ void EpochDomain< R >::Local::retire( Retirable * p ) noexcept
  if constexpr( kSeal == 1 ) {
   // a seal of one node, without the list of those waiting
   std::atomic_thread_fence( std::memory_order_seq_cst );
-  f_d->label( r , f_d->f_epoch.load( std::memory_order_seq_cst ) , p ,
-	      p );
+  f_d->label( r , f_d->f_epoch.load( std::memory_order_seq_cst ) , p , p );
   return;
   }
  // the node waits unlabelled, and a batch of kSeal is labelled after one

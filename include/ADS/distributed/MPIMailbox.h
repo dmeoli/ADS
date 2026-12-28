@@ -284,9 +284,8 @@ class MPIMailboxCore
   f_buf.push_back( std::move( b ) );
   const auto & x = f_buf.back();
   f_req.push_back( MPI_REQUEST_NULL );
-  detail::mpiCheck( MPI_Isend( x.data() , bytes ,
-			       MPI_BYTE , int( to ) , kTag , f_comm ,
-			       &f_req.back() ) ,
+  detail::mpiCheck( MPI_Isend( x.data() , bytes , MPI_BYTE , int( to ) , kTag ,
+			       f_comm , &f_req.back() ) ,
 		    "MPI_Isend" );
   f_to[ 2 * to ] += k;
   ++f_batches;

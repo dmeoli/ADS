@@ -2975,8 +2975,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   after its bitmaps of words is defined behaviour; the README of
   `packaging/` says which recipes are in the index of their channel (none
   yet), section D.14 of the manual that a program takes one ADS, given to
-  every library by `FETCHCONTENT_SOURCE_DIR_ADS`, and chapter 1 cites the early cutoff of the build systems (Mokhov,
-  Mitchell and Peyton Jones 2018); the contracts of `noexcept` functions,
+  every library by `FETCHCONTENT_SOURCE_DIR_ADS`, and chapter 1 cites the
+  early cutoff of the build systems (Mokhov, Mitchell and Peyton Jones
+  2018); the contracts of `noexcept` functions,
   which end the program, are documented (since 0.2.0). The tests
   `beyond.knapsack-heuristics`, `memory.size-class-allocator` and
   `engineered_memory.object-pool-epochs`
