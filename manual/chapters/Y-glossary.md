@@ -209,6 +209,11 @@ parentheses, no prefix of which has more closing than opening ones;
 succinct trees code their shape this way
 ([§18.7](18-combinatorial.md#sec-18-7)).
 
+**Band policy.** The rule of a `StealingFrontier` by which a worker that
+holds pairs steals anyway when its least bound exceeds by more than a width
+$w$ the least bound published by another worker, tested every so many pops
+(since 0.2.0) ([§24.11](24-concurrent.md#sec-24-11)).
+
 **Band of Ukkonen.** The restriction of the table of the edit distance to
 the diagonals within the distance sought, which brings its cost down to $O(
 k n )$ for distance $k$ ([§15.4.5](15-string.md#sec-15-4-5)).
@@ -1800,6 +1805,11 @@ the root has exactly one ([§8.1](08-tree.md#sec-8-1)).
 operands and whose internal nodes the operators
 ([§8.3.5](08-tree.md#sec-8-3-5)).
 
+**Pareto set.** The labels of a key that no other label of the key
+dominates, i.e., is at least as good in every criterion; in ADS kept per key
+by `ConcurrentParetoMap` (since 0.2.0)
+([§24.16](24-concurrent.md#sec-24-16)).
+
 **Partial rebuilding.** The technique of Overmars that rebuilds a subtree
 that went out of balance, the cost being paid, in the amortized sense, by
 the operations that unbalanced it ([§8.9](08-tree.md#sec-8-9)).
@@ -1982,6 +1992,11 @@ stable counting sort per digit from the least significant one or by
 distribution from the most significant one
 ([§12.10](12-sort.md#sec-12-10)).
 
+**Raise epoch.** The word of a `MinBoard` that counts the raises of its
+slots running and ended, which `consistentMin()` reads before and after the
+slots to return only a least key that held at one moment (since 0.2.0)
+([§24.16](24-concurrent.md#sec-24-16)).
+
 **Random binary search tree.** The binary search tree built by inserting
 the keys of a uniformly random permutation into an empty tree, whose
 expected depth of a node is $O( \log n )$ ([§8.6.1](08-tree.md#sec-8-6-1)).
@@ -2042,6 +2057,12 @@ Melville) ([§4.9](04-queue.md#sec-4-9)).
 **Rear coding.** The code of a sorted dictionary that writes, in place of
 the length of the common prefix, the number of symbols to take off the end
 of the previous string ([§15.6.3](15-string.md#sec-15-6-3)).
+
+**Receiver-initiated steal.** The stealing in which an idle thief posts a
+request on the word of a victim, which the victim answers at its next poll
+with a part of its work, as `StealRequests` does when no other thread can
+take the work by itself (since 0.2.0)
+([§24.16](24-concurrent.md#sec-24-16)).
 
 **Recompute policy.** The object of an observer that keeps a solution
 which decides, on counts of work, whether a query repairs the solution or

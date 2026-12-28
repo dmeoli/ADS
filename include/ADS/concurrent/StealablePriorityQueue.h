@@ -98,9 +98,9 @@
  * copied only by its owner of the moment. The contracts [see `Contract.h`]:
  * one thread at a time, the owner, calls the operations of a queue but the
  * `steal()` that names it as the victim; a thief steals into its own queue,
- * empty; the worker \f$ i \f$ alone calls `push( i , ... )`, `pop( i )`,
- * `serve( i )`, `minBound( i )` and `drain( i , f )` of a frontier, and
- * pushes only between a `pop( i )` that
+ * empty or with no offer of its own waiting; the worker \f$ i \f$ alone
+ * calls `push( i , ... )`, `pop( i )`, `serve( i )`, `minBound( i )` and
+ * `drain( i , f )` of a frontier, and pushes only between a `pop( i )` that
  * returned a pair and the next one (or before the run); the invariant of a
  * queue is that of its two heaps, checked by `consistent()`. The operations
  * are defined in `StealablePriorityQueue.tpp`.
@@ -167,6 +167,7 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -833,7 +834,12 @@ class StealablePriorityQueue
  ///     H_1;\ \textbf{return}\ |G|
  /// \end{array}}
  /// \f]
- /// \pre \f$ v \f$ is not this queue, and this queue is empty
+ /// A queue that holds pairs steals too (since 0.2.0), e.g., under the band
+ /// policy of `StealingFrontier`: the pairs stolen are then joined to those
+ /// of its smaller heap, in \f$ O( m ) \f$, and if a copy throws they become
+ /// the offer of this queue, so that none is lost
+ /// \pre \f$ v \f$ is not this queue, and this queue is empty or offers
+ /// nothing (`offering()` is false)
  ADS_LEVEL_TAG std::size_t steal( StealablePriorityQueue & v );
 
  /// the number of the pairs of the queue, those of the offer included
@@ -1021,6 +1027,12 @@ class StealingFrontier
  /// [see `detail::PublishedValue`]
  static constexpr bool peekable =
    Queue::bounded && std::is_trivially_copyable_v< Bound >;
+
+ /// whether `band()` is there: the bounds of `peekBound()`, which add
+ /// (since 0.2.0)
+ static constexpr bool bandable = peekable && requires( const Bound & a ) {
+  { a + a } -> std::convertible_to< Bound >;
+  };
 
  /// the frontier of \f$ p \f$ empty queues, the victims drawn from the
  /// seed `seed`, its idle workers parked or spinning by `idle`; the
@@ -1295,6 +1307,51 @@ class StealingFrontier
  /// under `IdlePolicy::SPIN`; exact when no worker runs
  [[nodiscard]] std::size_t parks( void ) const;
 
+ /// the band policy of the steals (since 0.2.0): a worker that holds pairs
+ /// steals also, at the start of a pop, from the worker of the least bound
+ /// that the others published (by `peekBound()`) when its own least bound
+ /// exceeds that one by more than \f$ w \f$, i.e., when
+ /// `bl( g + w , b )` for \f$ g \f$ the least bound of the others and
+ /// \f$ b \f$ its own, so that the workers expand the pairs of a band of
+ /// width \f$ w \f$ above the least bound instead of the worse pairs of
+ /// their own queues. The test, \f$ O( p ) \f$ loads of the lines of the
+ /// bounds, is made once every \f$ \mathit{period} \f$ pops, and after
+ /// each steal that takes nothing it is spaced twice as much, up to
+ /// \f$ 64 \cdot \mathit{period} \f$ pops (a backoff of the attempts,
+ /// which a steal that takes pairs or a test that finds the worker within
+ /// the band resets); a worker whose offer waits for a thief does not
+ /// steal. Off by default, and again after `noBand()`; the termination
+ /// is that of `pop( i )`, since a worker that steals so holds pairs
+ /// \pre no worker runs; \f$ \mathit{period} \ge 1 \f$
+ ADS_LEVEL_TAG void band( Bound w , std::size_t period = 64 )
+  requires bandable
+ {
+  ADS_PRE( period >= 1 );
+  f_band.emplace( std::move( w ) );
+  f_bandPeriod = period;
+  for( std::size_t i = 0 ; i < f_p ; ++i ) {
+   f_w[ i ].bandWait = 0;
+   f_w[ i ].bandGap = period;
+   }
+  }
+
+ /// the band policy off, the default (since 0.2.0)
+ /// \pre no worker runs
+ void noBand( void ) { f_band.reset(); }
+
+ /// the width \f$ w \f$ of the band policy, nothing if it is off (since
+ /// 0.2.0)
+ [[nodiscard]] std::optional< Bound > bandWidth( void ) const
+  requires bandable
+ {
+  return( f_band );
+  }
+
+ /// the steals of the band policy that took pairs, summed over the
+ /// workers, exact when no worker runs (since 0.2.0); they are also
+ /// counted by `steals()`
+ [[nodiscard]] std::size_t bandSteals( void ) const;
+
  /// the frontier ready for a run: \f$ C \f$ back to \f$ p \f$, the stop
  /// cleared and the bounds of `peekBound()` and `lastBound()` those of the
  /// pairs held now, so that a frontier serves a run after another, e.g.,
@@ -1352,6 +1409,10 @@ class StealingFrontier
   std::uint64_t x;  ///< the state of the generator of victims
   std::atomic< std::size_t > steals{ 0 };  ///< the steals that succeeded
   std::atomic< std::size_t > parks{ 0 };   ///< the sleeps when idle
+  /// the steals of the band policy that succeeded
+  std::atomic< std::size_t > bandSteals{ 0 };
+  std::size_t bandWait = 0;  ///< the pops before the next test of the band
+  std::size_t bandGap = 64;  ///< the pops between two tests
   /// the hint of `lastBound()`
   std::conditional_t< std::is_trivially_copyable_v< Peek > , PeekHint ,
 		      NoHint >
@@ -1390,6 +1451,11 @@ class StealingFrontier
  template< class Pick >
  std::optional< Entry > idle( std::size_t i , Pick && pick );
 
+ /// the test of the band policy of the worker \f$ i \f$, at the start of
+ /// its pop, and its steal if the band is open
+ void banded( std::size_t i )
+  requires bandable;
+
  /// one worker out of the counter \f$ C \f$, the parked ones woken when
  /// it reaches 0
  void leave( void ) {
@@ -1406,6 +1472,10 @@ class StealingFrontier
  std::size_t f_p;    ///< the number of the workers
  Worker * f_w;       ///< the workers, in a row
  IdlePolicy f_idle;  ///< what the idle workers do
+ BdLess f_bl;        ///< the order of the bounds
+ /// the width of the band policy, nothing if it is off
+ std::optional< Bound > f_band;
+ std::size_t f_bandPeriod = 64;  ///< the pops between two tests of the band
  /// the counter C
  alignas( 2 * kCacheLine ) std::atomic< std::int64_t > f_active;
  alignas( 2 * kCacheLine ) std::atomic< bool > f_stop{ false };  ///< stop

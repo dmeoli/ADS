@@ -9,6 +9,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The raises of `MinBoard` and its locked kind (since 0.2.0,
+  `include/ADS/concurrent/MinBoard.h`, section 24.16 of the manual with
+  Algorithm 24.22 and Lemma 24.51): `raise( i , k )` lowers a slot by a
+  release store and raises it between two read-modify-writes of a word of
+  the board that counts the raises running and ended, `consistentMin()`
+  returns the least key only if no raise overlapped its reads, so that a
+  value kept covered by the slots is never above it, and `raises()` counts
+  the raises ended; a key that no atomic word holds without a lock is kept
+  in plain slots under one lock (`lockFree`), where the header refused it
+  before. Tests `engineered_queues.min-board-raise`,
+  `engineered_queues.min-board-raise-threads` and `test/genmc/board.c`
+- `StealableRanges` (since 0.2.0, `include/ADS/concurrent/StealableRanges.h`,
+  Algorithm 24.24 and Lemma 24.53): the ranges of positions of $p$ workers,
+  one word each, taken from the front by their owner and halved from the
+  back by a thief, one compare-and-swap per position or per steal. Tests
+  `engineered_queues.stealable-ranges`,
+  `engineered_queues.stealable-ranges-threads` and `test/genmc/ranges.c`
+- `StealRequests< A >` (since 0.2.0, `include/ADS/concurrent/StealRequests.h`,
+  Algorithm 24.23 and Lemma 24.52): the requests of the steals initiated by
+  the thief, one word per victim polled by a relaxed load, and an answer
+  of type `A` per thief with its flag; a request is claimed by its victim or
+  withdrawn by its thief, never both. Tests `engineered_queues.steal-requests`,
+  `engineered_queues.steal-requests-threads` and `test/genmc/requests.c`
+- `DepthPool< T >` (since 0.2.0, `include/ADS/concurrent/DepthPool.h`): the
+  tasks of a worker by depth under one lock of a byte, the deepest for the
+  owner and the shallowest for a thief, with the count and the least level
+  read without the lock, one read-modify-write per operation and none for a
+  pop of an empty pool. Tests `engineered_queues.depth-pool` and
+  `engineered_queues.depth-pool-threads`
+- `ConcurrentParetoMap< K , L , Dom , H , Eq >` (since 0.2.0,
+  `include/ADS/concurrent/ConcurrentParetoMap.h`, Algorithm 24.25): the
+  antichain of the labels of each key under a preorder of dominance, in
+  shards of `DenseHashMap` under locks of a byte, whose `insert()` hands the
+  labels it removes to a callback. Tests `engineered_queues.pareto-map` and
+  `engineered_queues.pareto-map-threads`
+- The band policy of `StealingFrontier` (since 0.2.0,
+  `include/ADS/concurrent/StealablePriorityQueue.h`, section 24.11 of the
+  manual): `band( w , period )` makes a worker steal also when its least
+  bound exceeds by more than $w$ the least bound published by another
+  worker, tested every `period` pops and spaced up to 64 times when the
+  steals take nothing; `noBand()`, `bandWidth()`, `bandSteals()`. Off by
+  default. Test `engineered_runtime.stealing-frontier-band`
+- `StealablePriorityQueue::steal()` into a queue that is not empty (since
+  0.2.0), when the thief offers nothing itself: the pairs stolen are merged
+  into its smaller heap, and become its offer if a copy throws. Test
+  `engineered_queues.stealable-pq-band`
+- `detail::SpinLock` (since 0.2.0, `concurrent/impl/Spin.tpp`), the lock of
+  test and test-and-set of `DepthPool` and `ConcurrentParetoMap`
+- The harnesses `board.c`, `ranges.c` and `requests.c` of `test/genmc`
+  (since 0.2.0, section A.10 of the manual), with the variants that weaken
+  an order and must fail
+
 - The harnesses of `test/genmc` and the job `genmc` of the workflow (since
   0.2.0, section A.10 of the manual): small programs in C that copy the
   accesses of the scan of the hazard pointers, of the seal of the epochs,

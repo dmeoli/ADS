@@ -18,7 +18,7 @@
  (see \ref theory_concurrent_notation), the structures with the cost of
  their operations (see \ref theory_concurrent_real), and, for each family,
  the property on which its correctness rests and its cost (from
- \ref theory_concurrent_queues to \ref theory_concurrent_omap); the
+ \ref theory_concurrent_queues to \ref theory_concurrent_pools); the
  proofs, the figures and the discussion are in
  \manual{24-concurrent,ch-24,chapter 24} of the manual, and the pseudocode
  of each operation is on the page of its header, in the comment of its
@@ -533,6 +533,17 @@
  owner before a publish, and uses the board only as a bound, as a search
  that prunes by the least \f$ f \f$ of its workers does.
 
+ A slot that also grows is written by `raise( i , k )`, which lowers by a
+ release store and raises between the begin and the end of a raise on a
+ word \f$ R \f$ of the board, read-modify-writes that count the raises
+ running and those ended; `consistentMin()` reads \f$ R \f$ by an acquire
+ load before and after its acquire loads of the slots, and returns nothing
+ if a raise ran in between. Every raise whose key it reads then happens
+ before its first load of \f$ R \f$, and so a value that the owners keep
+ covered, lowering the slot that takes it before raising the one that gave
+ it, is never above the value returned
+ (\manual{24-concurrent,lem-24-51,Lemma 24.51}).
+
  \section theory_concurrent_reclaim Reclaiming the memory of the nodes
 
  In a structure of nodes that any thread may unlink, the thread that
@@ -592,6 +603,23 @@
  deadlock; the modifications are blocking, and the restarts may in
  principle repeat, as in the paper
  (\manual{24-concurrent,lem-24-48,Lemma 24.48}).
+
+ \section theory_concurrent_pools Pools by depth, requests and ranges
+
+ `DepthPool` keeps the tasks of a worker by depth under one lock of a
+ byte, the deepest for the owner and the shallowest for a thief, with the
+ count and the least level mirrored for the readers without the lock.
+ `StealRequests` keeps the request of a victim \f$ v \f$ in one word,
+ 0, \f$ t + 1 \f$ for the thief \f$ t \f$, or a claim: of the claim of the
+ victim and the withdrawal of the thief exactly one succeeds, and the
+ release store of the flag of the thief orders the answer before its read
+ (\manual{24-concurrent,lem-24-52,Lemma 24.52}). `StealableRanges` keeps
+ the range \f$ [ b , e ) \f$ of a worker in one word, taken from its front
+ by its owner and halved from its back by a thief whose own range is
+ empty, so that every position is claimed by exactly one call
+ (\manual{24-concurrent,lem-24-53,Lemma 24.53}). `ConcurrentParetoMap`
+ keeps the antichain of the labels of each key under a preorder, in shards
+ under locks of a byte, each operation linearizable at its lock.
 
  \section theory_concurrent_refs References
 

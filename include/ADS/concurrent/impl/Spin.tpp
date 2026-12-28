@@ -4,10 +4,11 @@
 /** @file
  * What the structures of the area shared by threads use while they wait,
  * before they read and when a call throws: the pause of the processor in a
- * loop that spins, the line of cache of an address fetched ahead, and the
- * guard that commits the state of a structure at the end of a scope, also
- * when the scope is left by an exception (the exception contract of the
- * structures of the area, section 24.2 of the manual).
+ * loop that spins, the line of cache of an address fetched ahead, the lock
+ * of a byte that a short critical section takes, and the guard that commits
+ * the state of a structure at the end of a scope, also when the scope is
+ * left by an exception (the exception contract of the structures of the
+ * area, section 24.2 of the manual).
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -24,6 +25,7 @@
 #include "ADS/memory/Prefetch.h"
 
 #include <atomic>
+#include <thread>
 #include <utility>
 
 // the pause of Boost.Core, which knows the instruction of each processor
@@ -61,6 +63,39 @@ inline void prefetch( const void * p )
 {
  ADS::detail::prefetchLine( p );
  }
+
+/// a lock of test and test-and-set on a byte, for the critical sections of
+/// a few instructions of the structures of the area (e.g., the levels of a
+/// pool by depth): `try_lock()` reads the byte before the exchange, so that
+/// a thread that finds it taken writes nothing, `lock()` spins with the
+/// pause of the processor 64 times and then yields, and `unlock()` is a
+/// release store; one read-modify-write per section, against the two of a
+/// `std::mutex` (its lock and its unlock). A `Lockable` of the standard
+/// library, for `std::lock_guard`; not recursive and not fair
+class SpinLock
+{
+ public:
+ /// the lock if free at once, by an acquire exchange; whether it was taken
+ [[nodiscard]] bool try_lock( void ) noexcept {
+  return( ! f_b.load( std::memory_order_relaxed ) &&
+	   ! f_b.exchange( true , std::memory_order_acquire ) );
+  }
+ /// the lock, waiting for it
+ void lock( void ) noexcept {
+  for( int n = 0 ; ! try_lock() ; )
+   if( ++n < 64 )
+    spinPause();
+   else
+    std::this_thread::yield();
+  }
+ /// the lock released, by a release store
+ void unlock( void ) noexcept {
+  f_b.store( false , std::memory_order_release );
+  }
+
+ private:
+ std::atomic< bool > f_b{ false };  ///< whether the lock is taken
+ };
 
 /// the guard of a scope that calls \f$ f \f$ when the scope ends, by a
 /// return or by an exception, unless `dismiss()` was called: the commit

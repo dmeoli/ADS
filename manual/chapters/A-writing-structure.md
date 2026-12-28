@@ -498,13 +498,16 @@ alone. Finally, the job `genmc` checks with the model checker GenMC
 ([Kokologiannakis and Vafeiadis
 2021](Z-bibliography.md#ref-kokologiannakis2021)) the harnesses of
 `test/genmc`, small programs in C that copy the accesses of a protocol
-whose correctness rests on a fence (the scan of the hazard pointers, the
-seal of the epochs, the event count, the last item of the deque of work
-stealing, the idle flag of `MPSCInbox`). GenMC explores all
+whose correctness rests on a fence or on the orders of its accesses (the
+scan of the hazard pointers, the seal of the epochs, the event count, the
+last item of the deque of work stealing, the idle flag of `MPSCInbox`, and,
+since 0.2.0, the raises of `MinBoard`, the steals of `StealableRanges` and
+the answers of `StealRequests`). GenMC explores all
 the executions that the models RC11 and IMM allow, which ThreadSanitizer,
 which does not model the fences, and the processors of the runners, which
 show only some of them, cannot do; each harness must verify as written, and
-each of its variants that drops the fence must fail, so that the harness
+each of its variants that drops the fence or weakens an order must fail,
+so that the harness
 is shown to see what it checks (`test/genmc/run.sh`). Also, the files must
 keep their frame: no line may exceed 79 columns, and
 the boxes must be aligned (section 3 of `docs/STYLE.md`). The job `checks`
