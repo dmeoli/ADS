@@ -320,12 +320,12 @@ using ADS::MPSCQueue;
 // concurrent/MinBoard.h
 using ADS::MinBoard;
 
-// concurrent/PendingCounter.h
-using ADS::PendingCounter;
-
 // concurrent/MultiQueue.h
 using ADS::MultiQueue;
 using ADS::MultiQueueHeap;
+
+// concurrent/PendingCounter.h
+using ADS::PendingCounter;
 
 // concurrent/Reclaim.h
 using ADS::Retirable;
