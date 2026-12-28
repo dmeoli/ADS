@@ -2031,32 +2031,12 @@ bool Pending< L , KeyOf , Compose , Hash , Commute , Summary >::crosses(
   const Var & x , std::size_t c ) const
  requires detail::is_commute_by< Commute >::value
 {
- // the net events of the slot s let x cross, by the table of their kinds
- // (with a list that declares its commutation) or by the predicate
- const auto past = [ & ]( std::size_t s ) -> bool {
-  const auto one = [ & ]( const Var & y ) -> bool {
-   if constexpr( detail::declares_commutation< L > )
-    if( ( ( detail::noncommuting_by< L , Table >[ x.index() ] >> y.index() ) &
-	  1u ) == 0 )
-     return( true );
-   return( f_bar.by.commutes( x , y ) );
-   };
-  const Slot & t = f_slots[ s ];
-  if constexpr( chained ) {
-   for( const Var & y : t.net )
-    if( ! one( y ) )
-     return( false );
-   return( true );
-   }
-  else
-   return( t.cancelled || one( t.net ) );  // a cancelled slot holds none
-  };
  if constexpr( ! detail::declares_commutation< L > ) {
   // the slots with no key after c
   const auto & v = f_bar.at[ 0 ];
   for( auto i = std::upper_bound( v.begin() , v.end() , c ) ; i != v.end() ;
        ++i )
-   if( ! past( *i ) )
+   if( ! passes( x , *i ) )
     return( false );
   }
  else {
@@ -2068,11 +2048,39 @@ bool Pending< L , KeyOf , Compose , Hash , Commute , Summary >::crosses(
    const auto & v = f_bar.at[ j ];
    for( auto i = std::upper_bound( v.begin() , v.end() , c ) ; i != v.end() ;
 	++i )
-    if( ( ( f_bar.held[ *i ] & before ) == 0 ) && ! past( *i ) )
+    if( ( ( f_bar.held[ *i ] & before ) == 0 ) && ! passes( x , *i ) )
      return( false );
    }
   }
  return( true );
+ }
+
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+bool Pending< L , KeyOf , Compose , Hash , Commute , Summary >::passes(
+  const Var & x , std::size_t s ) const
+{
+ const Slot & t = f_slots[ s ];
+ if constexpr( chained ) {
+  for( const Var & y : t.net )
+   if( ! commutesWith( x , y ) )
+    return( false );
+  return( true );
+  }
+ else
+  return( t.cancelled || commutesWith( x , t.net ) );  // cancelled: none
+ }
+
+template< class L , class KeyOf , class Compose , class Hash , class Commute ,
+	  class Summary >
+bool Pending< L , KeyOf , Compose , Hash , Commute , Summary >::commutesWith(
+  const Var & x , const Var & y ) const
+{
+ if constexpr( detail::declares_commutation< L > )
+  if( ( ( detail::noncommuting_by< L , Table >[ x.index() ] >> y.index() ) &
+	1u ) == 0 )
+   return( true );
+ return( f_bar.by.commutes( x , y ) );
  }
 
 template< class L , class KeyOf , class Compose , class Hash , class Commute ,

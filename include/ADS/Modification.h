@@ -2338,6 +2338,9 @@ template< class L , class C , bool D = declares_commutation< L > >
 struct Barriers
 {
  static constexpr bool none = true;
+ Barriers( void ) = default;
+ /// the barriers of the commutation, which keeps none
+ explicit Barriers( const C & ) noexcept { }
  void clear( void ) { }
  };
 
@@ -2349,6 +2352,9 @@ struct Barriers< L , commute_listed , D >
 {
  static constexpr bool none = false;
  std::size_t wall = 0;  ///< one more than the last slot with no key
+ Barriers( void ) = default;
+ /// the barriers of the commutation, none yet
+ explicit Barriers( const commute_listed & ) noexcept { }
  void clear( void ) { wall = 0; }
  };
 
@@ -2362,6 +2368,9 @@ struct Barriers< L , commute_listed , D >
  static constexpr bool none = false;
  std::array< std::size_t , L::size > keyed{};  ///< by the kind
  std::array< std::size_t , L::size > loose{};  ///< by the kind, no key
+ Barriers( void ) = default;
+ /// the barriers of the commutation, none yet
+ explicit Barriers( const commute_listed & ) noexcept { }
  void clear( void ) {
   keyed.fill( 0 );
   loose.fill( 0 );
@@ -2373,7 +2382,11 @@ struct Barriers< L , commute_listed , D >
 template< class L , bool D >
  requires( D )
 struct Barriers< L , commute_items , D > : Barriers< L , commute_listed , D >
-{ };
+{
+ Barriers( void ) = default;
+ /// the barriers of the commutation, none yet
+ explicit Barriers( const commute_items & ) noexcept { }
+ };
 
 /// the barriers of a `Pending` with a commutation decided at run time:
 /// those of its table, the commutation itself, whose predicate is asked
@@ -2384,7 +2397,7 @@ struct Barriers< L , commute_items , D > : Barriers< L , commute_listed , D >
 template< class L , class P , class B , bool D >
 struct Barriers< L , commute_by< P , B > , D > : Barriers< L , B , D >
 {
- ADS_NO_UNIQUE_ADDRESS commute_by< P , B > by;  ///< the commutation
+ commute_by< P , B > by;  ///< the commutation
  /// by the kind (one, the events with no key, with no declaration), the
  /// slots that hold an event of it, increasing
  std::array< std::vector< std::size_t > , D ? L::size : 1 > at;
@@ -2415,16 +2428,6 @@ struct Barriers< L , commute_by< P , B > , D > : Barriers< L , B , D >
   held.clear();
   }
  };
-
-/// the barriers of a `Pending` with the commutation \f$ c \f$, empty
-template< class L , class C >
-[[nodiscard]] Barriers< L , C > barriers( C c )
-{
- if constexpr( is_commute_by< C >::value )
-  return( Barriers< L , C >( std::move( c ) ) );
- else
-  return( Barriers< L , C >() );
- }
 
 /// the kinds of `L` that the kind `k` does not commute with, as bits: by
 /// pairs when the list declares its commutation, by the events of items
@@ -2700,16 +2703,14 @@ class Pending
  explicit Pending( KeyOf key = KeyOf() , Compose compose = Compose() ,
 		   Hash hash = Hash() , Commute c = Commute() )
      : f_key( std::move( key ) ) , f_compose( std::move( compose ) ) ,
-       f_hash( std::move( hash ) ) ,
-       f_bar( detail::barriers< L >( std::move( c ) ) ) { }
+       f_hash( std::move( hash ) ) , f_bar( std::move( c ) ) { }
 
  /// the holder with the key, the composition, the hash and the
  /// commutation as above, and the summary \f$ \mathit{sum} \f$ (e.g., a
  /// `ClassSummary` whose classifier holds a state)
  Pending( KeyOf key , Compose compose , Hash hash , Commute c , Summary sum )
      : f_key( std::move( key ) ) , f_compose( std::move( compose ) ) ,
-       f_hash( std::move( hash ) ) ,
-       f_bar( detail::barriers< L >( std::move( c ) ) ) ,
+       f_hash( std::move( hash ) ) , f_bar( std::move( c ) ) ,
        f_sum( std::move( sum ) ) { }
 
  /// \f$ x \f$ consolidated with the net event of its key
@@ -2787,6 +2788,16 @@ class Pending
  /// `commute_by`, with the net events of the slots after \f$ c \f$
  [[nodiscard]] bool crosses( const Var & x , std::size_t c ) const
   requires detail::is_commute_by< Commute >::value;
+
+ /// whether \f$ x \f$ commutes, by the table and the predicate of a
+ /// `commute_by`, with the net events of the slot \f$ s \f$ (with none,
+ /// if they cancelled)
+ [[nodiscard]] bool passes( const Var & x , std::size_t s ) const;
+
+ /// whether the events \f$ x \f$ and \f$ y \f$ commute by the table of
+ /// their kinds (with a list that declares its commutation) or by the
+ /// predicate of a `commute_by`
+ [[nodiscard]] bool commutesWith( const Var & x , const Var & y ) const;
 
  /// the event of the kind \f$ k \f$ put in the slot \f$ c \f$, with a key
  /// or with none
