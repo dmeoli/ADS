@@ -122,6 +122,12 @@
  * channel that takes a few messages at a time costs, over all the pushes,
  * a linear number of moves; `flush( me , to )` pushes one outbox and
  * `sendNow( me , to , x )` appends a message and pushes its outbox at once.
+ * The fifth parameter (since 0.2.0) is `Unordered`, the default, or
+ * `OrderBy< K , L >`, which sorts the live part of an outbox stably by key
+ * before each push, so that each batch reaches its receiver in the order
+ * of the keys (the order of one sender to one receiver across batches is
+ * still that of the pushes); `route( me , k , x , local )` forwards a
+ * message to the owner of its key, or hands it to the worker itself.
  *
  * The contracts [see `Contract.h`]: \f$ p \ge 1 \f$, a batch of at least 1;
  * only the worker `me` calls the operations with `me`; a worker sends only
@@ -178,6 +184,7 @@
 #include "ADS/parallel/Channels.h"
 #include "ADS/parallel/Termination.h"
 
+#include <algorithm>
 #include <atomic>
 #include <concepts>
 #include <cstddef>
@@ -311,6 +318,44 @@ concept MailboxCoalescing =
      } );
 
 /*--------------------------------------------------------------------------*/
+/*---------------------- THE POLICIES OF THE OUTBOXES ----------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// the outboxes of `Mailbox` pushed in the order of the sends; the default
+struct Unordered
+{ };
+
+/// the outboxes of `Mailbox` sorted, before each push, by the key `K()( x )`
+/// of their messages under `L`, stably, so that a receiver gets each batch
+/// in the order of the keys and the messages of equal keys in the order of
+/// their sends (since 0.2.0), e.g., the labels of a best-first search by
+/// their bound
+template< class K , class L = std::less<> >
+struct OrderBy
+{
+ using KeyOf = K;  ///< the function of the key
+ using Less = L;   ///< the order of the keys
+ };
+
+/// a policy of the outboxes of `Mailbox` for the messages `Msg`:
+/// `Unordered`, or `OrderBy< K , L >` with `K` and `L` function objects
+/// made by default, the key of a message and a strict weak order on keys,
+/// for messages that move without throwing; the key and the order do not
+/// throw, so that the sort before a push leaves every message whole
+template< class O , class Msg >
+concept MailboxOrder =
+  std::same_as< O , Unordered > ||
+  requires( const typename O::KeyOf & k , const typename O::Less & l ,
+	    const Msg & x )
+{
+   requires std::is_nothrow_move_constructible_v< Msg > &&
+	      std::is_nothrow_move_assignable_v< Msg >;
+   requires std::default_initializable< typename O::KeyOf >;
+   requires std::default_initializable< typename O::Less >;
+   { l( k( x ) , k( x ) ) } -> std::convertible_to< bool >;
+   };
+
+/*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS Mailbox ------------------------------*/
 /*--------------------------------------------------------------------------*/
 
@@ -320,7 +365,8 @@ concept MailboxCoalescing =
 /// recovery of the messages left, and the coalescing of the messages of one
 /// key in an outbox by the policy `Co`
 template< class Msg , ChannelFamily Ch = MeshChannels< Msg > ,
-	  class Co = NoCoalescing , MailboxTermination Te = SharedDeficit >
+	  class Co = NoCoalescing , MailboxTermination Te = SharedDeficit ,
+	  MailboxOrder< Msg > Or = Unordered >
 class Mailbox
 {
 
@@ -334,6 +380,9 @@ class Mailbox
  /// whether the policy merges
  static constexpr bool coalescing = Coalesce::on;
 
+ /// whether the outboxes are sorted before a push
+ static constexpr bool ordered = ! std::same_as< Or , Unordered >;
+
  /// whether \f$ f \f$ merges a message into one pending
  template< class F >
  static constexpr bool merges = std::invocable< F & , Msg & , const Msg & >;
@@ -343,6 +392,7 @@ class Mailbox
  using Message = Msg;     ///< the type of the messages
  using Channels = Ch;     ///< the family of the channels
  using Coalescing = Co;   ///< the policy of the coalescing
+ using Order = Or;        ///< the policy of the order of the outboxes
  using Termination = Te;  ///< the policy of the termination
 
  /// the mailbox of \f$ p \f$ workers, all active, pushing batches of
@@ -491,6 +541,38 @@ class Mailbox
  bool sendNow( std::size_t me , std::size_t to , Msg x ) {
   send( me , to , std::move( x ) );
   return( flush( me , to ) );
+  }
+
+ /// \f$ x \f$ forwarded to the owner of the key \f$ k \f$,
+ /// `ownerOf( k , p , h )`: sent to it by `send()` if it is not `me`, and
+ /// handed to `local( x )` otherwise; true if sent (since 0.2.0). A worker
+ /// that drains a message of a key that it does not own (e.g., after the
+ /// owners changed between two phases, or a sender that guessed) routes it
+ /// from the handler of `poll()`, where it is active
+ ///
+ /// In pseudocode (beyond the book):
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{route}( \mathit{me} , k , x ,
+ ///     \mathit{local} ) \cr
+ /// 2 & \quad o \gets h( k ) \bmod p \cr
+ /// 3 & \quad \textbf{if}\ o = \mathit{me}\ \textbf{then}
+ ///     \ \mathit{local}( x );\ \textbf{return false} \cr
+ /// 4 & \quad \mathrm{send}( \mathit{me} , o , x );\ \textbf{return true}
+ /// \end{array}}
+ /// \f]
+ /// \pre as `send( me , o , x )`
+ template< class K , class F , class H = std::hash< K > >
+ ADS_LEVEL_TAG bool route( std::size_t me , const K & k , Msg x , F && local ,
+			   const H & h = H() ) {
+  ADS_PRE( me < size() );
+  const std::size_t o = ownerOf( k , size() , h );
+  if( o == me ) {
+   local( std::move( x ) );
+   return( false );
+   }
+  send( me , o , std::move( x ) );
+  return( true );
   }
 
  /// the outboxes of `me` pushed, true if all of them are empty after it:
@@ -942,6 +1024,18 @@ class Mailbox
   const std::size_t k = o.size() - h;
   if( k == 0 )
    return;
+  if constexpr( ordered )
+   if( k > 1 ) {
+    // the live part sorted stably by key; the places of the coalescing
+    // change with it, and the merges start again from this push
+    std::stable_sort( o.begin() + std::ptrdiff_t( h ) , o.end() ,
+		      []( const Msg & a , const Msg & b ) {
+		       const typename Or::KeyOf key;
+		       return( typename Or::Less()( key( a ) , key( b ) ) );
+		       } );
+    if constexpr( coalescing )
+     w.slots[ to ].clear();
+    }
   f_term.pushing( me , k );
   // a push that throws pushes nothing (the exception contract of the
   // channels), and its messages, uncounted, stay in the outbox

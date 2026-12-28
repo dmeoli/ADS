@@ -636,6 +636,7 @@ engineered_queues  mpsc-inbox-wait-for     attese con scadenza, entro 1 ms
 engineered_queues  mpsc-inbox-sink         take su qualunque contenitore o coda
 engineered_queues  ordered-mpsc-inbox      casella in ordine di happens-before
 engineered_queues  pending-counter         lavoro aperto, quote a lotti
+engineered_queues  spsc-segmented          coda a segmenti con tetto
 engineered_queues  work-stealing-deque     deque di Chase e Lev, furti
 engineered_queues  mpmc-queue              coda limitata, molti a molti
 engineered_queues  multi-queue             MultiQueue, esatta con una coda
@@ -2193,6 +2194,9 @@ engineered_runtime  mailbox-flush-at-held  flushAt e i messaggi trattenuti
 engineered_runtime  mailbox-waves        terminazione a onde, senza RMW
 engineered_runtime  channels-doorbell    campanello della maglia, bit rimessi
 engineered_runtime  mailbox-flush-one    flush di una sola outbox e sendNow
+engineered_runtime  channels-segmented   maglia su code a segmenti
+engineered_runtime  mailbox-ordered-outbox  outbox ordinate per chiave
+engineered_runtime  mailbox-route        inoltro al proprietario della chiave
 engineered_runtime  exceptions-channels  canali dopo un'eccezione, ogni messaggio una volta
 engineered_runtime  exceptions-mailbox-poll  terminazione dopo un gestore o un push che lancia
 engineered_runtime  incumbent            incumbente di ogni tipo, offerte da più lavoratori

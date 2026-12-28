@@ -39,7 +39,11 @@
  *   so that \f$ \ell \f$ pairs that communicate take \f$ \ell \f$ queues
  *   and the others a pointer each, \f$ 8 p^2 \f$ bytes in all on 64-bit
  *   machines (1.2 MB at \f$ p = 384 \f$, where the \f$ p^2 \f$ queues of
- *   1024 messages of 16 bytes would take 2.4 GB).
+ *   1024 messages of 16 bytes would take 2.4 GB). Since 0.2.0 a drain
+ *   rings a doorbell and visits only the queues that it names (`Doorbell`,
+ *   the default; `NoDoorbell` scans), and the queue of a pair may grow by
+ *   segments of 64 places up to its capacity (`SegmentedRing`; the default
+ *   `FixedRing` makes it whole).
  *
  * `DefaultChannels< Msg , E >` is the family to use on the executor `E`,
  * chosen by the measures of `bench/runtime.cpp` (see
@@ -515,9 +519,30 @@ struct NoDoorbell
  static constexpr bool ring = false;  ///< no bit kept
  };
 
+/// the policy of `MeshChannels` whose queue of a pair is an `SPSCQueue` of
+/// \f$ c \f$ places, made whole at the first push of the pair (the default)
+struct FixedRing
+{
+ /// the queue of a pair
+ template< class T >
+ using queue = SPSCQueue< T >;
+ };
+
+/// the policy of `MeshChannels` whose queue of a pair is a
+/// `SegmentedSPSCQueue` of segments of 64 places up to the cap \f$ c \f$
+/// (since 0.2.0), so that a pair that holds few messages takes one segment
+struct SegmentedRing
+{
+ /// the queue of a pair
+ template< class T >
+ using queue = SegmentedSPSCQueue< T >;
+ };
+
 /// the bounded queues of the pairs of workers [see `SPSCQueue.h`], each
 /// made at the first push of its pair, with a doorbell per receiver (since
-/// 0.2.0) unless `Bell` is `NoDoorbell`
+/// 0.2.0) unless `Bell` is `NoDoorbell`, and of capacity \f$ c \f$ made
+/// at once, or by segments up to \f$ c \f$ if `Ring` is `SegmentedRing`
+/// (since 0.2.0)
 ///
 /// The doorbell of a receiver is \f$ \lceil p / 64 \rceil \f$ words on
 /// lines of their own, a bit per sender. A push that puts messages in a
@@ -536,13 +561,15 @@ struct NoDoorbell
 /// queues, and a push a fence plus, at most, one read-modify-write on a
 /// line of the receiver. A call of `f` that throws sets again the bits of
 /// the queues not drained.
-template< class Msg , class Bell = Doorbell >
+template< class Msg , class Bell = Doorbell , class Ring = FixedRing >
 class MeshChannels
 {
 
 /*--------------------------------------------------------------------------*/
  public:
  using Message = Msg;  ///< the type of the messages
+ /// the queue of a pair
+ using Queue = typename Ring::template queue< Msg >;
  /// whether a push may push fewer messages than given
  static constexpr bool bounded = true;
 
@@ -551,8 +578,7 @@ class MeshChannels
  /// \f$ p^2 \f$ at once before), so that only the pairs that talk hold one
  /// \pre \f$ p \ge 1 \f$, \f$ c \ge 2 \f$ a power of 2
  ADS_LEVEL_TAG explicit MeshChannels( std::size_t p , std::size_t c = 1024 )
-     : f_q( new std::atomic< SPSCQueue< Msg > * >[ p * p ] { } ) ,
-       f_start( p ) ,
+     : f_q( new std::atomic< Queue * >[ p * p ] { } ) , f_start( p ) ,
        f_capacity( c ) , f_words( ( p + 63 ) / 64 ) ,
        f_rows( ( f_words + kPerRow - 1 ) / kPerRow ) {
   ADS_PRE( p >= 1 );
@@ -600,9 +626,9 @@ class MeshChannels
   // only the worker from writes the place of the pair, which its first
   // push fills and publishes with a release
   auto & a = f_q[ to * size() + from ];
-  SPSCQueue< Msg > * q = a.load( std::memory_order_relaxed );
+  Queue * q = a.load( std::memory_order_relaxed );
   if( ! q ) [[unlikely]] {
-   q = new SPSCQueue< Msg >( f_capacity );
+   q = new Queue( f_capacity );
    a.store( q , std::memory_order_release );
    }
   const std::size_t k = q->pushMany( m.begin() , m.size() );
@@ -644,8 +670,7 @@ class MeshChannels
   std::size_t n = 0;
   for( std::size_t j = 0 , from = s ; j < p ;
        ++j , from = ( from + 1 == p ? 0 : from + 1 ) )
-   if( SPSCQueue< Msg > * q =
-	 f_q[ me * p + from ].load( std::memory_order_acquire ) )
+   if( Queue * q = f_q[ me * p + from ].load( std::memory_order_acquire ) )
     n += q->consume( f );
   s = ( s + 1 == p ? 0 : s + 1 );
   return( n );
@@ -743,8 +768,7 @@ class MeshChannels
      const unsigned b = unsigned( std::countr_zero( m ) );
      m &= m - 1;
      const std::size_t from = i * 64 + b;
-     if( SPSCQueue< Msg > * q =
-	   f_q[ me * p + from ].load( std::memory_order_acquire ) )
+     if( Queue * q = f_q[ me * p + from ].load( std::memory_order_acquire ) )
       n += q->consume( f );
      t.got[ i ] &= ~( std::uint64_t( 1 ) << b );
      }
@@ -758,7 +782,7 @@ class MeshChannels
 
  /// the queue from each sender to each receiver, the receiver first, none
  /// until the first push of the pair
- std::unique_ptr< std::atomic< SPSCQueue< Msg > * >[] > f_q;
+ std::unique_ptr< std::atomic< Queue * >[] > f_q;
  std::vector< Start > f_start;  ///< one per worker
  std::size_t f_capacity;        ///< of each queue
  std::size_t f_words;           ///< the words of a doorbell

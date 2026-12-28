@@ -446,13 +446,13 @@
  no other task, so that its wait is isolated, unlike the wait of `bulk()`,
  which runs any task that it steals. On `ThreadPool` the groups with tasks
  stand in a list of the pool, from which the idle workers take them in turn
- (\manual{25-parallel,alg-25-41,Algorithm 25.41}); on `TBBExecutor` and on
+ (\manual{25-parallel,alg-25-42,Algorithm 25.42}); on `TBBExecutor` and on
  `OpenMPExecutor`, inside a region, each task enqueues a task of the runtime
  that makes the first task left. Every wait returns, provided that the
  tasks return when their own waits do and that no task waits for its own
  group, which the group refuses at every level of the contracts, and the
  lock of the groups adds no cycle to the waits among the threads of a pool
- (\manual{25-parallel,lem-25-37,Lemma 25.37};
+ (\manual{25-parallel,lem-25-40,Lemma 25.40};
  \manual{25-parallel,sec-25-16,section 25.16}).
 
  \section theory_parallel_teams Teams, widths and contexts
@@ -480,7 +480,7 @@
  the runs of two teams go on at once and a run of a team inside a run of
  the same team is refused at every level of the contracts.
 
- The waits of the teams end (\manual{25-parallel,lem-25-38,Lemma 25.38}):
+ The waits of the teams end (\manual{25-parallel,lem-25-41,Lemma 25.41}):
  a run waits for its mutex and for idle workers only on a thread that holds
  nothing of any pool (no place, no run of a team, no scope that holds it),
  so that no thread that waits is waited for by a call that the run would
@@ -553,6 +553,8 @@
  words of the receiver, so that a drain visits only the queues of the
  bits it takes (\manual{25-parallel,lem-25-27,Lemma 25.27}; `NoDoorbell`
  keeps the scan).
+ The queue of a pair may also grow by segments up to its capacity
+ (`SegmentedRing`, \manual{25-parallel,lem-25-28,Lemma 25.28}).
  The mesh makes the queue of a pair at the first push of its sender, so
  that only the pairs that communicate hold a queue, and the inbox of
  `InboxChannels` makes the lane of a thread at its first push into the
@@ -594,7 +596,7 @@
  If `work()` returns on every task and the master emits finitely many tasks,
  the farm ends, and when it ends because no task is left the master has seen
  the result of every task it emitted, by the count of the tasks emitted and
- not yet back (\manual{25-parallel,lem-25-29,Lemma 25.29} of the manual).
+ not yet back (\manual{25-parallel,lem-25-30,Lemma 25.30} of the manual).
 
  \section theory_parallel_quiescence The detection of the termination
 
@@ -612,25 +614,25 @@
  \f$ C \ge A + M \f$ at any time, \f$ A \f$ the active workers and
  \f$ M \f$ the messages pushed and not yet handled, and \f$ C = 0 \f$ if
  and only if the computation has terminated and every worker has seen it
- (\manual{25-parallel,lem-25-30,Lemma 25.30} of the manual); the counter is
+ (\manual{25-parallel,lem-25-31,Lemma 25.31} of the manual); the counter is
  touched once per batch and not per message, the deficit counting of
  Dijkstra and Scholten summed in one place. This is the policy
  `SharedDeficit` of `Termination.h`; since 0.2.0 the policy `Waves` is the
  method of the four counters of Mattern on words that only their owners
  write, with no read-modify-write, read in two passes by a worker that
- becomes passive (\manual{25-parallel,lem-25-31,Lemma 25.31}).
+ becomes passive (\manual{25-parallel,lem-25-32,Lemma 25.32}).
 
  No operation of the mailbox waits for another worker: what a bounded
  channel refuses stays in the outbox, its owner stays active, and, if each
  worker polls between two calls of `quiescent()`, every message retained
- is pushed in finite time (\manual{25-parallel,lem-25-32,Lemma 25.32}).
+ is pushed in finite time (\manual{25-parallel,lem-25-33,Lemma 25.33}).
  `stop()` ends the computation before its termination, and whatever its
  moment each message given to `send()` is handed to a function exactly
  once, by a `poll()` before the stop or by `leftovers()` after the run
- (\manual{25-parallel,lem-25-33,Lemma 25.33}). `rearm()`, called at a
+ (\manual{25-parallel,lem-25-36,Lemma 25.36}). `rearm()`, called at a
  barrier under its precondition, starts the next computation of a sequence
  with the channels kept, in \f$ O( p ) \f$, and the two properties above
- hold for it (\manual{25-parallel,lem-25-34,Lemma 25.34}).
+ hold for it (\manual{25-parallel,lem-25-37,Lemma 25.37}).
 
  The mailbox of the policy `CoalesceBy` merges in the outbox the messages
  of one key sent with a merge since the last push, while a plain `send()`
@@ -639,12 +641,12 @@
  handed once, a message is never merged across one of its key sent
  without a merge, and a message merged reaches the receiver in a batch
  pushed after its call, so that the writes of the sender before it are
- seen (\manual{25-parallel,lem-25-35,Lemma 25.35}); whether the receiver
+ seen (\manual{25-parallel,lem-25-38,Lemma 25.38}); whether the receiver
  may see the merged message in place of the two is the consumer's to prove.
  `audit( pred )`, at the level of the audits of `Contract.h`, checks a
  predicate of the consumer at a barrier between two computations, where
  no message is in a channel or in an outbox and no worker writes
- (\manual{25-parallel,lem-25-36,Lemma 25.36}), and below that level
+ (\manual{25-parallel,lem-25-39,Lemma 25.39}), and below that level
  compiles to nothing (\manual{25-parallel,sec-25-15,section 25.15}).
 
  \section theory_parallel_refs References

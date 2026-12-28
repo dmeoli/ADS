@@ -2732,13 +2732,13 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `concurrent/MultiQueue.h` | advanced | `MultiQueue`, `MultiQueueHeap` | [24](24-concurrent.md#ch-24) |
 | `concurrent/PendingCounter.h` | advanced | `PendingCounter` | [24](24-concurrent.md#ch-24) |
 | `concurrent/Reclaim.h` | advanced | `Retirable` | [24](24-concurrent.md#ch-24) |
-| `concurrent/SPSCQueue.h` | advanced | `SPSCQueue` | [24](24-concurrent.md#ch-24) |
+| `concurrent/SPSCQueue.h` | advanced | `SPSCQueue`, `SegmentedSPSCQueue` | [24](24-concurrent.md#ch-24) |
 | `concurrent/SingleWriterFlatTable.h` | advanced | `SingleWriterFlatTable` | [24](24-concurrent.md#ch-24) |
 | `concurrent/SpinBarrier.h` | advanced | `NoCompletion`, `SpinBarrier` | [24](24-concurrent.md#ch-24) |
 | `concurrent/StealablePriorityQueue.h` | advanced | `StealablePriorityQueue`, `StealingFrontier` | [24](24-concurrent.md#ch-24) |
 | `concurrent/WorkPool.h` | advanced | `SharedWorkPool` | [24](24-concurrent.md#ch-24) |
 | `concurrent/WorkStealingDeque.h` | advanced | `WorkStealingDeque` | [24](24-concurrent.md#ch-24) |
-| `parallel/Channels.h` | advanced | `ChannelPort`, `LockedChannels`, `InboxChannels`, `LaneChannels`, `Doorbell`, `NoDoorbell`, `MeshChannels`, `ChannelsOf` | [25](25-parallel.md#ch-25) |
+| `parallel/Channels.h` | advanced | `ChannelPort`, `LockedChannels`, `InboxChannels`, `LaneChannels`, `Doorbell`, `NoDoorbell`, `FixedRing`, `SegmentedRing`, `MeshChannels`, `ChannelsOf` | [25](25-parallel.md#ch-25) |
 | `interop/parallel/KokkosExecutor.h` | interop | `KokkosExecutor` | [25](25-parallel.md#ch-25) |
 | `interop/parallel/SenderExecutor.h` | interop | `SenderExecutor` | [25](25-parallel.md#ch-25) |
 | `interop/parallel/StdParExecutor.h` | interop | `StdParExecutor` | [25](25-parallel.md#ch-25) |
@@ -2746,7 +2746,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `parallel/ContextExecutor.h` | advanced | `ContextHooks`, `ContextExecutor` | [25](25-parallel.md#ch-25) |
 | `parallel/Executor.h` | core | `exact_associative`, `ContextScope`, `Sequential` | [25](25-parallel.md#ch-25) |
 | `parallel/FastFlowExecutor.h` | advanced | `FastFlowLock`, `FastFlowExecutor` | [25](25-parallel.md#ch-25) |
-| `parallel/Mailbox.h` | advanced | `Mailbox`, `NoCoalescing`, `CoalesceBy` | [25](25-parallel.md#ch-25) |
+| `parallel/Mailbox.h` | advanced | `Mailbox`, `NoCoalescing`, `CoalesceBy`, `Unordered`, `OrderBy` | [25](25-parallel.md#ch-25) |
 | `parallel/OpenMPExecutor.h` | advanced | `OpenMPLock`, `OpenMPExecutor` | [25](25-parallel.md#ch-25) |
 | `parallel/SpeculativeFor.h` | advanced | `Reservation`, `SpeculativeCounts` | [25](25-parallel.md#ch-25) |
 | `parallel/TBBExecutor.h` | advanced | `TBBExecutor` | [25](25-parallel.md#ch-25) |

@@ -965,6 +965,87 @@ ADS_TEST( "pending-counter" )
   }
  }
 
+// SegmentedSPSCQueue: one segment at first, a new one linked when the last
+// is full, a refusal at the cap, the items in their order across the
+// segments, a segment given back and taken again as the spare; a call of
+// f that throws leaves the items after it; and a producer and a consumer
+// on two threads, batches of random sizes, every item once and in order
+ADS_TEST( "spsc-segmented" )
+{
+ {
+  SegmentedSPSCQueue< int > q( 16 , 4 );
+  CHECK( ( q.segments() == 1 ) && ( q.capacity() == 16 ) );
+  std::vector< int > v( 20 );
+  std::iota( v.begin() , v.end() , 0 );
+  std::size_t in = 0;
+  while( in < v.size() ) {
+   const std::size_t k =
+     q.pushMany( v.begin() + std::ptrdiff_t( in ) , v.size() - in );
+   if( k == 0 )
+    break;
+   in += k;
+   }
+  CHECK( ( in == 16 ) && ( q.segments() == 4 ) );
+  CHECK( q.pushMany( v.begin() , 1 ) == 0 );  // at the cap
+  std::vector< int > got;
+  CHECK( q.consume( [ & ]( int && x ) { got.push_back( x ); } , 6 ) == 6 );
+  CHECK( q.segments() == 3 );  // the first given back
+  bool threw = false;
+  try {
+   q.consume( [ & ]( int && x ) {
+    if( x == 8 )
+     throw( std::runtime_error( "f" ) );
+    got.push_back( x );
+    } );
+   }
+  catch( const std::runtime_error & ) {
+   threw = true;
+   }
+  CHECK( threw );
+  CHECK( q.consume( [ & ]( int && x ) { got.push_back( x ); } ) == 7 );
+  CHECK( q.segments() == 1 );
+  bool ordered = got.size() == 15;
+  for( std::size_t i = 0 ; ordered && ( i < got.size() ) ; ++i )
+   ordered = got[ i ] == int( i < 8 ? i : i + 1 );
+  CHECK( ordered );
+  CHECK( q.pushMany( v.begin() , 12 ) == 12 );  // the last and 2 more
+  CHECK( q.segments() == 3 );
+  // a type whose copy may throw: one segment per call
+  SegmentedSPSCQueue< std::string > t( 16 , 4 );
+  std::vector< std::string > w( 10 , "x" );
+  CHECK( t.pushMany( w.begin() , 10 ) == 4 );
+  CHECK( t.pushMany( w.begin() , 10 ) == 4 );
+  CHECK( t.segments() == 2 );
+  }
+ {
+  SegmentedSPSCQueue< std::uint64_t > q( 256 , 8 );
+  const std::uint64_t n = ADS::test::scaled( 200000 , 20000 );
+  std::thread prod( [ & ] {
+   std::mt19937 g( 5 );
+   std::vector< std::uint64_t > b;
+   for( std::uint64_t i = 0 ; i < n ; ) {
+    b.clear();
+    for( std::uint64_t k = 1 + g() % 20 ; ( k > 0 ) && ( i < n ) ; --k )
+     b.push_back( i++ );
+    for( std::size_t at = 0 ; at < b.size() ; ) {
+     const std::size_t k =
+       q.pushMany( b.begin() + std::ptrdiff_t( at ) , b.size() - at );
+     if( k == 0 )
+      std::this_thread::yield();
+     at += k;
+     }
+    }
+   } );
+  std::uint64_t next = 0;
+  bool ordered = true;
+  while( next < n )
+   q.consume(
+     [ & ]( std::uint64_t && x ) { ordered = ordered && ( x == next++ ); } );
+  prod.join();
+  CHECK( ordered && ( q.consume( []( std::uint64_t && ) { } ) == 0 ) );
+  }
+ }
+
 // EventCount with one waiter and 8 notifiers at once, which yield between
 // the notifications so that the waiter sleeps often: a notifier late on
 // the copy of the epoch on which the waiter sleeps must not put back the

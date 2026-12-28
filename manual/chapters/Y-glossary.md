@@ -1738,6 +1738,11 @@ messages in an order consistent with happens-before, by a stamp per message
 taken by one fetch-and-add, `OrderedMPSCInbox` (since 0.2.0,
 [§25.13](25-parallel.md#sec-25-13)).
 
+**Ordered outbox.** An outbox of the mailbox sorted stably by the key of
+its messages before each push, so that each batch reaches its receiver in
+the order of the keys, `OrderBy` (since 0.2.0,
+[§25.15](25-parallel.md#sec-25-15)).
+
 **Ordered tree.** A tree whose children of each node form a sequence, the
 first being the leftmost ([§8.1](08-tree.md#sec-8-1)).
 
@@ -2194,6 +2199,10 @@ that have the same first place, as in the quadratic inspection
 
 **Segment.** A run $D[ b .. s ]$ of consecutive items of an array
 ([§13.5](13-algorithm.md#sec-13-5)).
+
+**Segmented ring.** A queue from one producer to one consumer on a chain
+of segments that grows by a segment when the last is full, up to a cap,
+`SegmentedSPSCQueue` (since 0.2.0, [§25.13](25-parallel.md#sec-25-13)).
 
 **Segmented vector.** A vector whose items are in segments of fixed size
 that never move, reached by handles of 32 bits, with tombstones and a

@@ -4777,3 +4777,120 @@ ADS_TEST( "mailbox-flush-one" )
  CHECK( ! mb.quiescent( 0 ) && ! mb.quiescent( 1 ) );
  CHECK( mb.quiescent( 2 ) && mb.terminated() );
  }
+
+// the mesh on queues of segments: the families of the channels, of the
+// trees and of the stops, of capacity 2 (one segment of 2) and 1024
+// (segments of 64), and the exception contract of the channels
+ADS_TEST( "channels-segmented" )
+{
+ channelsFamily< MeshChannels< Msg , Doorbell , SegmentedRing > >(
+   std::size_t( 2 ) );
+ channelsFamily< MeshChannels< Msg , Doorbell , SegmentedRing > >(
+   std::size_t( 1024 ) );
+ channelsThrow< MeshChannels< test::Probe , Doorbell , SegmentedRing > >();
+ mailboxFamily< MeshChannels< Node , Doorbell , SegmentedRing > >(
+   std::size_t( 1024 ) );
+ stopFamily< MeshChannels< Node , Doorbell , SegmentedRing > >(
+   std::size_t( 128 ) );
+ }
+
+namespace
+{
+
+/// the key of a message of the tests of the ordered outboxes
+struct FirstOf
+{
+ std::uint64_t operator()( const std::pair< std::uint64_t , int > & x ) const {
+  return( x.first );
+  }
+ };
+
+}  // end( namespace )
+
+// the outboxes sorted by key before each push: a batch of 8 sent in the
+// order of decreasing keys, with two equal keys, reaches the receiver by
+// increasing keys and the equal ones in the order of their sends; on a
+// mesh of capacity 4, the part refused is sorted again with what comes
+// after it; and the trees of the termination with the order on
+ADS_TEST( "mailbox-ordered-outbox" )
+{
+ using X = std::pair< std::uint64_t , int >;
+ using Box = Mailbox< X , MeshChannels< X > , NoCoalescing , SharedDeficit ,
+		      OrderBy< FirstOf > >;
+ {
+  Box mb( 2 , 8 );
+  for( int i = 0 ; i < 8 ; ++i )
+   mb.send( 0 , 1 , X{ std::uint64_t( i < 2 ? 9 : 9 - i ) , i } );
+  std::vector< X > got;
+  CHECK( mb.poll( 1 , [ & ]( X && x ) { got.push_back( x ); } ) == 8 );
+  bool sorted = got.size() == 8;
+  for( std::size_t i = 1 ; sorted && ( i < got.size() ) ; ++i )
+   sorted = ( got[ i - 1 ].first < got[ i ].first ) ||
+	    ( ( got[ i - 1 ].first == got[ i ].first ) &&
+	      ( got[ i - 1 ].second < got[ i ].second ) );
+  CHECK( sorted && ( got.back().second == 1 ) );
+  }
+ {
+  Box mb( 2 , 8 , std::size_t( 4 ) );
+  for( int i = 0 ; i < 8 ; ++i )
+   mb.send( 0 , 1 , X{ std::uint64_t( 20 - i ) , i } );  // 4 pushed
+  mb.send( 0 , 1 , X{ 0 , 8 } );
+  std::vector< std::uint64_t > keys;
+  auto take = [ & ]( X && x ) { keys.push_back( x.first ); };
+  CHECK( mb.poll( 1 , take ) == 4 );
+  CHECK( ! mb.flush( 0 ) );  // 0, 17, 18, 19 pushed, 20 left
+  CHECK( mb.poll( 1 , take ) == 4 );
+  CHECK( mb.flush( 0 ) );
+  CHECK( mb.poll( 1 , take ) == 1 );
+  const std::vector< std::uint64_t > want{ 13 , 14 , 15 , 16 , 0 , 17 , 18 ,
+					   19 , 20 };
+  CHECK( keys == want );
+  }
+ }
+
+// route(): a tree of 2^12 leaves whose node v belongs to ownerOf( v , p ),
+// each child routed to its owner or kept by the worker; and the same tree
+// with every child first sent to the next worker, which forwards it to
+// the owner from its handler: every node explored once, by its owner, and
+// the termination detected
+ADS_TEST( "mailbox-route" )
+{
+ for( const bool hop : { false , true } )
+  for( std::size_t p : { 1 , 2 , 4 } ) {
+   Mailbox< std::uint64_t > mb( p , 7 );
+   ThreadPool pool( p );
+   std::atomic< long > nodes{ 0 } , wrong{ 0 };
+   pool.run( p , [ & ]( std::size_t me ) {
+    std::vector< std::uint64_t > S;
+    if( ownerOf( std::uint64_t( 1 ) , p ) == me )
+     S.push_back( 1 );
+    auto keep = [ & ]( std::uint64_t && v ) { S.push_back( v ); };
+    unsigned spin = 0;
+    for( ; ; ) {
+     mb.poll( me , [ & ]( std::uint64_t && v ) {
+      mb.route( me , v , std::uint64_t( v ) , keep );
+      } );
+     if( S.empty() ) {
+      if( mb.quiescent( me ) )
+       break;
+      detail::spinPause( spin );
+      continue;
+      }
+     spin = 0;
+     const std::uint64_t v = S.back();
+     S.pop_back();
+     ++nodes;
+     wrong += ownerOf( v , p ) != me;
+     if( v < ( 1u << 12 ) )
+      for( std::uint64_t c : { 2 * v , 2 * v + 1 } ) {
+       if( hop && ( p > 1 ) )
+	mb.send( me , ( me + 1 ) % p , c );
+       else
+	mb.route( me , c , std::uint64_t( c ) , keep );
+       }
+     }
+    } );
+   CHECK( ( nodes.load() == ( 1L << 13 ) - 1 ) && ( wrong.load() == 0 ) );
+   CHECK( mb.terminated() );
+   }
+ }

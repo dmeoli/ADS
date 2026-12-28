@@ -83,9 +83,11 @@
 #include <atomic>
 #include <bit>
 #include <cstddef>
+#include <iterator>
 #include <memory>
 #include <new>
 #include <optional>
+#include <type_traits>
 #include <utility>
 
 /*--------------------------------------------------------------------------*/
@@ -310,6 +312,208 @@ class SPSCQueue
  alignas( line ) char f_end = 0;  ///< no other data on that line
  EventCount f_wait;               ///< the sleep of the consumer
  };  // end( class SPSCQueue )
+
+/*--------------------------------------------------------------------------*/
+/*----------------------- CLASS SegmentedSPSCQueue -------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// a queue from one producer to one consumer on a chain of segments, each
+/// an `SPSCQueue` of \f$ s \f$ places, that grows by a segment when the
+/// last one is full, up to a cap (since 0.2.0), beyond the book
+///
+/// The producer pushes into the last segment of the chain; when a push
+/// finds it full and the chain holds fewer than \f$ \lceil c / s \rceil \f$
+/// segments, it links a new one with release and pushes into it. The
+/// consumer drains the first segment; when it finds it empty and its link
+/// set (with acquire), it drains it once more, since the producer pushed
+/// into it before it linked the next, and then passes to the next and
+/// gives the old one back. A segment given back is kept as the spare of
+/// the producer, so that a queue that breathes allocates no more, and the
+/// segments that the consumer has passed are counted, so that the producer
+/// knows how many are alive. A queue that holds few items then takes one
+/// segment, \f$ s \f$ places, where an `SPSCQueue` of the cap takes
+/// \f$ c \f$, at the price of one link per \f$ s \f$ items when it grows.
+/// A call of `pushMany()` goes on into new segments while the items are
+/// built without throwing; if a build may throw it stops at the first
+/// segment that takes some, so that it pushes all the items that fit there
+/// or none, as `SPSCQueue` does. A call of `consume()` visits at most
+/// \f$ \lceil c / s \rceil \f$ segments, those that held items when it
+/// began included, so that a producer that never stops does not keep it.
+///
+/// The contracts [see `Contract.h`]: \f$ s \f$ and \f$ c \f$ are powers of
+/// 2, \f$ 2 \le s \le c \f$; only one thread pushes and only one consumes.
+///
+/// \see M. Aldinucci, M. Danelutto, P. Kilpatrick, M. Meneghin, M. Torquati,
+///      An efficient unbounded lock-free queue for multi-core systems,
+///      Euro-Par 2012, LNCS 7484, 662-673, 2012,
+///      doi:10.1007/978-3-642-32820-6_65 (the unbounded queue of segments)
+template< class T >
+class SegmentedSPSCQueue
+{
+
+/*--------------------------------------------------------------------------*/
+ public:
+ /// the queue of cap \f$ c \f$ on segments of \f$ s \f$ places, one of
+ /// them made at once
+ /// \pre \f$ s \f$ and \f$ c \f$ are powers of 2, \f$ 2 \le s \le c \f$
+ ADS_LEVEL_TAG explicit SegmentedSPSCQueue( std::size_t c ,
+					    std::size_t s = 64 )
+     : f_most( c / std::min( s , c ) ) , f_size( std::min( s , c ) ) {
+  ADS_PRE( ( c >= 2 ) && ( ( c & ( c - 1 ) ) == 0 ) );
+  ADS_PRE( ( s >= 2 ) && ( ( s & ( s - 1 ) ) == 0 ) );
+  f_last = f_first = new Segment( f_size );
+  }
+
+ /// no copy, since the two threads share it by its address
+ SegmentedSPSCQueue( const SegmentedSPSCQueue & ) = delete;
+ /// no copy, since the two threads share it by its address
+ SegmentedSPSCQueue & operator=( const SegmentedSPSCQueue & ) = delete;
+
+ /// frees the segments and the items left
+ ~SegmentedSPSCQueue() {
+  for( Segment * g = f_first ; g ; ) {
+   Segment * n = g->next.load( std::memory_order_acquire );
+   delete g;
+   g = n;
+   }
+  delete f_spare.load( std::memory_order_acquire );
+  }
+
+ /// the first items of \f$ x_0 , \ldots , x_{n - 1} \f$ that fit in the
+ /// last segment and in the new ones that the cap allows, and their number;
+ /// only the producer calls it. If building an item may throw, the items go
+ /// into one segment only, all those that fit or none if a build throws
+ ///
+ /// In pseudocode (beyond the book), \f$ L \f$ the last segment and
+ /// \f$ m \f$ the most segments:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{pushMany}( x_0 , \ldots , x_{n - 1} )
+ ///     \cr
+ /// 2 & \quad k \gets 0 \cr
+ /// 3 & \quad \textbf{loop} \cr
+ /// 4 & \qquad k \gets k + \mathrm{pushMany}( L , x_k , \ldots ,
+ ///     x_{n - 1} ) \cr
+ /// 5 & \qquad \textbf{if}\ k = n \textbf{ or } ( k > 0 \textbf{ and }
+ ///     \text{a build may throw} ) \textbf{ or } \mathit{linked} -
+ ///     \mathit{passed} \ge m\ \textbf{then return}\ k\quad
+ ///     \triangleright\ \text{acquire} \cr
+ /// 6 & \qquad G \gets \text{the spare, or a new segment};\ L.\mathit{next}
+ ///     \gets G\quad \triangleright\ \text{release};\ L \gets G
+ /// \end{array}}
+ /// \f]
+ template< class It >
+ std::size_t pushMany( It first , std::size_t n ) {
+  constexpr bool safe =
+    std::is_nothrow_constructible_v< T , std::iter_reference_t< It > >;
+  std::size_t k = 0;
+  for( ; ; ) {
+   const std::size_t j = f_last->queue.pushMany( first , n - k );
+   k += j;
+   if( ( k == n ) || ( ( k > 0 ) && ! safe ) ||
+       ( f_linked - f_passed.load( std::memory_order_acquire ) >= f_most ) )
+    return( k );
+   std::advance( first , std::ptrdiff_t( j ) );
+   Segment * g = f_spare.exchange( nullptr , std::memory_order_acq_rel );
+   if( ! g )
+    g = new Segment( f_size );
+   f_last->next.store( g , std::memory_order_release );
+   f_last = g;
+   ++f_linked;
+   }
+  }
+
+ /// pushes \f$ x \f$ if there is room, as `pushMany()`; only the producer
+ /// calls it
+ bool push( const T & x ) { return( pushMany( &x , 1 ) == 1 ); }
+
+ /// the calls `f( x )` on the items, at most \f$ n \f$, each dequeued
+ /// after its call, across at most \f$ \lceil c / s \rceil \f$
+ /// segments, and their number; only the consumer calls it. If a call
+ /// throws, the items before it and its own are dequeued
+ ///
+ /// In pseudocode (beyond the book), \f$ F \f$ the first segment:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{consume}( f , n ) \cr
+ /// 2 & \quad \textbf{loop} \cr
+ /// 3 & \qquad \text{consume } F \text{ once, up to } n \text{ items} \cr
+ /// 4 & \qquad G \gets F.\mathit{next}\quad \triangleright\ \text{acquire};
+ ///     \ \textbf{if}\ G = \mathrm{nil}\ \textbf{then return} \cr
+ /// 5 & \qquad \text{consume } F \text{ until a call finds it empty or }
+ ///     n \text{ items are taken} \cr
+ /// 6 & \qquad \text{give } F \text{ back as the spare};\ F \gets G;
+ ///     \ \mathit{passed} \gets \mathit{passed} + 1\quad \triangleright
+ ///     \ \text{release} \cr
+ /// 7 & \qquad \textbf{if}\ m \text{ segments visited}\ \textbf{then
+ ///     return}
+ /// \end{array}}
+ /// \f]
+ template< class F >
+ std::size_t consume( F && f , std::size_t n = std::size_t( -1 ) ) {
+  std::size_t got = 0;
+  for( std::size_t seen = 1 ; ; ++seen ) {
+   got += f_first->queue.consume( f , n - got );
+   if( got == n )
+    return( got );
+   Segment * g = f_first->next.load( std::memory_order_acquire );
+   if( ! g )
+    return( got );
+   // linked: what was pushed before the link, until a call finds it empty
+   for( std::size_t k ;
+	( got < n ) && ( ( k = f_first->queue.consume( f , n - got ) ) > 0 ) ;
+	  )
+    got += k;
+   if( got == n )
+    return( got );
+   Segment * old = f_first;
+   f_first = g;
+   old->next.store( nullptr , std::memory_order_relaxed );
+   delete f_spare.exchange( old , std::memory_order_acq_rel );
+   f_passed.store( ++f_gone , std::memory_order_release );
+   if( seen == f_most )  // the segments alive when it began, visited
+    return( got );
+   }
+  }
+
+ /// the segments alive, between 1 and \f$ \lceil c / s \rceil \f$; only
+ /// the producer calls it
+ [[nodiscard]] std::size_t segments( void ) const {
+  return( f_linked - f_passed.load( std::memory_order_acquire ) );
+  }
+
+ /// the places of a segment, \f$ s \f$
+ [[nodiscard]] std::size_t segment( void ) const { return( f_size ); }
+
+ /// the cap of the items, \f$ s \lceil c / s \rceil \f$
+ [[nodiscard]] std::size_t capacity( void ) const {
+  return( f_size * f_most );
+  }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ /// a segment and its link to the next
+ struct Segment
+ {
+  /// the segment of \f$ s \f$ places
+  explicit Segment( std::size_t s ) : queue( s ) { }
+  SPSCQueue< T > queue;                      ///< the places
+  std::atomic< Segment * > next{ nullptr };  ///< the next, once linked
+  };
+
+ std::size_t f_most;  ///< the most segments alive
+ std::size_t f_size;  ///< the places of a segment
+ /// the last segment and the segments linked, of the producer
+ alignas( 64 ) Segment * f_last = nullptr;
+ std::size_t f_linked = 1;  ///< the segments linked, the first included
+ /// the first segment and the segments passed, of the consumer
+ alignas( 64 ) Segment * f_first = nullptr;
+ std::size_t f_gone = 0;  ///< the consumer's copy of f_passed
+ /// the segments passed, published to the producer
+ alignas( 64 ) std::atomic< std::size_t > f_passed{ 0 };
+ /// a segment given back, for the next link
+ alignas( 64 ) std::atomic< Segment * > f_spare{ nullptr };
+ };  // end( class SegmentedSPSCQueue )
 
 /*--------------------------------------------------------------------------*/
 

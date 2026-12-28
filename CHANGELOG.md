@@ -9,9 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `SegmentedSPSCQueue< T >` and the policies `FixedRing` and `SegmentedRing`
+  of `MeshChannels< Msg , Bell , Ring >` (since 0.2.0,
+  `include/ADS/concurrent/SPSCQueue.h`, `parallel/Channels.h`, section 25.13
+  of the manual with Algorithm 25.35 and Lemma 25.28): a queue from one
+  producer to one consumer on a chain of segments of 64 places that grows up
+  to its cap and keeps a spare segment, so that a pair of the mesh that
+  holds few messages takes one segment; the default stays `FixedRing`. Tests
+  `engineered_queues.spsc-segmented` and
+  `engineered_runtime.channels-segmented`.
+- The policy of the order of the outboxes of `Mailbox`, its fifth parameter
+  `Unordered` or `OrderBy< K , L >`, and `Mailbox::route( me , k , x , local
+  )` (since 0.2.0, `include/ADS/parallel/Mailbox.h`, section 25.15 of the
+  manual with Lemma 25.34 and Lemma 25.35): a push sorts its batch stably by
+  key, and `route()` forwards a message to the owner of its key or hands it
+  to the worker itself. Tests `engineered_runtime.mailbox-ordered-outbox`
+  and `mailbox-route`.
 - The termination of `Mailbox` as a policy (since 0.2.0,
   `include/ADS/parallel/Termination.h`, `concurrent/PendingCounter.h`,
-  section 25.15 of the manual with Algorithm 25.38 and Lemma 25.31): the
+  section 25.15 of the manual with Algorithm 25.39 and Lemma 25.32): the
   fourth parameter of `Mailbox`, a `MailboxTermination`, is `SharedDeficit`
   by default, the counter of the activities and of the messages on their way
   of before, with the same code on its path, or `Waves`, the four counters of
@@ -33,7 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `takeInto( sink )` of `MPSCInbox`, `EventCount::commitWaitFor( k ,
   deadline )` and `OrderedMPSCInbox< T , B >` (since 0.2.0,
   `include/ADS/concurrent/MPSCInbox.h`, `EventCount.h`, sections 24.4 and
-  24.10 of the manual, section 25.13 with Algorithm 25.35 and Lemma 25.28):
+  24.10 of the manual, section 25.13 with Algorithm 25.36 and Lemma 25.29):
   a closed inbox wakes its consumer and its waits return what is left
   without sleeping, `tryPush()` drops what comes after the close, a wait
   with a timeout sleeps by steps of at most 1 ms (`std::atomic::wait` has no
@@ -50,8 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `mpsc-inbox-sink` and `ordered-mpsc-inbox`.
 - Teams, widths and contexts of the executors (since 0.2.0,
   `include/ADS/parallel/Executor.h`, `ThreadPool.h`, `TBBExecutor.h`,
-  `ContextExecutor.h`, section 25.17 of the manual with Algorithm 25.42 and
-  Lemma 25.38): `ContextScope`, a label that the client pushes on a stack of
+  `ContextExecutor.h`, section 25.17 of the manual with Algorithm 25.43 and
+  Lemma 25.41): `ContextScope`, a label that the client pushes on a stack of
   the running thread for the time of an object and that the nested calls read
   (`current()`, `contains()`), which may hold the thread, so that it enters a
   pool as a thread inside a call of another pool does and never waits for its
@@ -272,7 +288,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   slot, its lock is held only to link a task or a group, and the memory of
   its tasks comes from `ConcurrentPoolResource`; a wait inside a task of
   its own group is refused at every level of the contracts. Section 25.16
-  of the manual (Algorithm 25.41, Lemma 25.37) describes them, the tests
+  of the manual (Algorithm 25.42, Lemma 25.40) describes them, the tests
   `engineered_runtime.task-group*` check them
 - `FlatHashTable::max_size()`, the most pairs of a table, past which
   `reserve()`, the constructor and an insertion throw `std::length_error`;

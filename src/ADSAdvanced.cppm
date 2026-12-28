@@ -328,6 +328,7 @@ using ADS::reclamation_policy;
 
 // concurrent/SPSCQueue.h
 using ADS::SPSCQueue;
+using ADS::SegmentedSPSCQueue;
 
 // concurrent/SingleWriterFlatTable.h
 using ADS::SingleWriterFlatTable;
@@ -639,11 +640,13 @@ using ADS::ChannelPort;
 using ADS::ChannelsOf;
 using ADS::DefaultChannels;
 using ADS::Doorbell;
+using ADS::FixedRing;
 using ADS::InboxChannels;
 using ADS::LaneChannels;
 using ADS::LockedChannels;
 using ADS::MeshChannels;
 using ADS::NoDoorbell;
+using ADS::SegmentedRing;
 
 // parallel/ContextExecutor.h
 using ADS::ContextExecutor;
@@ -686,7 +689,10 @@ using ADS::FastFlowLock;
 using ADS::CoalesceBy;
 using ADS::Mailbox;
 using ADS::MailboxCoalescing;
+using ADS::MailboxOrder;
 using ADS::NoCoalescing;
+using ADS::OrderBy;
+using ADS::Unordered;
 using ADS::ownerOf;
 
 // parallel/OpenMPExecutor.h
