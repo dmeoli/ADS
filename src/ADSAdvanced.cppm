@@ -813,6 +813,8 @@ using ADS::TableHeap;
 
 // priority/IndexedHeapPair.h
 using ADS::IndexedHeapPair;
+using ADS::KeyIsBound;
+using ADS::SlotHeapPair;
 
 // priority/KeyShift.h
 using ADS::NoShift;
@@ -894,6 +896,9 @@ using ADS::listSort;
 
 // sequence/ObservableArray.h
 using ADS::ObservableArray;
+
+// sequence/PersistentChain.h
+using ADS::PersistentChain;
 
 // sequence/RankedList.h
 using ADS::RankedList;

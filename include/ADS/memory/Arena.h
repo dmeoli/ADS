@@ -167,7 +167,9 @@ class Arena
  ADS_LEVEL_TAG void clear( void ) noexcept;
 
  /// whether \f$ p \f$ is the address of an object made in the current
- /// epoch, in time linear in the blocks: false for a pointer of an old
+ /// epoch, in \f$ O( \log \beta ) \f$ time for the \f$ \beta \f$ blocks
+ /// by the directory of the blocks in the order of their addresses (since
+ /// 0.2.0): false for a pointer of an old
  /// epoch whose place has not been given again, true for one whose place
  /// has
  [[nodiscard]] bool fresh( const T * p ) const;
@@ -190,8 +192,9 @@ class Arena
 
  /// the index of the object \f$ p \f$ in the order of `make()` in the
  /// epoch, the inverse of `at()`: \f$ O( 1 ) \f$ for an object of the
- /// block in use (e.g., the one just made), \f$ O( \beta ) \f$ for the
- /// \f$ \beta \f$ blocks otherwise
+ /// block in use (e.g., the one just made), \f$ O( \log \beta ) \f$ for
+ /// the \f$ \beta \f$ blocks otherwise, by a binary search in the
+ /// directory of the blocks in the order of their addresses (since 0.2.0)
  /// \pre \f$ p \f$ is the address of an object made in the epoch
  ADS_LEVEL_TAG [[nodiscard]] std::size_t index( const T * p ) const;
 
@@ -357,8 +360,15 @@ class Arena
 
 /*--------------------------------------------------------------------------*/
  private:
+ /// a block and its index in `f_blocks`, an entry of the directory
+ using Chunk = std::pair< const T * , std::size_t >;
+
  /// the block after the one in use, kept from an old epoch or new
  void next( void );
+
+ /// the index of the block that holds \f$ p \f$, or the number of the
+ /// blocks if none, by a binary search in the directory
+ [[nodiscard]] std::size_t block( const T * p ) const;
 
  /// the place of the object \f$ i \f$ of the epoch
  [[nodiscard]] T * place( std::size_t i ) const {
@@ -378,8 +388,11 @@ class Arena
  std::size_t f_cur = 0;        ///< the index of the block in use
  std::size_t f_size = 0;       ///< the objects made in the epoch
  std::vector< T * > f_blocks;  ///< the blocks
- A f_alloc;                    ///< the allocator of the blocks
- int f_shift;                  ///< \f$ \log_2 n \f$, or -1 if not a power
+ /// the blocks in the order of their addresses, for `index()` and
+ /// `fresh()`
+ std::vector< Chunk > f_dir;
+ A f_alloc;    ///< the allocator of the blocks
+ int f_shift;  ///< \f$ \log_2 n \f$, or -1 if not a power
 
  };  // end( class Arena )
 

@@ -21,6 +21,7 @@ namespace ADS
 template< class K , class Bd , unsigned D , class Sh >
 inline void IndexedHeapPair< K , Bd , D , Sh >::push( int id , const K & k ,
 						   const Bd & b )
+ requires( ! single )
 {
  f_key.push( id , k );
  try {
@@ -36,6 +37,7 @@ inline void IndexedHeapPair< K , Bd , D , Sh >::push( int id , const K & k ,
 template< class K , class Bd , unsigned D , class Sh >
 inline void IndexedHeapPair< K , Bd , D , Sh >::update( int id , const K & k ,
 						     const Bd & b )
+ requires( ! single )
 {
  ADS_PRE( contains( id ) );
  const K old( f_key.key( id ) );  // to put back if the second one throws
@@ -54,8 +56,10 @@ inline void IndexedHeapPair< K , Bd , D , Sh >::erase( int id )
 {
  ADS_PRE( contains( id ) );
  f_key.erase( id );
- f_bound.erase( id );
- ADS_POST( size() == f_bound.size() );
+ if constexpr( ! single ) {
+  f_bound.erase( id );
+  ADS_POST( size() == f_bound.size() );
+  }
  }
 
 template< class K , class Bd , unsigned D , class Sh >
@@ -63,8 +67,10 @@ inline int IndexedHeapPair< K , Bd , D , Sh >::pop( void )
 {
  ADS_PRE( ! empty() );
  const int id = f_key.pop().id;
- f_bound.erase( id );
- ADS_POST( size() == f_bound.size() );
+ if constexpr( ! single ) {
+  f_bound.erase( id );
+  ADS_POST( size() == f_bound.size() );
+  }
  return( id );
  }
 
@@ -72,10 +78,14 @@ template< class K , class Bd , unsigned D , class Sh >
 inline int IndexedHeapPair< K , Bd , D , Sh >::popMinBound( void )
 {
  ADS_PRE( ! empty() );
- const int id = f_bound.pop().id;
- f_key.erase( id );
- ADS_POST( size() == f_bound.size() );
- return( id );
+ if constexpr( single )
+  return( pop() );
+ else {
+  const int id = f_bound.pop().id;
+  f_key.erase( id );
+  ADS_POST( size() == f_bound.size() );
+  return( id );
+  }
  }
 
 /*--------------------------------------------------------------------------*/

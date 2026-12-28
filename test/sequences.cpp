@@ -12,7 +12,8 @@
  * against std::vector; the list by rank against std::list on random
  * operations, its relinking operations, its nodes freed on other threads
  * and its strong guarantee under throwing items; and the segmented vector
- * and the kept tree against a plain reference; at the level 3 of the
+ * and the kept tree against a plain reference, the persistent chains
+ * against a walk by the parents; at the level 3 of the
  * contracts.
  *
  * \author Donato Meoli \n
@@ -31,6 +32,7 @@
 #include "ADS/sequence/CursorList.h"
 #include "ADS/sequence/List.h"
 #include "ADS/sequence/ListSort.h"
+#include "ADS/sequence/PersistentChain.h"
 #include "ADS/sequence/RankedList.h"
 #include "ADS/sequence/Rearrangements.h"
 #include "ADS/sequence/SegmentedVector.h"
@@ -958,6 +960,67 @@ ADS_TEST( "segmented-vector" )
 	w.segments() == ( 100001 - 64000 + 63 ) / 64 && w[ 0 ] == 63999 );
  SegmentedVector< int , 6 > z( std::move( w ) );
  CHECK( w.empty() && w.slots() == 0 && z.size() == 100001 - 64000 );
+ }
+
+// PersistentChain on a random tree of chains: the depth, the ancestors by
+// the jumps and the meet of two chains against a walk by the parents, the
+// payloads from the last link to the root, and a new epoch that drops
+// them all, the strings of the payloads destroyed
+ADS_TEST( "persistent-chain" )
+{
+ using PC = PersistentChain< std::string >;
+ using C = PC::Chain;
+ PC pc( 64 );
+ std::mt19937_64 g( 13 );
+ std::vector< C > made{ nullptr };
+ const int steps = test::scaled( 20000 , 4000 );
+ for( int s = 0 ; s < steps ; ++s ) {  // a parent, mostly a recent one
+  const std::size_t m = made.size();
+  const std::size_t i =
+    ( g() % 4 ) ? m - 1 - std::size_t( g() % std::min< std::size_t >( m , 8 ) )
+		: std::size_t( g() % m );
+  const C x = pc.push( made[ i ] , std::to_string( s ) );
+  CHECK( PC::depth( x ) == PC::depth( made[ i ] ) + 1 &&
+	 x->parent == made[ i ] && x->payload == std::to_string( s ) );
+  made.push_back( x );
+  }
+ CHECK( pc.size() == std::size_t( steps ) );
+ auto up = []( C x , std::size_t d ) {  // by the parents
+  while( PC::depth( x ) > d )
+   x = x->parent;
+  return( x );
+  };
+ for( int t = 0 ; t < 2000 ; ++t ) {
+  const C a = made[ std::size_t( g() % made.size() ) ];
+  const C b = made[ std::size_t( g() % made.size() ) ];
+  const std::size_t d = std::size_t( g() % ( PC::depth( a ) + 1 ) );
+  CHECK( PC::ancestorAt( a , d ) == up( a , d ) );
+  C x = up( a , std::min( PC::depth( a ) , PC::depth( b ) ) ) ,
+    y = up( b , std::min( PC::depth( a ) , PC::depth( b ) ) );
+  while( x != y ) {
+   x = x->parent;
+   y = y->parent;
+   }
+  CHECK( PC::meet( a , b ) == x && PC::meet( b , a ) == x &&
+	 PC::meet( a , a ) == a );
+  }
+ // a long chain: the payloads in order, a visit stopped early
+ C x = nullptr;
+ for( int i = 0 ; i < 5000 ; ++i )
+  x = pc.push( x , std::to_string( i ) );
+ CHECK( PC::depth( x ) == 5000 && PC::ancestorAt( x , 1 )->payload == "0" &&
+	PC::ancestorAt( x , 4321 )->payload == "4320" &&
+	PC::ancestorAt( x , 0 ) == nullptr );
+ int k = 4999 , seen = 0;
+ PC::forEach( x , [ & ]( const std::string & p ) {
+  CHECK( p == std::to_string( k-- ) );
+  return( ++seen < 10 );
+  } );
+ CHECK( seen == 10 && pc.fresh( x ) && pc.fresh( nullptr ) );
+ pc.clear();
+ CHECK( pc.size() == 0 && ! pc.fresh( made.back() ) );
+ const C r = pc.push( nullptr , "root" );
+ CHECK( PC::depth( r ) == 1 && r->jump == nullptr && pc.fresh( r ) );
  }
 
 // KeptTree on random trees: the leaves by bound against a scan of all the

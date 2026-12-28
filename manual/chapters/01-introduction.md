@@ -2493,6 +2493,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `sequence/List.h` | base | `List` | [2](02-sequence.md#ch-2) |
 | `sequence/ObservableArray.h` | advanced | `ObservableArray` | [1](01-introduction.md#ch-1) |
 | `sequence/OrderMaintenanceList.h` | base | `OrderMaintenanceList` | [2](02-sequence.md#ch-2) |
+| `sequence/PersistentChain.h` | advanced | `PersistentChain` | [2](02-sequence.md#ch-2) |
 | `sequence/RankedList.h` | advanced | `RankedList` | [2](02-sequence.md#ch-2) |
 | `sequence/RootishArrayStack.h` | base | `RootishArrayStack` | [2](02-sequence.md#ch-2) |
 | `sequence/SEList.h` | base | `SEList` | [2](02-sequence.md#ch-2) |
@@ -2601,7 +2602,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `priority/FibonacciHeapPriorityQueue.h` | base | `FibonacciHeapPriorityQueue` | [9](09-priority.md#ch-9) |
 | `priority/HeapPriorityQueue.h` | base | `HeapPriorityQueue` | [9](09-priority.md#ch-9) |
 | `priority/IndexedDaryHeap.h` | advanced | `IndexedDaryHeap` | [9](09-priority.md#ch-9) |
-| `priority/IndexedHeapPair.h` | advanced | `IndexedHeapPair` | [9](09-priority.md#ch-9) |
+| `priority/IndexedHeapPair.h` | advanced | `KeyIsBound`, `IndexedHeapPair`, `SlotHeapPair` | [9](09-priority.md#ch-9) |
 | `priority/KeyShift.h` | advanced | `NoShift`, `ShiftKeys` | [9](09-priority.md#ch-9) |
 | `priority/LinkedHeapPriorityQueue.h` | advanced | `LinkedHeapPriorityQueue` | [9](09-priority.md#ch-9) |
 | `priority/ListPriorityQueue.h` | base | `ListPriorityQueue` | [9](09-priority.md#ch-9) |

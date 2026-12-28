@@ -51,6 +51,7 @@
 #include <set>
 #include <stdexcept>
 #include <span>
+#include <string>
 #include <thread>
 #include <tuple>
 #include <unordered_map>
@@ -924,6 +925,149 @@ ADS_TEST( "indexed-heap-pair-visit" )
   CHECK( t.key( id ) >= last );
   last = t.key( id );
   } ) == 16 );
+ }
+
+// IndexedHeapPair grown while it holds ids: the ids kept in their places
+// and the order of both heaps intact, and the mode of one heap, whose
+// bound is its key, against the pair with the key as the bound
+ADS_TEST( "indexed-heap-pair-grow" )
+{
+ IndexedHeapPair< int , int > two( 4 );
+ IndexedHeapPair< int , KeyIsBound > one( 4 );
+ static_assert( IndexedHeapPair< int , KeyIsBound >::single &&
+		! IndexedHeapPair< int , int >::single );
+ CHECK( sizeof( one ) < sizeof( two ) );
+ std::mt19937 g( 5 );
+ std::vector< int > key;
+ const int steps = test::scaled( 20000 , 4000 );
+ for( int s = 0 ; s < steps ; ++s ) {
+  const unsigned c = unsigned( g() % 8 );
+  if( ( c < 4 ) || two.empty() ) {  // a new id, the range grown with it
+   const int id = int( key.size() );
+   key.push_back( int( g() % 1000 ) );
+   if( id >= two.ids() ) {
+    two.grow( id + 1 );
+    one.grow( id + 1 );
+    }
+   two.push( id , key[ id ] , key[ id ] );
+   one.push( id , key[ id ] );
+   }
+  else if( c < 6 ) {
+   const int a = two.pop() , b = one.pop();
+   CHECK( key[ a ] == key[ b ] );
+   if( a != b ) {  // ties: the same id out of both
+    two.push( a , key[ a ] , key[ a ] );
+    two.erase( b );
+    }
+   }
+  else {
+   const int id = two.top();
+   key[ id ] += int( g() % 50 );
+   two.update( id , key[ id ] , key[ id ] );
+   one.update( id , key[ id ] );
+   }
+  CHECK( two.size() == one.size() && two.ids() == one.ids() );
+  if( ! one.empty() )
+   CHECK( one.minBound() == two.minBound() && one.topKey() == one.minBound() &&
+	  one.bound( one.minBoundId() ) == one.minBound() );
+  }
+ // a growth by one id at a time keeps the ids in the queue
+ IndexedHeapPair< int , int > q( 1 );
+ q.push( 0 , 7 , 3 );
+ for( int n = 2 ; n <= 1000 ; ++n ) {
+  q.grow( n );
+  q.push( n - 1 , 1000 - n , n );
+  }
+ CHECK( q.ids() == 1000 && q.size() == 1000 && q.minBound() == 2 &&
+	q.contains( 0 ) && q.key( 0 ) == 7 && q.bound( 0 ) == 3 );
+ int last = -1;
+ while( ! q.empty() ) {
+  CHECK( q.topKey() >= last );
+  last = q.topKey();
+  q.pop();
+  }
+ const std::size_t m = one.size();
+ CHECK( one.drop_if( []( int , int k , int b ) { return( k == b ); } ) == m &&
+	one.empty() );
+ }
+
+// SlotHeapPair against a multiset of (key, bound, item): the items moved
+// in and out, the slots of the items removed taken again, so that the
+// ids never exceed the largest number of items held at once, and drop_if()
+// on the items
+ADS_TEST( "slot-heap-pair" )
+{
+ using Q = SlotHeapPair< std::string , int , int , 4 , NoShift , 6 >;
+ using H = Q::Handle;
+ Q q;
+ std::map< H , std::tuple< int , int , std::string > > M;  // the live items
+ std::mt19937 g( 17 );
+ std::size_t most = 0;
+ const int steps = test::scaled( 30000 , 5000 );
+ for( int s = 0 ; s < steps ; ++s ) {
+  const unsigned c = unsigned( g() % 10 );
+  if( ( c < 5 ) || M.empty() ) {
+   const int k = int( g() % 100 ) , b = int( g() % 100 );
+   std::string x = std::to_string( s ) + std::string( 20 , 'y' );
+   const H h = q.emplace( k , b , x );
+   CHECK( q.contains( h ) && q[ h ] == x && ! M.contains( h ) );
+   M.emplace( h , std::tuple( k , b , std::move( x ) ) );
+   most = std::max( most , M.size() );
+   }
+  else if( c < 7 ) {
+   const H h = q.top();
+   const int k = q.topKey();
+   const auto it = M.find( h );
+   CHECK( it != M.end() && std::get< 0 >( it->second ) == k );
+   for( const auto & [ hh , e ] : M )
+    CHECK( std::get< 0 >( e ) >= k );
+   const std::string x = q.pop();
+   CHECK( x == std::get< 2 >( it->second ) && ! q.contains( h ) );
+   M.erase( it );
+   }
+  else if( c < 8 ) {
+   const H h = q.minBoundId();
+   const auto it = M.find( h );
+   CHECK( std::get< 1 >( it->second ) == q.minBound() );
+   CHECK( q.popMinBound() == std::get< 2 >( it->second ) );
+   M.erase( it );
+   }
+  else if( c < 9 ) {
+   auto it = M.begin();
+   std::advance( it , std::ptrdiff_t( g() % M.size() ) );
+   const int k = int( g() % 100 ) , b = int( g() % 100 );
+   q.update( it->first , k , b );
+   std::get< 0 >( it->second ) = k;
+   std::get< 1 >( it->second ) = b;
+   CHECK( q.key( it->first ) == k && q.bound( it->first ) == b );
+   }
+  else {
+   auto it = M.begin();
+   std::advance( it , std::ptrdiff_t( g() % M.size() ) );
+   q.erase( it->first );
+   M.erase( it );
+   }
+  CHECK( q.size() == M.size() && q.slots().size() == M.size() );
+  }
+ CHECK( std::size_t( q.queue().ids() ) <= most && q.slots().slots() <= most );
+ // drop_if() frees the slots of the items it removes
+ const std::size_t odd =
+   std::size_t( std::count_if( M.begin() , M.end() , []( const auto & e ) {
+    return( ( std::get< 0 >( e.second ) & 1 ) != 0 );
+    } ) );
+ CHECK( q.drop_if( []( H , const std::string & , int k , int ) {
+  return( ( k & 1 ) != 0 );
+  } ) == odd );
+ CHECK( q.size() == M.size() - odd && q.slots().size() == q.size() );
+ // one heap when the bound is the key, the items of least key in order
+ SlotHeapPair< int , int , KeyIsBound > b;
+ for( int i = 0 ; i < 100 ; ++i )
+  b.emplace( ( i * 37 ) % 100 , i );
+ for( int i = 0 ; i < 100 ; ++i ) {
+  CHECK( b.topKey() == i && b.minBound() == i );
+  CHECK( b.pop() == ( i * 73 ) % 100 );
+  }
+ CHECK( b.empty() );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -7,7 +7,8 @@
 `XorList.h`, `SkipListSequence.h`, `TreapList.h`,
 `OrderMaintenanceList.h`, `IndexedList.h`, `SequenceRange.h`,
 `SequenceAlgorithms.h`, `Rearrangements.h`, `RankedList.h`,
-`SegmentedVector.h`; `ADS/queue/RingDeque.h` for its operations by rank;
+`SegmentedVector.h`, `PersistentChain.h`; `ADS/queue/RingDeque.h` for its
+operations by rank;
 `ADS/tree/KeptTree.h`]
 
 We are concerned in this chapter with the *sequence*, i.e., a finite list
@@ -22,8 +23,8 @@ point to each other. In `ADS/sequence` the headers realize both in several
 forms, which differ in the cost of an insertion in the middle, in the space
 wasted and in the operations that come for free. In the sets of
 [§1.9](01-introduction.md#sec-1-9), `ListSort.h`, `SmallVector.h`,
-`TieredVector.h`, `RankedList.h`, `SegmentedVector.h` and `KeptTree.h` are
-advanced and the other headers of this chapter are base.
+`TieredVector.h`, `RankedList.h`, `SegmentedVector.h`, `PersistentChain.h`
+and `KeptTree.h` are advanced and the other headers of this chapter are base.
 
 After the interfaces ([§2.1](02-sequence.md#sec-2-1)), we describe the
 vector that doubles and halves ([§2.2](02-sequence.md#sec-2-2)) and the
@@ -3142,6 +3143,94 @@ class KeptTree
  Handle minLeaf( void ) const;
  template< class F >
  std::size_t compact( F && f );
+ };
+```
+
+### 2.18.3 Persistent chains {#sec-2-18-3}
+
+The nodes of a branch and bound or of a search keep their trail, the
+decisions from the root (or the items taken), and many nodes alive at once
+share the decisions above them. A trail copied into each node costs its
+length per node, and a chain of `std::shared_ptr` costs an allocation per
+link and an atomic operation per copy of a pointer. `PersistentChain< P , A
+>` (since 0.2.0) keeps persistent immutable lists that share their tails, the
+links in an `Arena` ([chapter 5](05-memory.md#ch-5)): a chain is the pointer to
+its last link, nil for the empty one, and `push( parent , args... )` makes a
+link of payload built from `args` on the chain `parent` and returns the new
+chain. A link never changes and never moves, so that a chain is copied as a
+pointer and read by any number of nodes, and all the links die together with
+the epoch of the arena, by `clear()`. Each link keeps, besides its parent and
+its depth $d$ (the links of its chain, itself included, the empty chain at
+depth 0), the jump pointer of [Myers 1983](Z-bibliography.md#ref-myers1983),
+set by the rule of line 3 of [Algorithm 2.37](02-sequence.md#alg-2-37): the
+jump of a link skips to the jump of the jump of its parent when the two
+jumps below cover distances equal to each other, and to the parent
+otherwise. `ancestorAt( x , d )` returns the link at depth $d$ of the chain
+$x$ by jumps that do not pass $d$ and parents otherwise, and `meet( a , b )`
+the longest chain that two chains share (the lowest common ancestor of two
+nodes of the tree), while `depth()` and `forEach()` read the length and the
+payloads, from the last link to the root.
+
+<span id="alg-2-37"></span>**Algorithm 2.37.** The link made by `push()`,
+the ancestor at a depth and the meet of two chains of `PersistentChain`
+(the stack of [Myers 1983](Z-bibliography.md#ref-myers1983), beyond the
+book); $d$ is the depth, 0 for nil.
+
+--8<-- "generated/PersistentChain-push.pseudo.md"
+
+--8<-- "generated/PersistentChain-ancestorAt.pseudo.md"
+
+--8<-- "generated/PersistentChain-meet.pseudo.md"
+
+<span id="lem-2-44"></span>**Lemma 2.44.** *The depth of the jump of a link
+depends only on the depth of the link, and `push()` takes $O( 1 )$ time
+besides the payload. Moreover, `ancestorAt( x , d )` returns the link at
+depth $d$ of the chain $x$ in $O( \log d( x ) )$ steps, and `meet( a , b )`
+returns the longest common chain of $a$ and $b$ in $O( \log \max( d( a ) ,
+d( b ) ) )$ steps.*
+
+*Proof.* The rule of line 3 reads only the depths of $p$, of its jump and
+of the jump of its jump, which by induction on the depth are functions of
+the depth of $p$, i.e., of $d( x ) - 1$; this is the first claim, and
+`push()` reads three links. By the analysis of
+[Myers 1983](Z-bibliography.md#ref-myers1983), the jumps of a link follow
+the skew-binary decomposition of its depth, so that from any link the
+descent to a depth $d$ by the jumps that do not pass $d$ and by the parents
+otherwise takes $O( \log d( x ) )$ steps, whence the cost of `ancestorAt()`,
+which returns a link of the chain at depth $d$, the only one. For
+`meet()`, after line 2 the two links $a$ and $b$ are at the same depth, and
+by the first claim so are their jumps and their parents. If the jumps
+differ, the chains differ at the depth of the jumps, and hence at every
+greater depth, so that the meet is above the jumps; if they are equal,
+the meet is at or below them, and the parents are the next candidates.
+Hence the loop keeps the meet at or above $a$ and $b$ and ends on it, and it
+takes the steps of the search of the depth of the meet by the jumps, in
+$O( \log \max( d( a ) , d( b ) ) )$. $\square$
+
+The space is two pointers and a depth of 32 bits per link besides its
+payload, in blocks of the arena (test `sequences.persistent-chain`, against
+the walks by the parents on a random tree of chains).
+
+```cpp
+// declarations of <ADS/sequence/PersistentChain.h>
+template< class P , class A = std::allocator< P > >
+class PersistentChain
+{
+ public:
+ using Chain = const Link *;
+ explicit PersistentChain( std::size_t n = std::size_t( 1 ) << 12 ,
+                           const A & alloc = A() );
+ template< class... Args >
+ Chain push( Chain parent , Args &&... args );
+ static std::size_t depth( Chain x ) noexcept;
+ static Chain ancestorAt( Chain x , std::size_t d );
+ static Chain meet( Chain a , Chain b );
+ template< class F >
+ static void forEach( Chain x , F && f );
+ void clear( void ) noexcept;
+ std::size_t size( void ) const;
+ std::size_t bytes( void ) const;
+ bool fresh( Chain x ) const;
  };
 ```
 

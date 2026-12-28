@@ -42,6 +42,7 @@
 #include <memory>
 #include <memory_resource>
 #include <new>
+#include <numeric>
 #include <random>
 #include <set>
 #include <stdexcept>
@@ -944,6 +945,39 @@ ADS_TEST( "arena-at-index" )
   CHECK_THROWS( ( void )a.at( 0 ) , contract_violation );
   std::uint64_t * q = a.make( 7 );
   CHECK( ( q == p[ 0 ] ) && ( a.index( q ) == 0 ) && ( a.at( 0 ) == q ) );
+  }
+ }
+
+// index() and fresh() of an arena of many blocks, found by the directory of
+// the blocks in the order of their addresses: every object of every block,
+// in a random order, across two epochs, the second shorter than the first,
+// so that the blocks after the one in use hold only stale places
+ADS_TEST( "arena-index-directory" )
+{
+ for( std::size_t n : { 1 , 5 , 16 } ) {
+  Arena< std::uint32_t > a( n );
+  std::vector< std::uint32_t * > p;
+  const std::size_t m = 700 * n + 3;
+  for( std::size_t i = 0 ; i < m ; ++i )
+   p.push_back( a.make( std::uint32_t( i ) ) );
+  std::vector< std::size_t > order( m );
+  std::iota( order.begin() , order.end() , std::size_t( 0 ) );
+  std::shuffle( order.begin() , order.end() , std::mt19937( 7 ) );
+  for( std::size_t i : order )
+   CHECK( a.index( p[ i ] ) == i && a.fresh( p[ i ] ) );
+  std::uint32_t x = 0;
+  CHECK( ! a.fresh( &x ) );
+  a.clear();
+  const std::size_t k = m / 3;
+  for( std::size_t i = 0 ; i < k ; ++i )
+   CHECK( a.make( 1 ) == p[ i ] );
+  for( std::size_t i : order ) {
+   CHECK( a.fresh( p[ i ] ) == ( i < k ) );
+   if( i < k )
+    CHECK( a.index( p[ i ] ) == i );
+   else
+    CHECK_THROWS( ( void )a.index( p[ i ] ) , contract_violation );
+   }
   }
  }
 

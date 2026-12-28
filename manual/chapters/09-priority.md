@@ -952,31 +952,73 @@ case `shift_all( delta )` moves both). `drop_if( pred )` (since 0.2.0) calls
 $\mathit{pred}( \mathit{id} , k , b )$ on each id with its key and its bound,
 removes the ids selected from the heap by the keys by its `drop_if()`, and
 then those of the heap by the bounds that are no longer in the first, in
-$O( s )$ time.
+$O( s )$ time. `grow( n )` (since 0.2.0) raises the range of the ids to $[ 0
+, n )$ by `grow()` of the two heaps, which keeps every id in its place, so
+that a frontier whose ids are made one by one (the nodes of a search, as they
+are generated) grows with them in $O( 1 )$ amortized time per new id, instead
+of pushing its ids again into a queue twice as large.
+
+When the key of selection is the bound, as in a best-first search or in a
+branch and bound by the least bound, the second heap repeats the first.
+`IndexedHeapPair< K , KeyIsBound >` (since 0.2.0) keeps one heap: the member
+`single` is true, `Bound` is `K`, `push( id , k )` and `update( id , k )` take
+the key alone, `bound()`, `minBound()` and `minBoundId()` read the heap by the
+keys, `popMinBound()` is `pop()`, and the three-argument `push()` and
+`update()` and `shiftBounds()` are not declared. An id then costs one entry
+and one place instead of two, and each change one walk instead of two.
+
+`SlotHeapPair< T , K , Bd , D , Sh , S , A >` (since 0.2.0) is the frontier
+with its items: the items of type `T` in the slots of a `SegmentedVector< T
+, S , A >` ([chapter 2](02-sequence.md#ch-2)), whose handles are the ids of an
+`IndexedHeapPair< K , Bd , D , Sh >`. `emplace( k , b , args... )` (or
+`emplace( k , args... )` with `KeyIsBound`) builds the item in the slot of the
+last one removed, or in a new slot at the end, grows the queue by `grow()`
+when the handle is past its range, pushes the handle and returns it; if a
+step throws, the slot is freed and the frontier is as it was. `pop()` and
+`popMinBound()` move out the item of least key (resp. bound), take its handle
+out of the queue and free its slot, and `erase( h )`, `update()`, `key( h
+)`, `bound( h )` and `operator[]( h )` work on the item of a handle. The
+handles in use are those of the items held plus the tombstones, which
+`emplace()` takes first, so that the ids of the queue never exceed the
+largest number of items held at once, and neither a growth of the slots nor
+one of the queue copies an item or a place (test
+`engineered_search.slot-heap-pair`).
 
 The public members of `IndexedHeapPair` are the following:
 
 ```cpp
 // declarations of <ADS/priority/IndexedHeapPair.h>
+struct KeyIsBound
+{
+ };
 template< class K , class Bd = K , unsigned D = 4 , class Sh = NoShift >
 class IndexedHeapPair
 {
  public:
+ static constexpr bool single = std::same_as< Bd , KeyIsBound >;
+ using Bound = std::conditional_t< single , K , Bd >;
  using KeyHeap = IndexedDaryHeap< K , D , NoObservers , std::allocator< K > ,
                                   Sh >;
- using BoundHeap =
-   IndexedDaryHeap< Bd , D , NoObservers , std::allocator< Bd > , Sh >;
+ using BoundHeap = IndexedDaryHeap< Bound , D , NoObservers ,
+                                    std::allocator< Bound > , Sh >;
  static constexpr bool shifts = KeyHeap::shifts;
  explicit IndexedHeapPair( int n = 0 );
  void reset( int n );
+ void grow( int n );
  int ids( void ) const;
  bool empty( void ) const;
  std::size_t size( void ) const;
  bool contains( int id ) const;
  typename KeyHeap::KeyRead key( int id ) const;
  typename BoundHeap::KeyRead bound( int id ) const;
- void push( int id , const K & k , const Bd & b );
- void update( int id , const K & k , const Bd & b );
+ void push( int id , const K & k , const Bd & b )
+  requires( ! single );
+ void push( int id , const K & k )
+  requires single;
+ void update( int id , const K & k , const Bd & b )
+  requires( ! single );
+ void update( int id , const K & k )
+  requires single;
  void erase( int id );
  int top( void ) const;
  typename KeyHeap::KeyRead topKey( void ) const;
@@ -991,13 +1033,50 @@ class IndexedHeapPair
   requires shifts
  { ... }
  void shiftBounds( const typename BoundHeap::Offset & delta )
-  requires shifts
+  requires( shifts && ! single )
  { ... }
  void shift_all( const typename KeyHeap::Offset & delta )
-  requires( shifts && std::same_as< K , Bd > )
+  requires( shifts && ( single || std::same_as< K , Bd > ) )
  { ... }
  template< class Pr >
  std::size_t drop_if( Pr pred ) { ... }
+ };
+template< class T , class K , class Bd = K , unsigned D = 4 ,
+          class Sh = NoShift , unsigned S = 10 ,
+          class A = std::allocator< T > >
+class SlotHeapPair
+{
+ public:
+ using Queue = IndexedHeapPair< K , Bd , D , Sh >;
+ using Slots = SegmentedVector< T , S , A >;
+ using Bound = typename Queue::Bound;
+ using Handle = typename Slots::Handle;
+ explicit SlotHeapPair( const A & a = A() );
+ std::size_t size( void ) const;
+ bool empty( void ) const;
+ bool contains( Handle h ) const;
+ T & operator[]( Handle h );
+ const T & operator[]( Handle h ) const;
+ template< class... Args >
+ Handle emplace( const K & k , const Bound & b , Args &&... args )
+  requires( ! single );
+ template< class... Args >
+ Handle emplace( const K & k , Args &&... args )
+  requires single;
+ void update( Handle h , const K & k , const Bound & b )
+  requires( ! single );
+ void update( Handle h , const K & k )
+  requires single;
+ void erase( Handle h );
+ Handle top( void ) const;
+ Handle minBoundId( void ) const;
+ T pop( void );
+ T popMinBound( void );
+ template< class Pr >
+ std::size_t drop_if( Pr pred );
+ void clear( void );
+ const Queue & queue( void ) const;
+ const Slots & slots( void ) const;
  };
 ```
 

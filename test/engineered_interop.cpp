@@ -44,6 +44,8 @@
 #include "ADS/graph/Visit.h"
 #include "ADS/interop/std/FlatMap.h"
 #include "ADS/interop/std/Pmr.h"
+#include "ADS/memory/ConcurrentPool.h"
+#include "ADS/memory/ObjectPool.h"
 #include "ADS/numeric/BigInteger.h"
 #include "ADS/numeric/Rational.h"
 #include "ADS/parallel/ParallelSort.h"
@@ -82,6 +84,7 @@
 #include <limits>
 #include <list>
 #include <map>
+#include <memory>
 #include <memory_resource>
 #include <queue>
 #include <random>
@@ -867,6 +870,51 @@ ADS_TEST( "std-pmr" )
  for( int k = 0 ; k < 2000 ; k += 2 )
   m.erase( k );
  CHECK( m.size() == 1000 );
+ }
+
+// an ObjectPool as a memory resource: the shared events of
+// std::allocate_shared, control block and object in one slot, taken from
+// the pool and given back to it, the slot freed last taken first, the
+// larger requests to the upstream resource; and ConcurrentPoolResource
+// under the same adapter
+ADS_TEST( "std-pmr-object-pool" )
+{
+ struct Event
+ {
+  long a , b;
+  };
+ using Slot = PmrSlot< 64 >;
+ using R = PmrResource< ObjectPool< Slot > >;
+ ObjectPool< Slot > pool( 256 );
+ std::pmr::monotonic_buffer_resource up;
+ R mr( pool , &up );
+ CHECK( R::fits( 64 , 8 ) && ! R::fits( 65 , 8 ) &&
+	! R::fits( 8 , 2 * alignof( Slot ) ) );
+ CHECK( mr.is_equal( R( pool , &up ) ) && ! mr.is_equal( R( pool ) ) );
+ const std::pmr::polymorphic_allocator< Event > al( &mr );
+ {
+  std::vector< std::shared_ptr< Event > > S;
+  for( long i = 0 ; i < 1000 ; ++i )
+   S.push_back( std::allocate_shared< Event >( al , Event{ i , -i } ) );
+  CHECK( pool.size() == 1000 );  // one slot per event
+  const Event * last = S.back().get();
+  S.pop_back();
+  CHECK( pool.size() == 999 );
+  S.push_back( std::allocate_shared< Event >( al , Event{ 7 , 7 } ) );
+  CHECK( S.back().get() == last );  // the slot freed last
+  for( long i = 0 ; i < 999 ; ++i )
+   CHECK( S[ std::size_t( i ) ]->a == i && S[ std::size_t( i ) ]->b == -i );
+  }
+ CHECK( pool.size() == 0 );
+ std::pmr::vector< long > v( &mr );  // larger than a slot: upstream
+ v.assign( 1000 , 3 );
+ CHECK( pool.size() == 0 && v[ 999 ] == 3 );
+ ConcurrentPoolResource<> cp;
+ PmrResource< ConcurrentPoolResource<> > cm( cp );
+ std::pmr::list< int > l( &cm );
+ for( int k = 0 ; k < 1000 ; ++k )
+  l.push_back( k );
+ CHECK( l.size() == 1000 && l.back() == 999 );
  }
 
 namespace

@@ -696,6 +696,7 @@ sequences  ranked-list-relink     erase di un insieme, sort, merge, unique ricol
 sequences  ranked-list-threads    nodi dal pool condiviso, liste fatte su più thread
 sequences  ranked-list-exceptions inserimenti tutto o niente, sort che lancia
 sequences  segmented-vector       vettore a segmenti fissi, handle e lapidi
+sequences  persistent-chain       liste persistenti, salti di Myers, meet
 sequences  kept-tree              albero tenuto, visita potata, foglie per bound
 
 # the engineered priority queues beyond the d-ary heap
@@ -2023,6 +2024,7 @@ engineered_memory  prefetch-any-address       prefetch di ogni indirizzo, nessun
 engineered_memory  memory-over-aligned        oltre la riga di cache
 engineered_memory  memory-upstream-bad-alloc  bad_alloc, stato invariato
 engineered_memory  arena-at-index             at e index dell'arena
+engineered_memory  arena-index-directory      index e fresh su molti blocchi
 
 # the allocators of the containers, beyond the book: std::pmr, a counting
 # allocator, ArenaResource
@@ -2391,6 +2393,8 @@ engineered_search  backoff-threads        attesa con backoff esponenziale
 engineered_search  affinity               thread fissati ai processori
 engineered_search  trit-array-bytes       TritArray dai byte di un altro
 engineered_search  indexed-heap-pair-visit  visita dei primi id senza estrarli
+engineered_search  indexed-heap-pair-grow  grow della coppia, un heap solo
+engineered_search  slot-heap-pair         frontiera con gli item negli slot
 
 # the structures that delegate to Boost with ADS_WITH_BOOST, beyond the
 # book, on the code of ADS and on that of Boost alike
@@ -2413,6 +2417,7 @@ engineered_interop  boost-heap-frontier       heap di Boost.Heap nei cammini di 
 engineered_interop  boost-iterator-traversal  attraversamento degli iteratori
 engineered_interop  std-flat-map              flat_set e flat_map sulle sequenze
 engineered_interop  std-pmr                   pool di ADS come risorse pmr
+engineered_interop  std-pmr-object-pool       ObjectPool come risorsa pmr, allocate_shared
 engineered_interop  sort-ranges               ordinamenti su span, deque, TieredVector
 engineered_interop  queue-cpo                 code della libreria standard
 engineered_interop  gmp-conversions           BigInteger e Rational con GMP

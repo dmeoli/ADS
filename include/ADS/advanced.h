@@ -187,6 +187,7 @@
 #include "ADS/sequence/Fenwick.h"
 #include "ADS/sequence/ListSort.h"
 #include "ADS/sequence/ObservableArray.h"
+#include "ADS/sequence/PersistentChain.h"
 #include "ADS/sequence/RankedList.h"
 #include "ADS/sequence/SegmentedVector.h"
 #include "ADS/sequence/SmallVector.h"
