@@ -104,9 +104,14 @@ using ADS::undoable;
 
 // Contract.h
 using ADS::checkLimit;
+using ADS::checkSum;
 using ADS::contract_violation;
+using ADS::contract_violation_handler;
+using ADS::contract_violation_info;
+using ADS::get_contract_violation_handler;
 using ADS::malformed_input;
 using ADS::narrow;
+using ADS::set_contract_violation_handler;
 
 // Count.h
 using ADS::NoCount;
@@ -553,6 +558,8 @@ using ADS::ConcurrentPoolResource;
 // memory/HugePageAllocator.h
 using ADS::HugePageAllocator;
 using ADS::ZeroPageAllocator;
+using ADS::hugeBlocksKept;
+using ADS::releaseHugeBlocks;
 
 // memory/ObjectPool.h
 using ADS::ObjectPool;

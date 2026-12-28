@@ -711,12 +711,15 @@ deallocation is sized, since the caller gives back the size of the request (as
 Each class $c$ has a free list $F_c$ of the blocks given back, the last
 one first, and a page whose rest $[ \mathit{next}_c , \mathit{end}_c )$ is
 cut a block at a time. A request takes the first block of $F_c$, or the
-next one of the page, or a new page of $\max( 2^{16} , s + 16 )$ bytes
-from `operator new`. The first 16 bytes of a page hold its size and link
-it to the pages taken before ([Algorithm 5.5](05-memory.md#alg-5-5) and
-[Figure 5.5](05-memory.md#fig-5-5)); since $s \le 2^{15}$, every page has
-in fact $2^{16}$ bytes (the constant `PAGE`). A deallocation pushes the
-block on $F_c$. The blocks are aligned to 16 bytes, but for those of the
+next one of the page, or a new page of $16 + s \lfloor 2^{16} / s \rfloor$
+bytes from `operator new` (since $s \le 2^{15}$, at least 2 blocks, and at
+most $2^{16} + 16$ bytes, $2^{16}$ being the constant `PAGE`). The first 16
+bytes of a page hold its size and link it to the pages taken before
+([Algorithm 5.5](05-memory.md#alg-5-5) and
+[Figure 5.5](05-memory.md#fig-5-5)), and the blocks follow with no tail
+after the last, so that a class whose size divides $2^{16}$ (8192, 16384,
+32768) has $2^{16} / s$ blocks per page (since 0.2.0). A deallocation pushes
+the block on $F_c$. The blocks are aligned to 16 bytes, but for those of the
 class of 8 bytes (as long as `operator new` aligns its memory to 16 bytes,
 as it does on the usual platforms of 64 bits).
 
@@ -738,7 +741,7 @@ to `SizeClassAllocator` wastes less than 20% of its block, and less than
 25% of the request; one of $n \le 128$ bytes wastes less than 16 bytes.
 The class of $n$ is computed in $O( 1 )$ time with no table and no loop,
 and both operations cost $O( 1 )$ time, but for the allocation of a page,
-which loses less than one block of its class at its end. If `operator new`
+whose blocks fill it after its header. If `operator new`
 aligns to 16 bytes, every block is aligned to 16, but for those of the
 class of 8 bytes, which are aligned to 8.*
 
@@ -751,9 +754,9 @@ the classes are 16 bytes apart (8 bytes for the first one). As for the
 exponent, $e = \lfloor \log_2 ( n - 1 ) \rfloor$ is the position of the leading
 bit of $n - 1$, which the processor gives in one instruction (through
 `std::bit_width`), and $j$ is a shift. Each operation is then the pop or the
-push of a list, or the bump of a pointer. A page is cut from its header on, a
-block of $s$ bytes at a time, while the rest has $s$ bytes at least, and the
-rest left is thus shorter than $s$. Since the header has 16 bytes and the sizes
+push of a list, or the bump of a pointer. A page of $16 + k s$ bytes is cut
+from its header on, a block of $s$ bytes at a time, into its $k$ blocks, with
+no rest. Since the header has 16 bytes and the sizes
 of all the classes but the first are multiples of 16, the blocks of these
 classes start at a multiple of 16 from the start of the page, and those of the
 first one at a multiple of 8; a block given back keeps the address it had.
@@ -765,8 +768,8 @@ $16 c$ for $1 \le c \le 8$, and $2^e + j \, 2^{e-2}$ with
 $e = 7 + \lfloor ( c - 9 ) / 4 \rfloor$ and $j = ( c - 9 ) \bmod 4 + 1$ for
 $9 \le c \le 40$.
 
-When the rest of the current page of a class is shorter than a block, the class
-takes a new page and the rest is lost. The pages go back to the system only
+When the current page of a class has given all its blocks, the class takes a
+new page. The pages go back to the system only
 with the allocator, or by `release()`, which invalidates all the blocks given;
 `bytes()` is the memory of the pages taken. This allocator cannot be copied,
 since its blocks are in its pages, but it can be moved: the move leaves the
@@ -1205,30 +1208,34 @@ huge page in bytes.
 
 ![Figure 5.8. A request of $b = 5$ MB to `HugePageAllocator`: the block is aligned to a huge page of $P = 2$ MB and rounded up to $r = 6$ MB, whose last MB of address space is never touched.](../figures/memory-hugepage.svg){#fig-5-8}
 
-A block of 8 MB or more given back is kept by its thread, up to 16 blocks
-and 64 MB in all, and is given again to the next request of the same
-rounded size, as the allocators by size class keep their freed spans
-([Berger et al. 2002](Z-bibliography.md#ref-berger2002); [Leijen et al.
-2019](Z-bibliography.md#ref-leijen2019)). Its pages are already faulted
-in and made huge. A structure that is built and destroyed again and
-again, or that grows through the same sizes (a vector that doubles, a pool
-whose blocks double), therefore pays the faults of its pages once. A
-smaller block goes back to the allocator of the system, which serves it
-again from its heap. The blocks kept go back to the system when the
-thread ends, after which the blocks given back by the thread go to the
-system at once (the objects of static storage may die later than the
-cache). As any memory of an allocator, a block given again holds what its
-last owner left in it.
+A block of 8 MB or more given back is kept by its thread, up to 16 blocks and
+64 MB per thread and 256 MB over all the threads (since 0.2.0), and is given
+again to the next request of the same rounded size, as the allocators by size
+class keep their freed spans ([Berger et al.
+2002](Z-bibliography.md#ref-berger2002); [Leijen et al.
+2019](Z-bibliography.md#ref-leijen2019)). Its pages are already faulted in and
+made huge. A structure that is built and destroyed again and again, or that
+grows through the same sizes (a vector that doubles, a pool whose blocks
+double), therefore pays the faults of its pages once. A smaller block goes back
+to the allocator of the system, which serves it again from its heap. The blocks
+kept go back to the system when the thread ends, or at once when the thread
+calls `releaseHugeBlocks()` (since 0.2.0), e.g., after the peak of a phase
+(`hugeBlocksKept()` gives the bytes that all the threads keep); after the end
+of the thread the blocks given back by the thread go to the system at once (the
+objects of static storage may die later than the cache). As any memory of an
+allocator, a block given again holds what its last owner left in it.
 
 <span id="lem-5-11"></span>**Lemma 5.11.** *A block of `HugePageAllocator`
 of $b \ge P$ bytes takes less than $P$ bytes of address space beyond
 $b$, none of which is touched by the allocator, and each thread keeps at
-most 16 blocks and 64 MB given back.*
+most 16 blocks and 64 MB given back, all the threads at most 256 MB.*
 
 *Proof.* By the rounding, $r = P \lceil b / P \rceil < b + P$ bytes, and the
 allocator writes nothing in the block (the advice to the kernel reads no page).
 As for the cache, it refuses a block when it has 16 already, when the bytes
-kept would exceed 64 MB, or when the block is smaller than 8 MB. $\square$
+kept by the thread would exceed 64 MB, when those kept by all the threads (a
+counter that a compare-and-swap raises only below the cap) would exceed 256
+MB, or when the block is smaller than 8 MB. $\square$
 
 It is fair to remark that the aligned `operator new` of the C library may
 reserve some more address space for the alignment, depending on its

@@ -12,7 +12,9 @@
  * and, under the sanitizers, their instrumentation, which makes the
  * compilation of this file take gigabytes and hours. The results of the loop
  * are checked against the standard library, and a contract violated inside
- * the flattened caller still throws ADS::contract_violation.
+ * the flattened caller still throws ADS::contract_violation. Also the
+ * macros themselves: a condition with a comma outside parentheses, and the
+ * handler of the violated contracts, called before the throw.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -39,6 +41,9 @@
 #include <deque>
 #include <functional>
 #include <queue>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
@@ -231,6 +236,66 @@ ADS_TEST( "flattened-caller" )
 ADS_TEST( "flattened-violation" )
 {
  CHECK_THROWS( ( void )popEmpty() , contract_violation );
+ }
+
+// a condition with a comma outside parentheses is one condition, at each
+// level; at the level 3 a false one throws, with its whole text
+template< class A , class B >
+int sameType( void )
+{
+ ADS_PRE( std::is_same_v< A , B > );
+ ADS_POST( std::is_same_v< A , B > || std::is_convertible_v< A , B > );
+ return( 1 );
+ }
+
+ADS_TEST( "comma-condition" )
+{
+ CHECK( ( sameType< int , int >() == 1 ) );
+ CHECK_THROWS( ( sameType< int , long >() ) , contract_violation );
+ if constexpr( test::kAllContracts ) {
+  try {
+   ( void )sameType< int , long >();
+   }
+  catch( const contract_violation & e ) {
+   CHECK( std::string( e.what() ).find( "std::is_same_v< A , B >" ) !=
+	  std::string::npos );
+   }
+  }
+ }
+
+/// the violations seen by the handler of the test
+std::vector< std::string > seen;
+
+/// a handler that records the kind and the condition, and returns
+void record( const contract_violation_info & v )
+{
+ seen.push_back( std::string( v.kind ) + ": " + v.condition );
+ }
+
+/// a handler that throws an exception of its own
+void ownThrow( const contract_violation_info & )
+{
+ throw( std::runtime_error( "own" ) );
+ }
+
+// the handler: none at first, called before the throw with the kind and
+// the condition, its own exception thrown in place of contract_violation,
+// and the previous one given back when it is replaced
+ADS_TEST( "violation-handler" )
+{
+ CHECK( get_contract_violation_handler() == nullptr );
+ CHECK( set_contract_violation_handler( record ) == nullptr );
+ CHECK( get_contract_violation_handler() == &record );
+ CHECK_THROWS( ( void )popEmpty() , contract_violation );
+ if constexpr( test::kAllContracts )
+  CHECK( ( seen.size() == 1 ) &&
+	 ( seen[ 0 ].rfind( "precondition: " , 0 ) == 0 ) );
+ CHECK( set_contract_violation_handler( ownThrow ) == &record );
+ if constexpr( test::kAllContracts )  // the violation checked
+  CHECK_THROWS( ( void )popEmpty() , std::runtime_error );
+ CHECK( set_contract_violation_handler( nullptr ) == &ownThrow );
+ CHECK_THROWS( ( void )popEmpty() , contract_violation );
+ CHECK( seen.size() == ( test::kAllContracts ? 1 : 0 ) );
  }
 
 }  // end( namespace )

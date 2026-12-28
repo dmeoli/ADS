@@ -15,7 +15,8 @@
  * allocators by size classes keep after a free.
  *
  * The contracts [see `Contract.h`]: the items of a `ScratchBuffer` are built
- * and destroyed by its user (they are raw memory).
+ * and destroyed by its user (they are raw memory), except those of implicit
+ * lifetime, which exist as soon as they are written.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -40,6 +41,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <mutex>
+#include <new>
 #include <utility>
 
 /*--------------------------------------------------------------------------*/
@@ -131,29 +133,38 @@ class ScratchRoom
   }
  };
 
-/// room for \f$ n \f$ items, not constructed, from `ScratchRoom`
+/// room for \f$ n \f$ items, not constructed, from `ScratchRoom`; the
+/// room is an array of bytes whose lifetime starts with the buffer, so that
+/// the objects of implicit lifetime (the integers, the trivial structures)
+/// that its user writes into it exist, also those of another type than
+/// `T` that it puts after the items [see `at()`] (since 0.2.0)
 template< class T >
 class ScratchBuffer
 {
  public:
  /// the room for \f$ n \f$ items
  explicit ScratchBuffer( std::size_t n )
-     : f_p( reinterpret_cast< T * >(
-	 ScratchRoom::take( std::max< std::size_t >( n , 1 ) * sizeof( T ) ,
-			    f_b ,
-			    alignof( T ) ) ) ) { }
- /// gives the room back to `ScratchRoom`
- ~ScratchBuffer() {
-  ScratchRoom::give( reinterpret_cast< std::byte * >( f_p ) , f_b );
+     : f_r( ScratchRoom::take( std::max< std::size_t >( n , 1 ) * sizeof( T ) ,
+			       f_b , alignof( T ) ) ) {
+  ::new( static_cast< void * >( f_r ) ) std::byte[ f_b ];
   }
+ /// gives the room back to `ScratchRoom`
+ ~ScratchBuffer() { ScratchRoom::give( f_r , f_b ); }
  ScratchBuffer( const ScratchBuffer & ) = delete;
  ScratchBuffer & operator=( const ScratchBuffer & ) = delete;
  /// the first item of the room
- [[nodiscard]] T * data( void ) const { return( f_p ); }
+ [[nodiscard]] T * data( void ) const { return( at< T >( 0 ) ); }
+ /// the objects of type `U` from the byte \f$ b \f$ of the room, e.g., a
+ /// queue of `int` after the words of two bitmaps
+ /// \pre \f$ b \f$ a multiple of the alignment of `U`
+ template< class U >
+ [[nodiscard]] U * at( std::size_t b ) const {
+  return( std::launder( reinterpret_cast< U * >( f_r + b ) ) );
+  }
 
  private:
  std::size_t f_b = 0;  ///< the bytes of the block
- T * f_p;
+ std::byte * f_r;      ///< the block
  };
 
 }  // end( namespace ADS::detail )

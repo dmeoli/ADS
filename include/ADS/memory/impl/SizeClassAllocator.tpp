@@ -74,7 +74,10 @@ inline void * SizeClassAllocator::fresh( unsigned c )
 {
  const std::size_t s = classSize( c );
  const std::size_t h = 16;  // the header, aligned
- const std::size_t b = s + h > PAGE ? s + h : PAGE;
+ // the header and the most blocks that fit in PAGE bytes, at least one,
+ // so that no page has a tail shorter than a block: a class whose size
+ // divides PAGE fills it whole after the header
+ const std::size_t b = h + s * std::max< std::size_t >( PAGE / s , 1 );
  char * m = static_cast< char * >( ::operator new( b ) );
  f_pages = ::new( static_cast< void * >( m ) ) Page{ f_pages , b };
  f_bytes += b;

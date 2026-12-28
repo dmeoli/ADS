@@ -669,6 +669,7 @@ engineered_queues  exceptions-cuckoo-table hash che lancia nel raddoppio, nessun
 
 # the engineered memory beyond the arena and the pool
 memory  huge-page-cache       blocchi grandi tenuti per la stessa misura
+memory  huge-page-cache-cap   blocchi grandi tenuti da tutti i thread entro 256 MB
 memory  huge-page-small-path  richieste piccole, sovra-allineate, troppo grandi
 memory  size-class-allocator  allocatore per classi di misura
 memory  pool-raw-slots        posti del pool senza costruzione
@@ -1737,6 +1738,8 @@ contract_dictionary   other-dictionaries   cuckoo, Patricia, hash perfetti
 
 contract_flatten      flattened-caller     contratti in un chiamante appiattito
 contract_flatten      flattened-violation  violazione in un chiamante appiattito
+contract_flatten      comma-condition      condizione con una virgola fuori dalle parentesi
+contract_flatten      violation-handler    gestore delle violazioni dei contratti
 
 contract_geometry     hull                 inviluppo convesso, capitolo 12
 contract_geometry     closest-pair         coppia più vicina, contratti

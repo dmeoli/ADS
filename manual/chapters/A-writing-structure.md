@@ -139,7 +139,7 @@ and the invariant of the structure, in the sense of [Meyer
 the four macros of `ADS/Contract.h`, which mirror the contracts of C++26
 ([Berne et al. 2025](Z-bibliography.md#ref-berne2025)), so that the
 compilers that support those can replace them. All four expand to the
-macro `ADS_CONTRACT_CHECK( level , kind , cond )`, each with its level and
+macro `ADS_CONTRACT_CHECK( level , kind , ... )`, each with its level and
 its kind, which tests the condition under `if constexpr( ADS_CONTRACTS >=
 level )` and, when the condition is false, calls a function of
 `ADS::detail` with the kind, the text of the condition, the function, the

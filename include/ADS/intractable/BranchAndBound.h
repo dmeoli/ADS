@@ -340,8 +340,11 @@ std::pair< long , Nodes > maxWeightClique( const Adjacency & G ,
 
 /// the best profit and the objects of KNAPSACK by branch-&-bound, by places;
 /// the objects by decreasing profit per volume, each in and then out, pruned
-/// when the fractional knapsack of the rest does not beat the best; the
-/// nodes generated go to `*generated`, if given
+/// when the floor of the fractional knapsack of the rest does not beat the
+/// best, which is an integer (the bound computed exactly in integers, so
+/// that no node is kept for a fraction and none is pruned by a rounding
+/// above \f$ 2^{53} \f$, since 0.2.0); the nodes generated go to
+/// `*generated`, if given
 ///
 /// In pseudocode (exercise 19.12), the objects renamed by decreasing
 /// \f$ p_i / v_i \f$, \f$ \mathit{frac}( i , c ) \f$ the greedy of the
@@ -354,9 +357,9 @@ std::pair< long , Nodes > maxWeightClique( const Adjacency & G ,
 ///     \text{ still to decide} \cr
 /// 2 & \quad \textbf{if}\ \mathit{best} < \mathit{profit}\ \textbf{then}\ (
 ///     \mathit{best} , \mathit{bestSet} ) \gets ( \mathit{profit} , S ) \cr
-/// 3 & \quad \textbf{if}\ i = n\ \textbf{or}\ \mathit{profit} +
-///     \mathit{frac}( i , c ) \le \mathit{best}\ \textbf{then return}\quad
-///     \triangleright\ \text{the fractional bound} \cr
+/// 3 & \quad \textbf{if}\ i = n\ \textbf{or}\ \mathit{profit} + \lfloor
+///     \mathit{frac}( i , c ) \rfloor \le \mathit{best}\ \textbf{then
+///     return}\quad \triangleright\ \text{the fractional bound} \cr
 /// 4 & \quad \textbf{if}\ v_i \le c\ \textbf{then}\ \mathrm{bb}( S \cup \{ i
 ///     \} , i + 1 , c - v_i , \mathit{profit} + p_i )\quad \triangleright
 ///     \ \text{with } i \text{ first} \cr

@@ -214,6 +214,7 @@ hamiltonToTsp( const Adjacency & G )
 inline long halfSum( const std::vector< long > & A )
 {
  ADS_PRE( detail::nonnegative( A ) );
+ checkSum( A , "the sum of the numbers" );
  const auto result = [ & ]( void ) -> long {
   const long s = std::accumulate( A.begin() , A.end() , 0L );
   return( s % 2 ? -1 : s / 2 );

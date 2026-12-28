@@ -147,8 +147,10 @@ class ObjectPool
  /// `other`, when this pool has blocks kept by `clear()` not yet used
  /// again), and the free slots of `other` and those it never used are no
  /// longer given, until the pool dies or is cleared
- /// \pre the two allocators are equal
- void adopt( ObjectPool & other ) noexcept;
+ /// \pre the two allocators are equal, checked unless the allocators of
+ ///      the type are all equal, when it is `noexcept` (since 0.2.0)
+ ADS_LEVEL_TAG void adopt( ObjectPool & other ) noexcept(
+   std::allocator_traits< SlotAlloc >::is_always_equal::value );
 
  /// a new object built from `args`, in the slot freed last if any; with
  /// no `args` the object is value-initialized, `T()`, in every epoch and on

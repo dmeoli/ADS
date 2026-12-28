@@ -2632,6 +2632,27 @@ ADS_TEST( "knapsack-heuristics" )
 			 knapsackBB( bp , bv , h ) ,
 			 knapsackBacktrack( bp , bv , h ) } )
   CHECK( r.first == 2 * h && r.second == Nodes( { 1 } ) );
+ // profits above 2^53, where a bound summed in double rounds 2^60 + 1 down
+ // to 2^60 and prunes the optimum, 2^60 + 1; a bound of 10.5 against an
+ // incumbent of 10 prunes (where a long has 64 bits)
+ if constexpr( sizeof( long ) >= 8 ) {
+  const long t = long( 1 ) << 60;
+  for( const auto & r :
+       { knapsackBB( VL( { t , 1 } ) , VL( { 1 , 1 } ) , 2 ) ,
+	 knapsackBacktrack( VL( { t , 1 } ) , VL( { 1 , 1 } ) , 2 ) } )
+   CHECK( r.first == t + 1 && r.second == Nodes( { 0 , 1 } ) );
+  }
+ // profits whose sum does not fit in a long: a limit, at every level,
+ // instead of a sum that wraps
+ const long half = std::numeric_limits< long >::max() / 2 + 1;
+ CHECK_THROWS( knapsackBB( VL( { half , half } ) , VL( { 1 , 1 } ) , 2 ) ,
+	       std::length_error );
+ CHECK_THROWS( knapsack( VL( { half , half } ) , VL( { 1 , 1 } ) , 2 ) ,
+	       std::length_error );
+ long nf = 0;
+ CHECK( knapsackBB( VL( { 10 , 1 } ) , VL( { 2 , 2 } ) , 3 ,
+		    &nf ).first == 10 );
+ CHECK( nf == 3 );  // 4 with the bound 10.5 kept
  }
 
 // the iterative backtracking of the n queens, the same numbers of

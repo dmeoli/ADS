@@ -259,7 +259,8 @@ class EpochDomain< R >::Local::Guard
  /// 7 & \quad a \gets 0
  /// \end{array}}
  /// \f]
- ADS_LEVEL_TAG explicit Guard( Local & l ) noexcept;
+ /// \pre no guard of l is open, else `contract_violation` (since 0.2.0)
+ ADS_LEVEL_TAG explicit Guard( Local & l );
 
  /// no copy, since a guard is one span of an operation
  Guard( const Guard & ) = delete;

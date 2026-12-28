@@ -66,6 +66,7 @@
 
 #include "ADS/Contract.h"
 
+#include <algorithm>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -132,8 +133,8 @@ class SizeClassAllocator
  ///     \ \textbf{then} \cr
  /// 6 & \qquad p \gets \mathit{next}_c;\ \mathit{next}_c \gets
  ///     \mathit{next}_c + s;\ \textbf{return}\ p \cr
- /// 7 & \quad \text{take a page of } \max( 2^{16} , s + 16 ) \text{ bytes,}
- ///     \text{ a header of 16 first} \cr
+ /// 7 & \quad \text{take a page of } 16 + s \max( \lfloor 2^{16} / s
+ ///     \rfloor , 1 ) \text{ bytes, a header of 16 first} \cr
  /// 8 & \quad \textbf{return}\ \text{its first block, the rest in }
  ///     [ \mathit{next}_c , \mathit{end}_c )
  /// \end{array}}

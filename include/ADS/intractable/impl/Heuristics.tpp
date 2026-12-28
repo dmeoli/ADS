@@ -196,6 +196,7 @@ inline std::vector< int > partitionLocalSearch( const std::vector< long > & A ,
 						std::vector< int > side )
 {
  ADS_PRE( detail::sides( side , A.size() ) );
+ checkSum( A , "the sum of the numbers" );
  [[maybe_unused]] const long d0 = detail::difference( A , side );
  const auto result = [ & ]( void ) -> std::vector< int > {
   const int n = int( A.size() );

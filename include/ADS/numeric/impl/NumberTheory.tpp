@@ -49,7 +49,7 @@ namespace detail
 
 /// the product of 128 bits of a and b, its high half in hi, always
 /// inlined as wideProduct()
-[[gnu::always_inline]] constexpr U64 mul128( U64 a , U64 b , U64 & hi )
+ADS_ALWAYS_INLINE constexpr U64 mul128( U64 a , U64 b , U64 & hi )
 {
  return( wideProduct( a , b , hi ) );
  }
@@ -879,29 +879,29 @@ struct EcmCurve
  const M_ & M;
  U64 b , a24;
 
- [[nodiscard]] [[gnu::always_inline]] U64 add( U64 x , U64 y ) const {
+ [[nodiscard]] ADS_ALWAYS_INLINE U64 add( U64 x , U64 y ) const {
   const U64 c = b - y;  // x + y >= b iff x >= b - y, with no overflow
   return( x >= c ? x - c : x + y );
   }
- [[nodiscard]] [[gnu::always_inline]] U64 sub( U64 x , U64 y ) const {
+ [[nodiscard]] ADS_ALWAYS_INLINE U64 sub( U64 x , U64 y ) const {
   const U64 d = x - y;
   return( x < y ? d + b : d );
   }
  /// x + y and x - y, below 2 b if W, as operands of a product
- [[nodiscard]] [[gnu::always_inline]] U64 addW( U64 x , U64 y ) const {
+ [[nodiscard]] ADS_ALWAYS_INLINE U64 addW( U64 x , U64 y ) const {
   if constexpr( W )
    return( x + y );
   else
    return( add( x , y ) );
   }
- [[nodiscard]] [[gnu::always_inline]] U64 subW( U64 x , U64 y ) const {
+ [[nodiscard]] ADS_ALWAYS_INLINE U64 subW( U64 x , U64 y ) const {
   if constexpr( W )
    return( x - y + b );
   else
    return( sub( x , y ) );
   }
  /// 2 P: 2 squares and 3 products
- [[nodiscard]] [[gnu::always_inline]] EcmPoint dbl( EcmPoint P ) const {
+ [[nodiscard]] ADS_ALWAYS_INLINE EcmPoint dbl( EcmPoint P ) const {
   const U64 s = addW( P.x , P.z ) , d = subW( P.x , P.z ) ,
   ss = M.mul( s , s ) ,
 	    dd = M.mul( d , d ) , t = subW( ss , dd );
@@ -910,8 +910,8 @@ struct EcmCurve
 	      M.mul( t , addW( dd , M.mul( a24 , t ) ) ) } );
   }
  /// P + Q from P - Q = D: 2 squares and 4 products
- [[nodiscard]] [[gnu::always_inline]] EcmPoint add( EcmPoint P , EcmPoint Q ,
-						    EcmPoint D ) const {
+ [[nodiscard]] ADS_ALWAYS_INLINE EcmPoint add( EcmPoint P , EcmPoint Q ,
+					       EcmPoint D ) const {
   const U64 u = M.mul( subW( P.x , P.z ) , addW( Q.x , Q.z ) ) ,
 	    v = M.mul( addW( P.x , P.z ) , subW( Q.x , Q.z ) ) ,
 	    s = addW( u , v ) ,
@@ -921,8 +921,8 @@ struct EcmCurve
 	      M.mul( D.x , M.mul( d , d ) ) } );
   }
  /// P + Q from P - Q = ( x : 1 ): 2 squares and 3 products
- [[nodiscard]] [[gnu::always_inline]] EcmPoint add( EcmPoint P , EcmPoint Q ,
-						    U64 x ) const {
+ [[nodiscard]] ADS_ALWAYS_INLINE EcmPoint add( EcmPoint P , EcmPoint Q ,
+					       U64 x ) const {
   const U64 u = M.mul( subW( P.x , P.z ) , addW( Q.x , Q.z ) ) ,
 	    v = M.mul( addW( P.x , P.z ) , subW( Q.x , Q.z ) ) ,
 	    s = addW( u , v ) ,
@@ -930,8 +930,7 @@ struct EcmCurve
   return( EcmPoint{ M.mul( s , s ) , M.mul( x , M.mul( d , d ) ) } );
   }
  /// the swap of P and Q if s is 1, with no branch
- [[gnu::always_inline]] static void swap( EcmPoint & P , EcmPoint & Q ,
-					  U64 s ) {
+ ADS_ALWAYS_INLINE static void swap( EcmPoint & P , EcmPoint & Q , U64 s ) {
   const U64 mask = 0 - s , tx = mask & ( P.x ^ Q.x ) ,
   tz = mask & ( P.z ^ Q.z );
   P.x ^= tx;

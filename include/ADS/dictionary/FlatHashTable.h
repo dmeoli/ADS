@@ -250,8 +250,8 @@ namespace detail
 
 /// the high 64 bits of the product \f$ a b \f$ on 128 bits XOR its low 64
 /// bits
-[[nodiscard]] [[gnu::always_inline]] inline std::uint64_t
-mulx( std::uint64_t a , std::uint64_t b );
+[[nodiscard]] ADS_ALWAYS_INLINE std::uint64_t mulx( std::uint64_t a ,
+						    std::uint64_t b );
 
 /// `mulx( a , b )` by products of 32 bits, on any machine
 [[nodiscard]] constexpr std::uint64_t mulxPortable( std::uint64_t a ,

@@ -306,7 +306,7 @@ class hazard_pointer
  /// whether ptr, still the pointer of src after it was written in the
  /// slot, is protected; otherwise the slot is cleared and ptr is the
  /// pointer read again
- /// \pre not `empty()`
+ /// \pre not `empty()`, else the end of the program [see `Contract.h`]
  template< class T >
  ADS_LEVEL_TAG bool try_protect( T *& ptr ,
 				 const std::atomic< T * > & src ) noexcept {
@@ -322,7 +322,7 @@ class hazard_pointer
 
  /// ptr protected with no check, for a node that the caller knows is not
  /// yet retired (e.g., protected by another slot)
- /// \pre not `empty()`
+ /// \pre not `empty()`, else the end of the program [see `Contract.h`]
  template< class T >
  ADS_LEVEL_TAG void reset_protection( const T * ptr ) noexcept {
   ADS_PRE( f_s );
@@ -330,7 +330,7 @@ class hazard_pointer
   }
 
  /// no node protected
- /// \pre not `empty()`
+ /// \pre not `empty()`, else the end of the program [see `Contract.h`]
  ADS_LEVEL_TAG void reset_protection( std::nullptr_t = nullptr ) noexcept {
   ADS_PRE( f_s );
   f_s->ptr.store( nullptr , std::memory_order_release );
@@ -518,7 +518,8 @@ class HazardDomain::Local< K >::Guard
 
  /// the pointer of src, protected by the slot i [see
  /// `hazard_pointer::protect()`]
- /// \pre \f$ 0 \le i < K \f$
+ /// \pre \f$ 0 \le i < K \f$, else the end of the program [see
+ ///      `Contract.h`]
  template< class T >
  ADS_LEVEL_TAG [[nodiscard]] T *
  protect( int i , const std::atomic< T * > & src ) noexcept {
@@ -535,7 +536,8 @@ class HazardDomain::Local< K >::Guard
   }
 
  /// the slot i cleared
- /// \pre \f$ 0 \le i < K \f$
+ /// \pre \f$ 0 \le i < K \f$, else the end of the program [see
+ ///      `Contract.h`]
  ADS_LEVEL_TAG void reset( int i ) noexcept {
   ADS_PRE( ( i >= 0 ) && ( i < K ) );
   f_l.f_s[ std::size_t( i ) ]->ptr.store( nullptr ,
