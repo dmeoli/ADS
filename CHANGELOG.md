@@ -1968,7 +1968,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`AUTO` means the same), and where no Highway is found CMake fetches the
   release 1.4.0, builds it with ADS and installs it beside ADS, so that the
   prefetch of the structures, the vector kernels and the product of two
-  words run on it; `OFF` still leaves it out. The target of Bazel depends on
+  words run on it (`ads.pc` and `ads-core.pc` then carry its defines and
+  its two libraries instead of requiring `libhwy.pc`, which it installs
+  where pkg-config does not look for `ads.pc`); `OFF` still leaves it out.
+  The target of Bazel depends on
   the module `highway`, the recipes of the package managers on the package
   of Highway of their channel, with its contrib (the feature `contrib` of
   vcpkg and of xmake, the output `contrib` of Nix), and the port of WrapDB,

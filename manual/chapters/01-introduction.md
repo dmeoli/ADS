@@ -2213,8 +2213,11 @@ system. Without Highway, each structure runs its scalar code, with the same
 results, and `ADS::prefetch( p )` does nothing. With CMake, Highway is required
 (since 0.2.0; before, it was used where it was found): `ADS_WITH_HIGHWAY` is
 `ON` by default (`AUTO` means the same), and where no Highway is found CMake
-fetches the release 1.4.0, builds it with ADS and installs it beside ADS, while
-`OFF` leaves it out, for the builds that cannot have it. The makefile uses it
+fetches the release 1.4.0, builds it with ADS and installs it beside ADS (and
+`ads.pc` and `ads-core.pc` then carry its defines and its two libraries,
+since Highway puts its own `.pc` files with its libraries, where pkg-config
+does not look for those of ADS), while `OFF` leaves it out, for the builds
+that cannot have it. The makefile uses it
 wherever it is found, and `ADS_WITH_HIGHWAY` takes `HWY=<prefix>` there, where
 Highway is not where the compiler looks. The headers of Highway reach a client
 as system headers (since 0.2.0), by the targets of CMake whether Highway is

@@ -1357,7 +1357,11 @@ install(FILES
 # the compiler searches their directory by default (with the fetched
 # Highway, installed beside ADS, also the headers of ADS, as they are for
 # the targets of the installed ADS), and libatomic where the targets link
-# it.
+# it. The fetched Highway installs its .pc files in the pkgconfig of its
+# libraries, which is not the directory of ads.pc and which pkg-config
+# does not search unless told: then ads.pc and ads-core.pc do not require
+# them, and carry their flags, the defines of the target hwy and the two
+# libraries in the directory of the libraries of the prefix.
 if (IS_ABSOLUTE "${ADS_INSTALL_PKGCONFIGDIR}")
     set(ADS_PC_PREFIX "${CMAKE_INSTALL_PREFIX}")
 else ()
@@ -1401,14 +1405,37 @@ if (ADS_USE_LIBSAIS)
     string(APPEND ADS_PC_LIBS " ${LIBSAIS_LIBRARY}")
 endif ()
 if (ADS_USE_HIGHWAY)
-    string(APPEND ADS_PC_REQUIRES " libhwy-contrib libhwy")
     string(APPEND ADS_PC_CFLAGS " -DADS_WITH_HIGHWAY")
-    # the Highway found, or the one fetched and installed beside ADS
+    # the Highway found, by its .pc files, or the one fetched and installed
+    # beside ADS, by its flags
+    set(ADS_PC_HWY_REQUIRES " libhwy-contrib libhwy")
     set(ADS_PC_HWY_DIR "${HWY_INCLUDE_DIR}")
     set(ADS_PC_HWY_FLAG " -isystem ${HWY_INCLUDE_DIR}")
+    set(ADS_PC_HWY_DEFINES "")
+    set(ADS_PC_HWY_LIBS "")
     if (NOT ADS_HWY_FOUND)
+        set(ADS_PC_HWY_REQUIRES "")
         set(ADS_PC_HWY_DIR "${CMAKE_INSTALL_FULL_INCLUDEDIR}")
         set(ADS_PC_HWY_FLAG " -isystem \${includedir}")
+        get_target_property(ADS_HWY_DEFINES hwy INTERFACE_COMPILE_DEFINITIONS)
+        if (NOT ADS_HWY_DEFINES)
+            set(ADS_HWY_DEFINES "")
+        endif ()
+        foreach (ADS_HWY_DEFINE IN LISTS ADS_HWY_DEFINES)
+            string(APPEND ADS_PC_HWY_DEFINES " -D${ADS_HWY_DEFINE}")
+        endforeach ()
+        if (IS_ABSOLUTE "${CMAKE_INSTALL_LIBDIR}")
+            set(ADS_PC_HWY_LIBS " -L${CMAKE_INSTALL_LIBDIR}")
+        else ()
+            set(ADS_PC_HWY_LIBS " -L\${prefix}/${CMAKE_INSTALL_LIBDIR}")
+        endif ()
+        string(APPEND ADS_PC_HWY_LIBS " -lhwy_contrib -lhwy")
+    endif ()
+    string(APPEND ADS_PC_REQUIRES "${ADS_PC_HWY_REQUIRES}")
+    string(APPEND ADS_PC_CFLAGS "${ADS_PC_HWY_DEFINES}")
+    string(APPEND ADS_PC_LIBS "${ADS_PC_HWY_LIBS}")
+    if (NOT ADS_HWY_FOUND AND CMAKE_THREAD_LIBS_INIT)
+        string(APPEND ADS_PC_LIBS " ${CMAKE_THREAD_LIBS_INIT}")
     endif ()
     if (NOT ADS_PC_HWY_DIR IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
         string(APPEND ADS_PC_CFLAGS "${ADS_PC_HWY_FLAG}")
@@ -1441,8 +1468,8 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ads.pc
 set(ADS_CORE_PC_REQUIRES "")
 set(ADS_CORE_PC_CFLAGS "")
 if (ADS_USE_HIGHWAY)
-    set(ADS_CORE_PC_REQUIRES " libhwy-contrib libhwy")
-    set(ADS_CORE_PC_CFLAGS " -DADS_WITH_HIGHWAY")
+    set(ADS_CORE_PC_REQUIRES "${ADS_PC_HWY_REQUIRES}")
+    set(ADS_CORE_PC_CFLAGS " -DADS_WITH_HIGHWAY${ADS_PC_HWY_DEFINES}")
     # its headers as system headers, as in ads.pc
     if (NOT ADS_PC_HWY_DIR IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
         string(APPEND ADS_CORE_PC_CFLAGS "${ADS_PC_HWY_FLAG}")
@@ -1455,8 +1482,11 @@ if (ADS_SHARED_RUNTIME)
     string(APPEND ADS_CORE_PC_REQUIRES " ads-runtime")
 endif ()
 set(ADS_CORE_PC_LIBS "")
+if (ADS_USE_HIGHWAY)
+    set(ADS_CORE_PC_LIBS "${ADS_PC_HWY_LIBS}")
+endif ()
 if (CMAKE_THREAD_LIBS_INIT)
-    set(ADS_CORE_PC_LIBS " ${CMAKE_THREAD_LIBS_INIT}")
+    string(APPEND ADS_CORE_PC_LIBS " ${CMAKE_THREAD_LIBS_INIT}")
 endif ()
 if (ADS_ATOMIC_LIBATOMIC)
     string(APPEND ADS_CORE_PC_LIBS " -latomic")
