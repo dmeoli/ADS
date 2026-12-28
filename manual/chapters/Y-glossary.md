@@ -563,6 +563,12 @@ such as `create()` or `push()` ([§1.2](01-introduction.md#sec-1-2)).
 16 bits of the items of one chunk, as an array or as a bitmap
 ([§10.5](10-set.md#sec-10-5)).
 
+**Context scope.** A label that a client pushes on a stack of the running
+thread for the time of an object (`ContextScope`), read by the nested calls
+of ADS and carried to the tasks by `ContextExecutor`; a scope that holds the
+thread makes it enter a pool without waiting for its slots (since 0.2.0,
+[§25.17](25-parallel.md#sec-25-17)).
+
 **Contract.** A pair of a precondition, which the caller ensures, and a
 postcondition, which the operation ensures under it; ADS checks its
 contracts at run time by the macros of `ADS/Contract.h`
@@ -2410,6 +2416,11 @@ concept ([§1.2](01-introduction.md#sec-1-2)).
 **Tabulation hashing.** See simple tabulation
 ([§7.3.4](07-dictionary.md#sec-7-3-4)).
 
+**Team.** An executor on at most $q$ threads of a pool (`split( q )`), whose
+jobs give out at most $q - 1$ tokens at once and whose runs are its own, so
+that the runs of two teams go on at once (since 0.2.0,
+[§25.17](25-parallel.md#sec-25-17)).
+
 **Terminated.** Said of a computation by messages in which all the workers
 are passive and no message is on its way, a state that lasts once reached
 ([§25.15](25-parallel.md#sec-25-15)).
@@ -2614,6 +2625,11 @@ in the worst case, on the sparse groups of the select of its vectors)
 **Width.** The number of the items of the bottom list that a link of a skip
 list jumps over, by which the skip list reaches the items by rank
 ([§2.14](02-sequence.md#sec-2-14)).
+
+**Width of a run.** The number of the calls that a run of `run_upto()` is
+granted when it is admitted, $p$ if $p - 1$ workers are idle at once and
+otherwise 1 or 0, never waited for (since 0.2.0,
+[§25.17](25-parallel.md#sec-25-17)).
 
 **With high probability.** Said of a bound that holds with probability at
 least $1 - n^{-c}$ for a constant $c > 0$

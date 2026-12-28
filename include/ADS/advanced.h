@@ -132,6 +132,7 @@
 #include "ADS/numeric/SparseAssembly.h"
 #include "ADS/parallel/Affinity.h"
 #include "ADS/parallel/Channels.h"
+#include "ADS/parallel/ContextExecutor.h"
 #include "ADS/parallel/Farm.h"
 #if defined( ADS_WITH_FASTFLOW )
  #include "ADS/parallel/FastFlowExecutor.h"

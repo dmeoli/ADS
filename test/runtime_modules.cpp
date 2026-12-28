@@ -93,13 +93,34 @@ int main( void )
    tree = kTreeWrong;
   }
 
+ // the scope of this program seen by A on this thread, and by B in the
+ // calls of a bulk() of the decorator, on whatever thread they run; a run
+ // of a team nested in a call of its run, refused by A
+ int scopeLabel = 0;
+ std::atomic< int > scope{ 0 } , teamNest{ 0 };
+ {
+  ADS::ContextScope s( &scopeLabel );
+  if( runtimeLibAScope() == &scopeLabel )
+   scope.fetch_add( 1 );
+  ADS::ContextExecutor< ADS::ThreadPool > ex( pool );
+  ex.bulk( 64 , [ & ]( std::size_t ) {
+   if( runtimeLibBScope() == &scopeLabel )
+    scope.fetch_add( 1 );
+   } );
+  }
+ ADS::ThreadPool::Team team( pool , 3 );
+ team.run( 3 , [ & ]( std::size_t ) {
+  teamNest.fetch_add( runtimeLibATeamNest( team ) == kNestOk ? 0 : 1 );
+  } );
+
  const bool shared = ADS::detail::runtime::kShared;
  const bool ok =
    ( split == 0 ) && ( probe.split == 0 ) && ( status[ kNestSplit ] == 0 ) &&
    ( status[ kNestNotRefused ] == 0 ) && ( status[ kNestBulkShort ] == 0 ) &&
    ( tree == kNestOk ) &&
-   ( ! shared || ( ( status[ kNestOk ] == 4 ) &&
-		   ( probe.calls == 64 + 4 * 8 ) && ( wait == kNestOk ) ) );
+   ( ! shared ||
+     ( ( status[ kNestOk ] == 4 ) && ( probe.calls == 64 + 4 * 8 ) &&
+       ( wait == kNestOk ) && ( scope == 65 ) && ( teamNest == 0 ) ) );
  std::cout << "shared runtime " << shared << ": isRunCaller split in " << split
 	   << " calls of 4 and in " << probe.split << " calls of "
 	   << probe.calls << " of B; nested ok " << status[ kNestOk ]
@@ -107,7 +128,9 @@ int main( void )
 	   << status[ kNestSkipped ] << ", not refused "
 	   << status[ kNestNotRefused ] << ", bulk short "
 	   << status[ kNestBulkShort ] << "; wait of the group " << wait
-	   << "; tree across the modules " << tree << "\n"
+	   << "; tree across the modules " << tree << "; scope seen in "
+	   << scope << " of 65; nested team runs not refused " << teamNest
+	   << "\n"
 	   << ( ok ? "PASSED" : "FAILED" ) << " runtime-modules" << std::endl;
  return( ok ? 0 : 1 );
  }

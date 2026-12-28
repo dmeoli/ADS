@@ -455,6 +455,55 @@
  (\manual{25-parallel,lem-25-34,Lemma 25.34};
  \manual{25-parallel,sec-25-16,section 25.16}).
 
+ \section theory_parallel_teams Teams, widths and contexts
+
+ A run of \f$ p \f$ calls on `ThreadPool` takes the \f$ p \f$-th slot and
+ the idle workers, which claim its calls in turn; it waits for both, and is
+ refused where the wait could not end (section \ref theory_parallel_workers).
+ Three additions of 0.2.0 let a client bound and share the workers without
+ that wait. A <em>context scope</em> (`ContextScope` of `Executor.h`) is a
+ label that the client pushes on a stack of the running thread for the
+ time of an object; the nested calls of ADS read it, and a scope that
+ <em>holds</em> the thread makes it enter a pool as a thread inside a call
+ of another pool: it never waits for the slot of the \f$ p \f$-th, its
+ `bulk()` and `invoke()` run on it if the slot is taken, and its `run()` is
+ refused. A <em>width</em> is the number of calls that a run is granted:
+ `try_run()` and `run_upto()` (the concept `GangExecutor`) reserve
+ \f$ p - 1 \f$ workers idle in their loop at once, by a compare-and-swap of
+ the state of each worker under the lock of the claims, and give each its
+ call, or else make no call, or only \f$ f( 0 , 1 ) \f$ on the caller; they
+ never wait for a worker, a mutex or a slot, and a worker that runs a task
+ or waits inside a call is never reserved. A <em>team</em> (`split( q )`,
+ the concept `QuotaExecutor`) is a view of \f$ q \f$ threads of a pool:
+ its `bulk()` and `invoke()` give out at most \f$ q - 1 \f$ tokens at once,
+ and its runs are those of `run_upto()` under a mutex of the team, so that
+ the runs of two teams go on at once and a run of a team inside a run of
+ the same team is refused at every level of the contracts.
+
+ The waits of the teams end (\manual{25-parallel,lem-25-35,Lemma 25.35}):
+ a run waits for its mutex and for idle workers only on a thread that holds
+ nothing of any pool (no place, no run of a team, no scope that holds it),
+ so that no thread that waits is waited for by a call that the run would
+ need; a reserved worker makes its call as soon as it sees it, since it
+ takes nothing else; and the calls of a run make no call that waits for the
+ run itself, which the refusal of the nested runs of the team ensures. On
+ `TBBExecutor` a team is an executor on a `task_arena` of \f$ q \f$
+ threads and the width is always \f$ p \f$, since oneTBB adds threads to a
+ run that has none; `OpenMPExecutor` and `FastFlowExecutor` do not model
+ the two concepts, since their teams are fixed when the region or the farm
+ starts.
+
+ `ContextExecutor<E>` wraps any executor and carries a context from the
+ frame that hands a task to the task: the stack of the scopes, whole for
+ `bulk()`, `invoke()` and `run()`, whose frame outlives their calls, and
+ its top for a task of a group, which may outlive the frame; and an opaque
+ handle that the hooks of the client capture when the task is handed and
+ restore around its body, putting back the previous handle after it. ADS
+ never reads the handle; the stack of the scopes and the runs of the teams
+ are a state of the thread, in `ADS::runtime` with `ADS_SHARED_RUNTIME`,
+ so that the modules of a program see the same ones
+ (\manual{25-parallel,sec-25-17,section 25.17}).
+
  \section theory_parallel_channels Channels between workers
 
  Each of \f$ p \f$ workers has an <em>inbox</em>, into which the others

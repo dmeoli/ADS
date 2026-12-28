@@ -66,6 +66,18 @@ inline void spinPause( unsigned & k ) noexcept
   std::this_thread::yield();
  }
 
+/// a pause in a loop that may wait long for other threads (a run that
+/// waits for its workers to be free): the pauses of `spinPause()`, then a
+/// sleep of 100 microseconds at a time, which leaves the processor to the
+/// threads that it waits for
+inline void longPause( unsigned & k ) noexcept
+{
+ if( k < 2048 )
+  spinPause( k );
+ else
+  std::this_thread::sleep_for( std::chrono::microseconds( 100 ) );
+ }
+
 /// the witness that the \f$ p \f$ calls of a `run()` begin together, at the
 /// level `Level` of the contracts, that of the unit that makes the run:
 /// each call arrives before its body by one increment of a counter, and
@@ -89,8 +101,12 @@ template< int Level >
 class RunWitness
 {
  public:
- /// the witness of \f$ p \f$ calls
- explicit RunWitness( std::size_t p ) noexcept : f_p( p ) { }
+ /// the witness of \f$ p \f$ calls, whose wait ends without the body
+ /// once the token at `stop`, if any, is set (the calls not claimed then
+ /// never arrive)
+ explicit RunWitness( std::size_t p ,
+		      const std::stop_token * stop = nullptr ) noexcept
+     : f_p( p ) , f_stop( stop ) { }
 
  /// the arrival of a call, before its body; whether the body may run
  [[nodiscard]] bool arrive( void ) noexcept {
@@ -132,6 +148,8 @@ class RunWitness
     return( false );
    if( c >= f_p )
     return( true );
+   if( ( f_stop != nullptr ) && f_stop->stop_requested() )
+    return( false );           // the run stopped: no failure, and no body
    if( clock::now() >= end ) {  // c below p: the failure, unless it moved
     if( f_in.compare_exchange_weak( c , c | kFail , std::memory_order_acq_rel ,
 				    std::memory_order_acquire ) )
@@ -154,6 +172,7 @@ class RunWitness
  static constexpr unsigned kSpin = 2048;
 
  std::size_t f_p;                       ///< the calls
+ const std::stop_token * f_stop;        ///< the stop of the run, if any
  std::atomic< std::size_t > f_in{ 0 };  ///< the calls arrived, and kFail
  };
 

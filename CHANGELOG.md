@@ -9,6 +9,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Teams, widths and contexts of the executors (since 0.2.0,
+  `include/ADS/parallel/Executor.h`, `ThreadPool.h`, `TBBExecutor.h`,
+  `ContextExecutor.h`, section 25.17 of the manual with Algorithm 25.40 and
+  Lemma 25.35): `ContextScope`, a label that the client pushes on a stack of
+  the running thread for the time of an object and that the nested calls read
+  (`current()`, `contains()`), which may hold the thread, so that it enters a
+  pool as a thread inside a call of another pool does and never waits for its
+  slots, the stack kept in `ADS::runtime` with `ADS_SHARED_RUNTIME`; the
+  concept `GangExecutor`, with `try_run( p , f , token )`, which makes the
+  calls of `run()` only if $p - 1$ workers are idle at once, and `run_upto( p ,
+  f , how , token )`, which grants a run the width $p$ or, by `RunFallback`, 1
+  (the call `f( 0 , 1 )` on the caller) or 0, both never waiting for a worker,
+  a mutex or a slot, a call whose worker finds the `std::stop_token` set never
+  made, and a run nested where `run()` throws refused by both; on `ThreadPool`
+  an admission reserves idle workers by a compare-and-swap of a state of each
+  worker under the lock of the claims, and a worker takes a task only from
+  the state idle; the concept `QuotaExecutor`, whose `split( q )` gives a team
+  of at most $q$ threads (`ThreadPool::Team`, whose `bulk()` and `invoke()`
+  give out at most $q - 1$ tokens at once and whose runs are admissions under
+  a mutex of the team, so that the runs of two teams go on at once, a run of a
+  team inside a run of the same team being refused at every level of the
+  contracts; on `TBBExecutor` an executor on an arena of $q$ threads), modeled
+  by `ThreadPool`, its teams, `TBBExecutor` and `Sequential`, not by
+  `OpenMPExecutor` and `FastFlowExecutor`; and `ContextExecutor<E>`, a
+  decorator of any executor that carries the stack of the scopes (its top for
+  a task of a group) and an opaque handle, which two hooks of the client
+  (`ContextHooks`) capture when a task is handed and restore around its body,
+  to the calls of `bulk()`, `invoke()`, `run()`, `try_run()`, `run_upto()` and
+  to the tasks of its groups. Tests `engineered_runtime.context-scope`,
+  `context-scope-held`, `try-run`, `team-quota`, `team-runs-together`,
+  `team-run-nested`, `team-stress` and `context-executor`, and the scopes and
+  the runs of a team across the modules in `runtime-modules`.
+
 - `ADS::runtime` (since 0.2.0), with the option `ADS_SHARED_RUNTIME` of CMake
   (the variable of the makefile, `lib/makefile-runtime`), always a shared
   library, which keeps the state of the threads of the runtime (the stack of
@@ -1495,6 +1528,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stack of 256 KiB
 
 ### Changed
+
+- `ThreadPool` (since 0.2.0): a thread held by a `ContextScope`, or the
+  caller of a run of a team, enters a pool as a thread inside a call of
+  another pool does, i.e., `bulk()` and `invoke()` take the slot of the $p$-th
+  only if it is free and otherwise make their calls on the caller, and `run()`
+  is refused when the mutex of the runs or the slot is taken, where before
+  such a thread waited for them; the refusal of a `run()` nested in a call of
+  the pool was already unconditional, at every level of the contracts, and
+  stays so. The workers of the pool take a task only from a state idle, which
+  an admission of `try_run()` or `run_upto()` may hold; `bulk()` and `run()`
+  on a pool with no team, scope or decorator keep their cost (measured by
+  callgrind).
 
 - The level of the contracts changes no layout: the counts of the static
   observers of a subject and the text that `RIndex` and `MoveRIndex` keep

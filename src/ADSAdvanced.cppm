@@ -637,8 +637,16 @@ using ADS::LaneChannels;
 using ADS::LockedChannels;
 using ADS::MeshChannels;
 
+// parallel/ContextExecutor.h
+using ADS::ContextExecutor;
+using ADS::ContextHooks;
+
 // parallel/Executor.h
+using ADS::ContextScope;
 using ADS::Executor;
+using ADS::GangExecutor;
+using ADS::QuotaExecutor;
+using ADS::RunFallback;
 using ADS::Sequential;
 using ADS::TaskExecutor;
 using ADS::WorkerExecutor;

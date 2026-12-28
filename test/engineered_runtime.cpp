@@ -61,6 +61,7 @@
 #include "ADS/dictionary/DenseHashMap.h"
 #include "ADS/dictionary/FlatHashTable.h"
 #include "ADS/parallel/Channels.h"
+#include "ADS/parallel/ContextExecutor.h"
 #include "ADS/parallel/Executor.h"
 #include "ADS/parallel/FastFlowExecutor.h"
 #include "ADS/parallel/Farm.h"
@@ -1364,6 +1365,563 @@ ADS_TEST( "task-group-isolation" )
   CHECK( foreign.load() == 0 );
   CHECK( caller.load() == 0 );
   CHECK( before && after && ! isRunCaller() );
+  } );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*-------------------- THE SCOPES, THE TEAMS, THE WIDTHS -------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// the labels of the tests of the scopes
+int labelA = 0 , labelB = 0 , labelC = 0;
+
+/// the handle of the client of the tests of ContextExecutor, a variable of
+/// the thread which its hooks read and write
+thread_local void * tl_handle = nullptr;
+
+/// the hooks of the client on tl_handle
+ContextHooks handleHooks( void )
+{
+ ContextHooks h;
+ h.capture = []( void * ) noexcept -> void * { return( tl_handle ); };
+ h.restore = []( void * , void * v ) noexcept -> void * {
+  return( std::exchange( tl_handle , v ) );
+  };
+ return( h );
+ }
+
+/// the most threads at once in the calls that enter and leave it
+class Width
+{
+ public:
+ void enter( void ) {
+  const int n = f_now.fetch_add( 1 ) + 1;
+  int m = f_most.load();
+  while( ( n > m ) && ! f_most.compare_exchange_weak( m , n ) ) {
+   }
+  }
+ void leave( void ) { f_now.fetch_sub( 1 ); }
+ [[nodiscard]] int most( void ) const { return( f_most.load() ); }
+
+ private:
+ std::atomic< int > f_now{ 0 } , f_most{ 0 };
+ };
+
+}  // end( namespace )
+
+// the scopes of a thread: they nest, the label on top is seen, a label
+// anywhere in the stack is found, a scope that holds the thread is seen by
+// those above it, and the stack is back as it was after each end; a thread
+// of another runtime (a plain std::thread) sees a label only inside a scope
+// of its own, and a call of bulk() on another thread does not see the scope
+// of its caller
+ADS_TEST( "context-scope" )
+{
+ CHECK( ( ContextScope::current() == nullptr ) && ! ContextScope::held() );
+ {
+  ContextScope a( &labelA );
+  CHECK( ContextScope::current() == &labelA );
+  CHECK( ( a.label() == &labelA ) && ! ContextScope::held() );
+  {
+   ContextScope b( &labelB , true );
+   CHECK( ContextScope::current() == &labelB && ContextScope::held() );
+   {
+    ContextScope c( &labelC );
+    CHECK( ContextScope::current() == &labelC );
+    CHECK( ContextScope::held() );  // from b, below
+    CHECK( ContextScope::contains( &labelA ) &&
+	   ContextScope::contains( &labelB ) );
+    }
+   CHECK( ContextScope::current() == &labelB );
+   }
+  CHECK( ( ContextScope::current() == &labelA ) && ! ContextScope::held() );
+  CHECK( ! ContextScope::contains( &labelB ) );
+  bool outside = true , inside = false;
+  std::thread foreign( [ & ] {
+   outside = ContextScope::current() == nullptr;
+   ContextScope s( &labelC , true );
+   inside = ( ContextScope::current() == &labelC ) && ContextScope::held() &&
+	    ! ContextScope::contains( &labelA );
+   } );
+  foreign.join();
+  CHECK( outside && inside );
+  ThreadPool pool( 3 );
+  std::atomic< int > others{ 0 } , mine{ 0 };
+  const auto me = std::this_thread::get_id();
+  pool.bulk( 256 , [ & ]( std::size_t ) {
+   if( std::this_thread::get_id() == me )
+    mine.fetch_add( ContextScope::current() == &labelA ? 1 : 0 );
+   else
+    others.fetch_add( ContextScope::current() == nullptr ? 0 : 1 );
+   } );
+  CHECK( others.load() == 0 );
+  }
+ CHECK( ( ContextScope::current() == nullptr ) && ! ContextScope::held() );
+ }
+
+// a thread held by a scope never waits for the slot of the caller of a
+// pool: a call of the pool makes a std::thread, held, which calls the
+// pool and is joined by that call, whose bulk() and invoke() run their
+// calls on the held thread while the slot is taken, whose run() is refused
+// at every level of the contracts, and whose try_run() and run_upto(),
+// which take no slot, run on the idle workers; the same thread unheld
+// would wait forever for the slot that the call that joins it holds, hence
+// the watchdog; the pool still runs afterwards
+ADS_TEST( "context-scope-held" )
+{
+ within( 60 , [] {
+  ThreadPool pool( 3 );
+  std::atomic< int > calls{ 0 } , refused{ 0 } , onIt{ 0 } , width{ 9 };
+  pool.invoke(
+    [ & ] {
+     std::thread foreign( [ & ] {
+      ContextScope held( &labelA , true );
+      const auto me = std::this_thread::get_id();
+      pool.bulk( 16 , [ & ]( std::size_t ) {
+       calls.fetch_add( 1 );
+       onIt.fetch_add( std::this_thread::get_id() == me ? 1 : 0 );
+       } );
+      pool.invoke( [ & ] { calls.fetch_add( 1 ); } ,
+		   [ & ] { calls.fetch_add( 1 ); } );
+      try {
+       pool.run( 2 , []( std::size_t ) { } );
+       }
+      catch( const contract_violation & ) {
+       refused.fetch_add( 1 );
+       }
+      if( pool.try_run( 2 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } ) )
+       refused.fetch_add( 10 );
+      width.store( int( pool.run_upto(
+	2 , []( std::size_t , std::size_t ) { } , RunFallback::refuse ) ) );
+      } );
+     foreign.join();
+     } ,
+    [] { } );
+  CHECK( ( calls.load() == 20 ) && ( onIt.load() == 16 ) );
+  CHECK( ( refused.load() == 11 ) && ( width.load() == 2 ) );
+  std::atomic< int > after{ 0 };
+  pool.run( 3 , [ & ]( std::size_t ) { after.fetch_add( 1 ); } );
+  CHECK( after.load() == 3 );
+  } );
+ }
+
+// try_run() and run_upto() on the pool, on a team, on Sequential and on
+// oneTBB: the calls of a run at once (they meet), each once; a run nested
+// in a call of the pool or of a run of the team, refused with no call (or
+// the call f( 0 , 1 ) with alone) instead of a throw, also at the level 0;
+// a token set before the run, no call; a token set by the call 0 while the
+// others wait for it, the calls not claimed never made and those begun
+// returning; isRunCaller() in the call 0
+ADS_TEST( "try-run" )
+{
+ within( 120 , [] {
+  auto plain = [ & ]( auto & ex ) {
+   const std::size_t p = std::min< std::size_t >( ex.concurrency() , 3 );
+   Meet meet( p );
+   std::atomic< int > calls{ 0 } , caller{ 0 };
+   CHECK( ex.try_run( p , [ & ]( std::size_t i ) {
+    calls.fetch_add( 1 );
+    if( ( i == 0 ) && isRunCaller() )
+     caller.fetch_add( 1 );
+    meet.wait();
+    } ) );
+   CHECK( ( calls.load() == int( p ) ) && ( caller.load() == 1 ) );
+   std::stop_source stopped;
+   stopped.request_stop();
+   CHECK( ! ex.try_run(
+	    p , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } ,
+	    stopped.get_token() ) ||
+	  ( p == 0 ) );
+   CHECK( ex.run_upto(
+	    p , [ & ]( std::size_t , std::size_t ) { calls.fetch_add( 1 ); } ,
+	    RunFallback::alone , stopped.get_token() ) == 0 );
+   CHECK( calls.load() == int( p ) );
+   std::atomic< std::size_t > seen{ 0 };
+   CHECK( ex.run_upto( p , [ & ]( std::size_t i , std::size_t w ) {
+    if( i < w )
+     seen.fetch_add( w );
+    } ) == p );
+   CHECK( seen.load() == p * p );
+   };
+  Sequential s;
+  plain( s );
+  CHECK( ! s.try_run( 2 , []( std::size_t ) { } ) );
+  CHECK( s.run_upto( 2 , []( std::size_t , std::size_t ) { } ) == 1 );
+  for( std::size_t p : { 1 , 2 , 4 } ) {
+   ThreadPool pool( p );
+   plain( pool );
+   ThreadPool::Team team( pool , p );
+   plain( team );
+   }
+#if defined( ADS_WITH_TBB )
+  TBBExecutor tbb( tbbThreads() );
+  plain( tbb );
+#endif
+  ThreadPool pool( 4 );
+  std::atomic< int > nested{ 0 } , alone{ 0 } , made{ 0 };
+  pool.bulk( 8 , [ & ]( std::size_t ) {
+   if( ! pool.try_run( 2 , [ & ]( std::size_t ) { made.fetch_add( 1 ); } ) )
+    nested.fetch_add( 1 );
+   if( pool.run_upto( 2 , [ & ]( std::size_t i , std::size_t w ) {
+	if( ( i == 0 ) && ( w == 1 ) )
+	 alone.fetch_add( 1 );
+        } ) == 1 )
+    alone.fetch_add( 1 );
+   } );
+  CHECK( ( nested.load() == 8 ) && ( alone.load() == 16 ) );
+  CHECK( made.load() == 0 );
+  // the token set by the call 0 while the others wait for it: the calls
+  // begun see it and return, those not claimed are never made
+  std::stop_source stop;
+  std::atomic< int > begun{ 0 };
+  CHECK( pool.try_run(
+    4 ,
+    [ & ]( std::size_t i ) {
+     begun.fetch_add( 1 );
+     if( i == 0 ) {
+      stop.request_stop();
+      return;
+      }
+     while( ! stop.stop_requested() )
+      std::this_thread::yield();
+     } ,
+    stop.get_token() ) );
+  CHECK( ( begun.load() >= 1 ) && ( begun.load() <= 4 ) );
+  std::atomic< int > after{ 0 };
+  CHECK( pool.try_run( 4 , [ & ]( std::size_t ) { after.fetch_add( 1 ); } ) );
+  CHECK( after.load() == 4 );
+  } );
+ }
+
+// a team of q threads: its bulk() and invoke() use at most q threads at
+// once, nested calls on the team included, and make every call; a team of
+// one thread makes them on the caller; the quota given back, so that the
+// team still runs afterwards; the concepts of the teams
+ADS_TEST( "team-quota" )
+{
+ static_assert( QuotaExecutor< ThreadPool > );
+ static_assert( GangExecutor< ThreadPool > );
+ static_assert( GangExecutor< ThreadPool::Team > );
+ static_assert( TaskExecutor< ThreadPool > );
+ static_assert( QuotaExecutor< Sequential > && GangExecutor< Sequential > );
+#if defined( ADS_WITH_TBB )
+ static_assert( QuotaExecutor< TBBExecutor > );
+ static_assert( GangExecutor< TBBExecutor > );
+#endif
+#if defined( _OPENMP )
+ static_assert( ! QuotaExecutor< OpenMPExecutor > );
+ static_assert( ! GangExecutor< OpenMPExecutor > );
+#endif
+#if defined( ADS_WITH_FASTFLOW )
+ static_assert( ! QuotaExecutor< FastFlowExecutor > );
+ static_assert( ! GangExecutor< FastFlowExecutor > );
+#endif
+ within( 120 , [] {
+  ThreadPool pool( 8 );
+  for( std::size_t q : { 1 , 2 , 3 , 5 , 8 } ) {
+   ThreadPool::Team team = pool.split( q );
+   CHECK( team.concurrency() == q );
+   Width w;
+   std::atomic< int > calls{ 0 };
+   auto body = [ & ] {
+    w.enter();
+    for( int k = 0 ; k < 200 ; ++k )
+     calls.fetch_add( k & 1 );
+    std::this_thread::yield();
+    w.leave();
+    };
+   team.bulk( 64 , [ & ]( std::size_t ) {
+    body();
+    team.bulk( 8 , [ & ]( std::size_t ) { body(); } );
+    team.invoke( body , body );
+    } );
+   CHECK( calls.load() == 64 * 11 * 100 );
+   // a thread that waits in a call is counted, so that the bound holds
+   CHECK( w.most() <= int( q ) );
+   std::atomic< int > again{ 0 };
+   team.bulk( 32 , [ & ]( std::size_t ) { again.fetch_add( 1 ); } );
+   CHECK( again.load() == 32 );
+   }
+  // a team of 1 makes everything on the caller
+  ThreadPool::Team one( pool , 1 );
+  const auto me = std::this_thread::get_id();
+  std::atomic< int > elsewhere{ 0 };
+  one.bulk( 64 , [ & ]( std::size_t ) {
+   elsewhere.fetch_add( std::this_thread::get_id() == me ? 0 : 1 );
+   } );
+  CHECK( elsewhere.load() == 0 );
+  } );
+ }
+
+// the runs of two teams at once: from two threads outside the pool, the
+// 6 calls of two runs of 3 on a pool of 5 meet at one barrier, which they
+// pass only if the two runs go on together; then from two calls of the
+// pool, with the same barrier; a run of the pool waits for the workers that
+// the runs of the teams hold, and runs once they return
+ADS_TEST( "team-runs-together" )
+{
+ within( 120 , [] {
+  ThreadPool pool( 5 );
+  ThreadPool::Team a( pool , 3 ) , b( pool , 3 );
+  {
+   Meet meet( 6 );
+   std::atomic< int > calls{ 0 };
+   auto work = [ & ]( std::size_t ) {
+    meet.wait();
+    calls.fetch_add( 1 );
+    };
+   std::thread x( [ & ] { a.run( 3 , work ); } );
+   b.run( 3 , work );
+   x.join();
+   CHECK( calls.load() == 6 );
+   }
+  {
+   Meet meet( 4 );
+   std::atomic< int > calls{ 0 } , admitted{ 0 };
+   auto work = [ & ]( std::size_t ) {
+    meet.wait();
+    calls.fetch_add( 1 );
+    };
+   // two callers on the pool, each a run of 2 calls: 2 workers committed
+   // besides the two callers, which hold their own threads
+   pool.invoke(
+     [ & ] { admitted.fetch_add( a.try_run( 2 , work ) ? 1 : 0 ); } ,
+     [ & ] { admitted.fetch_add( b.try_run( 2 , work ) ? 1 : 0 ); } );
+   // either both ran together, or the invoke ran on one thread, one after
+   // the other, and the first run waited at the barrier: none waits forever
+   // only if both were admitted at once
+   CHECK( ( admitted.load() == 2 ) && ( calls.load() == 4 ) );
+   }
+  std::atomic< int > calls{ 0 };
+  pool.run( 5 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+  CHECK( calls.load() == 5 );
+  } );
+ }
+
+// the refusals of the runs of a team, at every level of the contracts: a
+// run of the team in the call 0 of its run (the caller) and in a call of a
+// worker; a run of another team inside it admitted while a worker is idle,
+// refused once none is (run() throws, try_run() makes no call, run_upto()
+// makes the call f( 0 , 1 ) with alone and none with refuse); the team runs
+// afterwards
+ADS_TEST( "team-run-nested" )
+{
+ within( 120 , [] {
+  ThreadPool pool( 4 );
+  ThreadPool::Team a( pool , 3 ) , b( pool , 2 ) , c( pool , 2 );
+  std::atomic< int > refused{ 0 } , inner{ 0 } , alone{ 0 } , none{ 0 };
+  Meet meet( 3 );
+  std::atomic< bool > checked{ false };
+  a.run( 3 , [ & ]( std::size_t i ) {
+   meet.wait();  // all three calls of a begun: 2 workers reserved
+   try {
+    a.run( 2 , []( std::size_t ) { } );
+    }
+   catch( const contract_violation & ) {
+    refused.fetch_add( 1 );
+    }
+   if( ! a.try_run( 2 , []( std::size_t ) { } ) )
+    refused.fetch_add( 1 );
+   if( i == 0 ) {
+    // one worker free: a run of 2 of b admitted, then none free for c
+    b.run( 2 , [ & ]( std::size_t j ) {
+     inner.fetch_add( 1 );
+     if( j != 0 ) {  // its worker held until the call 0 has checked
+      while( ! checked.load() )
+       std::this_thread::yield();
+      return;
+      }
+     try {
+      c.run( 2 , []( std::size_t ) { } );
+      }
+     catch( const contract_violation & ) {
+      refused.fetch_add( 1 );
+      }
+     if( c.run_upto( 2 , [ & ]( std::size_t , std::size_t w ) {
+	  alone.fetch_add( int( w ) );
+	  } ) == 1 )
+      alone.fetch_add( 1 );
+     if( c.run_upto(
+	   2 , []( std::size_t , std::size_t ) { } ,
+	   RunFallback::refuse ) == 0 )
+      none.fetch_add( 1 );
+     checked.store( true );
+     } );
+    }
+   while( ! checked.load() )  // the workers of a held as well
+    std::this_thread::yield();
+   } );
+  CHECK( refused.load() == 7 );
+  CHECK( ( inner.load() == 2 ) && ( alone.load() == 2 ) &&
+	 ( none.load() == 1 ) );
+  std::atomic< int > calls{ 0 };
+  a.run( 3 , [ & ]( std::size_t ) { calls.fetch_add( 1 ); } );
+  CHECK( calls.load() == 3 );
+  } );
+ }
+
+// many threads at once on a pool and its teams, for the sanitizers: random
+// bulk(), invoke(), run(), try_run() and run_upto() of three teams, from
+// four threads outside the pool and from their calls, each run at a
+// barrier of its width; every call made once, the commitments given back
+// (a run of all the threads of the pool runs at the end)
+ADS_TEST( "team-stress" )
+{
+ within( 300 , [] {
+  ThreadPool pool( 6 );
+  ThreadPool::Team t0( pool , 2 ) , t1( pool , 3 ) , t2( pool , 6 );
+  ThreadPool::Team * team[ 3 ] = { &t0 , &t1 , &t2 };
+  std::atomic< std::uint64_t > made{ 0 } , asked{ 0 };
+  auto round = [ & ]( std::uint64_t seed ) {
+   for( int r = 0 ; r < 40 ; ++r ) {
+    seed = mix( seed );
+    ThreadPool::Team & t = *team[ seed % 3 ];
+    const std::size_t p = 1 + ( seed >> 8 ) % t.concurrency();
+    switch( ( seed >> 16 ) % 4 ) {
+     case 0:
+      asked.fetch_add( 32 );
+      t.bulk( 32 , [ & ]( std::size_t ) { made.fetch_add( 1 ); } );
+      break;
+     case 1: {
+      Meet meet( p );
+      if( t.try_run( p , [ & ]( std::size_t ) {
+	   meet.wait();
+	   made.fetch_add( 1 );
+	   } ) )
+       asked.fetch_add( p );
+      break;
+      }
+     case 2: {
+      const std::size_t w =
+	t.run_upto( p , [ & ]( std::size_t , std::size_t w ) {
+	 Meet meet( 1 );  // a width of 1 waits for none
+	 ( void )w;
+	 made.fetch_add( 1 );
+	 } );
+      asked.fetch_add( w );
+      break;
+      }
+     default:
+      asked.fetch_add( 2 );
+      t.invoke( [ & ] { made.fetch_add( 1 ); } ,
+		[ & ] { made.fetch_add( 1 ); } );
+     }
+    }
+   };
+  std::vector< std::thread > callers;
+  for( std::uint64_t k = 0 ; k < 4 ; ++k )
+   callers.emplace_back( [ & , k ] {
+    round( k + 1 );
+    pool.bulk( 4 , [ & ]( std::size_t i ) { round( 100 * k + i + 7 ); } );
+    } );
+  for( auto & c : callers )
+   c.join();
+  CHECK( made.load() == asked.load() );
+  std::atomic< int > all{ 0 };
+  pool.run( 6 , [ & ]( std::size_t ) { all.fetch_add( 1 ); } );
+  CHECK( all.load() == 6 );
+  } );
+ }
+
+// the decorator on every executor: each call of bulk(), invoke(), run(),
+// try_run() and run_upto(), and each task of a group, sees the stack of the
+// scopes and the handle of the frame that handed it, on whatever thread it
+// runs, and the thread has its own back after it (also after a call that
+// throws); a task stolen while a call waits sees its own context
+ADS_TEST( "context-executor" )
+{
+ static_assert( TaskExecutor< ContextExecutor< ThreadPool > > );
+ static_assert( GangExecutor< ContextExecutor< ThreadPool > > );
+ static_assert( WorkerExecutor< ContextExecutor< Sequential > > );
+#if defined( ADS_WITH_FASTFLOW )
+ static_assert( ! TaskExecutor< ContextExecutor< FastFlowExecutor > > );
+#endif
+ within( 120 , [] {
+  auto check = [ & ]( auto & e ) {
+   using E = std::remove_reference_t< decltype( e ) >;
+   ContextExecutor< E > ex( e , handleHooks() );
+   int handle = 0;
+   std::atomic< int > wrong{ 0 } , calls{ 0 };
+   auto look = [ & ] {
+    calls.fetch_add( 1 );
+    if( ( ContextScope::current() != &labelB ) ||
+	! ContextScope::contains( &labelA ) || ( tl_handle != &handle ) )
+     wrong.fetch_add( 1 );
+    };
+   {
+    ContextScope a( &labelA );
+    ContextScope b( &labelB );
+    tl_handle = &handle;
+    ex.bulk( 64 , [ & ]( std::size_t ) { look(); } );
+    ex.invoke( look , look );
+    if constexpr( WorkerExecutor< E > ) {
+     ex.run( std::min< std::size_t >( e.concurrency() , 2 ) ,
+	     [ & ]( std::size_t ) { look(); } );
+     }
+    if constexpr( GangExecutor< E > ) {
+     ( void )ex.try_run( 1 , [ & ]( std::size_t ) { look(); } );
+     ( void )ex.run_upto( 1 , [ & ]( std::size_t , std::size_t ) { look(); } );
+     }
+    if constexpr( TaskExecutor< E > ) {
+     // a group keeps a copy of the scope on top only, since the frame
+     // that hands a task may end before it
+     auto top = [ & ] {
+      calls.fetch_add( 1 );
+      if( ( ContextScope::current() != &labelB ) ||
+	  ContextScope::contains( &labelA ) || ( tl_handle != &handle ) )
+       wrong.fetch_add( 1 );
+      };
+     typename ContextExecutor< E >::task_group g( ex );
+     for( int k = 0 ; k < 16 ; ++k )
+      g.run( top );
+     g.run( [ & ]( std::stop_token ) { top(); } );
+     g.wait();
+     }
+    try {
+     ex.bulk( 4 , [ & ]( std::size_t ) { throw( 1 ); } );
+     }
+    catch( int ) {
+     }
+    CHECK( ( ContextScope::current() == &labelB ) &&
+	   ( tl_handle == &handle ) );
+    tl_handle = nullptr;
+    }
+   CHECK( wrong.load() == 0 );
+   CHECK( calls.load() >= 66 );
+   // the threads of the executor have their own context back
+   std::atomic< int > left{ 0 };
+   e.bulk( 64 , [ & ]( std::size_t ) {
+    if( ( tl_handle != nullptr ) || ( ContextScope::current() != nullptr ) )
+     left.fetch_add( 1 );
+    } );
+   CHECK( left.load() == 0 );
+   };
+  onEach( check );
+  // a task stolen while a call of another context waits: on a pool of 2,
+  // the caller of a run of 2 under the label A waits in invoke() for a call
+  // of the worker under the label B, whose bulk() of 64 calls, each of
+  // which waits until one has run elsewhere, the caller may steal; each
+  // sees B
+  ThreadPool pool( 2 );
+  ContextExecutor< ThreadPool > ex( pool , handleHooks() );
+  std::atomic< int > wrong{ 0 };
+  ContextScope a( &labelA );
+  ex.run( 2 , [ & ]( std::size_t i ) {
+   if( i == 0 ) {
+    ContextScope c( &labelC );
+    std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
+    return;
+    }
+   ContextScope b( &labelB );
+   ex.bulk( 64 , [ & ]( std::size_t ) {
+    if( ContextScope::current() != &labelB )
+     wrong.fetch_add( 1 );
+    } );
+   } );
+  CHECK( wrong.load() == 0 );
   } );
  }
 

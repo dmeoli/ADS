@@ -106,6 +106,19 @@ int RUNTIME_LIB( Tree )( RuntimeLibTree & t , const void * nil , int b ,
  return( t.contains( b + n ) ? kTreeWrong : kNestOk );
  }
 
+const void * RUNTIME_LIB( Scope )( void )
+{
+ return( ADS::ContextScope::current() );
+ }
+
+int RUNTIME_LIB( TeamNest )( ADS::ThreadPool::Team & t )
+{
+ int made = 0;
+ if( t.try_run( 2 , [ & ]( std::size_t ) { ++made; } ) || ( made != 0 ) )
+  return( kNestNotRefused );
+ return( kNestOk );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*------------------------ End File runtime_lib.cpp ------------------------*/
 /*--------------------------------------------------------------------------*/

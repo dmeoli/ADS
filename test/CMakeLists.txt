@@ -146,6 +146,12 @@ set_tests_properties(engineered_runtime.worker-run-nested
                      engineered_runtime.task-group-cancel
                      engineered_runtime.task-group-nested-wait
                      engineered_runtime.task-group-isolation
+                     engineered_runtime.context-scope-held
+                     engineered_runtime.try-run
+                     engineered_runtime.team-runs-together
+                     engineered_runtime.team-run-nested
+                     engineered_runtime.team-stress
+                     engineered_runtime.context-executor
                      PROPERTIES LABELS hangs)
 
 # the bounds of the manual checked by counts [see complexity.cpp]: the
