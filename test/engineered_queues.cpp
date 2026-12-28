@@ -35,6 +35,7 @@
 #include "ADS/concurrent/MPSCQueue.h"
 #include "ADS/concurrent/MinBoard.h"
 #include "ADS/concurrent/MultiQueue.h"
+#include "ADS/concurrent/PendingCounter.h"
 #include "ADS/concurrent/SPSCQueue.h"
 #include "ADS/concurrent/StealablePriorityQueue.h"
 #include "ADS/concurrent/WorkPool.h"
@@ -54,7 +55,9 @@
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <numeric>
+#include <queue>
 #include <random>
 #include <ranges>
 #include <set>
@@ -713,6 +716,253 @@ ADS_TEST( "mpsc-inbox-arm" )
   t.join();
  watch.join();
  CHECK( ordered && ! stuck.load() && I.empty() );
+ }
+
+// MPSCInbox closed: a consumer asleep in waitTake() woken by close() with
+// no message, tryPush() that sends before the close and drops after it,
+// push() that still sends, and waits after the close that return what is
+// left or nothing without sleeping; 4 producers with tryPush() racing a
+// close, every message sent taken once and none dropped taken
+ADS_TEST( "mpsc-inbox-close" )
+{
+ {
+  MPSCInbox< int > I;
+  std::atomic< bool > woke{ false };
+  std::thread c( [ & ] {
+   const auto v = I.waitTake();
+   woke.store( v.empty() );
+   } );
+  std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
+  I.close();
+  c.join();
+  CHECK( woke.load() && I.closed() );
+  CHECK( ! I.tryPush( 1 ) );
+  I.push( 2 );
+  const auto v = I.waitTake();
+  CHECK( ( v.size() == 1 ) && ( v[ 0 ] == 2 ) );
+  const auto t0 = std::chrono::steady_clock::now();
+  CHECK( I.waitTake().empty() );
+  CHECK( I.waitTakeFor( std::chrono::seconds( 10 ) ).empty() );
+  CHECK( std::chrono::steady_clock::now() - t0 < std::chrono::seconds( 5 ) );
+  }
+ {
+  MPSCInbox< int > I;
+  const int p = 4 , n = int( ADS::test::scaled( 20000 , 2000 ) );
+  std::vector< int > sent( p , 0 );
+  std::vector< std::thread > T;
+  for( int k = 0 ; k < p ; ++k )
+   T.emplace_back( [ & , k ] {
+    for( int i = 0 ; i < n ; ++i )
+     if( I.tryPush( k * n + i ) )
+      ++sent[ k ];
+    } );
+  std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
+  I.close();
+  std::vector< int > next( p , 0 );
+  bool ordered = true;
+  for( auto & t : T )
+   t.join();
+  for( const int x : I.waitTake() )
+   ordered = ordered && ( x % n == next[ x / n ]++ );
+  for( int k = 0 ; k < p ; ++k )
+   ordered = ordered && ( next[ k ] == sent[ k ] );
+  CHECK( ordered && I.empty() );
+  }
+ }
+
+// EventCount::commitWaitFor() and MPSCInbox::waitTakeFor(): a wait with no
+// notification that returns false at its deadline, and the waiter withdrawn
+// by cancelWait(); a notification before the deadline seen at once; a
+// consumer that waits 20 ms and gets nothing, then one woken by a push
+// well before its deadline of 10 s
+ADS_TEST( "mpsc-inbox-wait-for" )
+{
+ {
+  EventCount e;
+  const auto k = e.prepareWait();
+  const auto t0 = std::chrono::steady_clock::now();
+  CHECK( ! e.commitWaitFor( k , t0 + std::chrono::milliseconds( 20 ) ) );
+  CHECK( std::chrono::steady_clock::now() - t0 >=
+	 std::chrono::milliseconds( 20 ) );
+  e.cancelWait( k );
+  CHECK( e.waiters() == 0 );
+  const auto j = e.prepareWait();
+  std::thread n( [ & ] {
+   std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+   e.notify();
+   } );
+  CHECK( e.commitWaitFor( j , std::chrono::steady_clock::now() +
+			       std::chrono::seconds( 10 ) ) );
+  n.join();
+  CHECK( e.waiters() == 0 );
+  }
+ {
+  MPSCInbox< int > I;
+  const auto t0 = std::chrono::steady_clock::now();
+  CHECK( I.waitTakeFor( std::chrono::milliseconds( 20 ) ).empty() );
+  CHECK( std::chrono::steady_clock::now() - t0 >=
+	 std::chrono::milliseconds( 20 ) );
+  std::thread p( [ & ] {
+   std::this_thread::sleep_for( std::chrono::milliseconds( 30 ) );
+   I.push( 7 );
+   } );
+  const auto t1 = std::chrono::steady_clock::now();
+  std::vector< int > v;
+  while( v.empty() && ( std::chrono::steady_clock::now() - t1 <
+			std::chrono::seconds( 10 ) ) )
+   v = I.waitTakeFor( std::chrono::seconds( 10 ) );
+  p.join();
+  CHECK( ( v.size() == 1 ) && ( v[ 0 ] == 7 ) );
+  CHECK( std::chrono::steady_clock::now() - t1 < std::chrono::seconds( 5 ) );
+  }
+ }
+
+// MPSCInbox::takeInto() on any sink: a std::deque by push_back(), a
+// std::queue by push(), each message moved once and in the order of its
+// producer
+ADS_TEST( "mpsc-inbox-sink" )
+{
+ MPSCInbox< std::unique_ptr< int > > I;
+ for( int i = 0 ; i < 300 ; ++i )
+  I.push( std::make_unique< int >( i ) );
+ std::deque< std::unique_ptr< int > > d;
+ CHECK( I.takeInto( d ) == 300 );
+ bool ordered = d.size() == 300;
+ for( int i = 0 ; ordered && ( i < 300 ) ; ++i )
+  ordered = *d[ std::size_t( i ) ] == i;
+ for( int i = 0 ; i < 5 ; ++i )
+  I.push( std::make_unique< int >( i ) );
+ std::queue< std::unique_ptr< int > > q;
+ CHECK( I.takeInto( q ) == 5 );
+ for( int i = 0 ; ordered && ( i < 5 ) ; ++i ) {
+  ordered = *q.front() == i;
+  q.pop();
+  }
+ CHECK( ordered && I.empty() );
+ }
+
+// OrderedMPSCInbox: one producer sends a message to the inbox, then a
+// token to a second producer that sends its own (a chain of
+// happens-before through an atomic), over 4 producers in a ring, while the
+// consumer takes; every message taken once, in the order of the chain;
+// and 4 producers that send at once, each in its own order, with the take
+// that holds the stamps past the largest of its first pass
+ADS_TEST( "ordered-mpsc-inbox" )
+{
+ {
+  OrderedMPSCInbox< int > I;
+  const int p = 4 , n = int( ADS::test::scaled( 20000 , 2000 ) );
+  std::atomic< int > turn{ 0 };
+  std::vector< std::thread > T;
+  for( int k = 0 ; k < p ; ++k )
+   T.emplace_back( [ & , k ] {
+    for( int i = k ; i < n ; i += p ) {
+     while( turn.load( std::memory_order_acquire ) != i )
+      std::this_thread::yield();
+     I.push( i );
+     turn.store( i + 1 , std::memory_order_release );
+     }
+    } );
+  int next = 0;
+  bool ordered = true;
+  while( next < n ) {
+   std::vector< int > v;
+   I.takeInto( v );
+   for( const int x : v )
+    ordered = ordered && ( x == next++ );
+   }
+  for( auto & t : T )
+   t.join();
+  CHECK( ordered && I.empty() && ( I.held() == 0 ) );
+  }
+ {
+  OrderedMPSCInbox< int > I;
+  const int p = 4 , n = int( ADS::test::scaled( 20000 , 2000 ) );
+  std::vector< std::thread > T;
+  for( int k = 0 ; k < p ; ++k )
+   T.emplace_back( [ & , k ] {
+    for( int i = 0 ; i < n ; ++i )
+     I.push( k * n + i );
+    } );
+  std::vector< int > next( p , 0 );
+  bool ordered = true;
+  long got = 0;
+  while( got < long( p ) * n ) {
+   got += long( I.consume( [ & ]( int && x ) {
+    ordered = ordered && ( x % n == next[ x / n ]++ );
+    } ) );
+   }
+  for( auto & t : T )
+   t.join();
+  CHECK( ordered && I.take().empty() && I.empty() );
+  }
+ }
+
+// PendingCounter: replace( 1 ) that reads nothing, replace( 0 ) and drop()
+// that remove, a share whose net decreases wait for their batch while the
+// increases go at once, and settled() that flushes; then 4 workers that
+// expand a tree of 2^14 leaves on a shared stack under a mutex, each with a
+// share of batch 8, end when the stack is empty and the count settled at 0,
+// with every node expanded once
+ADS_TEST( "pending-counter" )
+{
+ {
+  PendingCounter c( 3 );
+  CHECK( c.replace( 1 ) == 0 && c.count() == 3 );
+  CHECK( c.replace( 4 ) == 6 );
+  CHECK( c.replace( 0 ) == 5 );
+  c.drop();
+  c.add( 2 );
+  CHECK( c.count() == 6 && ! c.none() );
+  auto s = c.share( 4 );
+  CHECK( s.change( 0 , 3 ) == 0 && c.count() == 6 && s.kept() == 3 );
+  CHECK( s.change( 5 , 1 ) == 7 && s.kept() == 0 );  // 4 net, minus 3 kept
+  CHECK( s.change( 0 , 2 ) == 0 && s.kept() == 2 );
+  CHECK( s.change( 0 , 2 ) == 0 && s.kept() == 0 && c.count() == 3 );
+  CHECK( s.change( 0 , 3 ) == 0 && s.settled() == 0 && c.none() );
+  c.set( 1 );
+  CHECK( c.count() == 1 );
+  }
+ {
+  PendingCounter c( 1 );
+  std::mutex m;
+  std::vector< std::uint32_t > stack{ 1 };
+  std::atomic< long > nodes{ 0 };
+  const std::uint32_t leaves = 1u << 14;
+  std::vector< std::thread > T;
+  for( int k = 0 ; k < 4 ; ++k )
+   T.emplace_back( [ & ] {
+    auto s = c.share( 8 );
+    for( ; ; ) {
+     std::uint32_t v = 0;
+     {
+      std::lock_guard< std::mutex > g( m );
+      if( ! stack.empty() ) {
+       v = stack.back();
+       stack.pop_back();
+       }
+      }
+     if( v == 0 ) {
+      if( s.settled() == 0 )
+       break;
+      std::this_thread::yield();
+      continue;
+      }
+     nodes.fetch_add( 1 );
+     if( v < leaves ) {
+      s.change( 2 , 1 );  // counted before they are published
+      std::lock_guard< std::mutex > g( m );
+      stack.push_back( 2 * v );
+      stack.push_back( 2 * v + 1 );
+      }
+     else
+      s.change( 0 , 1 );
+     }
+    } );
+  for( auto & t : T )
+   t.join();
+  CHECK( nodes.load() == long( 2 * leaves - 1 ) && c.none() );
+  }
  }
 
 // EventCount with one waiter and 8 notifiers at once, which yield between

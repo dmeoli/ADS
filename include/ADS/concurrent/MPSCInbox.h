@@ -74,9 +74,23 @@
  * thus `take()` and `takeInto()` lose the message whose append to the
  * vector throws, which `consume()` does not append.
  *
- * The contracts [see `Contract.h`]: \f$ B \ge 2 \f$ is a power of 2; only
- * one thread calls `take()`, `takeInto()`, `consume()`, `waitTake()` and
- * `empty()`; a
+ * Since 0.2.0 an inbox may be closed (`close()`, `closed()`): the waits of
+ * the consumer then return what is left without sleeping, and `tryPush()`
+ * drops what comes after; `waitTakeFor( t )` sleeps at most \f$ t \f$;
+ * `takeInto( sink )` fills any container or queue with `push_back()` or
+ * `push()`. `OrderedMPSCInbox` below delivers the messages of all the
+ * producers in an order consistent with happens-before, by a stamp per
+ * message. The inbox is not lock-free in the strict sense: the first push
+ * of a thread takes a global mutex for its index and allocates a lane, and
+ * a push that fills a block with none given back allocates one; the other
+ * pushes and the takes take no lock and make no system call.
+ *
+ * The contracts [see `Contract.h`]: \f$ B \ge 2 \f$ is a power of 2; the
+ * calls of the consumer (`take()`, `takeInto()`, `consume()`, `waitTake()`,
+ * `waitTakeFor()` and `empty()`) are made one at a time, each ordered by
+ * happens-before with the next, by one thread or by threads that take
+ * turns under a mutex of the client (since 0.2.0 the contract says so: the
+ * state of the consumer is plain data, which the mutex hands over); a
  * thread does not push from the destructor of an object of its own storage
  * of threads after that of the index (it would then take an index that is
  * never given back). The operations are defined in `MPSCInbox.tpp`.
@@ -227,6 +241,51 @@ class MPSCInbox
  /// call to call, and their number; only the consumer calls it
  std::size_t takeInto( std::vector< T > & out );
 
+ /// the messages of `take()` handed to `sink.push_back( x )`, or to
+ /// `sink.push( x )` if it has no `push_back()`, each moved, and their
+ /// number (since 0.2.0): any container or queue of the consumer; only
+ /// the consumer calls it
+ template< class S >
+  requires(
+    requires( S & s , T && x ) { s.push_back( std::move( x ) ); } ||
+    requires( S & s , T && x ) { s.push( std::move( x ) ); } )
+ std::size_t takeInto( S & sink ) {
+  return( consume( [ & ]( T && x ) {
+   if constexpr( requires { sink.push_back( std::move( x ) ); } )
+    sink.push_back( std::move( x ) );
+   else
+    sink.push( std::move( x ) );
+   } ) );
+  }
+
+ /// sends \f$ v \f$ as `push()` does, unless the inbox is closed, and
+ /// returns whether it sent it (since 0.2.0): a message offered after
+ /// `close()` is dropped, and one offered while `close()` runs may be sent
+ /// or dropped; any thread may call it
+ bool tryPush( T v ) {
+  if( closed() )
+   return( false );
+  push( std::move( v ) );
+  return( true );
+  }
+
+ /// closes the inbox (since 0.2.0): no more messages will come, so that
+ /// `waitTake()` and `waitTakeFor()` return the messages left, or none,
+ /// without sleeping, and the consumer asleep in them wakes up; `tryPush()`
+ /// drops its message from then on, while `push()` still sends. Any thread
+ /// may call it, once or more; a store sequentially consistent, then the
+ /// `notify()` of the event count, against the announcement and the look
+ /// of the consumer [see `EventCount.h`]
+ void close( void ) {
+  f_closed.store( true , std::memory_order_seq_cst );
+  f_wait.notify();
+  }
+
+ /// true once `close()` has been called (since 0.2.0); any thread may ask
+ [[nodiscard]] bool closed( void ) const {
+  return( f_closed.load( std::memory_order_acquire ) );
+  }
+
  /// the calls `f( x )` on the messages of `take()`, each moved, in the
  /// same order and with no vector in between, and their number (since
  /// 0.2.0); only the consumer calls it. A call of \f$ f \f$ that throws
@@ -259,6 +318,22 @@ class MPSCInbox
  /// \end{array}}
  /// \f]
  [[nodiscard]] std::vector< T > waitTake( void );
+
+ /// the messages of `take()`, sleeping until at least one comes, the inbox
+ /// is closed or \f$ t \f$ has passed (since 0.2.0), none in the last two
+ /// cases if none was there; the sleep is that of
+ /// `EventCount::commitWaitFor()`, which sees a notification within 1 ms;
+ /// only the consumer calls it
+ template< class Rep , class Period >
+ [[nodiscard]] std::vector< T >
+ waitTakeFor( std::chrono::duration< Rep , Period > t ) {
+  std::vector< T > v;
+  waitFill(
+    v , true ,
+    std::chrono::steady_clock::now() +
+      std::chrono::duration_cast< std::chrono::steady_clock::duration >( t ) );
+  return( v );
+  }
 
  /// true if no message was waiting at some moment of the call; only the
  /// consumer calls it
@@ -348,12 +423,161 @@ class MPSCInbox
  template< bool Arm , class F >
  void takeAll( F && f );
 
+ /// the messages appended to v, sleeping until one comes or the inbox is
+ /// closed, or, if timed, until the deadline
+ void waitFill( std::vector< T > & v , bool timed ,
+		std::chrono::steady_clock::time_point deadline );
+
  /// the directory of the lanes by the index of their thread
  std::atomic< std::atomic< Lane * > * > f_dir[ kChunk ] = {};
  std::atomic< Lane * > f_lanes{ nullptr };  ///< the list of the lanes
  EventCount f_wait;                         ///< the sleep of the consumer
+ /// set by close(), read by the consumer before it sleeps
+ alignas( line ) std::atomic< bool > f_closed{ false };
 
  };  // end( class MPSCInbox )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- CLASS OrderedMPSCInbox -------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// an inbox of many producers and one consumer whose takes deliver the
+/// messages of all the producers in an order consistent with
+/// happens-before (since 0.2.0), beyond the book
+///
+/// Each push takes a stamp from one counter, by a fetch-and-add
+/// sequentially consistent, and sends the message with its stamp into an
+/// `MPSCInbox` [see above], whose publication and reads are sequentially
+/// consistent. A take never waits for a push in flight: it takes what is
+/// published (pass 1), sets \f$ m \f$ to the largest stamp among those
+/// messages and the ones it holds from the takes before, takes again what
+/// is published (pass 2), sorts by stamp and delivers the messages of stamp
+/// at most \f$ m \f$, holding the others for the next take. If a push
+/// \f$ y \f$ happens before a push \f$ x \f$ and \f$ x \f$ is delivered,
+/// then \f$ y \f$ is delivered before it, by this take or an earlier one:
+/// \f$ x \f$ has a stamp at most \f$ m \f$, the stamp of a message
+/// \f$ z \f$ read in pass 1 (or held), and in the single total order
+/// \f$ S \f$ of the sequentially consistent operations the publication of
+/// \f$ y \f$ precedes the fetch-and-add of \f$ x \f$, which precedes or is
+/// that of \f$ z \f$, which precedes the publication of \f$ z \f$, its read
+/// in pass 1 and every read of pass 2, which therefore sees \f$ y \f$; the
+/// stamps then put \f$ y \f$ first, since its fetch-and-add precedes that
+/// of \f$ x \f$. Two pushes not ordered by happens-before come out in any
+/// order. The orderings are needed as stated: with a release publication
+/// and acquire reads, pass 2 could miss \f$ y \f$ (store buffering).
+///
+/// A push costs that of `MPSCInbox::push()` and one fetch-and-add on a line
+/// that all the producers share; a take of \f$ k \f$ messages costs two
+/// takes of the inbox and \f$ O( k \log k ) \f$ for the sort. The
+/// contracts are those of `MPSCInbox`.
+template< class T , std::size_t B = 64 >
+class OrderedMPSCInbox
+{
+
+/*--------------------------------------------------------------------------*/
+ public:
+ using Item = T;  ///< the type of the messages
+
+ /// the empty inbox
+ OrderedMPSCInbox( void ) = default;
+
+ /// sends \f$ v \f$ with the next stamp; any thread may call it
+ ///
+ /// In pseudocode (beyond the book), \f$ c \f$ the counter of the stamps:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{procedure}\ \mathrm{push}( v ) \cr
+ /// 2 & \quad s \gets \mathrm{fetchAdd}( c , 1 )\quad \triangleright
+ ///     \ \text{sequentially consistent} \cr
+ /// 3 & \quad \mathrm{push}( ( s , v ) ) \text{ into the inbox}
+ /// \end{array}}
+ /// \f]
+ void push( T v ) {
+  const std::uint64_t s = f_stamp.fetch_add( 1 , std::memory_order_seq_cst );
+  f_in.push( Stamped{ s , std::move( v ) } );
+  }
+
+ /// the calls `f( x )` on the messages delivered, in the order of their
+ /// stamps, and their number; only the consumer calls it. A call of
+ /// \f$ f \f$ that throws consumes its message and those before it, and
+ /// leaves the others for the next take
+ ///
+ /// In pseudocode (beyond the book), \f$ H \f$ the messages held:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{consume}( f ) \cr
+ /// 2 & \quad H \gets H \cup \mathrm{take}()\quad \triangleright
+ ///     \ \text{pass 1} \cr
+ /// 3 & \quad \textbf{if}\ H = \emptyset\ \textbf{then return}\ 0 \cr
+ /// 4 & \quad m \gets \max \{ s : ( s , x ) \in H \};\ H \gets H \cup
+ ///     \mathrm{take}()\quad \triangleright\ \text{pass 2} \cr
+ /// 5 & \quad \text{sort } H \text{ by stamp};\ \textbf{foreach}\ ( s , x )
+ ///     \in H \text{ with } s \le m\ \textbf{do}\ f( x ) \cr
+ /// 6 & \quad \text{remove them from } H
+ /// \end{array}}
+ /// \f]
+ template< class F >
+ std::size_t consume( F && f ) {
+  f_in.takeInto( f_held );
+  if( f_held.empty() )
+   return( 0 );
+  std::uint64_t m = 0;
+  for( const Stamped & x : f_held )
+   m = std::max( m , x.stamp );
+  f_in.takeInto( f_held );
+  std::sort( f_held.begin() , f_held.end() ,
+	     []( const Stamped & a , const Stamped & b ) {
+	      return( a.stamp < b.stamp );
+	      } );
+  std::size_t i = 0;
+  detail::CommitGuard gone( [ & ] {
+   f_held.erase( f_held.begin() , f_held.begin() + std::ptrdiff_t( i ) );
+   } );
+  while( ( i < f_held.size() ) && ( f_held[ i ].stamp <= m ) ) {
+   ++i;
+   f( std::move( f_held[ i - 1 ].item ) );
+   }
+  return( i );
+  }
+
+ /// the messages delivered by `consume()` appended to `out`, and their
+ /// number; only the consumer calls it
+ std::size_t takeInto( std::vector< T > & out ) {
+  return( consume( [ & ]( T && x ) { out.push_back( std::move( x ) ); } ) );
+  }
+
+ /// the messages delivered by `consume()`; only the consumer calls it
+ [[nodiscard]] std::vector< T > take( void ) {
+  std::vector< T > out;
+  takeInto( out );
+  return( out );
+  }
+
+ /// true if no message was waiting or held at some moment of the call;
+ /// only the consumer calls it
+ [[nodiscard]] bool empty( void ) const {
+  return( f_held.empty() && f_in.empty() );
+  }
+
+ /// the messages that the takes hold for a later one, past the largest
+ /// stamp of their first pass
+ [[nodiscard]] std::size_t held( void ) const { return( f_held.size() ); }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ /// a message and its stamp
+ struct Stamped
+ {
+  std::uint64_t stamp;  ///< the order of its fetch-and-add
+  T item;               ///< the message
+  };
+
+ MPSCInbox< Stamped , B > f_in;   ///< the messages with their stamps
+ std::vector< Stamped > f_held;  ///< those taken and not yet delivered
+ /// the counter of the stamps, on a line of its own
+ alignas( 64 ) std::atomic< std::uint64_t > f_stamp{ 0 };
+
+ };  // end( class OrderedMPSCInbox )
 
 /*--------------------------------------------------------------------------*/
 

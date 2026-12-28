@@ -9,10 +9,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The termination of `Mailbox` as a policy (since 0.2.0,
+  `include/ADS/parallel/Termination.h`, `concurrent/PendingCounter.h`,
+  section 25.15 of the manual with Algorithm 25.38 and Lemma 25.31): the
+  fourth parameter of `Mailbox`, a `MailboxTermination`, is `SharedDeficit`
+  by default, the counter of the activities and of the messages on their way
+  of before, with the same code on its path, or `Waves`, the four counters of
+  Mattern on words that only their owners write (the messages pushed, raised
+  by a store before each push and lowered by the part refused, and the
+  messages handled at the last passive edge, published with release, plus a
+  virtual message per worker active at the start), which a worker that
+  becomes passive reads in two passes, all the handled first and all the
+  pushed after, with no read-modify-write anywhere; `PendingCounter`, the
+  counter of `SharedDeficit` for the workers of a search on a relaxed queue
+  (`add()`, `replace( k )`, which reads nothing when $k = 1$, `drop()`,
+  `none()`, `set()`), with `share( b )`, whose `change( a , r )` applies a
+  net increase at once and keeps back the net decreases up to $b$
+  (`flush()`, `settled()`); `flush( me , to )` and `sendNow( me , to , x )`
+  of `Mailbox`, the push of one outbox and the send pushed at once. Tests
+  `engineered_runtime.mailbox-waves`, `mailbox-flush-one` and
+  `engineered_queues.pending-counter`.
+- `close()`, `closed()`, `tryPush( v )`, `waitTakeFor( t )` and
+  `takeInto( sink )` of `MPSCInbox`, `EventCount::commitWaitFor( k ,
+  deadline )` and `OrderedMPSCInbox< T , B >` (since 0.2.0,
+  `include/ADS/concurrent/MPSCInbox.h`, `EventCount.h`, sections 24.4 and
+  24.10 of the manual, section 25.13 with Algorithm 25.35 and Lemma 25.28):
+  a closed inbox wakes its consumer and its waits return what is left
+  without sleeping, `tryPush()` drops what comes after the close, a wait
+  with a timeout sleeps by steps of at most 1 ms (`std::atomic::wait` has no
+  timeout) and withdraws its waiter at the deadline, `takeInto()` fills any
+  sink with `push_back()` or `push()`; the ordered inbox stamps each push by
+  one fetch-and-add sequentially consistent and delivers, in two passes,
+  only the stamps up to the largest of the first, so that two pushes ordered
+  by happens-before come out in that order. The contract of `MPSCInbox` now
+  says that the calls of the consumer may pass from one thread to another
+  when ordered by happens-before (e.g., under a mutex of the client), and
+  that the inbox is not lock-free in the strict sense (the first push of a
+  thread takes a mutex, a full block is allocated). Tests
+  `engineered_queues.mpsc-inbox-close`, `mpsc-inbox-wait-for`,
+  `mpsc-inbox-sink` and `ordered-mpsc-inbox`.
 - Teams, widths and contexts of the executors (since 0.2.0,
   `include/ADS/parallel/Executor.h`, `ThreadPool.h`, `TBBExecutor.h`,
-  `ContextExecutor.h`, section 25.17 of the manual with Algorithm 25.40 and
-  Lemma 25.35): `ContextScope`, a label that the client pushes on a stack of
+  `ContextExecutor.h`, section 25.17 of the manual with Algorithm 25.42 and
+  Lemma 25.38): `ContextScope`, a label that the client pushes on a stack of
   the running thread for the time of an object and that the nested calls read
   (`current()`, `contains()`), which may hold the thread, so that it enters a
   pool as a thread inside a call of another pool does and never waits for its
@@ -233,7 +272,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   slot, its lock is held only to link a task or a group, and the memory of
   its tasks comes from `ConcurrentPoolResource`; a wait inside a task of
   its own group is refused at every level of the contracts. Section 25.16
-  of the manual (Algorithm 25.39, Lemma 25.34) describes them, the tests
+  of the manual (Algorithm 25.41, Lemma 25.37) describes them, the tests
   `engineered_runtime.task-group*` check them
 - `FlatHashTable::max_size()`, the most pairs of a table, past which
   `reserve()`, the constructor and an insertion throw `std::length_error`;
@@ -1640,6 +1679,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and sections C.4, C.15 and C.16 of the manual
 
 ### Changed
+
+- `MeshChannels< Msg , Bell = Doorbell >` (since 0.2.0, section 25.13 of
+  the manual with Lemma 25.27): the mesh rings by default a doorbell of
+  $\lceil p / 64 \rceil$ words per receiver, a bit per sender that a push
+  sets after a fence sequentially consistent unless it reads it set, so that
+  a drain exchanges the words that are not 0 and visits only the queues of
+  the bits it took, instead of the $p$ queues; a call of `f` that throws sets
+  again the bits not visited. `NoDoorbell` keeps the scan. Test
+  `engineered_runtime.channels-doorbell`.
+- the outboxes of `Mailbox` (since 0.2.0): a push that leaves part of an
+  outbox moves nothing, since a head passes the messages pushed and the
+  outbox is emptied at its end or compacted past its half, where before the
+  pushed prefix was erased at each push; `send()`, `flush()`, `pending()`,
+  `leftovers()`, `flushAt()` and the slots of the coalescing follow the head.
 
 - `ThreadPool` (since 0.2.0): a thread held by a `ContextScope`, or the
   caller of a run of a team, enters a pool as a thread inside a call of

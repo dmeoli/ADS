@@ -71,6 +71,7 @@
 #include "ADS/concurrent/MPSCQueue.h"
 #include "ADS/concurrent/MinBoard.h"
 #include "ADS/concurrent/MultiQueue.h"
+#include "ADS/concurrent/PendingCounter.h"
 #include "ADS/concurrent/Reclaim.h"
 #include "ADS/concurrent/SPSCQueue.h"
 #include "ADS/concurrent/SingleWriterFlatTable.h"
@@ -156,6 +157,7 @@
 #if defined( ADS_WITH_TBB )
  #include "ADS/parallel/TBBExecutor.h"
 #endif
+#include "ADS/parallel/Termination.h"
 #include "ADS/parallel/ThreadPool.h"
 #include "ADS/priority/BucketQueue.h"
 #include "ADS/priority/DaryHeap.h"

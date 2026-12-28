@@ -2353,12 +2353,12 @@ namespace
 /// mailbox of the channels C with batches of b messages, each node sent to
 /// the worker that owns its key; every worker checks, when it sees the
 /// end, that all the nodes were explored
-template< class C , class E , class... A >
+template< class C , class Te = SharedDeficit , class E , class... A >
 void mailboxTree( E & ex , std::size_t p , std::size_t b , std::uint32_t d ,
 		  std::uint64_t seed , bool root , A... args )
 {
  const std::uint64_t n = root ? treeSize( d , seed ) : 0;
- Mailbox< Node , C > mb( p , b , args... );
+ Mailbox< Node , C , NoCoalescing , Te > mb( p , b , args... );
  std::atomic< std::uint64_t > done{ 0 };
  std::vector< std::uint64_t > atEnd( p , ~0ull );
  ex.run( p , [ & ]( std::size_t me ) {
@@ -2412,13 +2412,13 @@ void mailboxTree( E & ex , std::size_t p , std::size_t b , std::uint32_t d ,
 /// after `delay` microseconds, racing with the sends; every message sent
 /// is handed once, by a poll or by leftovers(), as the counts and the sums
 /// of the keys of the sends tell
-template< class C , class... A >
+template< class C , class Te = SharedDeficit , class... A >
 void mailboxStop( std::size_t p , std::size_t b , std::uint64_t seed ,
 		  long limit ,
 		  long delay , A... args )
 {
  const std::uint32_t d = 14;
- Mailbox< Node , C > mb( p , b , args... );
+ Mailbox< Node , C , NoCoalescing , Te > mb( p , b , args... );
  std::atomic< std::uint64_t > sends{ 0 } , sendSum{ 0 } , polls{ 0 } ,
    pollSum{ 0 };
  ThreadPool pool( p );
@@ -2496,29 +2496,29 @@ void mailboxStop( std::size_t p , std::size_t b , std::uint64_t seed ,
 
 /// the stops of a family on 1, 2 and 4 workers, batches of 1 and 16, by a
 /// worker after few and many nodes, at once, and by another thread
-template< class C , class... A >
+template< class C , class Te = SharedDeficit , class... A >
 void stopFamily( A... args )
 {
  for( std::size_t p : { 1 , 2 , 4 } )
   for( std::size_t b : { 1 , 16 } ) {
    for( long limit : { 1L , 50L , 5000L } )
-    mailboxStop< C >( p , b , 3 + limit , limit , -1 , args... );
+    mailboxStop< C , Te >( p , b , 3 + limit , limit , -1 , args... );
    for( long delay : { 0L , 200L , 2000L } )
-    mailboxStop< C >( p , b , 7 + delay , -1 , delay , args... );
+    mailboxStop< C , Te >( p , b , 7 + delay , -1 , delay , args... );
    }
  }
 
 /// the trees of a family on pools of 1, 2 and 4 workers, batches of 1, 7
 /// and 64, with no root and with random roots
-template< class C , class... A >
+template< class C , class Te = SharedDeficit , class... A >
 void mailboxFamily( A... args )
 {
  for( std::size_t p : { 1 , 2 , 4 } ) {
   ThreadPool pool( p );
   for( std::size_t b : { 1 , 7 , 64 } ) {
-   mailboxTree< C >( pool , p , b , 12 , 5 , false , args... );
+   mailboxTree< C , Te >( pool , p , b , 12 , 5 , false , args... );
    for( std::uint64_t seed : { 1 , 2 , 3 } )
-    mailboxTree< C >( pool , p , b , 12 , seed , true , args... );
+    mailboxTree< C , Te >( pool , p , b , 12 , seed , true , args... );
    }
   }
  }
@@ -2530,12 +2530,12 @@ void mailboxFamily( A... args )
 /// workers active, or only the owner of the root; every third phase is
 /// stopped by the worker 0 after a few nodes, and its messages recovered by
 /// leftovers() before the mailbox is rearmed
-template< class C , class... A >
+template< class C , class Te = SharedDeficit , class... A >
 void mailboxPhases( std::size_t p , std::size_t b , A... args )
 {
  const std::uint32_t d = 11;
  const int phases = 12;
- Mailbox< Node , C > mb( p , b , args... );
+ Mailbox< Node , C , NoCoalescing , Te > mb( p , b , args... );
  std::atomic< std::uint64_t > done{ 0 } , sends{ 0 } , sendSum{ 0 } ,
    polls{ 0 } ,
    pollSum{ 0 };
@@ -4655,3 +4655,125 @@ ADS_TEST( "stopwatch" )
 /*--------------------------------------------------------------------------*/
 /*---------------------- End File engineered_runtime.cpp -------------------*/
 /*--------------------------------------------------------------------------*/
+
+// the termination by Waves, the four counters of Mattern with no
+// read-modify-write: the trees, the stops and the phases of the families
+// that the default runs, and a computation that ends with no message, one
+// worker active at the start of a phase and the others passive
+ADS_TEST( "mailbox-waves" )
+{
+ mailboxFamily< LaneChannels< Node > , Waves >();
+ mailboxFamily< MeshChannels< Node > , Waves >( std::size_t( 2 ) );
+ mailboxFamily< MeshChannels< Node > , Waves >( std::size_t( 1024 ) );
+ stopFamily< MeshChannels< Node > , Waves >( std::size_t( 2 ) );
+ for( std::size_t p : { 1 , 2 , 4 } )
+  for( std::size_t b : { 1 , 16 } ) {
+   mailboxPhases< InboxChannels< Node > , Waves >( p , b );
+   mailboxPhases< MeshChannels< Node > , Waves >( p , b , std::size_t( 2 ) );
+   }
+ using Box = Mailbox< std::uint64_t , MeshChannels< std::uint64_t > ,
+		      NoCoalescing , Waves >;
+ Box mb( 3 , 4 );
+ CHECK( ! mb.quiescent( 0 ) && ! mb.quiescent( 1 ) );
+ CHECK( mb.quiescent( 2 ) && mb.terminated() );
+ mb.rearm( []( std::size_t me ) { return( me == 1 ); } );
+ CHECK( ! mb.terminated() );
+ mb.send( 1 , 0 , 5 );
+ CHECK( ! mb.quiescent( 1 ) );  // the message pushed, still on its way
+ CHECK( ! mb.quiescent( 0 ) );  // nothing drained yet by 0
+ std::uint64_t got = 0;
+ CHECK( mb.poll( 0 , [ & ]( std::uint64_t && x ) { got = x; } ) == 1 );
+ CHECK( ( got == 5 ) && mb.quiescent( 0 ) && mb.terminated() );
+ }
+
+// the doorbell of MeshChannels against the scan of NoDoorbell: the families
+// of the channels and of the trees on both; 130 workers (3 words a
+// doorbell), senders in each word to one receiver, every message drained
+// once in the order of its sender and a second drain with nothing; a call
+// of f that throws, whose bits not drained are set again so that the next
+// drain hands the rest
+ADS_TEST( "channels-doorbell" )
+{
+ using U = std::uint64_t;
+ channelsFamily< MeshChannels< Msg , NoDoorbell > >( std::size_t( 2 ) );
+ channelsFamily< MeshChannels< Msg , NoDoorbell > >( std::size_t( 1024 ) );
+ mailboxFamily< MeshChannels< Node , NoDoorbell > >( std::size_t( 2 ) );
+ channelsThrow< MeshChannels< test::Probe , NoDoorbell > >();
+ const std::size_t p = 130 , to = 5;
+ MeshChannels< U > c( p , 8 );
+ const std::vector< std::size_t > from{ 0 , 5 , 63 , 64 , 100 , 128 , 129 };
+ for( int r = 0 ; r < 3 ; ++r ) {
+  for( const std::size_t f : from ) {
+   const std::vector< U > m{ f * 10 , f * 10 + 1 , f * 10 + 2 };
+   CHECK( c.tryPush( f , to , std::span< const U >( m ) ) == 3 );
+   }
+  std::vector< U > next( p , 0 );
+  bool ordered = true;
+  CHECK( c.drain( to , [ & ]( U && x ) {
+   ordered = ordered && ( x % 10 == next[ x / 10 ]++ );
+   } ) == 3 * from.size() );
+  CHECK( ordered );
+  CHECK( c.drain( to , []( U && ) { } ) == 0 );
+  CHECK( c.drain( 0 , []( U && ) { } ) == 0 );
+  }
+ for( const std::size_t f : from ) {
+  const std::vector< U > m{ f };
+  CHECK( c.tryPush( f , to , std::span< const U >( m ) ) == 1 );
+  }
+ std::size_t seen = 0;
+ bool threw = false;
+ try {
+  c.drain( to , [ & ]( U && ) {
+   if( ++seen == 3 )
+    throw( std::runtime_error( "f" ) );
+   } );
+  }
+ catch( const std::runtime_error & ) {
+  threw = true;
+  }
+ CHECK( threw && ( seen == 3 ) );
+ CHECK( c.drain( to , []( U && ) { } ) == from.size() - 3 );
+ CHECK( c.drain( to , []( U && ) { } ) == 0 );
+ }
+
+// flush( me , to ) and sendNow() on a mesh of capacity 2, with batches of
+// 64 that never fill: each pushes one outbox, the others stay; the outbox
+// passed by its head over many partial pushes, the messages in their
+// order, each once
+ADS_TEST( "mailbox-flush-one" )
+{
+ Mailbox< std::uint64_t > mb( 3 , 64 , std::size_t( 2 ) );
+ std::vector< std::uint64_t > got;
+ auto take = [ & ]( std::uint64_t && x ) { got.push_back( x ); };
+ for( std::uint64_t k = 0 ; k < 9 ; ++k ) {
+  mb.send( 0 , 1 , k );
+  mb.send( 0 , 2 , 100 + k );
+  }
+ CHECK( mb.sent( 0 ) == 0 );
+ CHECK( ! mb.flush( 0 , 1 ) );
+ CHECK( ( mb.sent( 0 ) == 2 ) && ( mb.pending( 0 ) == 16 ) );
+ int rounds = 0;
+ while( ! mb.flush( 0 , 1 ) ) {
+  CHECK( mb.poll( 1 , take ) == 2 );
+  ++rounds;
+  }
+ CHECK( rounds == 4 );
+ CHECK( mb.pending( 0 ) == 9 );  // the outbox to 2, untouched
+ CHECK( mb.poll( 2 , take ) == 0 );
+ CHECK( ! mb.sendNow( 0 , 2 , 109 ) );
+ CHECK( mb.poll( 2 , take ) == 2 );
+ while( ! mb.flush( 0 ) ) {
+  mb.poll( 1 , take );
+  mb.poll( 2 , take );
+  }
+ mb.poll( 1 , take );
+ mb.poll( 2 , take );
+ CHECK( got.size() == 19 );
+ std::uint64_t a = 0 , b = 100;
+ bool ordered = true;
+ for( const std::uint64_t x : got )
+  ordered = ordered && ( x < 100 ? x == a++ : x == b++ );
+ CHECK( ordered && ( a == 9 ) && ( b == 110 ) );
+ CHECK( ! mb.quiescent( 0 ) && ! mb.quiescent( 1 ) );
+ CHECK( mb.quiescent( 2 ) && mb.terminated() );
+ }

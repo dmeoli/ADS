@@ -307,12 +307,16 @@ using ADS::MPMCQueue;
 
 // concurrent/MPSCInbox.h
 using ADS::MPSCInbox;
+using ADS::OrderedMPSCInbox;
 
 // concurrent/MPSCQueue.h
 using ADS::MPSCQueue;
 
 // concurrent/MinBoard.h
 using ADS::MinBoard;
+
+// concurrent/PendingCounter.h
+using ADS::PendingCounter;
 
 // concurrent/MultiQueue.h
 using ADS::MultiQueue;
@@ -634,10 +638,12 @@ using ADS::ChannelFamily;
 using ADS::ChannelPort;
 using ADS::ChannelsOf;
 using ADS::DefaultChannels;
+using ADS::Doorbell;
 using ADS::InboxChannels;
 using ADS::LaneChannels;
 using ADS::LockedChannels;
 using ADS::MeshChannels;
+using ADS::NoDoorbell;
 
 // parallel/ContextExecutor.h
 using ADS::ContextExecutor;
@@ -763,6 +769,11 @@ using ADS::speculativeFor;
 #if defined( ADS_WITH_TBB )
 using ADS::TBBExecutor;
 #endif
+
+// parallel/Termination.h
+using ADS::MailboxTermination;
+using ADS::SharedDeficit;
+using ADS::Waves;
 
 // parallel/ThreadPool.h
 using ADS::ThreadPool;

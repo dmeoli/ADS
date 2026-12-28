@@ -93,7 +93,9 @@
 #include "ADS/parallel/Executor.h"
 
 #include <atomic>
+#include <bit>
 #include <concepts>
+#include <cstdint>
 #include <cstddef>
 #include <memory>
 #include <mutex>
@@ -498,9 +500,43 @@ class LaneChannels
 /*--------------------------- CLASS MeshChannels ---------------------------*/
 /*--------------------------------------------------------------------------*/
 
+/// the policy of `MeshChannels` that rings a doorbell per pair: a bit per
+/// sender in words of the receiver, set by a push, so that a drain visits
+/// only the queues with messages (the default, since 0.2.0)
+struct Doorbell
+{
+ static constexpr bool ring = true;  ///< the bits kept
+ };
+
+/// the policy of `MeshChannels` with no doorbell: a drain scans the
+/// \f$ p \f$ queues to its worker, as before 0.2.0
+struct NoDoorbell
+{
+ static constexpr bool ring = false;  ///< no bit kept
+ };
+
 /// the bounded queues of the pairs of workers [see `SPSCQueue.h`], each
-/// made at the first push of its pair
-template< class Msg >
+/// made at the first push of its pair, with a doorbell per receiver (since
+/// 0.2.0) unless `Bell` is `NoDoorbell`
+///
+/// The doorbell of a receiver is \f$ \lceil p / 64 \rceil \f$ words on
+/// lines of their own, a bit per sender. A push that puts messages in a
+/// queue then makes a fence sequentially consistent and sets the bit of its
+/// sender, if it does not read it set; a drain takes the words that are not
+/// 0 by exchanges, makes a fence sequentially consistent if it took a bit,
+/// and consumes only the queues of the bits taken, from a sender that turns
+/// at each call. A message is never left without its bit: if the fence of
+/// the push comes before that of the drain in the single total order
+/// \f$ S \f$, the drain reads the tail of the queue after the push and
+/// consumes the message (its bit, set before or by an earlier push, was
+/// taken by the exchange or is still set); otherwise the push reads its bit
+/// after the exchange, i.e., cleared or set again, and a clear bit is set.
+/// A drain then costs \f$ \lceil p / 64 \rceil \f$ reads plus a consume
+/// per sender that pushed, instead of \f$ p \f$ reads of the tails of the
+/// queues, and a push a fence plus, at most, one read-modify-write on a
+/// line of the receiver. A call of `f` that throws sets again the bits of
+/// the queues not drained.
+template< class Msg , class Bell = Doorbell >
 class MeshChannels
 {
 
@@ -517,9 +553,15 @@ class MeshChannels
  ADS_LEVEL_TAG explicit MeshChannels( std::size_t p , std::size_t c = 1024 )
      : f_q( new std::atomic< SPSCQueue< Msg > * >[ p * p ] { } ) ,
        f_start( p ) ,
-       f_capacity( c ) {
+       f_capacity( c ) , f_words( ( p + 63 ) / 64 ) ,
+       f_rows( ( f_words + kPerRow - 1 ) / kPerRow ) {
   ADS_PRE( p >= 1 );
   ADS_PRE( ( c >= 2 ) && ( ( c & ( c - 1 ) ) == 0 ) );
+  if constexpr( Bell::ring ) {
+   f_bell.reset( new Row[ p * f_rows ] );
+   for( Start & t : f_start )
+    t.got.assign( f_words , 0 );
+   }
   }
 
  /// no copy, since the workers share the queues by their addresses
@@ -563,7 +605,18 @@ class MeshChannels
    q = new SPSCQueue< Msg >( f_capacity );
    a.store( q , std::memory_order_release );
    }
-  return( q->pushMany( m.begin() , m.size() ) );
+  const std::size_t k = q->pushMany( m.begin() , m.size() );
+  if constexpr( Bell::ring )
+   if( k > 0 ) {
+    // the tail published before the bit is read, against the exchange and
+    // the fence of the drain [see the class]
+    std::atomic_thread_fence( std::memory_order_seq_cst );
+    std::atomic< std::uint64_t > & w = word( to , from / 64 );
+    const std::uint64_t bit = std::uint64_t( 1 ) << ( from % 64 );
+    if( ! ( w.load( std::memory_order_relaxed ) & bit ) )
+     w.fetch_or( bit , std::memory_order_relaxed );
+    }
+  return( k );
   }
 
  /// the calls `f( x )` on the messages of the \f$ p \f$ queues to `me`,
@@ -584,6 +637,8 @@ class MeshChannels
  template< class F >
  ADS_LEVEL_TAG std::size_t drain( std::size_t me , F && f ) {
   ADS_PRE( me < size() );
+  if constexpr( Bell::ring )
+   return( ring( me , f ) );
   const std::size_t p = size();
   std::size_t & s = f_start[ me ].s;
   std::size_t n = 0;
@@ -612,17 +667,104 @@ class MeshChannels
 
 /*--------------------------------------------------------------------------*/
  private:
- /// the first sender of the next drain of a worker, on a line of its own
+ /// the words of a doorbell per line
+ static constexpr std::size_t kPerRow = 8;
+
+ /// the first sender of the next drain of a worker and the bits it took,
+ /// on lines of their own
  struct alignas( 64 ) Start
  {
-  std::size_t s = 0;  ///< the sender
+  std::size_t s = 0;                 ///< the sender
+  std::vector< std::uint64_t > got;  ///< the bits taken, not yet drained
   };
+
+ /// a line of the words of a doorbell
+ struct alignas( 64 ) Row
+ {
+  std::atomic< std::uint64_t > w[ kPerRow ] = {};  ///< the words
+  };
+
+ /// the word i of the doorbell of the receiver to
+ [[nodiscard]] std::atomic< std::uint64_t > & word( std::size_t to ,
+						    std::size_t i ) {
+  return( f_bell[ to * f_rows + i / kPerRow ].w[ i % kPerRow ] );
+  }
+
+ /// the drain of me by its doorbell
+ ///
+ /// In pseudocode (beyond the book), \f$ W \f$ the words of the doorbell
+ /// of `me`:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{function}\ \mathrm{drain}( \mathit{me} , f ) \cr
+ /// 2 & \quad G \gets \text{the bits of } W,\ \text{each word not 0
+ ///     exchanged with 0}\quad \triangleright\ \text{acquire, release} \cr
+ /// 3 & \quad \textbf{if}\ G = \emptyset\ \textbf{then return}\ 0 \cr
+ /// 4 & \quad \text{fence}\quad \triangleright\ \text{sequentially
+ ///     consistent} \cr
+ /// 5 & \quad \textbf{foreach}\ \mathit{from} \in G \text{ from } s
+ ///     \text{, then from } 0 \textbf{ do}\ n \gets n + \mathrm{consume}(
+ ///     Q_{\mathit{from} , \mathit{me}} , f ) \cr
+ /// 6 & \quad s \gets ( s + 1 ) \bmod p;\ \textbf{return}\ n
+ /// \end{array}}
+ /// \f]
+ template< class F >
+ std::size_t ring( std::size_t me , F & f ) {
+  const std::size_t p = size();
+  Start & t = f_start[ me ];
+  const std::size_t s = t.s;
+  t.s = ( s + 1 == p ? 0 : s + 1 );
+  bool any = false;
+  for( std::size_t i = 0 ; i < f_words ; ++i ) {
+   std::atomic< std::uint64_t > & w = word( me , i );
+   t.got[ i ] = w.load( std::memory_order_relaxed )
+		  ? w.exchange( 0 , std::memory_order_acq_rel )
+		  : 0;
+   any |= t.got[ i ] != 0;
+   }
+  if( ! any )
+   return( 0 );
+  std::atomic_thread_fence( std::memory_order_seq_cst );
+  // the bits not drained set again if a call of f throws
+  detail::CommitGuard back( [ & ] {
+   for( std::size_t i = 0 ; i < f_words ; ++i )
+    if( t.got[ i ] )
+     word( me , i ).fetch_or( t.got[ i ] , std::memory_order_relaxed );
+   } );
+  std::size_t n = 0;
+  auto visit = [ & ]( std::size_t lo , std::size_t hi ) {
+   for( std::size_t i = lo / 64 ; i * 64 < hi ; ++i ) {
+    std::uint64_t m = t.got[ i ];
+    if( i * 64 < lo )
+     m &= ~std::uint64_t( 0 ) << ( lo - i * 64 );
+    if( hi - i * 64 < 64 )
+     m &= ( std::uint64_t( 1 ) << ( hi - i * 64 ) ) - 1;
+    while( m ) {
+     const unsigned b = unsigned( std::countr_zero( m ) );
+     m &= m - 1;
+     const std::size_t from = i * 64 + b;
+     if( SPSCQueue< Msg > * q =
+	   f_q[ me * p + from ].load( std::memory_order_acquire ) )
+      n += q->consume( f );
+     t.got[ i ] &= ~( std::uint64_t( 1 ) << b );
+     }
+    }
+   };
+  visit( s , p );
+  visit( 0 , s );
+  back.dismiss();
+  return( n );
+  }
 
  /// the queue from each sender to each receiver, the receiver first, none
  /// until the first push of the pair
  std::unique_ptr< std::atomic< SPSCQueue< Msg > * >[] > f_q;
  std::vector< Start > f_start;  ///< one per worker
  std::size_t f_capacity;        ///< of each queue
+ std::size_t f_words;           ///< the words of a doorbell
+ std::size_t f_rows;            ///< the lines of a doorbell
+ /// the doorbells, the lines of each receiver together; none without them
+ std::unique_ptr< Row[] > f_bell;
  };  // end( class MeshChannels )
 
 /*--------------------------------------------------------------------------*/

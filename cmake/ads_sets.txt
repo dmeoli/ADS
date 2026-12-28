@@ -131,6 +131,7 @@ concurrent/MPSCInbox.h                advanced
 concurrent/MPSCQueue.h                advanced
 concurrent/MinBoard.h                 advanced
 concurrent/MultiQueue.h               advanced
+concurrent/PendingCounter.h           advanced
 concurrent/Reclaim.h                  advanced
 concurrent/SPSCQueue.h                advanced
 concurrent/SingleWriterFlatTable.h    advanced
@@ -352,6 +353,7 @@ parallel/ParallelText.h               advanced
 parallel/Scratch.h                    advanced
 parallel/SpeculativeFor.h             advanced
 parallel/TBBExecutor.h                advanced ?ADS_WITH_TBB
+parallel/Termination.h                advanced
 parallel/ThreadPool.h                 advanced
 
 priority/BucketQueue.h                advanced
