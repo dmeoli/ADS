@@ -684,6 +684,7 @@ jobs:
           make test-runtime ADS_SHARED_RUNTIME=0 BUILD=build-rt0
       - name: CMake with ADS::runtime, the pool used by two DLLs
         if: runner.os == 'Windows'
+        shell: bash
         run: |
           cmake -S . -B build -DADS_SHARED_RUNTIME=ON
           cmake --build build --config Release --parallel 4 \
