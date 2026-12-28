@@ -49,9 +49,11 @@
  *   \f$ ( T[ i ] , \mathrm{rank}( i + 1 ) ) \f$; the two lists are merged
  *   by comparing a pair or a triple whose last item is a rank in the
  *   sample. Hence \f$ T( n ) = T( 2 n / 3 ) + O( n ) = O( n ) \f$ on an
- *   integer alphabet of \f$ O( n ) \f$ symbols, and the reduction to
- *   sorting gives the optimal \f$ O( \mathrm{Sort}( n ) ) \f$ I/Os on
- *   disk, those of sorting \f$ n \f$ items;
+ *   integer alphabet of \f$ O( n ) \f$ symbols; the reduction to sorting
+ *   gives the optimal \f$ O( \mathrm{Sort}( n ) ) \f$ I/Os on disk to the
+ *   algorithm run on external sorts, not to this code, which runs in
+ *   memory and whose radix passes read the text and \f$ \mathit{SA} \f$
+ *   at arbitrary places;
  * - `suffixArraySais()`, the induced sorting of Nong, Zhang and Chan
  *   (SA-IS): each suffix is of type S or L as it is smaller or larger than
  *   the next one, and the leftmost S-suffixes of the runs (LMS) are at most
