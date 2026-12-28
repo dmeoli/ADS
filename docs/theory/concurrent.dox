@@ -318,7 +318,7 @@
  (Li et al., \manual{24-concurrent,lem-24-13,Lemma 24.13}). A lookup
  touches \f$ O( 1 ) \f$ lines and an insertion makes \f$ O( 1 ) \f$
  expected moves, the doublings adding \f$ O( 1 ) \f$ amortized, and the
- operations on one key are linearizable
+ operations on one key are linearizable in the order of happens-before
  (\manual{24-concurrent,lem-24-14,Lemma 24.14}).
 
  \section theory_concurrent_flat Linear probing that grows
@@ -543,13 +543,15 @@
  (\manual{24-concurrent,sec-24-14,section 24.14} of the manual). Under the
  epochs [see `EpochReclaim.h`] a thread announces its epoch by a
  sequentially consistent exchange before it reads the structure, a node
- waits in the limbo of its label, and under `FraserEpochs` a node is not
- freed before every guard that reaches it ends
+ waits in the limbo of its label, read after a sequentially consistent
+ fence once per \f$ \min( R , 64 ) \f$ nodes, and under `FraserEpochs` a
+ node is not freed before every guard that reaches it ends
  (\manual{24-concurrent,lem-24-38,Lemma 24.38}); the epochs are blocking,
  since a thread stopped inside a guard keeps every node retired afterwards
  from being freed. Under the hazard pointers [see `HazardPointer.h`] a
  thread protects a node by writing it in a slot of its own and reading its
- source again until the two reads agree, and a node so protected before
+ source again until the two reads agree, a scan begins with a sequentially
+ consistent fence, and a node so protected before
  its unlink is not freed before the slot is written again
  (\manual{24-concurrent,lem-24-39,Lemma 24.39}); a bin is scanned at
  \f$ 2 H + 64 \f$ nodes, \f$ H \f$ the slots, so that fewer than
@@ -559,7 +561,12 @@
  Under either policy `LockFreeStack` and `LockFreeQueue` have no ABA
  problem and are linearizable, the head of the queue never passing its
  tail (\manual{24-concurrent,lem-24-41,Lemma 24.41} and
- \manual{24-concurrent,lem-24-42,Lemma 24.42}).
+ \manual{24-concurrent,lem-24-42,Lemma 24.42}). The fences let the unlink
+ have any order, e.g., a compare-and-swap with `acq_rel`: a read that
+ reaches the node before the unlink, being coherence-ordered before it,
+ precedes in \f$ S \f$ the fence that the unlink happens before, and the
+ harnesses of `test/genmc` show to the model checker GenMC the reclamation
+ that misses a protection without the fence.
 
  \section theory_concurrent_omap An ordered map under optimistic locks
 
@@ -605,6 +612,10 @@
  \see H. Boehm, S. V. Adve, Foundations of the C++ concurrency memory
       model, ACM SIGPLAN Conference on Programming Language Design and
       Implementation (PLDI), 68-78, 2008, doi:10.1145/1375581.1375591
+ \see M. Kokologiannakis, V. Vafeiadis, GenMC: a model checker for weak
+      memory models, International Conference on Computer Aided
+      Verification (CAV), LNCS 12759, 427-440, 2021,
+      doi:10.1007/978-3-030-81685-8_20
  \see L. Lamport, Specifying concurrent program modules, ACM Transactions
       on Programming Languages and Systems 5(2), 190-222, 1983,
       doi:10.1145/69624.357207

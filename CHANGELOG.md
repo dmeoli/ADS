@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The harnesses of `test/genmc` and the job `genmc` of the workflow (since
+  0.2.0, section A.10 of the manual): small programs in C that copy the
+  accesses of the scan of the hazard pointers, of the seal of the epochs,
+  of the event count, of the last item of `WorkStealingDeque` and of the
+  idle flag of `MPSCInbox`, which the model checker GenMC verifies under
+  RC11 and IMM; `test/genmc/run.sh` also runs the variants that drop the
+  fence, or bring back the old wait of `commitWait()`, and requires that
+  they fail
+
 - Teams, widths and contexts of the executors (since 0.2.0,
   `include/ADS/parallel/Executor.h`, `ThreadPool.h`, `TBBExecutor.h`,
   `ContextExecutor.h`, section 25.17 of the manual with Algorithm 25.40 and
@@ -1641,6 +1650,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `FraserEpochs` (since 0.2.0, `EpochReclaim.h`, section 24.14 of the
+  manual): the label of a node retired is the epoch read after a
+  sequentially consistent fence, once per `kSeal` = min( R , 64 ) nodes
+  and when the record is given back, where before it was read at each
+  retirement; the nodes wait for their label in the record, so that up to
+  `kSeal` - 1 more nodes wait to be freed, and the bounds of the tests grow
+  by `kSeal`
+
+- `HazardPointers` (since 0.2.0, `HazardPointer.h`): a scan begins with a
+  sequentially consistent fence, one per $H + 64$ nodes freed or more
+
+- `ConcurrentCuckooTable` (since 0.2.0): the claim of linearizability
+  states the order of happens-before for a lookup that finds no key in the
+  first bucket and its bit of overflow clear, i.e., a lookup that follows
+  an insertion only in real time may miss it; the code is unchanged
+
 - `ThreadPool` (since 0.2.0): a thread held by a `ContextScope`, or the
   caller of a run of a team, enters a pool as a thread inside a call of
   another pool does, i.e., `bulk()` and `invoke()` take the slot of the $p$-th
@@ -2802,6 +2827,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Table 22.2 of the manual, the theory page and the README say so
 
 ### Fixed
+
+- the reclamations of `Reclaim.h` free a node only after a sequentially
+  consistent fence that follows its unlink, so that an unlink of any order
+  (e.g., a compare-and-swap with `acq_rel`) no longer lets a reader that
+  reached the node before it be missed by the scan of the hazard pointers
+  or by the label of the epochs (store buffering, which GenMC shows on the
+  harnesses without the fence) (since 0.2.0)
+- `EventCount::commitWait( k )` sleeps until the epoch has passed $k$:
+  with the copy of the epoch behind the word, the wait returned at once
+  and left the announcement of the waiter in the count, which a later
+  `prepareWait()` of the same thread raised again, i.e., the waiters
+  announced could be more than the threads that wait (since 0.2.0)
+- `MPIMailbox` refuses with `std::length_error`, at every level of the
+  contracts, a batch whose bytes do not fit the `int` of `MPI_Isend`, at
+  `post()` before the count of the messages sent, where before the size
+  was narrowed in silence (since 0.2.0)
 
 - the shortest paths poll a `metered` policy at each node lost and at each
   extraction of a repair with its work so far, with which a repair that

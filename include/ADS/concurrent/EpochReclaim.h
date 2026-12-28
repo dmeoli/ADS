@@ -15,9 +15,17 @@
  * waits in one of three lists of its record, the <em>limbo</em> of its
  * label modulo 3, and is freed by the thread of the record once \f$ E \f$
  * has grown enough past its label. With `FraserEpochs< R >`, the label is
- * \f$ E \f$, read when the node is retired, and the node is freed by the
+ * \f$ E \f$, read after a sequentially consistent fence once per
+ * \f$ \min( R , 64 ) \f$ nodes retired by the record (`kSeal`), and when
+ * the record is given back (since 0.2.0;
+ * before, \f$ E \f$ read at each retirement), so that the unlink of a node
+ * may have any order, e.g., a compare-and-swap with `acq_rel`, and still
+ * comes before the label in the order of the sequentially consistent
+ * operations, as the fence of a scan of the hazard pointers puts it before
+ * the reads of the slots [see `HazardPointer.h`]; the node is freed by the
  * first guard of its record that reads \f$ E \ge \ell + 2 \f$ for the
- * label \f$ \ell \f$; a guard that ends after \f$ R \f$ retirements of its
+ * label \f$ \ell \f$, and up to `kSeal` - 1 nodes of a record wait for
+ * their label; a guard that ends after \f$ R \f$ retirements of its
  * record since the last attempt reads all the records, and raises
  * \f$ E \f$ by a compare-and-swap if none of them is inside an operation
  * of an older epoch, i.e., in \f$ O( N ) \f$ time for \f$ N \f$ records,
@@ -96,6 +104,10 @@ class EpochDomain
  /// the epochs that the label of a node must be behind \f$ E \f$ for its
  /// free
  static constexpr std::uint64_t kLag = 2;
+ /// the nodes retired by a record that are labelled together, after one
+ /// fence: \f$ \min( R , 64 ) \f$, so that the nodes retired before an
+ /// attempt to raise \f$ E \f$ carry their label at the attempt
+ static constexpr unsigned kSeal = R < 64 ? R : 64;
 
  class Local;
 
@@ -143,6 +155,12 @@ class EpochDomain
   Retirable * limbo[ 3 ] = { nullptr , nullptr , nullptr };
   /// the label of the nodes of each limbo
   std::uint64_t label[ 3 ] = { 0 , 0 , 0 };
+  /// the nodes retired and not yet labelled, the newest first, and the
+  /// oldest of them
+  Retirable * waiting = nullptr;
+  Retirable * last = nullptr;
+  /// the number of the nodes not yet labelled
+  unsigned unsealed = 0;
   /// the nodes retired, ever
   std::atomic< std::uint64_t > retired{ 0 };
   /// the nodes freed, ever
@@ -158,6 +176,16 @@ class EpochDomain
 
  /// the nodes of the limbo whose label is kLag behind e freed
  static void collect( Record & r , std::uint64_t e ) noexcept;
+
+ /// the nodes of r not yet labelled given the label E, read after a fence,
+ /// and put in the limbo of that label
+ void seal( Record & r ) noexcept;
+
+ /// the nodes from first to last put in the limbo of the label e, whose
+ /// older nodes are freed first
+ ADS_LEVEL_TAG static void label( Record & r , std::uint64_t e ,
+				  Retirable * first ,
+				  Retirable * last ) noexcept;
 
  /// E raised if no record inside an operation announces an older epoch
  /// than E
@@ -198,25 +226,33 @@ class EpochDomain< R >::Local
 
  /// the record given back to the domain, with its limbo
  ~Local() {
-  if( f_r )
+  if( f_r ) {
+   f_d->seal( *f_r );
    f_r->used.store( false , std::memory_order_release );
+   }
   }
 
  /// the node p handed to the reclamation; inside a guard of the record
  ///
  /// In pseudocode (Fraser, beyond the book), with \f$ \ell_j \f$, \f$ L_j
- /// \f$ the label and the limbo \f$ j \f$ of the record:
+ /// \f$ the label and the limbo \f$ j \f$ of the record and \f$ W \f$
+ /// its nodes not yet labelled:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{retire}( p ) \cr
- /// 2 & \quad \ell \gets E;\ j \gets \ell \bmod 3 \cr
- /// 3 & \quad \textbf{if}\ \ell_j \ne \ell\ \textbf{then}\ \text{free}
+ /// 2 & \quad W \gets W \cup \{ p \};\ \textbf{if}\ |W| = 64
+ ///     \ \textbf{then}\ \mathrm{seal}() \cr
+ /// 3 & \textbf{procedure}\ \mathrm{seal}()\quad \triangleright\ \text{also}
+ ///     \text{ when the record is given back} \cr
+ /// 4 & \quad \text{a full fence};\ \ell \gets E;\ j \gets \ell \bmod 3
+ ///     \cr
+ /// 5 & \quad \textbf{if}\ \ell_j \ne \ell\ \textbf{then}\ \text{free}
  ///     \ L_j;\ L_j \gets \emptyset;\ \ell_j \gets \ell\quad
  ///     \triangleright\ \ell_j \le \ell - 2 \cr
- /// 4 & \quad L_j \gets L_j \cup \{ p \}
+ /// 6 & \quad L_j \gets L_j \cup W;\ W \gets \emptyset
  /// \end{array}}
  /// \f]
- ADS_LEVEL_TAG void retire( Retirable * p ) noexcept;
+ void retire( Retirable * p ) noexcept;
 
  /// the record, for the tests
  [[nodiscard]] const void * record( void ) const { return( f_r ); }

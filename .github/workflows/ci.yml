@@ -640,6 +640,33 @@ jobs:
             ./tsan16 $t
           done
 
+  # the harnesses of test/genmc under the model checker GenMC, in the models
+  # RC11 and IMM: the scan of the hazard pointers and the seal of the
+  # epochs with an unlink of any order, the event count with its fence and
+  # its wait on a lagging copy of the epoch, the last item of the deque of
+  # work stealing and the handshake of the idle flag of MPSCInbox; each
+  # variant that drops a fence or brings back the old wait must fail
+  genmc:
+    name: genmc (RC11, IMM)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: GenMC 0.19.0 on LLVM 19
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-14 clang-19 llvm-19-dev libffi-dev \
+               zlib1g-dev libedit-dev
+          git clone -q --depth 1 -b v0.19.0 \
+              https://github.com/MPI-SWS/genmc.git genmc-src
+          cmake -S genmc-src -B genmc-build -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_CXX_COMPILER=g++-14 -DCMAKE_C_COMPILER=gcc-14 \
+                -DCMAKE_PREFIX_PATH=/usr/lib/llvm-19/lib/cmake
+          cmake --build genmc-build --parallel 4
+          cmake --install genmc-build --prefix "$PWD/genmc-inst"
+      - name: the harnesses, each variant with its expected outcome
+        run: GENMC="$PWD/genmc-inst/bin/genmc" test/genmc/run.sh
+
   # the state of the threads in the shared library ADS::runtime
   # (ADS_SHARED_RUNTIME): on Linux every test, the pool of a program used by
   # two shared libraries built with -fvisibility=hidden, the link of the two

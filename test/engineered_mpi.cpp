@@ -328,6 +328,39 @@ ADS_TEST( "mpi-mailbox" )
 
 // the termination of random trees spread over the processes, with batches
 // of 1, 8 and 256; with no root, no work at all
+/// a batch whose bytes exceed the count of MPI: with the limit of the
+/// tests lowered to 64 bytes, the send that posts a batch of 256 messages
+/// throws std::length_error and changes nothing, and with the limit lifted
+/// the same messages reach their process (the count of MPI_Isend wrapped
+/// past 2 GiB before 0.2.0)
+ADS_TEST( "mpi-batch-limit" )
+{
+ MPIExecutor ex;
+ const std::size_t P = ex.size() , me = ex.rank();
+ const std::size_t to = ( me + 1 ) % P;
+ MPIMailbox< std::uint64_t > mb( ex.comm() , 256 );
+ const std::uint64_t old = detail::limitCap;
+ detail::limitCap = 64;
+ bool thrown = false;
+ for( std::uint64_t k = 0 ; k < 256 ; ++k )
+  try {
+   mb.send( to , k );
+   }
+  catch( const std::length_error & ) {
+   thrown = true;
+   }
+ detail::limitCap = old;
+ CHECK( thrown == ( P > 1 ) );  // a batch to itself is not sent by MPI
+ std::uint64_t got = 0 , sum = 0;
+ auto take = [ & ]( const std::uint64_t & x ) {
+  ++got;
+  sum += x;
+  };
+ while( ! mb.quiescent() )
+  mb.poll( take );
+ CHECK( got == 256 && sum == 255 * 256 / 2 && mb.sent() == 256 );
+ }
+
 ADS_TEST( "mpi-termination" )
 {
  for( std::size_t b : { 1 , 8 , 256 } ) {

@@ -485,7 +485,28 @@ AddressSanitizer, those of `test/lsan.supp`, for the memory that Open MPI,
 hwloc under it and FastFlow keep until the process ends, and the programs of
 MPI run there without the search of leaks, since Open MPI unloads its
 components first and leaves their leaks with no frame that a suppression could
-name. Also, the files must keep their frame: no line may exceed 79 columns, and
+name. ThreadSanitizer, moreover, runs only under two conditions of the
+machine, which the job `threads` meets and a shared server often does not.
+It reserves a large range of virtual addresses for its shadow memory, so
+that a limit on the address space (`ulimit -v`) makes it fail at the start,
+and the memory is better capped by the control group of the process (e.g.,
+`systemd-run --user --scope -p MemoryMax=16G`); and it fails on some layouts
+of the memory that the randomization of the addresses gives, so that the job
+reduces it (`sysctl vm.mmap_rnd_bits=28`) and, where that is not allowed,
+a program runs under `setarch -R`, which turns the randomization off for it
+alone. Finally, the job `genmc` checks with the model checker GenMC
+([Kokologiannakis and Vafeiadis
+2021](Z-bibliography.md#ref-kokologiannakis2021)) the harnesses of
+`test/genmc`, small programs in C that copy the accesses of a protocol
+whose correctness rests on a fence (the scan of the hazard pointers, the
+seal of the epochs, the event count, the last item of the deque of work
+stealing, the idle flag of `MPSCInbox`). GenMC explores all
+the executions that the models RC11 and IMM allow, which ThreadSanitizer,
+which does not model the fences, and the processors of the runners, which
+show only some of them, cannot do; each harness must verify as written, and
+each of its variants that drops the fence must fail, so that the harness
+is shown to see what it checks (`test/genmc/run.sh`). Also, the files must
+keep their frame: no line may exceed 79 columns, and
 the boxes must be aligned (section 3 of `docs/STYLE.md`). The job `checks`
 verifies both, the boxes of every file by `cmake/boxscan.py` and the width of
 the lines that the commits add by `cmake/columns.py`, which lets pass only the

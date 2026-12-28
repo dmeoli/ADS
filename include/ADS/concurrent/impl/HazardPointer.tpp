@@ -145,7 +145,12 @@ inline void HazardDomain::scan( Bin & b ) noexcept
  // the slots read after the unlink of every node of the bin, each node
  // having been retired by this thread after its unlink [see the theory
  // page]; a node held by no slot can no longer be protected, since a
- // protect() that comes later reads again a word that no longer reaches it
+ // protect() that comes later reads again a word that no longer reaches it.
+ // The fence puts the unlinks, whatever their order, before the reads of
+ // the slots in the order S: a protect() whose read of the word saw a
+ // node before its unlink published its slot before that read in S, and
+ // the read of the slot here comes after it
+ std::atomic_thread_fence( std::memory_order_seq_cst );
  b.scanning = true;
  b.seen.clear();
  try {

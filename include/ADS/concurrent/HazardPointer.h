@@ -22,7 +22,11 @@
  * it until the slot changes. A node retired goes into the bin of its
  * thread; when the bin holds \f$ 2 H + 64 \f$ nodes, \f$ H \f$ the slots of
  * the domain, the thread reads all the slots into a sorted vector and frees
- * each node of its bin that no slot holds (the <em>scan</em>). At most
+ * each node of its bin that no slot holds (the <em>scan</em>). A scan
+ * begins with a sequentially consistent fence (since 0.2.0), so that the
+ * unlink of a node may have any order, e.g., a compare-and-swap with
+ * `acq_rel`, and still comes before the reads of the slots: one fence per
+ * scan, i.e., per \f$ H + 64 \f$ nodes freed or more. At most
  * \f$ H \f$ nodes survive a scan, and therefore at least \f$ H + 64 \f$ are
  * freed, in \f$ O( H \log H ) \f$ time, i.e., \f$ O( \log H ) \f$ per node
  * retired, and a bin never holds more than \f$ 2 H + 63 \f$ nodes between

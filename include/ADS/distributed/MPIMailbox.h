@@ -275,12 +275,16 @@ class MPIMailboxCore
   }
 
  /// the batch \f$ b \f$ of \f$ k \f$ messages sent to the rank `to`, by a
- /// send that does not block, its buffer kept until MPI completes it
+ /// send that does not block, its buffer kept until MPI completes it;
+ /// `std::length_error`, at every level and with \f$ b \f$ left as it
+ /// is, if its bytes do not fit in the `int` of the count of MPI (since
+ /// 0.2.0; before, the count wrapped past 2 GiB)
  void isend( std::vector< B > && b , std::size_t to , std::uint64_t k ) {
+  const int bytes = countOf( b.size() );
   f_buf.push_back( std::move( b ) );
   const auto & x = f_buf.back();
   f_req.push_back( MPI_REQUEST_NULL );
-  detail::mpiCheck( MPI_Isend( x.data() , int( x.size() * sizeof( B ) ) ,
+  detail::mpiCheck( MPI_Isend( x.data() , bytes ,
 			       MPI_BYTE , int( to ) , kTag , f_comm ,
 			       &f_req.back() ) ,
 		    "MPI_Isend" );
@@ -406,6 +410,14 @@ class MPIMailboxCore
 
  /// counts the messages received by this process from itself
  void countSelf( std::uint64_t k ) { f_received += k; }
+
+ /// the bytes of a batch of \f$ n \f$ items as the `int` of the count of
+ /// MPI; `std::length_error`, at every level, if they do not fit
+ [[nodiscard]] static int countOf( std::size_t n ) {
+  return( narrow< int >(
+    std::uint64_t( n ) * sizeof( B ) ,
+    "the bytes of a batch of MPIMailbox, below 2^31 (MPI_Isend)" ) );
+  }
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -628,6 +640,8 @@ class MPIByteMailbox : public detail::MPIMailboxCore< std::byte >
  /// the outbox for `to` sent, or moved to the messages to itself
  void post( std::size_t to ) {
   auto & o = f_out[ to ];
+  if( to != rank() )  // the limit of MPI checked before any change
+   ( void )countOf( o.size() );
   countSent( f_count[ to ] );
   if( to == rank() )
    f_self.insert( f_self.end() , o.begin() , o.end() );
@@ -873,6 +887,8 @@ class MPIMailbox : public detail::MPIMailboxCore< Msg >
  /// the outbox for `to` sent, or moved to the messages to itself
  void post( std::size_t to ) {
   auto & o = f_out[ to ];
+  if( to != this->rank() )  // the limit of MPI checked before any change
+   ( void )this->countOf( o.size() );
   this->countSent( o.size() );
   if( to == this->rank() ) {
    f_self.insert( f_self.end() , o.begin() , o.end() );
