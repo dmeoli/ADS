@@ -394,6 +394,16 @@ target_link_libraries(prog PRIVATE ADS::ADS)
 and both are built as in [§D.1](#sec-D-1). As a subproject, ADS builds
 neither its tests nor its benchmarks.
 
+A program has one ADS (since 0.2.0): two of its libraries built on two
+commits of ADS would bring two definitions of the same inline functions and
+classes, which the linker merges without a word, as with any header-only
+library. When the program and a library that it fetches both declare ADS,
+the first `FetchContent_Declare(ADS ...)` of the configuration wins, so the
+program declares it before the libraries; a build that takes ADS from a
+local tree gives it to every declaration at once by
+`-DFETCHCONTENT_SOURCE_DIR_ADS=<the tree>`, and with CPM.cmake by
+`-DCPM_ADS_SOURCE=<the tree>`.
+
 ## D.15 From the sources {#sec-D-15}
 
 A clone of the repository (or the tarball of a release, unpacked) is

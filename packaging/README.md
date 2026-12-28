@@ -1,9 +1,9 @@
 # Packaging
 
-This directory holds the recipes with which ADS is distributed by the package
-managers, one subdirectory per channel, together with the scripts that fill
-them at each release and a small project that uses the installed library
-(`test/`), which the recipes build against the package they have just made.
+This directory holds the recipes of ADS for the package managers, one
+subdirectory per channel, together with the scripts that fill them at each
+release and a small project that uses the installed library (`test/`), which
+the recipes build against the package they have just made.
 All the recipes take the same source, the tarball `ADS-X.Y.Z.tar.gz` that the
 workflow `release.yml` attaches to the GitHub release of the tag `vX.Y.Z`
 together with its sha256 (cf. the section on the release below). Since the
@@ -13,20 +13,25 @@ ADS by CMake requires; each of them installs the headers under `include/ADS`,
 the CMake package `ADS` (target `ADS::ADS`) under `share/cmake/ADS` and the
 pkg-config file `ads.pc` under `share/pkgconfig`.
 
-| Channel        | Files                         | Name                |
-|----------------|-------------------------------|---------------------|
-| vcpkg          | `vcpkg/ports/ads/`            | `ads`               |
-| conda-forge    | `conda/recipe/recipe.yaml`    | `cpp-ads`           |
-| Homebrew       | `homebrew/Formula/ads.rb`     | `ads`               |
-| Debian, PPA    | `debian/`, `deb.sh`           | `libads-dev`        |
-| Conan Center   | `conan/`                      | `ads`               |
-| Spack          | `spack/packages/ads/`         | `ads`               |
-| Nix            | `nix/package.nix`, `flake.nix`| `ads`               |
-| AUR            | `aur/PKGBUILD`, `aur/.SRCINFO`| `ads`               |
-| MSYS2          | `msys2/PKGBUILD`              | `mingw-w64-*-ads`   |
-| xmake-repo     | `xmake/packages/a/ads/`       | `ads`               |
-| Bazel (BCR)    | `bcr/modules/ads/`            | `ads`               |
-| Meson WrapDB   | `wrapdb/`                     | `ads`               |
+| Channel        | Files                         | Name                | In the index |
+|----------------|-------------------------------|---------------------|--------------|
+| vcpkg          | `vcpkg/ports/ads/`            | `ads`               | not yet      |
+| conda-forge    | `conda/recipe/recipe.yaml`    | `cpp-ads`           | not yet      |
+| Homebrew       | `homebrew/Formula/ads.rb`     | `ads`               | not yet      |
+| Debian, PPA    | `debian/`, `deb.sh`           | `libads-dev`        | not yet      |
+| Conan Center   | `conan/`                      | `ads`               | not yet      |
+| Spack          | `spack/packages/ads/`         | `ads`               | not yet      |
+| Nix            | `nix/package.nix`, `flake.nix`| `ads`               | not yet      |
+| AUR            | `aur/PKGBUILD`, `aur/.SRCINFO`| `ads`               | not yet      |
+| MSYS2          | `msys2/PKGBUILD`              | `mingw-w64-*-ads`   | not yet      |
+| xmake-repo     | `xmake/packages/a/ads/`       | `ads`               | not yet      |
+| Bazel (BCR)    | `bcr/modules/ads/`            | `ads`               | not yet      |
+| Meson WrapDB   | `wrapdb/`                     | `ads`               | not yet      |
+
+The last column says whether the index of the channel serves ADS, i.e.,
+whether its recipe has been accepted there (cf. the submission of each
+recipe below); until it is, the recipe builds the package locally, by the
+command of its section.
 
 The name on conda-forge is `cpp-ads`, following the convention of the C++
 libraries there, since `ads` is already taken by a Python client of the NASA
