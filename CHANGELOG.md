@@ -32,6 +32,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in a slot, the others to an upstream resource, so that
   `std::allocate_shared` takes the control block and the object from one
   slot of the pool. Test `engineered_interop.std-pmr-object-pool`.
+
+- The places of `PointerTable` and its tables split by the hash (since
+  0.2.0, `include/ADS/dictionary/PointerTable.h`, section 7.6 of the
+  manual): `find_or_insert_at()`, which returns the place of the object
+  with it, `at( i )`, the object of a place, and `find_candidates( hash ,
+  out )`, the places whose bits of the hash are those of a hash, read
+  without their objects, on the places of ADS; `SplitPointerTable`, $2^j$
+  tables chosen by the top bits of the hash, each of which grows alone, so
+  that a growth copies $1 / 2^j$ of the places; the step of the
+  inspections is a mask on a power of 2 of places also with `ExactSize`.
+  Tests `engineered_search.pointer-table-places` and
+  `split-pointer-table`.
+- The allocator of `PackedArray< B , Saturate , Alloc >` and of
+  `BasicTritArray< Alloc >`, whose alias `TritArray` is `BasicTritArray<>`
+  (since 0.2.0, `include/ADS/succinct/PackedArray.h`, sections 5.12 and
+  22.7 of the manual): `std::allocator` by default, as before, and
+  `HugePageAllocator` on request, which aligns the blocks of 2 MB or more
+  to huge pages. Test `engineered_search.packed-array-allocator`.
+- `CompactKeyTable< B , S , A >` (since 0.2.0,
+  `include/ADS/dictionary/CompactKeyTable.h`, section 7.6 of the manual):
+  the keys of $B$ bits with satellites of $S$ bits quotiented in blocks of
+  32 places with two choices, each place its remainder, the bit of the
+  choice and the satellite, a tag of 8 bits compared by words, and handles
+  stable until a growth. Test `engineered_search.compact-key-table`.
+- `EpochTable< V , E , A >` (since 0.2.0,
+  `include/ADS/dictionary/EpochTable.h`, section 7.6 of the manual): the
+  table with direct access whose places are emptied by a new epoch in
+  $O( 1 )$ time, on `ZeroPageAllocator` by default, with the interface of
+  `PointerTable` for a closed list on a perfect hash. Test
+  `engineered_search.epoch-table`.
+- `ZobristTable::hashWords()` and `updateWord()` (since 0.2.0,
+  `include/ADS/dictionary/RandomHashing.h`, section 7.3.4 of the manual):
+  the tabulation over the bytes of a state packed in words and its update
+  after a word changes, two XOR for each byte that differs. Test
+  `engineered_search.zobrist-words`.
+
 - The harnesses of `test/genmc` and the job `genmc` of the workflow (since
   0.2.0, section A.10 of the manual): small programs in C that copy the
   accesses of the scan of the hazard pointers, of the seal of the epochs,

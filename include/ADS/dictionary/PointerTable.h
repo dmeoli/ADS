@@ -20,6 +20,20 @@
  * the object that `make()` returns only if the key is not there, with one
  * inspection; `prefetch( hash )` asks for the first place of a hash, so
  * that the misses of the lookups of all the successors of a node overlap.
+ * On the places of ADS (since 0.2.0), `find_or_insert_at()` gives also the
+ * place of the object, which `at( i )` reads until a growth moves the
+ * places (e.g., a handle of the object in an open list that holds no
+ * pointer), and `find_candidates( hash , out )` the places whose bits of
+ * the hash are those of `hash` without reading their objects, so that a
+ * search asks for the objects of the candidates of all the successors of
+ * a node before it compares any of them; the step of an inspection is a
+ * mask on a power of 2 of places, whatever the option of the sizing
+ * below. `SplitPointerTable` (since 0.2.0) holds \f$ 2^j \f$ tables, the
+ * one of a hash being its top \f$ j \f$ bits, each of which grows alone,
+ * so that a growth copies \f$ 1 / 2^j \f$ of the places and its peak of
+ * memory is that of the places and of \f$ 2 / 2^j \f$ of them more,
+ * instead of 3 times them (the old places and the new ones, twice as
+ * many).
  * The places come from the allocator `A`, which may give, e.g., huge pages
  * [see `HugePageAllocator.h`], and `slotsFor( n )` tells how many places
  * \f$ n \f$ objects take, so that a table built with them, or reserved by
@@ -57,7 +71,9 @@
  * number of places of Boost, \f$ 15 \f$ times a power of 2, less 1, and
  * `reserve( n )` leaves room for \f$ n \f$ objects as Boost computes it.
  * Finally, `prefetch()` does nothing, since Boost has no way to ask for the
- * group of a hash, and the iterator is forward, the one of Boost.
+ * group of a hash, the iterator is forward, the one of Boost, and there
+ * are no places to give, hence no `find_or_insert_at()`, `at()` and
+ * `find_candidates()`.
  *
  * The table tells its changes through the subject policy `Policy` [see
  * `Modification.h`], `NoObservers` by default, with which every operation
@@ -167,6 +183,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -454,6 +471,38 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
  template< class K >
  [[nodiscard]] T * find( const K & key , std::uint64_t hash ) const;
 
+ /// the result of `find_or_insert_at()`: the object, its place and
+ /// whether it was inserted (since 0.2.0)
+ struct Probe
+ {
+  T * object;         ///< the object of the key, not nil
+  std::size_t place;  ///< its place, until the next growth
+  bool inserted;      ///< whether `make()` gave it
+  };
+
+ /// as `find_or_insert()`, with the place of the object, which `at()`
+ /// reads until an insertion grows the table (since 0.2.0); a growth
+ /// moves the places, and the place of an object that grows the table is
+ /// found again in its new places
+ /// \post the object is not nil, and `at( place )` is the object
+ template< class K , class Make >
+ Probe find_or_insert_at( const K & key , std::uint64_t hash , Make && make );
+
+ /// the object of the place \f$ i \f$, nil if it is empty, without
+ /// reading the object (since 0.2.0)
+ /// \pre \f$ i \f$ is below `capacity()`
+ ADS_LEVEL_TAG [[nodiscard]] T * at( std::size_t i ) const;
+
+ /// the places, from the first place of `hash` to the first empty one,
+ /// whose bits of the hash are those of `hash`, i.e., the only ones that
+ /// may hold the object of a key of that hash: the first `out.size()` of
+ /// them written in `out`, in the order of the inspection, and their
+ /// number returned, which may be larger (since 0.2.0); no object is
+ /// read, so that a search can bring in the cache the objects of the
+ /// candidates of several keys before it compares any of them
+ [[nodiscard]] std::size_t
+ find_candidates( std::uint64_t hash , std::span< std::size_t > out ) const;
+
  /// brings in the cache the first place of `hash`
  void prefetch( std::uint64_t hash ) const;
 
@@ -521,22 +570,39 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
 
 /*--------------------------------------------------------------------------*/
  private:
- /// `find_or_insert()` when nobody listens, by the places in use
+ /// `find_or_insert_at()` when nobody listens, by the places in use
  template< class K , class Make >
- ADS_LEVEL_TAG std::pair< T * , bool >
- findOrInsertPlain( const K & key , std::uint64_t hash , Make && make );
+ ADS_LEVEL_TAG Probe findOrInsertPlain( const K & key , std::uint64_t hash ,
+					Make && make );
 
- /// `find_or_insert()` when someone listens
+ /// `find_or_insert_at()` when someone listens
  template< class K , class Make >
- std::pair< T * , bool > insertTold( const K & key , std::uint64_t hash ,
-				    Make & make );
+ Probe insertTold( const K & key , std::uint64_t hash , Make & make );
 
  /// the same, out of the hot code
  template< class K , class Make >
- ADS_TOLD_PATH std::pair< T * , bool >
- insertCold( const K & key , std::uint64_t hash , Make & make ) {
+ ADS_TOLD_PATH Probe insertCold( const K & key , std::uint64_t hash ,
+				 Make & make ) {
   return( insertTold( key , hash , make ) );
   }
+
+ /// `f( step )`, `step( i )` the place after \f$ i \f$: by the mask on a
+ /// power of 2 of places, by a comparison only with `ExactSize` on
+ /// another number, so that the inspections of a table grown to a power
+ /// of 2 take one instruction a step whatever its sizing
+ template< class F >
+ decltype( auto ) stepped( F && f ) const {
+  if constexpr( kExact )
+   if( ( f_mask & ( f_mask + 1 ) ) != 0 ) {
+    const std::size_t last = f_mask;
+    return( f( [ last ]( std::size_t i ) {
+     return( i == last ? std::size_t( 0 ) : i + 1 );
+     } ) );
+    }
+  const std::size_t mask = f_mask;
+  return( f( [ mask ]( std::size_t i ) { return( ( i + 1 ) & mask ); } ) );
+  }
+
 
  /// `Cleared` to whoever wants it, with the audit
  void tellClearedAudited( void );
@@ -600,6 +666,10 @@ class PointerTable : public mod::Observed< PointerTable< T , Eq , A ,
 
  /// the place of the object \f$ p \f$, whose key has the hash `hash`
  [[nodiscard]] Slot slot( std::uint64_t hash , T * p ) const;
+
+ /// the place of the full place \f$ s \f$, whose bits of the hash are
+ /// \f$ b \f$ [see `bits()`]
+ [[nodiscard]] std::size_t locate( std::uint64_t b , const Slot & s ) const;
 
  /// the first place of the bits \f$ b \f$ of a hash [see `bits()`]
  [[nodiscard]] std::size_t place( std::uint64_t b ) const;
@@ -926,6 +996,150 @@ class PointerTable< T , Eq , A , Policy >::const_iterator
  typename Set::const_iterator f_i;  ///< the place
  };  // end( class PointerTable::const_iterator )
 #endif
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ CLASS SplitPointerTable -------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// \f$ 2^j \f$ tables of pointers, the table of a hash being its top
+/// \f$ j \f$ bits, each of which grows alone (since 0.2.0): a growth
+/// copies the places of one table only, so that the peak of the memory of
+/// a growth is that of the places and of \f$ 2 / 2^j \f$ of them more,
+/// instead of 3 times them, and its moves stay within a
+/// table \f$ 2^j \f$ times smaller, which fits in the cache sooner; the
+/// growths of the tables also fall at different sizes, so that no
+/// insertion pays the move of all the places. Each table is a
+/// `PointerTable< T , Eq , A , Policy >` with no observers, on any of its
+/// places [see the file]; the places of 8 bytes of `IndexPlaces` keep the
+/// high 32 bits of the hash, whose top \f$ j \f$ are then the same in a
+/// table, so that \f$ 32 - j \f$ of them tell two keys apart before `eq`
+template< class T , class Eq = StateEqual ,
+	  class A = std::allocator< std::byte > , class Policy = NoObservers >
+class SplitPointerTable
+{
+
+/*--------------------------------------------------------------------------*/
+ public:
+ /// a table, the one of the hashes of the same top bits
+ using Table = PointerTable< T , Eq , A , Policy >;
+
+ static_assert( Table::Subject::none ,
+		"the tables of a SplitPointerTable have no observers" );
+
+ /// \f$ 2^j \f$ tables of at least \f$ c / 2^j \f$ places each, at least
+ /// 16, each built with `args...` after the number of its places (the
+ /// equality, the allocator and, with `IndexPlaces`, the store)
+ /// \pre \f$ j \le 16 \f$
+ template< class... Args >
+ ADS_LEVEL_TAG explicit SplitPointerTable( unsigned j , std::size_t c = 16 ,
+					   const Args &... args )
+     : f_j( j ) {
+  ADS_PRE( j <= 16 );
+  const std::size_t k = std::size_t( 1 ) << j;
+  f_T.reserve( k );
+  for( std::size_t t = 0 ; t < k ; ++t )
+   f_T.emplace_back( ( c + k - 1 ) >> j , args... );
+  }
+
+ /// the table of `hash`, its top \f$ j \f$ bits
+ [[nodiscard]] std::size_t which( std::uint64_t hash ) const {
+  return( std::size_t( ( hash >> ( 63 - f_j ) ) >> 1 ) );
+  }
+
+ /// the object of the key, whose hash is `hash`, and false; if there is
+ /// none, the object that `make()` returns, now in its table, and true
+ /// [see `PointerTable::find_or_insert()`]
+ template< class K , class Make >
+ std::pair< T * , bool > find_or_insert( const K & key , std::uint64_t hash ,
+					Make && make ) {
+  return( f_T[ which( hash ) ].find_or_insert(
+    key , hash , std::forward< Make >( make ) ) );
+  }
+
+ /// the object of the key, nil if there is none
+ template< class K >
+ [[nodiscard]] T * find( const K & key , std::uint64_t hash ) const {
+  return( f_T[ which( hash ) ].find( key , hash ) );
+  }
+
+ /// brings in the cache the first place of `hash` in its table
+ void prefetch( std::uint64_t hash ) const {
+  f_T[ which( hash ) ].prefetch( hash );
+  }
+
+ /// room for about \f$ n \f$ objects with no growth: each table reserved
+ /// for its share \f$ s = \lceil n / 2^j \rceil \f$ and
+ /// \f$ 3 \sqrt{ s } \f$ more, three standard deviations of the number
+ /// of the hashes of \f$ n \f$ random ones that fall in a table
+ void reserve( std::size_t n ) {
+  const std::size_t k = f_T.size() , s = ( n + k - 1 ) / k;
+  const std::size_t r =
+    k == 1 ? s : s + 3 * std::size_t( std::ceil( std::sqrt( double( s ) ) ) );
+  for( Table & t : f_T )
+   t.reserve( r );
+  }
+
+ /// no object, the places kept; the objects are not touched
+ void clear( void ) {
+  for( Table & t : f_T )
+   t.clear();
+  }
+
+ /// the number of objects
+ [[nodiscard]] std::size_t size( void ) const {
+  std::size_t n = 0;
+  for( const Table & t : f_T )
+   n += t.size();
+  return( n );
+  }
+
+ /// the number of places of all the tables
+ [[nodiscard]] std::size_t capacity( void ) const {
+  std::size_t n = 0;
+  for( const Table & t : f_T )
+   n += t.capacity();
+  return( n );
+  }
+
+ /// the memory of the places of all the tables, in bytes
+ [[nodiscard]] std::size_t bytes( void ) const {
+  std::size_t n = 0;
+  for( const Table & t : f_T )
+   n += t.bytes();
+  return( n );
+  }
+
+ /// `f( p )` on each object, table by table
+ template< class F >
+ void forEach( F && f ) const {
+  for( const Table & t : f_T )
+   t.forEach( f );
+  }
+
+ /// the number of tables, \f$ 2^j \f$
+ [[nodiscard]] std::size_t tables( void ) const { return( f_T.size() ); }
+
+ /// the table \f$ t \f$, e.g., for `find_or_insert_at()` on the table of
+ /// a hash
+ /// \pre \f$ t < 2^j \f$
+ ADS_LEVEL_TAG [[nodiscard]] Table & table( std::size_t t ) {
+  ADS_PRE( t < f_T.size() );
+  return( f_T[ t ] );
+  }
+
+ /// the same, constant
+ /// \pre \f$ t < 2^j \f$
+ ADS_LEVEL_TAG [[nodiscard]] const Table & table( std::size_t t ) const {
+  ADS_PRE( t < f_T.size() );
+  return( f_T[ t ] );
+  }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ unsigned f_j;              ///< the bits of the hash that give the table
+ std::vector< Table > f_T;  ///< the tables
+
+ };  // end( class SplitPointerTable )
 
 ADS_CONFIG_END
 

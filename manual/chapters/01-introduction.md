@@ -2542,10 +2542,12 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `dictionary/BitmapTrie.h` | base | `BitmapTrie` | [7](07-dictionary.md#ch-7) |
 | `dictionary/BucketCuckooTable.h` | advanced | `BucketCuckooTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/ChainedHashTable.h` | base | `ChainedHashTable` | [7](07-dictionary.md#ch-7) |
+| `dictionary/CompactKeyTable.h` | advanced | `CompactKeyTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/ConsensusRecSplit.h` | advanced | `ConsensusRecSplit` | [7](07-dictionary.md#ch-7) |
 | `dictionary/CuckooHashing.h` | base | `CuckooHashTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/DenseHashMap.h` | advanced | `DenseHashMap` | [7](07-dictionary.md#ch-7) |
 | `dictionary/DirectTable.h` | base | `DirectTable` | [7](07-dictionary.md#ch-7) |
+| `dictionary/EpochTable.h` | advanced | `EpochTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/FastHash.h` | advanced | `Product128`, `HashKey`, `FastHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/FingerprintPerfectHash.h` | advanced | `FingerprintPerfectHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/FlatHashTable.h` | advanced | `FlatHashTable` | [7](07-dictionary.md#ch-7) |
@@ -2555,7 +2557,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `dictionary/OpenHashTable.h` | base | `Probing`, `OpenHashTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/PatriciaTrie.h` | base | `PatriciaTrie` | [7](07-dictionary.md#ch-7) |
 | `dictionary/PerfectHashing.h` | base | `PerfectHashTable`, `OrderedMinimalPerfectHash` | [7](07-dictionary.md#ch-7) |
-| `dictionary/PointerTable.h` | advanced | `StateEqual`, `WidePlaces`, `IndexPlaces`, `PowerOfTwoSize`, `ExactSize`, `WithPlaces`, `PointerTable` | [7](07-dictionary.md#ch-7) |
+| `dictionary/PointerTable.h` | advanced | `StateEqual`, `WidePlaces`, `IndexPlaces`, `PowerOfTwoSize`, `ExactSize`, `WithPlaces`, `PointerTable`, `SplitPointerTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/PositionIndex.h` | advanced | `PositionIndex` | [7](07-dictionary.md#ch-7) |
 | `dictionary/PtrHash.h` | advanced | `PtrHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/RandomHashing.h` | core | `SplitMix64`, `ZobristTable`, `TabulationHash` | [7](07-dictionary.md#ch-7) |
@@ -2742,7 +2744,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `succinct/LAVector.h` | advanced | `LAVector` | [22](22-succinct.md#ch-22) |
 | `succinct/LoudsTree.h` | base | `LoudsTree` | [22](22-succinct.md#ch-22) |
 | `succinct/MoveStructure.h` | advanced | `MoveStructure` | [22](22-succinct.md#ch-22) |
-| `succinct/PackedArray.h` | advanced | `PackedArray`, `TritArray` | [22](22-succinct.md#ch-22) |
+| `succinct/PackedArray.h` | advanced | `PackedArray`, `BasicTritArray`, `TritArray` | [22](22-succinct.md#ch-22) |
 | `succinct/PartitionedEliasFano.h` | advanced | `PartitionedEliasFano` | [22](22-succinct.md#ch-22) |
 | `succinct/RRRBitVector.h` | advanced | `RRRBitVector` | [22](22-succinct.md#ch-22) |
 | `succinct/RankSelect.h` | base | `RankSelectOptions`, `BasicRankSelect`, `RankSelect`, `LazyRankSelect` | [22](22-succinct.md#ch-22) |

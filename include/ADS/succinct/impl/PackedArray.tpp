@@ -22,8 +22,9 @@ namespace ADS
 /*----------------------------- PackedArray --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-template< unsigned B , bool Saturate >
-PackedArray< B , Saturate >::PackedArray( std::size_t n , Word v ) : f_n( n )
+template< unsigned B , bool Saturate , class Alloc >
+PackedArray< B , Saturate , Alloc >::PackedArray( std::size_t n , Word v )
+    : f_n( n )
 {
  ADS_PRE( Saturate || ( v <= MAX ) );
  if( v > MAX ) {
@@ -39,9 +40,10 @@ PackedArray< B , Saturate >::PackedArray( std::size_t n , Word v ) : f_n( n )
  ADS_INVARIANT( clean() );
  }
 
-template< unsigned B , bool Saturate >
+template< unsigned B , bool Saturate , class Alloc >
 template< Executor E , class F >
-PackedArray< B , Saturate >::PackedArray( E & ex , std::size_t n , F && f )
+PackedArray< B , Saturate , Alloc >::PackedArray( E & ex , std::size_t n ,
+						  F && f )
     : f_w( ( n + PER - 1 ) / PER ) , f_n( n )
 {
  std::atomic< std::size_t > clamped{ 0 };
@@ -83,9 +85,9 @@ PackedArray< B , Saturate >::PackedArray( E & ex , std::size_t n , F && f )
  ADS_INVARIANT( clean() );
  }
 
-template< unsigned B , bool Saturate >
-PackedArray< B , Saturate >::PackedArray( std::span< const Word > w ,
-					 std::size_t n )
+template< unsigned B , bool Saturate , class Alloc >
+PackedArray< B , Saturate , Alloc >::PackedArray( std::span< const Word > w ,
+						std::size_t n )
     : f_n( n )
 {
  const std::size_t m = ( n + PER - 1 ) / PER;
@@ -96,16 +98,16 @@ PackedArray< B , Saturate >::PackedArray( std::span< const Word > w ,
  ADS_INVARIANT( clean() );
  }
 
-template< unsigned B , bool Saturate >
-inline typename PackedArray< B , Saturate >::Word
-PackedArray< B , Saturate >::get( std::size_t i ) const
+template< unsigned B , bool Saturate , class Alloc >
+inline typename PackedArray< B , Saturate , Alloc >::Word
+PackedArray< B , Saturate , Alloc >::get( std::size_t i ) const
 {
  ADS_PRE( i < f_n );
  return( ( f_w[ i / PER ] >> ( ( i % PER ) * B ) ) & MAX );
  }
 
-template< unsigned B , bool Saturate >
-inline bool PackedArray< B , Saturate >::set( std::size_t i , Word v )
+template< unsigned B , bool Saturate , class Alloc >
+inline bool PackedArray< B , Saturate , Alloc >::set( std::size_t i , Word v )
 {
  ADS_PRE( ( i < f_n ) && ( Saturate || ( v <= MAX ) ) );
  const bool c = v > MAX;
@@ -120,8 +122,8 @@ inline bool PackedArray< B , Saturate >::set( std::size_t i , Word v )
  return( c );
  }
 
-template< unsigned B , bool Saturate >
-void PackedArray< B , Saturate >::push_back( Word v )
+template< unsigned B , bool Saturate , class Alloc >
+void PackedArray< B , Saturate , Alloc >::push_back( Word v )
 {
  ADS_PRE( Saturate || ( v <= MAX ) );
  if( f_n % PER == 0 )
@@ -131,8 +133,8 @@ void PackedArray< B , Saturate >::push_back( Word v )
  ADS_INVARIANT( clean() );
  }
 
-template< unsigned B , bool Saturate >
-bool PackedArray< B , Saturate >::clean( void ) const
+template< unsigned B , bool Saturate , class Alloc >
+bool PackedArray< B , Saturate , Alloc >::clean( void ) const
 {
  if( f_w.size() != f_n / PER + ( f_n % PER != 0 ) )  // no wrap at 2^64
   return( false );
@@ -145,7 +147,9 @@ bool PackedArray< B , Saturate >::clean( void ) const
 /*------------------------------ TritArray ---------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-inline TritArray::TritArray( std::size_t n , unsigned v ) : f_n( n )
+template< class Alloc >
+inline BasicTritArray< Alloc >::BasicTritArray( std::size_t n , unsigned v )
+    : f_n( n )
 {
  ADS_PRE( v <= 2 );
  const std::uint8_t x = std::uint8_t( v * ( 1 + 3 + 9 + 27 + 81 ) );
@@ -159,8 +163,9 @@ inline TritArray::TritArray( std::size_t n , unsigned v ) : f_n( n )
  ADS_INVARIANT( clean() );
  }
 
+template< class Alloc >
 template< Executor E , class F >
-TritArray::TritArray( E & ex , std::size_t n , F && f )
+BasicTritArray< Alloc >::BasicTritArray( E & ex , std::size_t n , F && f )
     : f_y( ( n + 4 ) / 5 ) , f_n( n )
 {
  // whole bytes per block, so that no two threads write one byte
@@ -189,8 +194,9 @@ TritArray::TritArray( E & ex , std::size_t n , F && f )
  ADS_INVARIANT( clean() );
  }
 
-inline TritArray::TritArray( std::span< const std::uint8_t > y ,
-			     std::size_t n )
+template< class Alloc >
+inline BasicTritArray< Alloc >::BasicTritArray(
+  std::span< const std::uint8_t > y , std::size_t n )
     : f_y( y.begin() , y.end() ) , f_n( n )
 {
  if( f_y.size() != n / 5 + ( n % 5 != 0 ) )
@@ -203,13 +209,15 @@ inline TritArray::TritArray( std::span< const std::uint8_t > y ,
  ADS_INVARIANT( clean() );
  }
 
-inline unsigned TritArray::get( std::size_t i ) const
+template< class Alloc >
+inline unsigned BasicTritArray< Alloc >::get( std::size_t i ) const
 {
  ADS_PRE( i < f_n );
  return( DIGITS[ f_y[ i / 5 ] ][ i % 5 ] );
  }
 
-inline void TritArray::set( std::size_t i , unsigned v )
+template< class Alloc >
+inline void BasicTritArray< Alloc >::set( std::size_t i , unsigned v )
 {
  ADS_PRE( ( i < f_n ) && ( v <= 2 ) );
  std::uint8_t & y = f_y[ i / 5 ];
@@ -219,7 +227,8 @@ inline void TritArray::set( std::size_t i , unsigned v )
  ADS_POST( get( i ) == v );
  }
 
-inline void TritArray::push_back( unsigned v )
+template< class Alloc >
+inline void BasicTritArray< Alloc >::push_back( unsigned v )
 {
  ADS_PRE( v <= 2 );
  if( f_n % 5 == 0 )
@@ -229,7 +238,8 @@ inline void TritArray::push_back( unsigned v )
  ADS_INVARIANT( clean() );
  }
 
-inline bool TritArray::clean( void ) const
+template< class Alloc >
+inline bool BasicTritArray< Alloc >::clean( void ) const
 {
  if( f_y.size() != f_n / 5 + ( f_n % 5 != 0 ) )  // no wrap at 2^64
   return( false );
@@ -244,9 +254,9 @@ inline bool TritArray::clean( void ) const
 
 /*--------------------------------------------------------------------------*/
 
-template< unsigned B , bool Saturate >
+template< unsigned B , bool Saturate , class Alloc >
 template< class A >
-inline void PackedArray< B , Saturate >::persist( A & a )
+inline void PackedArray< B , Saturate , Alloc >::persist( A & a )
 {
  a( f_w , f_n , f_clamped );
  a.requireSize( f_w.size() , persistCount( f_n , 1 , PER ) ,
@@ -256,8 +266,9 @@ inline void PackedArray< B , Saturate >::persist( A & a )
 
 /*--------------------------------------------------------------------------*/
 
+template< class Alloc >
 template< class A >
-inline void TritArray::persist( A & a )
+inline void BasicTritArray< Alloc >::persist( A & a )
 {
  a( f_y , f_n );
  // the size, and the last byte as the constructor from bytes checks it,
@@ -270,7 +281,8 @@ inline void TritArray::persist( A & a )
 	    "the bytes of a TritArray" );
  }
 
-inline bool TritArray::persistAudit( void ) const
+template< class Alloc >
+inline bool BasicTritArray< Alloc >::persistAudit( void ) const
 {
  return( std::all_of( f_y.begin() , f_y.end() ,
 		       []( std::uint8_t x ) { return( x < 243 ); } ) );

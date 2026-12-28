@@ -700,7 +700,14 @@ to $b$ updates the hash in $O( 1 )$ time by two XOR, $h \oplus R[ f ][ a ]
 \oplus R[ f ][ b ]$ (`update()`), since $y \oplus y = 0$ takes the old word
 away. This makes it the usual hash of the board games and of the states of a
 search, where the states are compared in a table of positions already seen (cf.
-[Chapter 19](19-backtrack.md#ch-19)).
+[Chapter 19](19-backtrack.md#ch-19)). With a feature for each byte of a state
+packed in words, i.e., $m = 256$ and $n$ a multiple of 8, `hashWords( w )`
+(since 0.2.0) is the tabulation of Carter and Wegman over the bytes of the
+state, the feature $8 k + i$ being the byte $\lfloor w_k / 2^{8 i} \rfloor
+\bmod 256$ whatever the order of the bytes of the machine, and `updateWord( h
+, k , a , b )` updates the hash after the word $k$ changes from $a$ to $b$ by
+two XOR for each byte that differs, e.g., the two nibbles of a move of the
+sliding tiles (test `engineered_search.zobrist-words`).
 
 --8<-- "generated/RandomHashing-ZobristTable-hash.pseudo.md"
 
@@ -727,6 +734,9 @@ class ZobristTable
  std::uint64_t hash( const S & s ) const;
  std::uint64_t update( std::uint64_t h , std::size_t f , std::size_t a ,
                        std::size_t b ) const;
+ std::uint64_t hashWords( std::span< const std::uint64_t > w ) const;
+ std::uint64_t updateWord( std::uint64_t h , std::size_t k , std::uint64_t a ,
+                           std::uint64_t b ) const;
  };
 constexpr std::uint64_t splitmix64( std::uint64_t x );
 constexpr std::uint64_t fibonacciPlace( std::uint64_t h , int b );
@@ -2269,6 +2279,42 @@ and its growths write no 0 over the empty places, which the system gives as
 0s at the first access. Each of these options, as `ExactSize`, takes the
 places of ADS also with `ADS_WITH_BOOST` below.
 
+On the places of ADS, three members (since 0.2.0) give the places
+themselves. `find_or_insert_at( key , hash , make )` is `find_or_insert()`
+that also returns the place of the object, a `Probe` of the object, its place
+and whether it was inserted; `at( i )` reads the object of the place $i$, nil
+if it is empty, without reading the object, until an insertion grows the
+table and moves the places (the place of an object that grows the table is
+found again in the new places). An open list may thus hold the place of a
+node instead of a pointer to it, between two growths. `find_candidates( hash ,
+out )` writes in `out` the places, from the first place of `hash` to the first
+empty one, whose bits of the hash are those of `hash`, i.e., the only places
+that may hold the object of a key of that hash, and returns their number,
+which may exceed the room of `out`. No object is read, so that a search asks
+for the objects of the candidates of all the successors of a node (by
+`prefetchLine()`, [§5.9](05-memory.md#sec-5-9)) before it compares any of
+them, as `prefetch()` does for the places. The step of an inspection is a
+mask on a power of 2 of places, and a comparison only with `ExactSize` on
+another number of places, so that a table of `ExactSize` grown to a power of
+2 inspects with one instruction a step, as the default one does (test
+`engineered_search.pointer-table-places`).
+
+A growth copies all the places at once, and its peak holds three times the
+places before it. `SplitPointerTable< T , Eq , A , Policy >` (since 0.2.0)
+holds $2^j$ tables of pointers, $j \le 16$, the table of a hash being its top
+$j$ bits (`which( hash )`), each of which grows alone: a growth copies about
+$1 / 2^j$ of the places, the peak of the memory is that of the places and of
+$2 / 2^j$ of them more, and the moves stay within a table $2^j$ times
+smaller, which fits in the cache sooner. The members are those of
+`PointerTable`, but for the places and the iterator: `reserve( n )` reserves
+each table for its share $s = \lceil n / 2^j \rceil$ and $3 \sqrt{s}$ more,
+three standard deviations of the number of $n$ random hashes that fall in a
+table, and `table( t )` gives the table $t$, e.g., for its
+`find_or_insert_at()`. The tables have no observers. With `IndexPlaces`, the
+top $j$ of the 32 bits of the hash that a place keeps are the same in a
+table, so that $32 - j$ of them tell two keys apart before `eq` (test
+`engineered_search.split-pointer-table`).
+
 ![Figure 7.11. A `PointerTable` of 8 places, each with a hash and a pointer to its object: `find_or_insert` of a key with the hash `4B` starts at the place 5 given by `fibonacciPlace()`, passes the places 5, 6, 7 and 0, whose hashes differ (in violet), and puts the object that `make()` returns in the empty place 1 (in orange).](../figures/dictionary-pointer.svg){#fig-7-11}
 
 <span id="alg-7-11"></span>**Algorithm 7.11.** The search with insertion
@@ -2300,6 +2346,17 @@ class PointerTable
  template< class K , class Make >
  std::pair< T * , bool > find_or_insert( const K & key , std::uint64_t hash ,
                                         Make && make );
+ struct Probe
+ {
+  T * object;
+  std::size_t place;
+  bool inserted;
+  };
+ template< class K , class Make >
+ Probe find_or_insert_at( const K & key , std::uint64_t hash , Make && make );
+ T * at( std::size_t i ) const;
+ std::size_t
+ find_candidates( std::uint64_t hash , std::span< std::size_t > out ) const;
  template< class K >
  T * find( const K & key , std::uint64_t hash ) const;
  void prefetch( std::uint64_t hash ) const;
@@ -2327,6 +2384,102 @@ still takes $n$ objects with no growth, in about as many bytes. Also,
 `capacity()` is then the number of places of Boost ($15$ times a power of
 2, less 1), the iterator is forward, and `prefetch()` does nothing, since
 Boost offers no prefetch of the group of a hash.
+
+`CompactKeyTable< B , S , A >` (since 0.2.0) is a set of keys of $B \le 64$
+bits, each with a satellite of $S$ bits, in fewer bits a key than the keys
+themselves: the quotienting of [Cleary
+1984](Z-bibliography.md#ref-cleary1984b) on a bijection $\pi$ of the codes of
+$B$ bits. The table has $2^q$ blocks of 32 places. The
+key $k$, of code $x = \pi( k )$, goes in the block $b_1 = \lfloor x / 2^r
+\rfloor$ of its top $q$ bits, $r = B - q$, or in $b_2 = b_1 \oplus g( x \bmod
+2^r )$, whichever has more empty places (the two choices of the cuckoo filter
+of [Fan et al. 2014](Z-bibliography.md#ref-fan2014)), and its place keeps the
+remainder $x \bmod 2^r$, a bit that tells the choice, and the satellite. The
+block and the place give back $x$, hence $k = \pi^{-1}( x )$, so that the $q$
+bits of the block are not stored; $\pi$ is the finalizer of SplitMix64 on $B$
+bits, a product by an odd constant, invertible modulo $2^B$, between shifts by
+$\lceil B / 2 \rceil$, each its own inverse, so that the regular codes of the
+states of a search still spread over the blocks. The low 8 bits of the
+remainder and of the choice are the tag of a place, in a byte of its own, and
+a lookup compares the 32 tags of a block with that of its key by operations on
+words of 8 tags, reading the rest of a place only when its tag is the same
+(a false candidate in 8 blocks, on the average). A key costs $( B - q + 2 + S
+) / \alpha$ bits at the load $\alpha$, the last bit being that of the word of
+the places in use of its block. A key never leaves its block, so that its
+handle, the number of its place, stays valid until the table grows, as in the
+blocks of the vector quotient filter ([Pandey et al.
+2021](Z-bibliography.md#ref-pandey2021vqf)) and of the Iceberg table ([Pandey
+et al. 2023](Z-bibliography.md#ref-pandey2023)): an open list may hold the handle
+of a state instead of the state, and read its key by `key( h )` and its
+satellite by `satellite( h )` (`set_satellite( h , s )` writes it). The table
+doubles its blocks only when both blocks of a key are full, and a growth gives
+each key a new handle (`growths()` counts them). The field of a place past its
+tag has $B - q - 7 + S$ bits, at most 64, which sets the least number of
+blocks of a table with a large satellite; the places come from `A`, on huge
+pages by default. Two choices among blocks of 32 places push the load before
+a growth past $9 / 10$, so that the states of 64 bits of the 15-puzzle take
+about 7 bytes each at $2^{21}$ places, against the 8 or 16 bytes of a place
+of `PointerTable` and the node it points to (test
+`engineered_search.compact-key-table`).
+
+`EpochTable< V , E , A >` (since 0.2.0) is the table with direct access of
+[§7.2](07-dictionary.md#sec-7-2) for the keys in $[ 0 , m )$, e.g., the values
+of a perfect hash of small range, whose places are emptied at once: each place
+holds its value and the epoch, of the unsigned type `E`, in which it was
+written, and it is full only if that epoch is the current one. `clear()`
+starts a new epoch instead of writing the places, in $O( 1 )$ time but once
+every $2^{8 \mathrm{sizeof}( E )} - 1$ clears, when the epochs are all used
+and are written back to 0, so that a table used by many short searches costs
+each of them the places it touches ([Briggs and Torczon
+1993](Z-bibliography.md#ref-briggs1993) clear their sparse sets the same way).
+The epoch 0 marks a place never written; on an allocator whose blocks are all 0
+bits, `ZeroPageAllocator` by default, the places are not written when the table
+is built and the system faults in only the pages that a search touches.
+`find_or_insert( k , make )`, `find( k )`, `assign( k , v )` and `erase( k )`
+are the operations of a dictionary, and `find_or_insert( key , hash , make )`
+and `find( key , hash )`, for a table of pointers, are those of `PointerTable`
+with the hash the place and the key not read, so that a closed list of
+pointers on a perfect hash replaces a `PointerTable` with no other change. The
+values are trivially copyable and destructible, since those of an old epoch
+are left in their places (test `engineered_search.epoch-table`).
+
+```cpp
+// declarations of <ADS/dictionary/CompactKeyTable.h>
+template< unsigned B , unsigned S = 0 ,
+          class A = HugePageAllocator< std::uint64_t > >
+class CompactKeyTable
+{
+ public:
+ using Handle = std::size_t;
+ static constexpr Handle npos = std::numeric_limits< Handle >::max();
+ explicit CompactKeyTable( std::size_t n = 0 , const A & alloc = A() );
+ std::pair< Handle , bool > insert( std::uint64_t k , std::uint64_t s = 0 );
+ Handle find( std::uint64_t k ) const;
+ std::uint64_t key( Handle h ) const;
+ std::uint64_t satellite( Handle h ) const;
+ void set_satellite( Handle h , std::uint64_t s );
+ void reserve( std::size_t n );
+ std::size_t growths( void ) const { return( f_growths ); }
+ };
+```
+
+```cpp
+// declarations of <ADS/dictionary/EpochTable.h>
+template< class V , class E = std::uint8_t ,
+          class A = ZeroPageAllocator< std::byte > >
+class EpochTable
+{
+ public:
+ explicit EpochTable( std::size_t m = 0 , const A & alloc = A() );
+ const V * find( std::size_t k ) const;
+ template< class Make >
+ std::pair< V * , bool > find_or_insert( std::size_t k , Make && make );
+ bool assign( std::size_t k , const V & v );
+ bool erase( std::size_t k );
+ void clear( void );
+ E epoch( void ) const { return( f_epoch ); }
+ };
+```
 
 `PositionIndex` maps the address of an object to its position, of 32 bits (the
 type `Position`), in a vector that holds it (e.g., the constraints or the

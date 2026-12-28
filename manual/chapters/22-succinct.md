@@ -1256,6 +1256,16 @@ contract. When the values are lower bounds, e.g., the distances of a pattern
 database, a value cut down is still a "good" lower bound, and $B$ is then
 chosen for most of the values rather than for the largest one.
 
+The words of `PackedArray< B , Saturate , Alloc >` and the bytes of
+`BasicTritArray< Alloc >` come from the allocator `Alloc` (since 0.2.0),
+`std::allocator` by default, and `TritArray` is `BasicTritArray<>`. With
+`HugePageAllocator` ([§5.9](05-memory.md#sec-5-9)) a table of gigabytes read
+at random places, as a pattern database is, misses the TLB once per huge page
+of 2 MB instead of once per page of 4 KB, where the system gives huge pages
+to the blocks aligned to them, while a table smaller than a huge page is
+allocated as by `std::allocator` (test
+`engineered_search.packed-array-allocator`).
+
 ![Figure 22.10. Above, a word of `PackedArray< 4 >` with its 16 fields, the field 15 on the left; the field 5 (violet) was written by `set( 5 , 9 )`. Below, a byte of `TritArray`, which holds five values in base 3, and the write of one digit by an addition.](../figures/succinct-packed.svg){#fig-22-10}
 
 A value of three states carries $\log_2 3 \approx 1.585$ bits of information,
@@ -1304,9 +1314,9 @@ and the write of `PackedArray` and of `TritArray`.
 
 --8<-- "generated/PackedArray-set.pseudo.md"
 
---8<-- "generated/PackedArray-TritArray-build.pseudo.md"
+--8<-- "generated/PackedArray-BasicTritArray-build.pseudo.md"
 
---8<-- "generated/PackedArray-TritArray-set.pseudo.md"
+--8<-- "generated/PackedArray-BasicTritArray-set.pseudo.md"
 
 ## 22.8 Trees {#sec-22-8}
 
@@ -2533,7 +2543,8 @@ class MoveStructure
 
 ```cpp
 // declarations of <ADS/succinct/PackedArray.h>
-template< unsigned B , bool Saturate = false >
+template< unsigned B , bool Saturate = false ,
+	  class Alloc = std::allocator< std::uint64_t > >
 class PackedArray
 {
  public:
@@ -2551,28 +2562,31 @@ class PackedArray
  bool set( std::size_t i , Word v );
  void push_back( Word v );
  std::size_t clamped( void ) const;
- const std::vector< Word > & words( void ) const;
+ const std::vector< Word , Alloc > & words( void ) const;
  std::size_t bytes( void ) const;
  friend bool operator==( const PackedArray & a , const PackedArray & b );
  };
-class TritArray
+template< class Alloc = std::allocator< std::uint8_t > >
+class BasicTritArray
 {
  public:
- TritArray( void ) = default;
- explicit TritArray( std::size_t n , unsigned v = 0 );
+ BasicTritArray( void ) = default;
+ explicit BasicTritArray( std::size_t n , unsigned v = 0 );
  template< Executor E , class F >
- TritArray( E & ex , std::size_t n , F && f );
- TritArray( std::span< const std::uint8_t > y , std::size_t n );
+ BasicTritArray( E & ex , std::size_t n , F && f );
+ BasicTritArray( std::span< const std::uint8_t > y , std::size_t n );
  std::size_t size( void ) const;
  bool empty( void ) const;
  unsigned get( std::size_t i ) const;
  unsigned operator[]( std::size_t i ) const;
  void set( std::size_t i , unsigned v );
  void push_back( unsigned v );
- const std::vector< std::uint8_t > & data( void ) const;
+ const std::vector< std::uint8_t , Alloc > & data( void ) const;
  std::size_t bytes( void ) const;
- friend bool operator==( const TritArray & a , const TritArray & b );
+ friend bool operator==( const BasicTritArray & a ,
+			 const BasicTritArray & b );
  };
+using TritArray = BasicTritArray<>;
 ```
 
 `PartitionedEliasFano.h` ([§22.6](22-succinct.md#sec-22-6)).

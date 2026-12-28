@@ -125,6 +125,36 @@ inline std::uint64_t ZobristTable::update( std::uint64_t h , std::size_t f ,
  return( h ^ ( *this )( f , a ) ^ ( *this )( f , b ) );
  }
 
+inline std::uint64_t
+ZobristTable::hashWords( std::span< const std::uint64_t > w ) const
+{
+ ADS_PRE( ( f_m == 256 ) && ( w.size() <= f_n / 8 ) );
+ std::uint64_t h = 0;
+ const std::uint64_t * R = f_R.data();
+ for( const std::uint64_t x : w ) {
+  for( int i = 0 ; i < 8 ; ++i )
+   h ^= R[ 256 * i + ( ( x >> ( 8 * i ) ) & 0xFF ) ];
+  R += 8 * 256;
+  }
+ return( h );
+ }
+
+inline std::uint64_t ZobristTable::updateWord( std::uint64_t h ,
+					       std::size_t k ,
+					       std::uint64_t a ,
+					       std::uint64_t b ) const
+{
+ ADS_PRE( ( f_m == 256 ) && ( k < f_n / 8 ) );
+ const std::uint64_t * R = f_R.data() + 8 * 256 * k;
+ for( std::uint64_t d = a ^ b ; d != 0 ; ) {  // the bytes that differ
+  const int s = std::countr_zero( d ) & ~7;
+  h ^=
+    R[ 32 * s + ( ( a >> s ) & 0xFF ) ] ^ R[ 32 * s + ( ( b >> s ) & 0xFF ) ];
+  d &= ~( std::uint64_t( 0xFF ) << s );
+  }
+ return( h );
+ }
+
 inline TabulationHash::TabulationHash( std::uint64_t seed )
 {
  SplitMix64 g( seed );
