@@ -2401,5 +2401,184 @@ ADS_TEST( "mod-tree-block-gaps" )
  }
 
 /*--------------------------------------------------------------------------*/
+/*------------------------ THE EVENTS OF THE LABELS ------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+struct Operator
+{ };  ///< the kind of the labels of a planning task
+
+/// the change of the cost of all the transitions of an operator
+using OpCost = mod::LabelChanged< Operator , mod::Cost , int >;
+
+using LabelEvents =
+  mod::list< OpCost , mod::LabelRebuilt< Operator > , mod::Rebuilt >;
+
+/// an observer of the labels it is attached to
+struct OpWatch
+{
+ std::vector< std::string > seen;
+ void on( const mod::Changed< mod::Cost , std::size_t , int > & e ) {
+  seen.push_back( "op " + str( e.h ) + " " + str( e.from ) + ">" +
+		  str( e.to ) );
+  }
+ void on( const mod::Rebuilt & ) noexcept { seen.push_back( "rebuilt" ); }
+ };
+
+/// a holder of the subject of the labels, for ADS::batch()
+template< class Sub >
+struct LabelTask
+{
+ Sub sub;
+ Sub & subject( void ) { return( sub ); }
+ };
+
+/// an observer of every label
+struct AllOps
+{
+ std::vector< std::string > seen;
+ void on( const OpCost & e ) {
+  seen.push_back( "op " + str( e.at ) + " " + str( e.e.from ) + ">" +
+		  str( e.e.to ) );
+  }
+ void on( const mod::Rebuilt & ) noexcept { seen.push_back( "rebuilt" ); }
+ };
+
+}  // end( namespace )
+
+ADS_TEST( "mod-label-events" )
+{
+ static_assert( mod::indexed_v< mod::Labelled< Operator > > );
+ static_assert( mod::role_of< OpCost > == mod::Role::Change );
+ constexpr auto up = mod::labelChanged< Operator , mod::Cost >( 3 , 1 , 4 );
+ static_assert( ( up.at == 3 ) && ( up.e.h == 3 ) &&
+		( up.direction() == mod::effect::up ) );
+ // the observers of a label hear its changes alone, by one probe; the
+ // observer of the structure hears them all
+ using Sub = Dynamic<>::bind< LabelEvents >;
+ LabelTask< Sub > task;
+ Sub & s = task.sub;
+ OpWatch a , b;
+ AllOps w;
+ s.attachAt< mod::Labelled< Operator > >( 0 , a );
+ const int b1 = s.attachAt< mod::Labelled< Operator > >( 1 , b );
+ s.attachAt< mod::Labelled< Operator > >( 2 , b );
+ s.attach( w );
+ s.emit( mod::labelChanged< Operator , mod::Cost >( 1 , 1 , 5 ) );
+ s.emit( mod::labelChanged< Operator , mod::Cost >( 7 , 1 , 2 ) );
+ CHECK( a.seen.empty() && ( b.seen == Lines( { "op 1 1>5" } ) ) );
+ CHECK( w.seen == Lines( { "op 1 1>5" , "op 7 1>2" } ) );
+ a.seen.clear();
+ b.seen.clear();
+ w.seen.clear();
+ // a batch: the changes of one label compose, each label apart
+ {
+  auto t = batch( task );
+  s.emit( mod::labelChanged< Operator , mod::Cost >( 0 , 1 , 2 ) );
+  s.emit( mod::labelChanged< Operator , mod::Cost >( 2 , 1 , 7 ) );
+  s.emit( mod::labelChanged< Operator , mod::Cost >( 0 , 2 , 3 ) );
+  }
+ CHECK( ( a.seen == Lines( { "op 0 1>3" } ) ) &&
+	( b.seen == Lines( { "op 2 1>7" } ) ) );
+ CHECK( w.seen == Lines( { "op 0 1>3" , "op 2 1>7" } ) );
+ a.seen.clear();
+ b.seen.clear();
+ w.seen.clear();
+ // the Rebuilt of the structure reaches every attachment
+ s.emit( mod::Rebuilt{} );
+ CHECK( ( a.seen == Lines( { "rebuilt" } ) ) &&
+	( b.seen == Lines( { "rebuilt" , "rebuilt" } ) ) &&
+	( w.seen == Lines( { "rebuilt" } ) ) );
+ b.seen.clear();
+ s.detachAt< mod::Labelled< Operator > >( 1 , b1 );
+ s.emit( mod::labelChanged< Operator , mod::Cost >( 1 , 5 , 6 ) );
+ CHECK( b.seen.empty() );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- THE REMEMBERED DISPATCH ------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// a value changed by a class derived from ValueChange
+struct ValueChangeAgain : ValueChange
+{
+ using ValueChange::ValueChange;
+ };
+
+/// a change of a class derived virtually
+struct VirtualBase : virtual Change
+{ };
+
+/// the class of a VirtualBase
+struct VirtualChange : VirtualBase
+{
+ int i = 0;
+ explicit VirtualChange( int i0 ) : i( i0 ) { }
+ };
+
+}  // end( namespace )
+
+ADS_TEST( "mod-translator-remember" )
+{
+ using Sub = Dynamic<>::bind< ClientEvents >;
+ Sub s;
+ ClientLog o;
+ s.attach( o );
+ auto value = []( const ValueChange & c ) {
+  return( ClientValue{ c.i , c.from , c.to } );
+  };
+ auto virt = []( const VirtualChange & c ) {
+  return( ClientValue{ c.i , 0 , 1 } );
+  };
+ auto t = translator< Change >( s , mod::rule< VirtualChange >( virt ) ,
+				mod::rule< ValueChange >( value ) );
+ t.remember();
+ // the first object of each class tests the rules in order, the next ones
+ // one rule
+ t.translate( ValueChange( 1 , 0 , 2 ) );
+ CHECK( t.tests() == 2 );
+ t.translate( ValueChange( 1 , 2 , 3 ) );
+ CHECK( t.tests() == 3 );
+ t.translate( ValueChangeAgain( 2 , 0 , 4 ) );
+ t.translate( ValueChangeAgain( 2 , 4 , 5 ) );
+ CHECK( t.tests() == 6 );
+ t.translate( VirtualChange( 3 ) );  // through a virtual base
+ t.translate( VirtualChange( 4 ) );
+ CHECK( t.tests() == 8 );
+ t.translate( Unknown() );
+ t.translate( Unknown() );
+ CHECK( ( t.tests() == 10 ) && ( t.remembered() == 4 ) &&
+	( t.unclassified() == 2 ) );
+ CHECK( o.seen ==
+	Lines( { "value 1 0>2" , "value 1 2>3" , "value 2 0>4" ,
+		 "value 2 4>5" ,
+		 "value 3 0>1" , "value 4 0>1" , "rebuilt" , "rebuilt" } ) );
+ o.seen.clear();
+ // a rule with a test of the client keeps the classes after it from
+ // being remembered, and the same answers come without remembering
+ auto u =
+   translator< Change >( s ,
+			 mod::rule< PartCleared >(
+			   []( const Change & c ) { return( c.kind == 2 ); } ,
+			   []( const PartCleared & ) {
+			    return( mod::Inner< Part , mod::Cleared >{} );
+			    } ) ,
+			 mod::rule< ValueChange >( value ) );
+ u.remember();
+ u.translate( PartCleared() );
+ u.translate( ValueChange( 5 , 0 , 1 ) );
+ CHECK( u.remembered() == 0 );
+ u.remember( false );
+ u.translate( PartCleared() );
+ CHECK( o.seen == Lines( { "part:cleared" , "value 5 0>1" ,
+			   "part:cleared" } ) );
+ }
+
+/*--------------------------------------------------------------------------*/
 /*--------------------- End File engineered_blocks.cpp ---------------------*/
 /*--------------------------------------------------------------------------*/

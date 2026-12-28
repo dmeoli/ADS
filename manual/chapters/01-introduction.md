@@ -3954,6 +3954,18 @@ still lacks. Finally, the test `engineered_blocks.mod-tree-dynamic` checks the
 two forms of the rules, the fallback, the groups, a subject with no observers
 (to which no event is built) and a subject that is the relay of an inner block.
 
+Since 0.2.0, `remember()` keeps the rule of each dynamic class once found, by
+the address of its `typeid` (the memoized type switch of Solodkyy, Dos Reis and
+Stroustrup), so that an object of a class already seen costs one probe of a
+table and one test, in place of a test of each rule before its own
+(`tests()` counts them). A class is kept only when its rules up to the one it
+has (all of them, when it has none) test by `dynamic_cast`, whose answer
+depends on the class alone, while a test of the client may depend on the
+object; and the index of the rule is kept, not the offset of the cast, so
+that a class with a virtual base is reached by its `dynamic_cast` as before.
+The test `engineered_blocks.mod-translator-remember` checks the counts, a
+class with a virtual base and a rule of the client that stops the memory.
+
 ### 1.13.4 Consolidation and summaries of a batch {#sec-1-13-4}
 
 We now consider what an observer does with the events between its queries. An
@@ -4226,6 +4238,95 @@ exchanging the two roles. $\square$
 We remark that the summary is an over-approximation for an observer that wants
 only some kinds: its decisions are then conservative, i.e., it may compute from
 scratch where a repair would have sufficed, never the other way round.
+
+### 1.13.5 Events for searches and optimization {#sec-1-13-5}
+
+An observer that searches or optimizes (a shortest path, a branch and bound, a
+heuristic that bounds a distance) asks of a batch less than its events: whether
+what it holds is still true. Since 0.2.0, `mod::validity( m , s )` answers it
+in $O( 1 )$ from the union $m$ of the effects of a batch
+(`mod::Group::effects`) and the sense $s$ of the problem
+(`mod::Sense::minimize` or `maximize`), the values being those in which the
+objective does not decrease (the costs of the items that a solution uses): a
+solution stays feasible unless the structure may
+shrink; the bound of a relaxation (from below when minimizing) stays valid
+unless $m$ meets `mod::loosening( s )`, i.e., `grows` and `down` when
+minimizing, since only a new item or a cheaper one can lower the optimum; and
+the value of the incumbent stays a bound from the other side unless $m$ meets
+`mod::tightening( s )`, i.e., `shrinks` and `up`. A batch of raises is thus
+certified for a lower bound before one of its events is read. When a bound must
+move, `mod::shiftedBound< s >( b , E , u )` moves the bound $b$ of an objective
+$\sum_e c_e x_e$, with $0 \le x_e \le u$ and a feasible set that does not
+change, by the changes $E$ of the costs in $O( |E| )$ time: it subtracts
+$u \sum ( c_e - c'_e )$ over the costs lowered when minimizing (adds $u \sum (
+c'_e - c_e )$ over those raised when maximizing), which is valid since $c' x
+\ge c x - u \sum_{c'_e < c_e} ( c_e - c'_e )$ for every feasible $x$, the bound
+of a stored certificate moved by weak duality, as the capability
+`bound_certified` of [§14.13.2](14-graph.md#sec-14-13-2) asks.
+
+Many items may share one cost, e.g., all the transitions of an operator of a
+planning task, or all the arcs of a class. The event
+`mod::LabelChanged< Lb , A , V >` (since 0.2.0) is the change of the attribute
+$A$ of every item of the label $\ell$, of the kind `Lb`, told once instead of
+once per item: it is the change of the handle $\ell$ in the inner block $\ell$
+of the tag `mod::Labelled< Lb >`, an array of blocks numbered by the labels
+(`mod::labelChanged< Lb , A >( l , from , to )` makes it). Hence, the machinery
+of the blocks ([§1.13.1](01-introduction.md#sec-1-13-1)) routes it: an observer
+attached to one label by `attachAt< mod::Labelled< Lb > >( l , o )` receives
+the changes of that label alone, found by one probe of the table of the
+blocks, and as their net effect at the close of a batch; one attached to the
+structure receives them all; and a list that has `Rebuilt` also has
+`mod::LabelRebuilt< Lb >`, by which the observers of a label hear it. An
+abstraction that projects away most operators, say, attaches to the labels it
+keeps and is never told of the others, so that the delivery of a change costs
+the observers of its label and not all of them.
+
+The class `RelaxationRelay< O , L , s , P >` (since 0.2.0) stands between a
+structure and an observer $O$ that holds a relaxation of a problem of the sense
+$s$ (an abstraction, a heuristic, a bound). An event that may loosen the
+problem reaches $O$ at once, after the queue only when the queue holds an
+event of the same item or of a kind with which it does not commute (by
+`mod::commute_traits`), so that $O$ reads the values of each item in their
+order, and a decrease of one cost does not send the raises of the others; an
+event that cannot loosen the problem is queued, and the queue
+reaches $O$ as its net effect, by the traits of $L$, when the recompute policy
+$P$ finds it too long for an instance of size $n$ (`scratch()` on the count of
+the events queued), at `flush()`, or never, by `drop()`. The relaxation stays
+valid throughout: a change that only tightens the problem cannot lower its
+optimum, so that a bound valid before it is valid after it, and every change
+that may lower the optimum reaches $O$ before it returns. Of course, the bound
+grows looser while the queue grows, which is what the policy trades against
+the work of $O$; an abstraction whose costs are the least over their preimages
+(`mod::reduce::min`) is the case where a raise can be left out forever and a
+decrease cannot. The bulk events and the permutations, whose spans live only
+during the call that tells them, are never queued (`mod::self_contained_v`).
+
+Three more pieces serve long runs and other threads. `Shadow` checks an
+incremental observer against one that computes from scratch at each query,
+about twice the work; with `every( k )` (since 0.2.0) the observer from scratch
+hears no event and is told `Rebuilt` after one batch in $k$, the queries in
+between are not compared (`counts().skipped`), and the audit costs about $1 +
+1 / k$ times the work, so that it can stay on in a long run. `mod::EventLog< L
+>` (since 0.2.0) is an observer that keeps the net events of each batch as a
+record, 16 bytes per batch and $1 + \mathrm{sizeof}( E )$ per event of the kind
+$E$, writes them to a file as a structure of [§23](23-external.md#ch-23)
+(`Persistent`), and replays them by `replay()` into the `apply()` of a copy of
+the structure, which gives every program that reads it the same trace of
+changes; an event whose bytes are not its value (`mod::loggable_v` false) is
+logged as `Rebuilt`, and a log is read on a machine of the byte order that
+wrote it. Finally, `mod::Deferred< L , Inbox >` (since 0.2.0) is an observer
+whose `on()` any thread may call: it stores the event in an inbox of many
+producers and one consumer (`MPSCInbox` or `OrderedMPSCInbox` of
+[§24](24-concurrent.md#ch-24)), at the cost of a push, and its consumer reads
+by `take( f )` the net effect of the events stored since its last take. The
+events of one producer keep their order, those of two producers only in an
+`OrderedMPSCInbox`; and since the observer runs after the change, there is no
+`prepare()`, no inverse and no strong guarantee, which the events need not
+give, as they carry their old values. The tests
+`engineered_modification.mod-validity`, `mod-relaxation-relay`,
+`mod-shadow-every`, `mod-event-log` and `mod-deferred`, and
+`engineered_blocks.mod-label-events`, check these pieces.
+
 ## 1.14 Capabilities {#sec-1-14}
 
 An algorithm that takes a structure as a parameter of its type may choose its

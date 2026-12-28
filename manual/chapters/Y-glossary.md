@@ -872,6 +872,10 @@ without missing a signal sent in between
 reweighted) that an observable graph sends, as a value of a variant, to the
 observers that want its kind ([§14.13.1](14-graph.md#sec-14-13-1)).
 
+**Event log.** The net events of each batch of a structure kept as records,
+written to a file and replayed into a copy of the structure by its `apply()`
+(`mod::EventLog`, [§1.13.5](01-introduction.md#sec-1-13-5)).
+
 **Evert.** The operation of a link-cut tree that makes a node the root of
 its tree, by reversing the path from the root to it
 ([§8.13.3](08-tree.md#sec-8-13-3)).
@@ -1364,6 +1368,10 @@ lengths of a prefix-free code ([§21.2](21-compression.md#sec-21-2)).
 
 **k-sorted.** Said of a vector in which each item is at most $k$ places
 away from its place in the sorted order ([§2.17](02-sequence.md#sec-2-17)).
+
+**Label event.** The change of an attribute of all the items that share a
+label, told once and delivered to the observers of that label alone
+(`mod::LabelChanged`, [§1.13.5](01-introduction.md#sec-1-13-5)).
 
 **Lane.** In the queue of many producers and one consumer, the queue of one
 producer, taken in turn by the consumer
@@ -2077,6 +2085,11 @@ of buckets under one lock ([§5.4](05-memory.md#sec-5-4)).
 **Rehash.** The rebuilding of a hash table with new hash functions, e.g.,
 after an insertion into a cuckoo table that gives up
 ([§7.7](07-dictionary.md#sec-7-7)).
+
+**Relaxation relay.** An observer between a structure and the holder of a
+relaxation that forwards at once the changes that may lower the optimum and
+queues the others for a recompute policy (`RelaxationRelay`,
+[§1.13.5](01-introduction.md#sec-1-13-5)).
 
 **Relaxed (memory order).** The order of an atomic access that is atomic
 and nothing more, with no ordering of the other accesses

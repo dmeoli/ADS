@@ -74,7 +74,22 @@
  * rules, `Rebuilt` for the objects that no rule classifies. `UndoLog` makes
  * any structure with `apply()` undoable, and `Shadow` checks an incremental
  * observer against one that computes from scratch, and answers the queries
- * of `Capabilities.h` by the meet of those of the two observers.
+ * of `Capabilities.h` by the meet of those of the two observers (one batch
+ * in \f$ k \f$ with `every( k )`).
+ *
+ * For the observers that search or optimize (since 0.2.0): `validity()`
+ * tells from the effects of a batch and the `Sense` of the problem
+ * whether a solution stays feasible, a bound of a relaxation stays valid
+ * and the value of the incumbent stays a bound, and `shiftedBound()` moves
+ * a bound by the changes of the costs; `LabelChanged< Lb , A , V >` is the
+ * change of an attribute of all the items of a label, told once and
+ * delivered to the observers attached to that label alone
+ * (`attachAt< Labelled< Lb > >()`); `RelaxationRelay` sends to an observer
+ * that holds a relaxation the changes that loosen it at once and queues
+ * the others for its recompute policy; `EventLog` keeps the net events of
+ * each batch as a persistent trace, and `Deferred` lets any thread tell an
+ * observer that reads the net effect later, through an inbox of many
+ * producers and one consumer.
  *
  * An observer that keeps a solution decides between a repair and a
  * computation from scratch by a recompute policy (the concept
@@ -199,6 +214,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
 #include <cmath>
 #include <concepts>
@@ -213,7 +229,9 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <tuple>
+#include <typeinfo>
 #include <unordered_map>
 #include <type_traits>
 #include <utility>
@@ -650,6 +668,59 @@ struct effect
  static constexpr unsigned down = 8u;     ///< a value may decrease
  static constexpr unsigned all = 15u;     ///< all of them
  };
+
+/// the sense of an optimization over a structure: the least value or the
+/// largest one (since 0.2.0)
+enum class Sense { minimize , maximize };
+
+/// the effects that may loosen a problem of the sense \f$ s \f$, i.e., let
+/// its optimum improve: `grows`, and `down` when minimizing (`up` when
+/// maximizing), the values being those in which the objective does not
+/// decrease (costs of the items used, say); after any other change a bound
+/// of the optimum from a relaxation stays valid (since 0.2.0)
+[[nodiscard]] constexpr unsigned loosening( Sense s ) noexcept
+{
+ return( effect::grows |
+	  ( s == Sense::minimize ? effect::down : effect::up ) );
+ }
+
+/// the effects that may tighten a problem of the sense \f$ s \f$, i.e., let
+/// its optimum worsen: `shrinks`, and `up` when minimizing (`down` when
+/// maximizing); after any other change the value of a feasible solution
+/// stays a bound of the optimum (since 0.2.0)
+[[nodiscard]] constexpr unsigned tightening( Sense s ) noexcept
+{
+ return( effect::shrinks |
+	  ( s == Sense::minimize ? effect::up : effect::down ) );
+ }
+
+/// what of the answer of an observer that optimizes stays true after
+/// changes of some effects: a solution stays feasible, the bound of a
+/// relaxation (from below when minimizing) stays a bound of the optimum,
+/// and the value of the incumbent (from above when minimizing) stays one
+/// (since 0.2.0)
+struct Validity
+{
+ bool feasible = true;   ///< the solution stays feasible
+ bool bound = true;      ///< the bound of a relaxation stays valid
+ bool incumbent = true;  ///< the value of the incumbent stays a bound
+ /// whether the two are the same
+ bool operator==( const Validity & ) const = default;
+ };
+
+/// what stays true after changes of the effects \f$ m \f$ (a union of
+/// `effect` bits, e.g., that of a batch, `mod::Group::effects`) of a
+/// problem of the sense \f$ s \f$, in \f$ O( 1 ) \f$, so that an observer
+/// certifies a whole batch of homogeneous changes before it reads one: a
+/// solution stays feasible unless the structure may shrink, the bound of a
+/// relaxation stays valid unless \f$ m \f$ meets `loosening( s )`, and the
+/// value of the incumbent unless \f$ m \f$ meets `tightening( s )` (since
+/// 0.2.0)
+[[nodiscard]] constexpr Validity validity( unsigned m , Sense s ) noexcept
+{
+ return( Validity{ ( m & effect::shrinks ) == 0 , ( m & loosening( s ) ) == 0 ,
+		    ( m & tightening( s ) ) == 0 } );
+ }
 
 /// the role of an event in the coalescing of a batch
 enum class Role {
@@ -1283,6 +1354,50 @@ template< class T , class E >
 {
  using I = decltype( inverse( x.e ) );
  return( Inner< T , I >{ inverse( x.e ) , x.at } );
+ }
+
+/// the tag of the items that share a label of the kind `Lb` (the operator
+/// of the transitions of a planning task, the class of a set of arcs), as
+/// an array of inner blocks, one per label, numbered by the label: an
+/// observer attached to a label by `attachAt< Labelled< Lb > >( l , o )`
+/// receives the events of that label alone, found by one probe, and one
+/// attached to the structure receives them all (since 0.2.0)
+template< class Lb >
+struct Labelled
+{
+ static constexpr bool indexed = true;  ///< one block per label
+ using label = Lb;                      ///< the kind of the labels
+ };
+
+/// the attribute `A` of every item of the label \f$ l \f$, of the kind
+/// `Lb`, changed from `from` to `to`, told once for all of them instead of
+/// once per item: the change of the label \f$ l \f$ as its inner block
+/// tells it, the label both the handle of the change and the index of the
+/// block; the directions `Dir` as in `Changed`, its role, effects and
+/// coalescing those of a change of the handle \f$ l \f$ (since 0.2.0)
+template< class Lb , class A , class V ,
+	  unsigned Dir = effect::up | effect::down >
+using LabelChanged =
+  Inner< Labelled< Lb > , Changed< A , std::size_t , V , Dir > >;
+
+/// the `Rebuilt` of the items of the labels of the kind `Lb`, which a list
+/// with `LabelChanged` and `Rebuilt` declares, so that an observer of a
+/// label hears the `Rebuilt` of the structure (since 0.2.0)
+template< class Lb >
+using LabelRebuilt = Inner< Labelled< Lb > , Rebuilt >;
+
+/// the change of the attribute `A` of the items of the label \f$ l \f$ of
+/// the kind `Lb` from \f$ a \f$ to \f$ b \f$, in the directions `Dir`
+/// (since 0.2.0)
+template< class Lb , class A , unsigned Dir = effect::up | effect::down ,
+	  class V >
+[[nodiscard]] constexpr LabelChanged< Lb , A , V , Dir >
+labelChanged( std::size_t l , V a , V b )
+{
+ return( LabelChanged< Lb , A , V , Dir >{
+   Changed< A , std::size_t , V , Dir >{ l , std::move( a ) ,
+					 std::move( b ) } ,
+   l } );
  }
 
 /// \cond
@@ -6831,7 +6946,12 @@ class UndoLog
 /// an observer that forwards every event to an incremental observer and
 /// to one that computes from scratch, and compares their answers at each
 /// query by `Eq`: an audit of the incremental one by recomputation, at a
-/// cost of about twice the work
+/// cost of about twice the work; with `every( k )`, \f$ k > 1 \f$, the
+/// observer from scratch hears no event and is told `Rebuilt` after one
+/// batch in \f$ k \f$ (an event out of a batch counts as one), and only the
+/// queries after it, before the next event, are compared, so that the audit
+/// costs about \f$ 1 + 1 / k \f$ times the work and can stay on in a long
+/// run (since 0.2.0)
 template< class Inc , class Scratch , class Eq = std::equal_to<> >
 class Shadow
 {
@@ -6858,6 +6978,12 @@ class Shadow
   std::uint64_t events = 0;      ///< the events forwarded
   std::uint64_t queries = 0;     ///< the queries compared
   std::uint64_t mismatches = 0;  ///< the queries whose answers differ
+  /// the queries not compared, the observer from scratch being behind
+  /// (since 0.2.0)
+  std::uint64_t skipped = 0;
+  /// the `Rebuilt` told to the observer from scratch by `every()` (since
+  /// 0.2.0)
+  std::uint64_t rebuilds = 0;
   };
 
  /// the shadow of \f$ i \f$ by \f$ s \f$, compared by \f$ \mathit{eq} \f$
@@ -6871,23 +6997,65 @@ class Shadow
   ++f_counts.events;
   if constexpr( hears< Inc , E > )
    mod::Direct::one( f_inc , e );
-  if constexpr( hears< Scratch , E > )
-   mod::Direct::one( f_scr , e );
+  if( f_every == 1 ) {
+   if constexpr( hears< Scratch , E > )
+    mod::Direct::one( f_scr , e );
+   }
+  else {
+   f_fresh = false;
+   if( ! f_open )
+    tick();
+   }
   }
 
- /// the group hooks of both, where they have them
+ /// the group hooks of both, where they have them (of the incremental one
+ /// alone with `every( k )`, \f$ k > 1 \f$)
  void group_begin( const mod::Group & g ) {
+  f_open = true;
   begin( f_inc , g );
-  begin( f_scr , g );
+  if( f_every == 1 )
+   begin( f_scr , g );
   }
 
- /// the end of a group for both
+ /// the end of a group for both, and with `every( k )` the count of the
+ /// batches
  void group_end( void ) {
+  f_open = false;
   if constexpr( mod::groups< Inc > )
    f_inc.group_end();
-  if constexpr( mod::groups< Scratch > )
-   f_scr.group_end();
+  if( f_every == 1 ) {
+   if constexpr( mod::groups< Scratch > )
+    f_scr.group_end();
+   }
+  else
+   tick();
   }
+
+ /// the observer from scratch told one batch in \f$ k \f$ alone, by
+ /// `Rebuilt`, \f$ k = 1 \f$ (the default) every event; the count of the
+ /// batches starts again (since 0.2.0)
+ /// \pre \f$ k \ge 1 \f$, no batch is open; the observer from scratch
+ ///      hears `Rebuilt` (recomputes from the structure), unless
+ ///      \f$ k = 1 \f$
+ ADS_LEVEL_TAG void every( std::size_t k ) {
+  ADS_PRE( ( k >= 1 ) && ! f_open );
+  if constexpr( ! hears< Scratch , mod::Rebuilt > ) {
+   ADS_PRE( k == 1 );
+   }
+  if( ( k > 1 ) && ( f_every == 1 ) )
+   f_fresh = true;  // it has heard every event so far
+  if( ( k == 1 ) && ! f_fresh )
+   rebuildScratch();
+  f_every = k;
+  f_seen = 0;
+  }
+
+ /// the \f$ k \f$ of `every( k )` (since 0.2.0)
+ [[nodiscard]] std::size_t every( void ) const { return( f_every ); }
+
+ /// whether the observer from scratch has heard every change so far, so
+ /// that a query is compared (since 0.2.0)
+ [[nodiscard]] bool fresh( void ) const { return( f_fresh ); }
 
  /// `flush()` of both, where they have it
  void flush( void ) {
@@ -6904,6 +7072,10 @@ class Shadow
   requires( ! forwarding_query_tag< std::remove_cvref_t< F > > )
  ADS_LEVEL_TAG auto query( F && f ) {
   auto a = f( f_inc );
+  if( ! f_fresh ) {
+   ++f_counts.skipped;
+   return( a );
+   }
   const bool same = agreeOn( a , f( f_scr ) );
   ADS_AUDIT( same );
   return( a );
@@ -6916,9 +7088,14 @@ class Shadow
   return( query_meet_v< Inc , Scratch , T > );
   }
 
- /// whether the two observers give the same answer to \f$ f \f$
+ /// whether the two observers give the same answer to \f$ f \f$, true
+ /// (and counted as skipped) when the observer from scratch is behind
  template< class F >
  [[nodiscard]] bool agree( F && f ) {
+  if( ! f_fresh ) {
+   ++f_counts.skipped;
+   return( true );
+   }
   return( agreeOn( f( f_inc ) , f( f_scr ) ) );
   }
 
@@ -6957,12 +7134,711 @@ class Shadow
   return( same );
   }
 
- Inc & f_inc;      ///< the incremental observer
- Scratch & f_scr;  ///< the observer from scratch
- Eq f_eq;          ///< the equality of the answers
- Counts f_counts;  ///< the counts
+ /// one more batch with `every( k )`: the observer from scratch rebuilt
+ /// at the \f$ k \f$-th
+ void tick( void ) noexcept {
+  if( ++f_seen >= f_every ) {
+   f_seen = 0;
+   rebuildScratch();
+   }
+  }
+
+ /// `Rebuilt` to the observer from scratch, which is then fresh
+ void rebuildScratch( void ) noexcept {
+  if constexpr( hears< Scratch , mod::Rebuilt > ) {
+   mod::Direct::one( f_scr , mod::Rebuilt() );
+   ++f_counts.rebuilds;
+   f_fresh = true;
+   }
+  }
+
+ Inc & f_inc;              ///< the incremental observer
+ Scratch & f_scr;          ///< the observer from scratch
+ Eq f_eq;                  ///< the equality of the answers
+ Counts f_counts;          ///< the counts
+ std::size_t f_every = 1;  ///< one batch in f_every to the one from scratch
+ std::size_t f_seen = 0;   ///< the batches since the last Rebuilt
+ bool f_fresh = true;      ///< whether the one from scratch is up to date
+ bool f_open = false;      ///< whether a batch is open
 
  };  // end( class Shadow )
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------- CLASS RelaxationRelay -------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace mod
+{
+
+/// \cond
+namespace detail
+{
+
+/// whether the event `E` declares `self_contained`, true if it does not
+template< class E >
+constexpr bool declared_self_contained( void )
+{
+ if constexpr( inner_v< E > )
+  return( declared_self_contained< typename E::event >() );
+ else if constexpr( requires { E::self_contained; } )
+  return( bool( E::self_contained ) );
+ else
+  return( true );
+ }
+
+}  // end( namespace detail )
+/// \endcond
+
+/// whether the event `E` holds nothing that its structure owns, and so may
+/// be kept after the call that tells it, on another thread or in a file:
+/// not a bulk event or a permutation, whose spans point into the structure
+/// (or the subject), and not an event that declares `self_contained` false
+/// (one of a client that holds a pointer, say) (since 0.2.0)
+template< class E >
+inline constexpr bool self_contained_v =
+  ( role_of< E > != Role::BulkInsert ) &&
+  ( role_of< E > != Role::BulkErase ) && ( role_of< E > != Role::Permute ) &&
+  detail::declared_self_contained< E >();
+
+/// whether the event `E` may be written as its bytes and read back on a
+/// machine of the same byte order: self-contained and trivially copyable
+/// (since 0.2.0)
+template< class E >
+inline constexpr bool loggable_v =
+  self_contained_v< E > && std::is_trivially_copyable_v< E >;
+
+/// a bound of the optimum of a problem of the sense `S` after the changes
+/// \f$ s \f$ of the values of its items, from a bound \f$ b \f$ valid
+/// before them, with no solve, in \f$ O( |s| ) \f$ time: for an objective
+/// \f$ \sum_e c_e x_e \f$ over a feasible set that does not change, each
+/// \f$ x_e \in [ 0 , u ] \f$ (\f$ u = 1 \f$ for the items of a path, a
+/// selection, a tour), \f$ b - u \sum_{e : c'_e < c_e} ( c_e - c'_e ) \f$
+/// when minimizing and \f$ b + u \sum_{e : c'_e > c_e} ( c'_e - c_e ) \f$
+/// when maximizing, by weak duality on the old certificate (the bound of
+/// a stored dual vector moved by the changes of the costs it prices); the
+/// changes that only worsen the optimum leave \f$ b \f$ as it is [see
+/// `validity()`], and two changes of one item in \f$ s \f$ are counted
+/// apart, which keeps the bound valid (since 0.2.0)
+/// \pre the events of \f$ s \f$ have `from` and `to` (a `Changed`, a
+///      `LabelChanged` whose items number at most \f$ u \f$ in a solution),
+///      and the objective is that sum
+template< Sense S , class E , class V >
+[[nodiscard]] constexpr V shiftedBound( V b , std::span< const E > s ,
+					V u = V( 1 ) )
+{
+ V d = V();
+ for( const E & e : s ) {
+  const auto & c = origin( e );
+  if constexpr( S == Sense::minimize ) {
+   if( c.to < c.from )
+    d += V( c.from - c.to );
+   }
+  else if( c.from < c.to )
+   d += V( c.to - c.from );
+  }
+ if constexpr( S == Sense::minimize )
+  return( b - u * d );
+ else
+  return( b + u * d );
+ }
+
+}  // end( namespace mod )
+
+/// an observer that keeps the observer \f$ o \f$ of the events `L`, which
+/// holds a relaxation of a problem of the sense `S` (a heuristic, an
+/// abstraction, a bound), valid at the least work: an event that may loosen
+/// the problem [see `mod::loosening()`] reaches \f$ o \f$ at once, since
+/// without it the relaxation could pass the optimum, after the queue when
+/// the queue holds an event of its handle or of a kind that it does not
+/// commute with [see `mod::commute_traits`] (and always, for an event that
+/// names no item), so that \f$ o \f$ reads every value in its order; one
+/// that cannot loosen the problem, which leaves the relaxation valid
+/// though looser, is queued, and the queue reaches \f$ o \f$ as its net
+/// effect [see `mod::coalesce_traits`] when the recompute policy `P` finds
+/// it too long for an instance of size \f$ n \f$ (its `scratch()` on the
+/// events queued), at `flush()`, or never, by `drop()`. So a relaxation
+/// whose costs only rise (an abstraction whose arc costs are the least over
+/// their preimages, `mod::reduce::min`) hears no raise until it is asked to
+/// be tighter, and a decrease at once. The events reach \f$ o \f$ one at a
+/// time, out of any batch, and only those of the kinds that it hears; the
+/// bulk events and the permutations, whose spans live only as long as the
+/// call [see `mod::self_contained_v`], are never queued (since 0.2.0)
+///
+/// In pseudocode (beyond the book), with \f$ Q \f$ the queue and
+/// \f$ \lambda \f$ the effects that loosen:
+/// \f[
+/// \class{pseudocode}{\begin{array}{r@{\quad}l}
+/// 1 & \textbf{procedure}\ \mathrm{on}( e ) \cr
+/// 2 & \quad \textbf{if}\ \mathrm{effects}( e ) \cap \lambda \ne \emptyset
+///     \ \textbf{or}\ e \text{ is not self-contained}\ \textbf{then}
+///     \ \textbf{if}\ Q \text{ holds an event that } e \text{ does
+///     not commute with}\ \textbf{then}\ \mathrm{flush}();
+///     \ o.\mathrm{on}( e ) \cr
+/// 3 & \quad \textbf{else}\ Q \gets Q \cdot e;\ \textbf{if}
+///     \ P.\mathrm{scratch}( |Q| , n )\ \textbf{then}\ \mathrm{flush}()
+///     \cr
+/// 4 & \textbf{procedure}\ \mathrm{flush}() \cr
+/// 5 & \quad \textbf{foreach}\ x \in \mathrm{coalesce}( Q )\ \textbf{do}
+///     \ o.\mathrm{on}( x );\quad Q \gets \emptyset
+/// \end{array}}
+/// \f]
+template< class O , class L , mod::Sense S = mod::Sense::minimize ,
+	  class P = RatioPolicy >
+class RelaxationRelay
+{
+
+ using Var = mod::variant_t< L >;  ///< an event
+
+ /// whether \f$ o \f$ hears `E`
+ template< class E >
+ static constexpr bool hears = mod::detail::calls< mod::Direct , O , E >;
+
+ /// whether \f$ o \f$ may hear `Rebuilt`, its fallback after a fault
+ static constexpr bool rebuilds = hears< mod::Rebuilt >;
+
+/*--------------------------------------------------------------------------*/
+ public:
+ /// what a relay counts
+ struct Counts
+ {
+  std::uint64_t forwarded = 0;  ///< the events that loosen, sent at once
+  std::uint64_t deferred = 0;   ///< the events queued
+  std::uint64_t flushes = 0;    ///< the queues sent
+  std::uint64_t delivered = 0;  ///< the net events of the queues sent
+  std::uint64_t dropped = 0;    ///< the events queued and dropped
+  };
+
+ /// the relay to \f$ o \f$, of an instance of size \f$ n \f$, with the
+ /// policy \f$ p \f$
+ RelaxationRelay( O & o , std::size_t n , P p = P() )
+     : f_o( o ) , f_n( n ) , f_p( std::move( p ) ) , f_hs( words( n ) ) { }
+
+ /// \f$ e \f$ to \f$ o \f$ at once if it may loosen the problem (or is not
+ /// self-contained), after the queue, else queued; an event that must not
+ /// throw [see `mod::must_not_throw`] whose queue cannot be sent or kept
+ /// leaves the relaxation to be rebuilt, by `Rebuilt` at the next
+ /// `flush()`
+ template< class E >
+  requires( mod::contains_v< E , L > && hears< E > )
+ void on( const E & e ) noexcept( mod::must_not_throw< E > ) {
+  if constexpr( mod::must_not_throw< E > ) {
+   try {
+    take( e );
+    }
+   catch( ... ) {
+    forget();
+    f_lost = true;
+    }
+   if constexpr( ( mod::role_of< E > == mod::Role::Clear ) ||
+		 ( mod::role_of< E > == mod::Role::Rebuild ) )
+    f_lost = false;  // o forgets all it knew
+   }
+  else
+   take( e );
+  }
+
+ /// the queue sent to \f$ o \f$ as its net effect, and emptied; after a
+ /// fault, `Rebuilt` in its place
+ void flush( void ) {
+  if( f_lost ) [[unlikely]] {
+   forget();
+   f_lost = false;
+   if constexpr( rebuilds )
+    mod::Direct::one( f_o , mod::Rebuilt() );
+   return;
+   }
+  if( f_q.empty() )
+   return;
+  ++f_counts.flushes;
+  std::vector< Var > C =
+    mod::coalesce_traits< L >::coalesce( std::span< const Var >( f_q ) );
+  forget();
+  try {
+   for( const Var & x : C ) {
+    std::visit(
+      [ & ]( const auto & y ) {
+       using Y = std::decay_t< decltype( y ) >;
+       if constexpr( hears< Y > ) {
+	++f_counts.delivered;
+	mod::Direct::one( f_o , y );
+        }
+       } ,
+      x );
+    }
+   }
+  catch( ... ) {
+   f_lost = true;  // o missed the rest
+   throw;
+   }
+  }
+
+ /// the queue dropped: the relaxation stays valid, and as loose as now
+ void drop( void ) noexcept {
+  f_counts.dropped += f_q.size();
+  forget();
+  }
+
+ /// the events queued
+ [[nodiscard]] std::size_t queued( void ) const noexcept {
+  return( f_q.size() );
+  }
+
+ /// the size of the instance set to \f$ n \f$, the queue sent first if
+ /// the filter of its handles must change
+ void resize( std::size_t n ) {
+  if( words( n ) != f_hs.size() ) {
+   flush();
+   f_hs.assign( words( n ) , 0 );
+   }
+  f_n = n;
+  }
+
+ /// the recompute policy
+ [[nodiscard]] P & policy( void ) noexcept { return( f_p ); }
+
+ /// the counts
+ [[nodiscard]] const Counts & counts( void ) const noexcept {
+  return( f_counts );
+  }
+
+ /// the observer of the relaxation
+ [[nodiscard]] O & target( void ) noexcept { return( f_o ); }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ /// \f$ e \f$ sent or queued
+ template< class E >
+ void take( const E & e ) {
+  if( ! mod::self_contained_v< E > ||
+      ( ( mod::effects( e ) & mod::loosening( S ) ) != 0 ) ) {
+   if( ! passes( e ) )
+    flush();
+   ++f_counts.forwarded;
+   mod::Direct::one( f_o , e );
+   return;
+   }
+  if constexpr( mod::self_contained_v< E > ) {
+   f_q.push_back( Var( e ) );
+   ++f_counts.deferred;
+   f_kinds |= std::uint64_t( 1 ) << mod::index_v< E , L >;
+   if constexpr( keyed< E > )
+    mark( e.h );
+   ReoptStats s;
+   s.events = f_q.size();
+   s.size = f_n;
+   if( bool( f_p.scratch( s ) ) )
+    flush();
+   }
+  }
+
+ /// the queue emptied, with its kinds and its handles
+ void forget( void ) noexcept {
+  f_q.clear();
+  f_kinds = 0;
+  std::fill( f_hs.begin() , f_hs.end() , std::uint64_t( 0 ) );
+  }
+
+ /// whether the event `E` names an item by its handle `h`, which the filter
+ /// of the handles queued can hash
+ template< class E >
+ static constexpr bool keyed =
+   ! mod::inner_v< E > && mod::detail::item_role< E > &&
+   requires( const E & x ) {
+    typename E::handle_type;
+    DefaultHash< typename E::handle_type >()( x.h );
+    };
+
+ /// whether the event \f$ e \f$ may reach \f$ o \f$ before the queue:
+ /// the queue is empty, or \f$ e \f$ is an event of an item that commutes
+ /// with every kind queued (by the list, see `mod::commute_traits`) and no
+ /// event of its handle is queued, by a filter of the handles whose false
+ /// positives only send the queue first
+ template< class E >
+ [[nodiscard]] bool passes( const E & e ) const {
+  if( f_q.empty() )
+   return( true );
+  if constexpr( keyed< E > ) {
+   constexpr std::uint64_t bar =
+     mod::detail::noncommuting< L >[ mod::index_v< E , L > ];
+   if( ( f_kinds & bar ) != 0 )
+    return( false );
+   const std::uint64_t b = bit( e.h );
+   return( ( ( f_hs[ ( b >> 6 ) & ( f_hs.size() - 1 ) ] >> ( b & 63 ) ) &
+	      1u ) == 0 );
+   }
+  else
+   return( false );
+  }
+
+ /// the place of the handle \f$ h \f$ in the filter
+ template< class H >
+ [[nodiscard]] static std::uint64_t bit( const H & h ) {
+  return( std::uint64_t( DefaultHash< H >()( h ) ) );
+  }
+
+ /// the handle \f$ h \f$ marked as queued
+ template< class H >
+ void mark( const H & h ) {
+  const std::uint64_t b = bit( h );
+  f_hs[ ( b >> 6 ) & ( f_hs.size() - 1 ) ] |= std::uint64_t( 1 ) << ( b & 63 );
+  }
+
+ /// the words of a filter of the handles of an instance of size \f$ n \f$:
+ /// a bit per item, rounded up to a power of 2, at least one word
+ [[nodiscard]] static std::size_t words( std::size_t n ) {
+  return( std::bit_ceil( n < 64 ? std::size_t( 64 ) : n ) / 64 );
+  }
+
+ O & f_o;                    ///< the observer of the relaxation
+ std::size_t f_n;            ///< the size of the instance
+ P f_p;                      ///< the recompute policy
+ std::vector< Var > f_q;     ///< the events queued
+ Counts f_counts;            ///< the counts
+ bool f_lost = false;        ///< whether o missed events, to be rebuilt
+ std::uint64_t f_kinds = 0;  ///< the kinds queued, as bits
+ /// the filter of the handles queued, a bit per item
+ std::vector< std::uint64_t > f_hs;
+
+ };  // end( class RelaxationRelay )
+
+/*--------------------------------------------------------------------------*/
+/*----------------------------- CLASS EventLog -----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace mod
+{
+
+/// the net events of the batches of a structure of the events `L`, one
+/// record per batch, as an observer and a persistent structure [see
+/// `Persistent` in `external/Persistence.h`]: a trace of the changes that
+/// a copy of the structure replays by `replay()` and its `apply()`, the
+/// same for every program that reads it (the benchmarks of an incremental
+/// algorithm), and that a process sends to another as bytes. A record is
+/// the kinds of its events, one byte each, and their bytes; an event of a
+/// kind that is not loggable [see `loggable_v`] is written as `Rebuilt`,
+/// which `L` must then have, so that a replay tells that anything may have
+/// changed. A batch costs \f$ 16 \f$ bytes and an event of the kind `E`
+/// \f$ 1 + \mathrm{sizeof}( E ) \f$; the bytes of an event are those of the
+/// machine (its padding included), and a log is read on a machine of the
+/// byte order that wrote it (since 0.2.0)
+template< class L >
+class EventLog
+{
+
+ using Var = variant_t< L >;  ///< an event
+ static constexpr std::size_t K = L::size;
+ static_assert( K <= 255 , "ADS: at most 255 kinds of event in a log" );
+
+ /// the bytes of each kind, 0 for a kind that is not loggable
+ static constexpr std::array< std::size_t , K > c_bytes =
+   []< std::size_t... I >( std::index_sequence< I... > ) {
+    return( std::array< std::size_t , K >{
+      ( loggable_v< std::variant_alternative_t< I , Var > >
+	  ? sizeof( std::variant_alternative_t< I , Var > )
+	  : std::size_t( 0 ) )... } );
+    }( std::make_index_sequence< K >() );
+
+ /// the maker of an event from its bytes
+ using Maker = Var ( * )( const std::uint8_t * );
+
+ /// the byte order of the machine, 1 little and 2 big
+ static constexpr std::uint8_t c_order =
+   std::endian::native == std::endian::little ? 1 : 2;
+
+/*--------------------------------------------------------------------------*/
+ public:
+ /// the name of the structure in a file
+ static constexpr std::string_view persistName = "EventLog";
+
+ /// the tag of the kinds of the events and of their bytes, so that a log
+ /// of another list is not read as one of `L`
+ [[nodiscard]] static constexpr std::uint64_t persistTag( void ) {
+  std::uint64_t h = 0xcbf29ce484222325ull;  // FNV-1a
+  for( std::size_t i = 0 ; i <= K ; ++i ) {
+   h ^= std::uint64_t( i < K ? c_bytes[ i ] : K );
+   h *= 0x100000001b3ull;
+   }
+  return( h );
+  }
+
+ /// \f$ e \f$, out of a batch, as a batch of one event
+ template< class E >
+  requires contains_v< E , L >
+ void on( const E & e ) noexcept( must_not_throw< E > ) {
+  if constexpr( must_not_throw< E > ) {
+   try {
+    one( e );
+    close();
+    }
+   catch( ... ) {
+    lost();
+    }
+   }
+  else {
+   one( e );
+   close();
+   }
+  }
+
+ /// the net events \f$ s \f$ of a batch, as one record
+ void on( std::span< const Var > s ) { append( s ); }
+
+ /// the events \f$ s \f$ appended as one batch
+ void append( std::span< const Var > s ) {
+  const std::size_t k = f_kind.size() , d = f_data.size();
+  try {
+   for( const Var & x : s )
+    std::visit( [ & ]( const auto & e ) { one( e ); } , x );
+   close();
+   }
+  catch( ... ) {  // no half batch
+   f_kind.resize( k );
+   f_data.resize( d );
+   throw;
+   }
+  }
+
+ /// the batches
+ [[nodiscard]] std::size_t batches( void ) const { return( f_end.size() ); }
+
+ /// the events
+ [[nodiscard]] std::size_t events( void ) const { return( f_kind.size() ); }
+
+ /// the bytes of the records, those of a file but for its header and its
+ /// alignment
+ [[nodiscard]] std::size_t bytes( void ) const {
+  return( f_kind.size() + f_data.size() + 16 * f_end.size() );
+  }
+
+ /// the batches that a fault of memory left out, at an event that must
+ /// not throw
+ [[nodiscard]] std::size_t holes( void ) const { return( f_holes ); }
+
+ /// the calls `f( x )` on the events of the batch \f$ b \f$, in their order
+ /// \pre \f$ b < \f$ `batches()`
+ template< class F >
+ ADS_LEVEL_TAG void replay( std::size_t b , F && f ) const {
+  ADS_PRE( b < f_end.size() );
+  std::size_t j = b == 0 ? 0 : std::size_t( f_at[ b - 1 ] );
+  for( std::size_t i = b == 0 ? 0 : std::size_t( f_end[ b - 1 ] ) ;
+       i < std::size_t( f_end[ b ] ) ; ++i ) {
+   const std::size_t k = f_kind[ i ];
+   f( make( k , f_data.data() + j ) );
+   j += c_bytes[ k ];
+   }
+  }
+
+ /// the calls `f( s )` on the events \f$ s \f$ of each batch, a span, in
+ /// the order of the batches: `f` may tell them to a structure by its
+ /// `apply()`, in a batch of its own
+ template< class F >
+ void replay( F && f ) const {
+  std::vector< Var > v;
+  for( std::size_t b = 0 ; b < f_end.size() ; ++b ) {
+   v.clear();
+   replay( b , [ & ]( Var && x ) { v.push_back( std::move( x ) ); } );
+   f( std::span< const Var >( v ) );
+   }
+  }
+
+ /// the log emptied
+ void clear( void ) noexcept {
+  f_kind.clear();
+  f_data.clear();
+  f_end.clear();
+  f_at.clear();
+  f_holes = 0;
+  }
+
+ /// the members, for `Persistence.h`
+ template< class A >
+ void persist( A & a ) {
+  std::uint8_t o = c_order;
+  a( f_kind , f_data , f_end , f_at , f_holes , o );
+  if constexpr( A::loading ) {
+   a.require( o == c_order , "an EventLog of another byte order" );
+   a.require( f_end.size() == f_at.size() , "the batches of an EventLog" );
+   std::uint64_t e = 0 , d = 0;
+   std::size_t i = 0;
+   for( std::size_t b = 0 ; b < f_end.size() ; ++b ) {
+    a.require( ( f_end[ b ] >= e ) && ( f_end[ b ] <= f_kind.size() ) ,
+	       "the events of an EventLog" );
+    for( ; i < f_end[ b ] ; ++i ) {
+     a.require( ( f_kind[ i ] < K ) && ( c_bytes[ f_kind[ i ] ] > 0 ) ,
+		"the kinds of an EventLog" );
+     d += c_bytes[ f_kind[ i ] ];
+     }
+    a.require( f_at[ b ] == d , "the bytes of an EventLog" );
+    e = f_end[ b ];
+    }
+   a.require( ( e == f_kind.size() ) && ( d == f_data.size() ) ,
+	      "the end of an EventLog" );
+   }
+  }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ /// the event \f$ e \f$ written, `Rebuilt` if it is not loggable
+ template< class E >
+ void one( const E & e ) {
+  if constexpr( loggable_v< E > ) {
+   f_kind.push_back( std::uint8_t( index_v< E , L > ) );
+   const auto * p = reinterpret_cast< const std::uint8_t * >( &e );
+   f_data.insert( f_data.end() , p , p + sizeof( E ) );
+   }
+  else {
+   static_assert( contains_v< Rebuilt , L > ,
+		  "ADS: an event that cannot be logged is logged as Rebuilt, "
+		  "which the list must have" );
+   one( Rebuilt() );
+   }
+  }
+
+ /// the end of a batch
+ void close( void ) {
+  f_end.push_back( f_kind.size() );
+  f_at.push_back( f_data.size() );
+  }
+
+ /// a batch left out by a fault of memory
+ void lost( void ) noexcept {
+  f_kind.resize( f_end.empty() ? 0 : std::size_t( f_end.back() ) );
+  f_data.resize( f_at.empty() ? 0 : std::size_t( f_at.back() ) );
+  ++f_holes;
+  }
+
+ /// the event of the kind \f$ k \f$ from its bytes at \f$ p \f$
+ static Var make( std::size_t k , const std::uint8_t * p ) {
+  static constexpr std::array< Maker , K > c_make =
+    makers( std::make_index_sequence< K >() );
+  return( c_make[ k ]( p ) );
+  }
+
+ /// the makers of the kinds
+ template< std::size_t... I >
+ static constexpr std::array< Maker , K >
+ makers( std::index_sequence< I... > ) {
+  return( std::array< Maker , K >{ &makeOf< I >... } );
+  }
+
+ /// the event of the kind I from its bytes at \f$ p \f$
+ template< std::size_t I >
+ static Var makeOf( const std::uint8_t * p ) {
+  using E = std::variant_alternative_t< I , Var >;
+  if constexpr( loggable_v< E > ) {
+   std::array< std::uint8_t , sizeof( E ) > b;
+   std::memcpy( b.data() , p , sizeof( E ) );
+   return( Var( std::in_place_index< I > , std::bit_cast< E >( b ) ) );
+   }
+  else
+   return( Var( Rebuilt() ) );  // never: such a kind is never written
+  }
+
+ std::vector< std::uint8_t > f_kind;  ///< the kind of each event
+ std::vector< std::uint8_t > f_data;  ///< the bytes of the events
+ std::vector< std::uint64_t > f_end;  ///< the events at the end of each batch
+ std::vector< std::uint64_t > f_at;   ///< the bytes at the end of each batch
+ std::uint64_t f_holes = 0;           ///< the batches left out
+
+ };  // end( class EventLog )
+
+/*--------------------------------------------------------------------------*/
+/*----------------------------- CLASS Deferred -----------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// an observer of the events `L` that any thread may tell, and that the
+/// thread of its consumer reads later: `on( e )` stores \f$ e \f$ in the
+/// inbox `Inbox`, a queue of many producers and one consumer of
+/// `variant_t< L >` with `push()` and `consume( f )` (`MPSCInbox` or
+/// `OrderedMPSCInbox` of `concurrent/MPSCInbox.h`), at the cost of its
+/// push, and `take( f )` gives \f$ f \f$ the net effect of the events
+/// taken [see `coalesce_traits`] as one span: the changer pays a store per
+/// event instead of the work of the observer, and the observer, e.g., a
+/// search that repairs its answer at its own pace, reads the changes made
+/// while it ran. The events of one producer keep their order; those of two
+/// producers keep it only in an inbox that orders them (`OrderedMPSCInbox`),
+/// so that with `MPSCInbox` the net effect of a handle is right when one
+/// producer changes it. An event that is not self-contained [see
+/// `self_contained_v`] is stored as `Rebuilt`, which `L` must then have.
+/// The observer runs later than the change, so it has no `prepare()`, no
+/// inverse events and no strong guarantee, and an event must carry what
+/// the observer reads of the state before it, as every event does (its old
+/// values) (since 0.2.0)
+template< class L , class Inbox >
+class Deferred
+{
+
+ using Var = variant_t< L >;  ///< an event
+
+/*--------------------------------------------------------------------------*/
+ public:
+ /// \f$ e \f$ stored, from any thread; an event that must not throw [see
+ /// `must_not_throw`] that cannot be stored (a fault of memory) makes the
+ /// next take `Rebuilt` alone
+ template< class E >
+  requires contains_v< E , L >
+ void on( const E & e ) noexcept( must_not_throw< E > ) {
+  if constexpr( must_not_throw< E > ) {
+   try {
+    store( e );
+    }
+   catch( ... ) {
+    f_lost.store( true , std::memory_order_release );
+    }
+   }
+  else
+   store( e );
+  }
+
+ /// the net effect of the events stored since the last take given to
+ /// \f$ f \f$ as one span (no call if none), and the number of the
+ /// events taken; only the consumer calls it
+ template< class F >
+ std::size_t take( F && f ) {
+  f_raw.clear();
+  const std::size_t n = f_in.consume( [ & ]( auto && x ) {
+   f_raw.push_back( Var( std::forward< decltype( x ) >( x ) ) );
+   } );
+  if( f_lost.exchange( false , std::memory_order_acq_rel ) ) [[unlikely]] {
+   if constexpr( contains_v< Rebuilt , L > ) {
+    const Var r[ 1 ] = { Var( Rebuilt() ) };
+    f( std::span< const Var >( r ) );
+    }
+   return( n );
+   }
+  if( f_raw.empty() )
+   return( n );
+  const std::vector< Var > C =
+    coalesce_traits< L >::coalesce( std::span< const Var >( f_raw ) );
+  f( std::span< const Var >( C ) );
+  return( n );
+  }
+
+ /// the inbox
+ [[nodiscard]] Inbox & inbox( void ) noexcept { return( f_in ); }
+
+/*--------------------------------------------------------------------------*/
+ private:
+ /// \f$ e \f$ pushed, `Rebuilt` if it is not self-contained
+ template< class E >
+ void store( const E & e ) {
+  if constexpr( self_contained_v< E > )
+   f_in.push( Var( e ) );
+  else {
+   static_assert( contains_v< Rebuilt , L > ,
+		  "ADS: an event that is not self-contained is deferred as "
+		  "Rebuilt, which the list must have" );
+   f_in.push( Var( Rebuilt() ) );
+   }
+  }
+
+ Inbox f_in;                           ///< the events stored
+ std::vector< Var > f_raw;             ///< the events of a take
+ std::atomic< bool > f_lost{ false };  ///< whether an event was lost
+
+ };  // end( class Deferred )
+
+}  // end( namespace mod )
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- CLASS DynamicTranslator ------------------------*/
@@ -7033,10 +7909,35 @@ rule( Is && is , F && f )
 /// observer forgets what it knew; `ADS::batch( t )` opens a batch of `S`,
 /// so that the groups of the objects of the client are batches of `S`, and
 /// `translate( first , last )` translates a sequence in one batch. When
-/// nobody may listen to `S`, no event is built
+/// nobody may listen to `S`, no event is built. With `remember()` the rule
+/// of each dynamic class is found once and kept (the memoized type switch
+/// of Solodkyy, Dos Reis and Stroustrup): an object of a class already seen
+/// costs one probe of a table on the address of its `typeid` and one test
+/// of its rule, in place of a test of each rule before it; a class is kept
+/// only when its rules up to the one it has (all of them, when it has none)
+/// test by `dynamic_cast`, since a test of the client may depend on the
+/// object, and the index of the rule is kept, not the offset of a cast, so
+/// that a class with a virtual base is translated right (since 0.2.0)
 template< class Base , class S , class Fallback = mod::Rebuilt , class... R >
 class DynamicTranslator
 {
+
+ static constexpr std::size_t K = sizeof...( R );  ///< the rules
+
+ /// whether a class whose first rule is that of index \f$ i \f$
+ /// (\f$ K \f$ for none) may be kept: every rule up to it tests by a cast
+ static constexpr std::array< bool , K + 1 > c_keep = [] {
+  constexpr std::array< bool , K + 1 > cast{
+   std::is_same_v< decltype( R::is ) , mod::detail::ByCast >... , true
+   };
+  std::array< bool , K + 1 > a{};
+  bool all = true;
+  for( std::size_t i = 0 ; i <= K ; ++i ) {
+   all = all && cast[ i ];
+   a[ i ] = all;
+   }
+  return( a );
+  }();
 
  static_assert(
    mod::contains_v< Fallback , typename S::modifications > ,
@@ -7064,14 +7965,49 @@ class DynamicTranslator
  /// \end{array}}
  /// \f]
  void translate( const Base & m ) {
+  if( f_remember ) {
+   const auto key = reinterpret_cast< std::uintptr_t >( &typeid( m ) );
+   if( const auto it = f_memo.find( key ); it != f_memo.end() ) {
+    if( ! ruleAt( it->second , m ) )
+     fallback();
+    return;
+    }
+   std::size_t j = 0;
+   const bool done = std::apply(
+     [ & ]( const auto &... r ) {
+      return( ( ( tryRule( r , m ) || ( ++j , false ) ) || ... ) );
+      } ,
+     f_r );
+   if( c_keep[ j ] )
+    f_memo.emplace( key , j );
+   if( ! done )
+    fallback();
+   return;
+   }
   const bool done = std::apply(
     [ & ]( const auto &... r ) { return( ( tryRule( r , m ) || ... ) ); } ,
     f_r );
-  if( ! done ) {
-   ++f_unclassified;
-   tell( Fallback() );
-   }
+  if( ! done )
+   fallback();
   }
+
+ /// the rule of each dynamic class found once and kept (\f$ \mathit{on}
+ /// \f$), or found at each object, the classes kept forgotten (since
+ /// 0.2.0)
+ void remember( bool on = true ) {
+  f_remember = on;
+  if( ! on )
+   f_memo.clear();
+  }
+
+ /// the dynamic classes whose rule is kept (since 0.2.0)
+ [[nodiscard]] std::size_t remembered( void ) const {
+  return( f_memo.size() );
+  }
+
+ /// the tests of a rule on an object so far, a `dynamic_cast` or a test
+ /// of the client each (since 0.2.0)
+ [[nodiscard]] std::size_t tests( void ) const { return( f_tests ); }
 
  /// translates the objects of \f$ [ \mathit{first} , \mathit{last} ) \f$
  /// (or those they point to) in one batch of the subject
@@ -7103,11 +8039,26 @@ class DynamicTranslator
  /// it
  template< class Rr >
  bool tryRule( const Rr & r , const Base & m ) {
+  ++f_tests;
   if( const auto * d = r.template match< Base >( m ) ) {
    tell( r.f( *d ) );
    return( true );
    }
   return( false );
+  }
+
+ /// tells the event of \f$ m \f$ by the rule of index \f$ j \f$ alone,
+ /// none if \f$ j = K \f$; whether it classified it
+ bool ruleAt( std::size_t j , const Base & m ) {
+  return( [ & ]< std::size_t... I >( std::index_sequence< I... > ) {
+   return( ( ( ( j == I ) && tryRule( std::get< I >( f_r ) , m ) ) || ... ) );
+   }( std::index_sequence_for< R... >() ) );
+  }
+
+ /// an object of no rule: `Fallback`
+ void fallback( void ) {
+  ++f_unclassified;
+  tell( Fallback() );
   }
 
  /// tells \f$ e \f$, if someone may want it
@@ -7123,6 +8074,10 @@ class DynamicTranslator
  S * f_s;                         ///< the subject
  std::tuple< R... > f_r;          ///< the rules
  std::size_t f_unclassified = 0;  ///< the objects of no rule
+ std::size_t f_tests = 0;         ///< the tests of a rule
+ bool f_remember = false;         ///< whether the rules are kept
+ /// the rule of each class kept, by the address of its `typeid`
+ std::unordered_map< std::uintptr_t , std::size_t > f_memo;
 
  };  // end( class DynamicTranslator )
 
