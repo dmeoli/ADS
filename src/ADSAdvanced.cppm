@@ -436,6 +436,7 @@ using ADS::PersistError;
 
 // external/Persistence.h
 using ADS::ByteOrder;
+using ADS::PersistField;
 using ADS::PersistReader;
 using ADS::PersistWriter;
 using ADS::Persistent;

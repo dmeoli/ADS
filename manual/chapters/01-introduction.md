@@ -2710,7 +2710,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `external/BlockBTree.h` | base | `BlockBTree` | [23](23-external.md#ch-23) |
 | `external/BlockStore.h` | base | `BlockStore` | [23](23-external.md#ch-23) |
 | `external/MappedFile.h` | core | `PersistError`, `MappedFile`, `MappableAllocator` | [23](23-external.md#ch-23) |
-| `external/Persistence.h` | core | `PersistWriter`, `PersistReader` | [23](23-external.md#ch-23) |
+| `external/Persistence.h` | core | `PersistField`, `PersistWriter`, `PersistReader` | [23](23-external.md#ch-23) |
 | `external/RecordFile.h` | core | `RecordFile`, `RecordWriter`, `TempDirectory` | [23](23-external.md#ch-23) |
 | `external/TwoLevelMemory.h` | base | `TwoLevelMemory`, `MemoryLease`, `DiskFile`, `DiskReader`, `DiskWriter` | [23](23-external.md#ch-23) |
 | `concurrent/Backoff.h` | advanced | `Backoff` | [24](24-concurrent.md#ch-24) |
