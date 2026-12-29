@@ -115,11 +115,19 @@ struct ThreadPool::BulkJob : Task
  /// the first error: held only to store it, never across a wait or a
  /// call of the user
  std::mutex lock;
+ Team * team = nullptr;  ///< the team of the job, if any
 
  /// claims runs of calls until none is left: of
  /// \f$ \max\{ 1 , \lfloor r / ( 2 p ) \rfloor \} \f$ calls when
  /// \f$ r \f$ are left (the guided schedule)
  void work( void ) noexcept {
+  work( []( std::size_t ) noexcept { } );
+  }
+
+ /// `work()`, with `grow( r )` called after each claim, \f$ r \f$ the
+ /// calls left to claim (the caller of a job of a team, which widens it)
+ template< class G >
+ void work( G && grow ) noexcept {
   std::size_t i = next.load( std::memory_order_relaxed );
   for( ; ; ) {
    if( i >= n )
@@ -128,6 +136,7 @@ struct ThreadPool::BulkJob : Task
    if( ! next.compare_exchange_weak( i , i + k , std::memory_order_relaxed ,
 				     std::memory_order_relaxed ) )
     continue;
+   grow( n - i - k );
    for( const std::size_t e = i + k ;
 	( i < e ) && ! failed.load( std::memory_order_relaxed ) ; ++i )
     try {
@@ -150,6 +159,16 @@ struct ThreadPool::BulkJob : Task
  static void entry( Task * t ) noexcept {
   auto * j = static_cast< BulkJob * >( t );
   j->work();
+  j->out.fetch_sub( 1 , std::memory_order_release );
+  }
+
+ /// a token of a job of a team run by a thread: its share of the calls,
+ /// then the token given back to the team, and the place to the job, the
+ /// last access to the job
+ static void teamEntry( Task * t ) noexcept {
+  auto * j = static_cast< BulkJob * >( t );
+  j->work();
+  j->team->release( 1 );
   j->out.fetch_sub( 1 , std::memory_order_release );
   }
  };
@@ -364,6 +383,36 @@ inline void ThreadPool::gangCall( std::size_t s )
  me.state.store( kIdle , std::memory_order_release );
  }
 
+inline std::size_t ThreadPool::park( std::size_t m )
+{
+ std::size_t got = 0;
+ std::lock_guard< std::mutex > g( f_runLock );
+ for( std::size_t s = 1 ; ( s < f_slot.size() ) && ( got < m ) ; ++s ) {
+  std::uintptr_t e = kIdle;
+  if( f_slot[ s ]->state.compare_exchange_strong(
+	e , kParked , std::memory_order_acq_rel , std::memory_order_relaxed ) )
+   ++got;
+  }
+ return( got );
+ }
+
+inline void ThreadPool::unpark( std::size_t m ) noexcept
+{
+ if( m == 0 )
+  return;
+ {
+  std::lock_guard< std::mutex > g( f_runLock );
+  // the parked workers are alike: any m of them go back to idle
+  for( std::size_t s = 1 ; ( s < f_slot.size() ) && ( m > 0 ) ; ++s ) {
+   std::uintptr_t e = kParked;
+   if( f_slot[ s ]->state.compare_exchange_strong(
+	 e , kIdle , std::memory_order_acq_rel , std::memory_order_relaxed ) )
+    --m;
+   }
+  }
+ f_event.notify();
+ }
+
 inline void ThreadPool::groupFilled( void * c ,
 				     detail::TaskGroupCore * g ) noexcept
 {
@@ -458,15 +507,18 @@ inline void ThreadPool::loop( std::size_t s )
  auto opened = clock::now();
  for( ; ; ) {
   Task * t = nullptr;
-  bool mine = false , open = false , board = false , group = false;
+  bool mine = false , open = false , board = false , group = false ,
+       parked = false;
   auto ready = [ & ] {
    // the call reserved for the worker first; while an admission holds
-   // it, nothing else
+   // it, nothing else, and while a hold() parks it, a sleep
    const std::uintptr_t v = me.state.load( std::memory_order_acquire );
-   if( v > kHeld )
+   if( v > kParked )
     return( mine = true );
    if( v == kHeld )
     return( false );
+   if( v == kParked )
+    return( parked = true );
    // a call of a run then: only an idle worker takes one
    if( ( open = f_runOpen.load( std::memory_order_acquire ) ) )
     return( true );
@@ -505,6 +557,17 @@ inline void ThreadPool::loop( std::size_t s )
    }
   if( mine ) {
    gangCall( s );
+   continue;
+   }
+  if( parked ) {  // asleep until the hold() ends, or the pool stops
+   f_event.await(
+     [ & ] {
+      return( ( me.state.load( std::memory_order_acquire ) != kParked ) ||
+	       f_stop.load( std::memory_order_acquire ) );
+      } ,
+     0 );
+   if( me.state.load( std::memory_order_acquire ) == kParked )
+    return;  // stopped while parked
    continue;
    }
   if( open ) {
@@ -565,11 +628,13 @@ void ThreadPool::bulk( std::size_t n , F && f )
  spread( n , f , std::min( p - 1 , n - 1 ) );
  }
 
-template< class F >
-void ThreadPool::spread( std::size_t n , F & f , std::size_t h )
+template< class F , bool kTeam >
+void ThreadPool::spread( std::size_t n , F & f , std::size_t h , Team * team )
 {
  Enter e( *this );
  if( e.none() ) {
+  if constexpr( kTeam )
+   team->release( h );
   for( std::size_t i = 0 ; i < n ; ++i )
    f( i );
   return;
@@ -577,13 +642,22 @@ void ThreadPool::spread( std::size_t n , F & f , std::size_t h )
  auto & d = f_slot[ e.slot() ]->deque;
  using Job = BulkJob< F >;
  Job j;
- j.run = &Job::entry;
  j.f = &f;
  j.n = n;
- // the runs of the guided schedule on the h + 1 threads of the job, the
- // same as on all the p threads when h = min{ p - 1 , n - 1 }, since then
- // n < p gives runs of one call either way
- j.p = h + 1;
+ if constexpr( kTeam ) {
+  j.run = &Job::teamEntry;
+  j.team = team;
+  // the runs of the guided schedule on the threads that the job may reach
+  // by widening, the h + 1 that it has when h = q - 1
+  j.p = std::min( team->f_q , n );
+  }
+ else {
+  j.run = &Job::entry;
+  // the runs of the guided schedule on the h + 1 threads of the job, the
+  // same as on all the p threads when h = min{ p - 1 , n - 1 }, since then
+  // n < p gives runs of one call either way
+  j.p = h + 1;
+  }
  j.out.store( h , std::memory_order_relaxed );
  // the h seats of j on the board, if no other job holds it (a job nested
  // in a call of this one, or of another caller): the idle workers read
@@ -593,26 +667,89 @@ void ThreadPool::spread( std::size_t n , F & f , std::size_t h )
  std::uint64_t b = f_board.load( std::memory_order_relaxed );
  const std::uint64_t next =
    ( ( b & ~kSeats ) + ( kSeats + 1 ) ) & ~( kBoardHeld | kSeats );
- const bool board = ( h <= kSeats ) && ( ( b & kBoardHeld ) == 0 ) &&
-		    f_board.compare_exchange_strong(
-		      b , next | kBoardHeld , std::memory_order_relaxed );
+ const bool board =
+   ( h > 0 ) && ( h <= kSeats ) && ( ( b & kBoardHeld ) == 0 ) &&
+   f_board.compare_exchange_strong( b , next | kBoardHeld ,
+				    std::memory_order_relaxed );
  if( board ) {
   f_boardJob.store( &j , std::memory_order_relaxed );
   f_board.store( next | kBoardHeld | h , std::memory_order_release );
   }
- else {
-  d.reserve( h );
+ else if( h > 0 ) {
+  if constexpr( kTeam ) {
+   try {
+    d.reserve( h );
+    }
+   catch( ... ) {  // the tokens of the team back, none pushed
+    team->release( h );
+    throw;
+    }
+   }
+  else
+   d.reserve( h );
   for( std::size_t k = 0 ; k < h ; ++k )
    d.push( &j );
   }
- f_event.notify();
- j.work();
+ if( h > 0 )
+  f_event.notify();
+ std::size_t placed = h;  // the places of j given out
+ if constexpr( kTeam ) {
+  // between its claims the caller gives out more places, as many tokens of
+  // the team as it finds free, up to the calls left and to q - 1 places not
+  // returned: on the board if j holds it, by a compare-and-swap that adds
+  // seats (the word keeps the number of its publication), else on the
+  // bottom of the deque, above the tokens of j not stolen
+  auto widen = [ & ]( std::size_t r ) noexcept {
+   const std::size_t live = j.out.load( std::memory_order_relaxed );
+   const std::size_t want = std::min( r , team->f_q - 1 );
+   if( want <= live )
+    return;
+   const std::size_t k = team->reserve( want - live );
+   if( k == 0 )
+    return;
+   j.out.fetch_add( k , std::memory_order_relaxed );
+   bool given = true;
+   if( board ) {
+    std::uint64_t w = f_board.load( std::memory_order_relaxed );
+    do
+     given = ( w & kSeats ) + k <= kSeats;
+    while( given && ! f_board.compare_exchange_weak(
+		      w , w + k , std::memory_order_release ,
+		      std::memory_order_relaxed ) );
+    }
+   else {
+    try {
+     d.reserve( k );
+     }
+    catch( ... ) {  // no room: no place given out
+     given = false;
+     }
+    if( given )
+     for( std::size_t c = 0 ; c < k ; ++c )
+      d.push( &j );
+    }
+   if( ! given ) {
+    j.out.fetch_sub( k , std::memory_order_relaxed );
+    team->release( k );
+    return;
+    }
+   placed += k;
+   f_event.notify();
+   };
+  // the test of the tokens inlined in the claims
+  j.work( [ & ]( std::size_t r ) noexcept {
+   if( ( r > 0 ) && ! team->full() )
+    widen( r );
+   } );
+  }
+ else
+  j.work();
  std::size_t back = 0;
  if( board )  // the board withdrawn with the seats nobody took
   back = std::size_t( f_board.exchange( next , std::memory_order_acq_rel ) &
 		      kSeats );
  else  // the tokens nobody stole, from the bottom of the deque; below
-  while( back < h ) {  // them only the tasks of the enclosing calls
+  while( back < placed ) {  // them only the tasks of the enclosing calls
    auto t = d.take();
    if( ! t )
     break;
@@ -622,12 +759,21 @@ void ThreadPool::spread( std::size_t n , F & f , std::size_t h )
     }
    ++back;
    }
- if( back > 0 )
+ if( back > 0 ) {
   j.out.fetch_sub( back , std::memory_order_relaxed );
- unsigned k = 0;
- while( j.out.load( std::memory_order_acquire ) != 0 )
-  if( ! help( e.slot() ) )
-   detail::spinPause( k );
+  if constexpr( kTeam )
+   team->release( back );
+  }
+ // the places taken, waited for: by running the tasks that the caller
+ // steals, or, in an IsolationScope, by pauses alone
+ if( j.out.load( std::memory_order_acquire ) != 0 ) {
+  const bool isolated = detail::isolatedMark();
+  unsigned k = 0;
+  do
+   if( isolated || ! help( e.slot() ) )
+    detail::spinPause( k );
+  while( j.out.load( std::memory_order_acquire ) != 0 );
+  }
  if( j.error )
   std::rethrow_exception( j.error );
  }
@@ -670,10 +816,16 @@ void ThreadPool::invoke( F && f , G && g )
  else {
   if( t )  // a task of an enclosing call
    d.push( t );
-  unsigned w = 0;
-  while( ! k.done.load( std::memory_order_acquire ) )
-   if( ! help( e.slot() ) )
-    detail::spinPause( w );
+  // g stolen, waited for by stealing tasks, or by pauses alone in an
+  // IsolationScope
+  if( ! k.done.load( std::memory_order_acquire ) ) {
+   const bool isolated = detail::isolatedMark();
+   unsigned w = 0;
+   do
+    if( isolated || ! help( e.slot() ) )
+     detail::spinPause( w );
+   while( ! k.done.load( std::memory_order_acquire ) );
+   }
   }
  if( ef )
   std::rethrow_exception( ef );
@@ -744,9 +896,12 @@ void ThreadPool::run( std::size_t p , F && f )
   f_runOpen.store( false , std::memory_order_relaxed );
   n = f_runNext;
   }
+ // the calls of the workers waited for by stealing tasks, or by pauses
+ // alone in an IsolationScope
+ const bool isolated = detail::isolatedMark();
  unsigned k = 0;
  while( f_runDone.load( std::memory_order_acquire ) != n - 1 )
-  if( ! help( e.slot() ) )
+  if( isolated || ! help( e.slot() ) )
    detail::spinPause( k );
  witness.check();
  error.rethrow();
@@ -823,8 +978,9 @@ std::size_t ThreadPool::gang( std::mutex & one , const void * key ,
    } pop{ here };
   detail::runsTop() = &here;
   // the slot of the caller, if it holds one, on which it helps while it
-  // waits; a thread outside the pool waits without one
-  const Self * const s = onStack();
+  // waits unless an IsolationScope isolates its waits; a thread outside
+  // the pool waits without one
+  const Self * const s = detail::isolatedMark() ? nullptr : onStack();
   call( 0 );
   unsigned k = 0;
   while( j.done.load( std::memory_order_acquire ) != p - 1 )
@@ -865,6 +1021,39 @@ inline ThreadPool::Team ThreadPool::split( std::size_t q )
  return( Team( *this , q ) );
  }
 
+/// the workers parked by hold() let go at its end, also when f throws, and
+/// the tokens of its team given back
+class ThreadPool::Unpark
+{
+ public:
+ Unpark( ThreadPool & p , std::size_t g , Team * t ) noexcept
+     : f_pool( p ) , f_g( g ) , f_team( t ) { }
+ Unpark( const Unpark & ) = delete;
+ Unpark & operator=( const Unpark & ) = delete;
+ ~Unpark() {
+  f_pool.unpark( f_g );
+  if( ( f_team != nullptr ) && ( f_g > 0 ) )
+   f_team->release( f_g );
+  }
+
+ /// the workers parked
+ [[nodiscard]] std::size_t parked( void ) const { return( f_g ); }
+
+ private:
+ ThreadPool & f_pool;
+ std::size_t f_g;
+ Team * f_team;
+ };
+
+template< class F >
+std::invoke_result_t< F & , std::size_t > ThreadPool::hold( std::size_t k ,
+							   F && f )
+{
+ ADS_PRE( k >= 1 );
+ const Unpark back( *this , k > 1 ? park( k - 1 ) : 0 , nullptr );
+ return( f( back.parked() + 1 ) );
+ }
+
 /*--------------------------------------------------------------------------*/
 
 template< class F >
@@ -872,15 +1061,20 @@ void ThreadPool::Team::bulk( std::size_t n , F && f )
 {
  if( n == 0 )
   return;
- const std::size_t h =
-   ( n == 1 ) || ( f_pool.concurrency() == 1 ) ? 0 : reserve( n - 1 );
- if( h == 0 ) {
+ const bool alone =
+   ( n == 1 ) || ( f_q == 1 ) || ( f_pool.concurrency() == 1 );
+ const std::size_t h = alone ? 0 : reserve( n - 1 );
+ // with no token free, a job of no place, which widens when tokens come
+ // back, only for a caller on a slot of the pool, which waits for no mutex
+ // to enter it; the others make the calls alone
+ if( ( h == 0 ) && ( alone || ( f_pool.onStack() == nullptr ) ) ) {
   for( std::size_t i = 0 ; i < n ; ++i )
    f( i );
   return;
   }
- Tokens back( f_tokens , h );
- f_pool.spread( n , f , h );
+ // each token given back by the thread that runs it, or by spread()
+ f_pool.template spread< std::remove_reference_t< F > , true >( n , f , h ,
+								this );
  }
 
 template< class F , class G >
@@ -891,7 +1085,7 @@ void ThreadPool::Team::invoke( F && f , G && g )
   g();
   return;
   }
- Tokens back( f_tokens , 1 );
+ Tokens back( *this , 1 );
  f_pool.invoke( f , g );
  }
 
@@ -921,6 +1115,59 @@ std::size_t ThreadPool::Team::run_upto( std::size_t p , F && f ,
  return( f_pool.gang(
    f_runOne , this , p , f ,
    how == RunFallback::alone ? Gang::kAlone : Gang::kRefuse , token ) );
+ }
+
+template< class F >
+std::invoke_result_t< F & ,
+		      std::size_t > ThreadPool::Team::hold( std::size_t k ,
+								 F && f )
+{
+ ADS_PRE( k >= 1 );
+ // the tokens first, then as many workers as can be parked, the tokens
+ // left over given back at once
+ const std::size_t t = k > 1 ? reserve( k - 1 ) : 0;
+ const std::size_t g = t > 0 ? f_pool.park( t ) : 0;
+ if( g < t )
+  release( t - g );
+ const Unpark back( f_pool , g , this );
+ return( f( g + 1 ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+inline ThreadPool::Team::task_group::task_group( Team & team )
+    : f_team( team ) ,
+      f_carried( ( team.f_q > 1 ) && ( team.f_pool.concurrency() > 1 ) ) ,
+      f_carrier( team.f_pool.groupHost( f_carried ) ) ,
+      f_core( team.f_pool.groupHost( false ) )
+{ }
+
+inline void ThreadPool::Team::task_group::ticket( void )
+{
+ // a carrier only with a token of the team, taken before it is handed
+ if( ( ! f_carried ) || f_team.full() || ( f_team.reserve( 1 ) == 0 ) )
+  return;
+ Lease l( &f_team );
+ try {
+  f_carrier.push( [ this , l = std::move( l ) ]() mutable { carry( l ); } );
+  }
+ catch( ... ) {  // no memory: the token back, the task left to the wait
+  return;
+  }
+ f_team.f_pool.f_event.notify();
+ }
+
+inline void ThreadPool::Team::task_group::carry( Lease & l )
+{
+ for( ; ; ) {
+  while( f_core.runOne() ) {
+   }
+  // the token back, then a last look: a task handed meanwhile either is
+  // seen here or finds the token free at its run()
+  l.drop();
+  if( ( ! f_core.queued() ) || ! l.retake( f_team ) )
+   return;
+  }
  }
 
 /*--------------------------------------------------------------------------*/

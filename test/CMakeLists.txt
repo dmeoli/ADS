@@ -151,6 +151,11 @@ set_tests_properties(engineered_runtime.worker-run-nested
                      engineered_runtime.team-runs-together
                      engineered_runtime.team-run-nested
                      engineered_runtime.team-stress
+                     engineered_runtime.isolated-waits
+                     engineered_runtime.team-nested
+                     engineered_runtime.team-widen
+                     engineered_runtime.team-task-group
+                     engineered_runtime.hold
                      engineered_runtime.context-executor
                      PROPERTIES LABELS hangs)
 

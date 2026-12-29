@@ -150,6 +150,19 @@
  * another pool does, by rule (i) above. A worker that waits inside a call
  * is never reserved, so that a run never waits for a call that waits.
  *
+ * Since 0.2.0, besides: (i) a team made from a team takes its tokens also
+ * from the teams above it, a thread gives back the token of a job of a
+ * team once it has made its share of the calls, and the caller of the job
+ * publishes more places between its claims while tokens are free, so that
+ * a running `bulk()` of a team widens; (ii) a group of tasks of a team
+ * [see `Team::task_group`] is made by workers that hold tokens of the
+ * team; (iii) `hold( k , f )` parks up to \f$ k - 1 \f$ idle workers, a
+ * fourth state of a worker in which it sleeps, while \f$ f \f$ runs a
+ * runtime with threads of its own; and (iv) in an `IsolationScope` [see
+ * `Executor.h`] the waits of `bulk()`, `invoke()` and the runs steal no
+ * task: the caller makes only the calls of its own job, and waits for
+ * the others by pauses.
+ *
  * With work \f$ W \f$ and depth \f$ D \f$, the work stealing runs in
  * expected time \f$ W / p + O( D ) \f$ (Blumofe and Leiserson), and a job of
  * `bulk()` of \f$ n \f$ calls of equal cost \f$ c \f$ in at most
@@ -236,6 +249,8 @@
 #include <mutex>
 #include <stop_token>
 #include <thread>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -502,6 +517,20 @@ class ThreadPool
  /// of this group (since 0.2.0)
  class task_group;
 
+ /// the call \f$ f( w ) \f$, and its result, with \f$ w - 1 \f$ workers of
+ /// the pool held for its time (since 0.2.0): \f$ w \le k \f$ counts the
+ /// caller and the workers idle in their loop that it finds at once, at
+ /// most \f$ k - 1 \f$, which it parks, so that they sleep and take no
+ /// task, no seat and no call of a run until \f$ f \f$ returns (or
+ /// throws), while \f$ f \f$ runs a runtime that starts \f$ w - 1 \f$
+ /// threads of its own (the threads of an engine, a region of OpenMP); it
+ /// waits for no worker and for no mutex, and a run admitted meanwhile
+ /// finds the parked workers taken
+ /// \pre \f$ k \ge 1 \f$
+ template< class F >
+ ADS_LEVEL_TAG std::invoke_result_t< F & , std::size_t > hold( std::size_t k ,
+							      F && f );
+
 /*--------------------------------------------------------------------------*/
  private:
  /// a task: the function that runs it
@@ -561,9 +590,10 @@ class ThreadPool
  /// the state of a worker [see `Slot::state`]: making a task or a call,
  /// idle in its loop, held by an admission that reserves workers, or else
  /// the address of the `GangJob` whose call it must make
- static constexpr std::uintptr_t kBusy = 0;  ///< making something
- static constexpr std::uintptr_t kIdle = 1;  ///< idle in its loop
- static constexpr std::uintptr_t kHeld = 2;  ///< held by an admission
+ static constexpr std::uintptr_t kBusy = 0;    ///< making something
+ static constexpr std::uintptr_t kIdle = 1;    ///< idle in its loop
+ static constexpr std::uintptr_t kHeld = 2;    ///< held by an admission
+ static constexpr std::uintptr_t kParked = 3;  ///< parked by `hold()`
 
  /// \f$ w \f$ workers idle in their loop reserved for the run `j`, the
  /// calls \f$ 1 , \ldots , w \f$ given to them, under the lock of the
@@ -572,6 +602,18 @@ class ThreadPool
 
  /// the call reserved for the worker s made
  void gangCall( std::size_t s );
+
+ /// at most \f$ m \f$ workers idle in their loop parked [see `hold()`],
+ /// under the lock of the claims; their number
+ std::size_t park( std::size_t m );
+
+ /// \f$ m \f$ workers parked by `park()` let go, under the lock of the
+ /// claims, and woken
+ void unpark( std::size_t m ) noexcept;
+
+ /// gives back, at the end of `hold()`, the workers that it parked (and the
+ /// tokens of its team)
+ class Unpark;
 
  /// the runs of the teams [see `gang()`] meet a refusal by throwing
  /// (`run()` of a team), by making no call (`try_run()`, `run_upto()` with
@@ -587,11 +629,16 @@ class ThreadPool
 				 std::size_t p , F & f , Gang how ,
 				 const std::stop_token & token );
 
- /// the job of `bulk()` with \f$ h \ge 1 \f$ tokens, for \f$ n \f$
- /// calls on \f$ h + 1 \f$ threads at most, inlined so that `bulk()`
- /// keeps the code of its job in its own body
- template< class F >
- ADS_ALWAYS_INLINE void spread( std::size_t n , F & f , std::size_t h );
+ /// the job of `bulk()` with \f$ h \f$ tokens, for \f$ n \f$ calls on
+ /// \f$ h + 1 \f$ threads at most (\f$ h \ge 1 \f$ for the pool); for a
+ /// team (`kTeam`), its \f$ h \f$ tokens taken by its caller, each
+ /// given back by the thread that runs its place once its share is made,
+ /// and more places published between the claims of the caller when
+ /// tokens of the team are free; inlined so that `bulk()` keeps the code of
+ /// its job in its own body
+ template< class F , bool kTeam = false >
+ ADS_ALWAYS_INLINE void spread( std::size_t n , F & f , std::size_t h ,
+				Team * team = nullptr );
 
  /// true if the running thread holds no place of any pool, is not the
  /// caller of a run of a team, and no scope holds it [see `ContextScope`
@@ -676,6 +723,20 @@ class ThreadPool
   ConcurrentPoolResource<>::global().deallocate( p , b , a );
   }
 
+ /// the host of a group of tasks on the pool: the lock of the groups and
+ /// the list of the groups with tasks to make if `listed` (else the group
+ /// has its own lock and no worker looks for its tasks), and the memory of
+ /// the tasks in any case
+ [[nodiscard]] detail::TaskGroupCore::Host groupHost( bool listed ) noexcept {
+  using Host = detail::TaskGroupCore::Host;
+  if( listed )
+   return( Host{ &f_groupLock , &groupFilled , &groupEmptied , this ,
+		 &groupAlloc ,
+		  &groupFree } );
+  return(
+    Host{ nullptr , nullptr , nullptr , nullptr , &groupAlloc , &groupFree } );
+  }
+
  /// true if the running thread is inside a call of the pool: one of its
  /// workers, or a thread in a call of `bulk()`, `invoke()` or `run()` that
  /// has not returned, also below a call of another pool, or the caller of
@@ -755,26 +816,37 @@ class ThreadPool
 /// a team of at most \f$ q \f$ threads of a pool, an executor on its
 /// threads (since 0.2.0): its `bulk()` and `invoke()` give out at most
 /// \f$ q - 1 \f$ tokens at once, taken from a count of the team by a
-/// compare-and-swap before they are pushed and given back when the call
-/// returns (the calls left to a caller that finds none free are made on
-/// it, as on a pool of one thread), so that a computation of one caller on
-/// the team uses at most \f$ q \f$ threads of the pool, nested calls on the
-/// team included; and its runs are its own, one at a time under a mutex of
-/// the team, so that the runs of two teams go on at once. A run of
-/// \f$ p \f$ calls reserves \f$ p - 1 \f$ workers of the pool idle in their
-/// loop, as `run_upto()` of the pool, so that every call begins without
-/// waiting for a task or for another run, also when the run is opened in
-/// a call or a task of the pool (\ref theory_parallel_teams). A run of a
-/// team inside a run of the same team is refused at every level of the
-/// contracts (by `try_run()` and `run_upto()` with no call, or the call
-/// \f$ f( 0 , 1 ) \f$), as is a run that would wait for the mutex of the
-/// team or for idle workers on a thread that holds a place of a pool, is
-/// the caller of a run of a team, or is held by a `ContextScope`: only a
-/// thread that holds nothing of any pool may wait for them. A team is a
-/// view: it holds no thread and no slot, its jobs run on the deques of the
-/// pool, the teams of one pool may overlap in their quotas, and they share
-/// the workers by the reservations of their runs. The pool must outlive
-/// the team, and the team its calls
+/// compare-and-swap before they are pushed (the calls left to a caller that
+/// finds none free are made on it, as on a pool of one thread), so that a
+/// computation of one caller on the team uses at most \f$ q \f$ threads of
+/// the pool, nested calls on the team included; and its runs are its own,
+/// one at a time under a mutex of the team, so that the runs of two teams
+/// go on at once. A thread that runs a token of a job of `bulk()` gives it
+/// back as soon as it has made its share of the calls, before the job
+/// returns, and the caller of the job, between its claims, publishes more
+/// places of the job when it finds tokens of the team free and calls left
+/// to claim, so that a running `bulk()` widens when another computation of
+/// the team returns its tokens; a job of a caller on a slot of the pool
+/// [see `bulk()` of the pool] is made also with no token, and may widen
+/// later, while a caller outside the pool that finds no token free makes the
+/// calls alone, as before. A team made from a team (`split( q )`, a nested
+/// team) takes each of its tokens also from every team above it, so that
+/// the computations of the nested teams together use at most the quota of
+/// each team above them. A run of \f$ p \f$ calls reserves \f$ p - 1 \f$
+/// workers of the pool idle in their loop, as `run_upto()` of the pool, so
+/// that every call begins without waiting for a task or for another run,
+/// also when the run is opened in a call or a task of the pool
+/// (\ref theory_parallel_teams). A run of a team inside a run of the same
+/// team is refused at every level of the contracts (by `try_run()` and
+/// `run_upto()` with no call, or the call \f$ f( 0 , 1 ) \f$), as is a run
+/// that would wait for the mutex of the team or for idle workers on a
+/// thread that holds a place of a pool, is the caller of a run of a team,
+/// or is held by a `ContextScope`: only a thread that holds nothing of any
+/// pool may wait for them. A team is a view: it holds no thread and no
+/// slot, its jobs run on the deques of the pool, the teams of one pool may
+/// overlap in their quotas, and they share the workers by the reservations
+/// of their runs. The pool must outlive the team, a team the teams made
+/// from it, and a team its calls
 class ThreadPool::Team
 {
  public:
@@ -783,6 +855,14 @@ class ThreadPool::Team
  ADS_LEVEL_TAG Team( ThreadPool & pool , std::size_t q )
      : f_pool( pool ) , f_q( q ) {
   ADS_PRE( ( q >= 1 ) && ( q <= pool.concurrency() ) );
+  }
+ /// a team of at most \f$ q \f$ threads of the team `parent`, whose
+ /// tokens it takes also from `parent` and from the teams above it (since
+ /// 0.2.0)
+ /// \pre \f$ 1 \le q \le \f$ `parent.concurrency()`
+ ADS_LEVEL_TAG Team( Team & parent , std::size_t q )
+     : f_pool( parent.f_pool ) , f_q( q ) , f_parent( &parent ) {
+  ADS_PRE( ( q >= 1 ) && ( q <= parent.concurrency() ) );
   }
  /// no copy, since the calls refer to it
  Team( const Team & ) = delete;
@@ -795,11 +875,21 @@ class ThreadPool::Team
  /// the pool of the team
  [[nodiscard]] ThreadPool & pool( void ) const { return( f_pool ); }
 
+ /// the team of which the team was made, `nullptr` for a team of the pool
+ /// (since 0.2.0)
+ [[nodiscard]] Team * parent( void ) const { return( f_parent ); }
+
+ /// a team of at most \f$ q \f$ threads of this one, nested in its quota
+ /// and in those of the teams above it (since 0.2.0)
+ /// \pre \f$ 1 \le q \le \f$ `concurrency()`
+ [[nodiscard]] Team split( std::size_t q ) { return( Team( *this , q ) ); }
+
  /// the calls \f$ f( 0 ) , \ldots , f( n - 1 ) \f$ on at most
  /// \f$ \min\{ n , q \} \f$ threads of the pool, the caller and those of
  /// the tokens of the team not given out, returning when all have
  /// returned; on the caller alone, one after the other, if every token is
- /// given out
+ /// given out and the caller holds no slot of the pool, and otherwise
+ /// widening as tokens are given back (since 0.2.0)
  template< class F >
  void bulk( std::size_t n , F && f );
 
@@ -839,10 +929,29 @@ class ThreadPool::Team
 				     RunFallback how = RunFallback::alone ,
 				     std::stop_token token = {} );
 
+ /// `hold()` of the pool on the team (since 0.2.0): the \f$ w - 1 \f$
+ /// workers parked are also tokens of the team, and of the teams above
+ /// it, taken for the time of \f$ f \f$, so that \f$ w \le \min\{ k , q
+ /// \} \f$ and the jobs of the team give out fewer tokens meanwhile
+ /// \pre \f$ k \ge 1 \f$
+ template< class F >
+ ADS_LEVEL_TAG std::invoke_result_t< F & , std::size_t > hold( std::size_t k ,
+							      F && f );
+
+ /// a group of tasks on the team [see the concept `TaskExecutor` in
+ /// `Executor.h`]: its tasks are made by workers of the pool that hold a
+ /// token of the team, at most \f$ q - 1 \f$ at once together with the
+ /// jobs of the team, and by the thread that waits for the group, which
+ /// makes only the tasks of this group (since 0.2.0)
+ class task_group;
+
 /*--------------------------------------------------------------------------*/
  private:
- /// at most \f$ h \f$ tokens of the team taken, those free; their number
- [[nodiscard]] std::size_t reserve( std::size_t h ) noexcept {
+ friend class ThreadPool;
+
+ /// at most \f$ h \f$ tokens taken on this team alone, those free; their
+ /// number
+ [[nodiscard]] std::size_t take( std::size_t h ) noexcept {
   std::size_t c = f_tokens.load( std::memory_order_relaxed );
   for( ; ; ) {
    const std::size_t k = std::min( h , f_q - 1 - c );
@@ -854,23 +963,50 @@ class ThreadPool::Team
    }
   }
 
+ /// at most \f$ h \f$ tokens taken on the team and on every team above
+ /// it, those free on all of them; their number. Each team takes what it
+ /// can and asks the one above for as many, giving back what that one
+ /// does not grant, so that the tokens out of a team are always at least
+ /// those out of the teams made from it
+ [[nodiscard]] std::size_t reserve( std::size_t h ) noexcept {
+  const std::size_t k = take( h );
+  if( ( k == 0 ) || ( f_parent == nullptr ) )
+   return( k );
+  const std::size_t g = f_parent->reserve( k );
+  if( g < k )
+   f_tokens.fetch_sub( k - g , std::memory_order_relaxed );
+  return( g );
+  }
+
+ /// \f$ k \f$ tokens given back to the team and to every team above it
+ void release( std::size_t k ) noexcept {
+  for( Team * t = this ; t != nullptr ; t = t->f_parent )
+   t->f_tokens.fetch_sub( k , std::memory_order_relaxed );
+  }
+
+ /// true if no token of the team itself is free, read without a lock (the
+ /// teams above it are asked by `reserve()`)
+ [[nodiscard]] bool full( void ) const noexcept {
+  return( f_tokens.load( std::memory_order_relaxed ) + 1 >= f_q );
+  }
+
  /// the tokens taken by a call, given back at its end
  class Tokens
  {
   public:
-  Tokens( std::atomic< std::size_t > & t , std::size_t h ) noexcept
-      : f_t( t ) , f_h( h ) { }
+  Tokens( Team & t , std::size_t h ) noexcept : f_t( t ) , f_h( h ) { }
   Tokens( const Tokens & ) = delete;
   Tokens & operator=( const Tokens & ) = delete;
-  ~Tokens() { f_t.fetch_sub( f_h , std::memory_order_relaxed ); }
+  ~Tokens() { f_t.release( f_h ); }
 
   private:
-  std::atomic< std::size_t > & f_t;
+  Team & f_t;
   std::size_t f_h;
   };
 
  ThreadPool & f_pool;                       ///< the pool
  std::size_t f_q;                           ///< the quota
+ Team * f_parent = nullptr;                 ///< the team above, if any
  std::atomic< std::size_t > f_tokens{ 0 };  ///< the tokens given out
  std::mutex f_runOne;                       ///< one run at a time
  };  // end( class ThreadPool::Team )
@@ -947,17 +1083,7 @@ class ThreadPool::task_group
  public:
  /// a group on the pool, which must outlive it
  explicit task_group( ThreadPool & pool )
-     : f_pool( pool ) ,
-       f_core( pool.concurrency() > 1
-		 ? detail::TaskGroupCore::Host{ &pool.f_groupLock ,
-						&ThreadPool::groupFilled ,
-						&ThreadPool::groupEmptied ,
-						&pool ,
-						&ThreadPool::groupAlloc ,
-						&ThreadPool::groupFree }
-		 : detail::TaskGroupCore::Host{
-		     nullptr , nullptr , nullptr , nullptr ,
-		     &ThreadPool::groupAlloc , &ThreadPool::groupFree } ) { }
+     : f_pool( pool ) , f_core( pool.groupHost( pool.concurrency() > 1 ) ) { }
 
  /// the tasks not begun dropped, those running waited for and their
  /// exceptions dropped: a group is waited for before its end, to see them
@@ -978,6 +1104,116 @@ class ThreadPool::task_group
  ThreadPool & f_pool;           ///< the pool
  detail::TaskGroupCore f_core;  ///< the state of the group
  };  // end( class ThreadPool::task_group )
+
+/*--------------------------------------------------------------------------*/
+/*------------------- CLASS ThreadPool::Team::task_group -------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// a group of tasks on a team (since 0.2.0): its tasks wait in a list of
+/// the group, as those of a group of the pool, but no worker takes them
+/// from there; `run( f )`, once the task is in the list, takes a token of
+/// the team (and of the teams above it) if one is free, and hands the pool
+/// a *carrier* that holds it, a task of a hidden group of the pool, which a
+/// worker idle in its loop takes as it takes the tasks of a group of the
+/// pool. A carrier makes the tasks of the list until none is left, then
+/// gives its token back and looks at the list once more, taking a token
+/// again if a task has come meanwhile; so that the workers that make tasks
+/// of the groups and of the jobs of a team are at most \f$ q - 1 \f$, those
+/// of its tokens, and a task handed while a token is free, or while a
+/// carrier of the group is at work, is made by a worker. The thread that
+/// waits for the group, which holds no token (it is the \f$ q \f$-th
+/// thread), makes the tasks left in the list, and only those, as on the
+/// pool, so that a task handed while the tokens of the team are all out
+/// (e.g., to its jobs) is made by a carrier of the group or by the wait.
+/// The group takes no slot of the pool and no lock but its own and that of
+/// the groups of the pool; a team of one thread, or a pool of one, has no
+/// carrier, and the thread that waits makes every task
+///
+/// In pseudocode (beyond the book), \f$ L_g \f$ the list of the tasks to
+/// make of the group \f$ g \f$ of the team \f$ T \f$ and \f$ C \f$ the
+/// hidden group of its carriers:
+/// \f[
+/// \class{pseudocode}{\begin{array}{r@{\quad}l}
+/// 1 & \textbf{procedure}\ \mathrm{runInTeamGroup}( g , f ) \cr
+/// 2 & \quad \text{append } f \text{ to } L_g;\ \textbf{if}\ \text{a token}
+///     \text{ of } T \text{ is taken then hand } C \text{ a carrier that}
+///     \text{ holds it} \cr
+/// 3 & \textbf{procedure}\ \mathrm{carry}( g )\quad \triangleright\ \text{a}
+///     \text{ task of } C \text{, made by a worker} \cr
+/// 4 & \quad \textbf{loop} \cr
+/// 5 & \qquad \textbf{while}\ L_g \ne \emptyset\ \textbf{do}
+///     \ \mathrm{make}( g , \text{the first of } L_g ) \cr
+/// 6 & \qquad \text{give the token back to } T;\ \textbf{if}\ L_g =
+///     \emptyset\ \textbf{or not}\ \text{a token of } T \text{ is taken}
+///     \ \textbf{then return}
+/// \end{array}}
+/// \f]
+class ThreadPool::Team::task_group
+    : public detail::TaskGroupFace< ThreadPool::Team::task_group >
+{
+ public:
+ /// a group on the team, which must outlive it
+ explicit task_group( Team & team );
+
+ /// the tasks not begun dropped, those running waited for and their
+ /// exceptions dropped, then the carriers that are still at their end
+ ~task_group() {
+  f_core.finish();
+  f_carrier.finish();
+  }
+
+ /// `wait()` of the group [see `detail::TaskGroupFace`], and then the
+ /// carriers that are still at their end, whose memory goes back
+ void wait( void ) {
+  detail::TaskGroupFace< task_group >::wait();
+  f_carrier.wait();
+  }
+
+ private:
+ friend class detail::TaskGroupFace< task_group >;
+
+ detail::TaskGroupCore & core( void ) { return( f_core ); }
+ const detail::TaskGroupCore & core( void ) const { return( f_core ); }
+
+ /// a carrier handed to the pool, if a token of the team is free
+ void ticket( void );
+
+ /// a token of the team held by a carrier, given back at the latest when
+ /// the carrier ends, also if it is dropped before it is made
+ class Lease
+ {
+  public:
+  explicit Lease( Team * t ) noexcept : f_t( t ) { }
+  Lease( Lease && o ) noexcept : f_t( std::exchange( o.f_t , nullptr ) ) { }
+  Lease & operator=( Lease && ) = delete;
+  ~Lease() { drop(); }
+
+  /// the token given back, if held
+  void drop( void ) noexcept {
+   if( f_t != nullptr )
+    std::exchange( f_t , nullptr )->release( 1 );
+   }
+
+  /// a token of `t` taken again, if one is free; true if taken
+  bool retake( Team & t ) noexcept {
+   if( t.reserve( 1 ) == 0 )
+    return( false );
+   f_t = &t;
+   return( true );
+   }
+
+  private:
+  Team * f_t;  ///< the team of the token held, `nullptr` for none
+  };
+
+ /// the tasks of the group made by a carrier, which holds the token `l`
+ void carry( Lease & l );
+
+ Team & f_team;                    ///< the team
+ bool f_carried;                   ///< carriers may be handed to the pool
+ detail::TaskGroupCore f_carrier;  ///< the carriers, a group of the pool
+ detail::TaskGroupCore f_core;     ///< the state of the group
+ };  // end( class ThreadPool::Team::task_group )
 
 ADS_CONFIG_END
 

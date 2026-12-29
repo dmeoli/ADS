@@ -2186,6 +2186,11 @@ engineered_runtime  team-quota           team di q thread: al più q insieme
 engineered_runtime  team-runs-together   run di due team insieme
 engineered_runtime  team-run-nested      run annidate di un team, rifiutate
 engineered_runtime  team-stress          team sotto carico, per i sanitizer
+engineered_runtime  isolated-waits       attese isolate: niente task di altri
+engineered_runtime  team-nested          team annidati: quota del team sopra
+engineered_runtime  team-widen           bulk di un team che si allarga
+engineered_runtime  team-task-group      gruppi di un team: al più q insieme
+engineered_runtime  hold                 hold: lavoratori parcheggiati e resi
 engineered_runtime  context-executor     contesto del cliente portato ai task
 engineered_runtime  fastflow-loops       i due loop di FastFlow, bulk e run
 engineered_runtime  fastflow-bulk-sizes  bulk di FastFlow, meno indici che lavoratori

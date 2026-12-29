@@ -322,9 +322,22 @@ class TBBExecutor
  private:
  /// the call `body()` in the arena of the executor: its own, that of the
  /// program, or, for `current`, that of the caller of the run whose call
- /// makes it, else that of the calling thread
+ /// makes it, else that of the calling thread; in an `IsolationScope`,
+ /// inside `this_task_arena::isolate()` there (since 0.2.0), so that its
+ /// waits run only the tasks of the body
  template< class B >
  void execute( B && body ) {
+  if( detail::isolatedMark() ) {
+   auto isolated = [ & ] { tbb::this_task_arena::isolate( body ); };
+   enter( isolated );
+   }
+  else
+   enter( body );
+  }
+
+ /// the call `body()` in the arena of the executor [see `execute()`]
+ template< class B >
+ void enter( B & body ) {
   if( f_user )
    f_user->execute( body );
   else if( f_own )

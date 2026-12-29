@@ -1826,6 +1826,334 @@ ADS_TEST( "team-stress" )
   } );
  }
 
+// the scopes of isolation: they nest and put back the mark, isolate()
+// returns the result of its call; in a scope the waits of bulk(),
+// invoke(), run() and run_upto() of the pool and of a team run no task of
+// another computation (here the jobs of a call of a run, which floods the
+// deques), while their own calls are all made; out of the scope the mark
+// is back
+ADS_TEST( "isolated-waits" )
+{
+ CHECK( ! IsolationScope::active() );
+ {
+  const IsolationScope a;
+  CHECK( IsolationScope::active() );
+  {
+   const IsolationScope b;
+   CHECK( IsolationScope::active() );
+   }
+  CHECK( IsolationScope::active() );
+  }
+ CHECK( ! IsolationScope::active() );
+ CHECK( isolate( [] { return( IsolationScope::active() ? 7 : 0 ); } ) == 7 );
+ CHECK( ! IsolationScope::active() );
+ within( 120 , [] {
+  using clock = std::chrono::steady_clock;
+  const auto end = clock::now() + std::chrono::seconds( 20 );
+  ThreadPool pool( 4 );
+  ThreadPool::Team team( pool , 3 );
+  static thread_local bool tl_isolated = false;  // the thread in a scope
+  std::atomic< bool > flooding{ false } , stop{ false } , stolen{ false };
+  std::atomic< int > foreign{ 0 } , own{ 0 } , floods{ 0 };
+  auto flood = [ & ]( std::size_t ) {
+   if( tl_isolated )
+    foreign.fetch_add( 1 );
+   floods.fetch_add( 1 );
+   for( int k = 0 ; k < 50 ; ++k )
+    std::this_thread::yield();
+   };
+  // a call that another thread makes, long enough for the caller to wait
+  auto slow = [ & ] {
+   stolen.store( true );
+   std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
+   own.fetch_add( 1 );
+   };
+  auto waitStolen = [ & ] {
+   while( ! stolen.load() && ( clock::now() < end ) )
+    std::this_thread::yield();
+   };
+  pool.run( 3 , [ & ]( std::size_t i ) {
+   if( i == 1 ) {  // floods the deques until the isolated part ends
+    while( ! stop.load() && ( clock::now() < end ) ) {
+     pool.bulk( 64 , flood );
+     flooding.store( true );
+     }
+    return;
+    }
+   if( i == 2 )
+    return;
+   while( ! flooding.load() && ( clock::now() < end ) )
+    std::this_thread::yield();
+   const IsolationScope scope;
+   tl_isolated = true;
+   for( int r = 0 ; r < 4 ; ++r ) {
+    stolen.store( false );
+    pool.invoke( waitStolen , slow );
+    stolen.store( false );
+    team.invoke( waitStolen , slow );
+    pool.bulk( 16 , [ & ]( std::size_t ) {
+     std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+     own.fetch_add( 1 );
+     } );
+    team.bulk( 16 , [ & ]( std::size_t ) {
+     std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+     own.fetch_add( 1 );
+     } );
+    }
+   tl_isolated = false;
+   stop.store( true );
+   } );
+  CHECK( clock::now() < end );
+  CHECK( own.load() == 4 * ( 2 + 16 + 16 ) );
+  CHECK( foreign.load() == 0 );
+  CHECK( floods.load() > 0 );
+  // the wait of a run, and of a run of a team, from a thread outside the
+  // pool: the call 1 floods the pool with its own jobs, which the caller
+  // in a scope does not help
+  stop.store( false );
+  foreign.store( 0 );
+  {
+   const IsolationScope scope;
+   tl_isolated = true;
+   pool.run( 2 , [ & ]( std::size_t i ) {
+    if( i == 1 )
+     for( int r = 0 ; r < 20 ; ++r )
+      pool.bulk( 64 , flood );
+    } );
+   const std::size_t w =
+     team.run_upto( 2 , [ & ]( std::size_t i , std::size_t ) {
+      if( i == 1 )
+       for( int r = 0 ; r < 20 ; ++r )
+	pool.bulk( 64 , flood );
+      } );
+   CHECK( ( w == 1 ) || ( w == 2 ) );
+   tl_isolated = false;
+   }
+  CHECK( foreign.load() == 0 );
+  CHECK( ! IsolationScope::active() );
+  } );
+ }
+
+// the nested teams: a team made from a team takes its tokens also from
+// it, so that the calls of two nested teams at once use at most the quota
+// of the team above them; a nested team of a team whose tokens are all
+// out makes its calls on its caller, and the tokens all come back
+ADS_TEST( "team-nested" )
+{
+ static_assert( QuotaExecutor< ThreadPool::Team > );
+ within( 120 , [] {
+  ThreadPool pool( 8 );
+  ThreadPool::Team top = pool.split( 4 );
+  ThreadPool::Team a = top.split( 3 ) , b = top.split( 3 );
+  CHECK( ( a.concurrency() == 3 ) && ( a.parent() == &top ) );
+  CHECK( top.parent() == nullptr );
+  ThreadPool::Team c = a.split( 2 );
+  CHECK( c.parent() == &a );
+  Width w;
+  std::atomic< int > calls{ 0 };
+  auto body = [ & ]( std::size_t ) {
+   w.enter();
+   for( int k = 0 ; k < 100 ; ++k )
+    std::this_thread::yield();
+   calls.fetch_add( 1 );
+   w.leave();
+   };
+  for( int r = 0 ; r < 20 ; ++r )
+   top.invoke(
+     [ & ] {
+      a.bulk( 32 , body );
+      c.bulk( 8 , body );
+      } ,
+     [ & ] { b.bulk( 32 , body ); } );
+  CHECK( calls.load() == 20 * 72 );
+  // the two callers of top.invoke() and the tokens of top
+  CHECK( w.most() <= 4 );
+  // every token back: a hold() of the whole quota of top, once the
+  // workers are idle again, gets it whole
+  std::size_t got = 0;
+  for( int k = 0 ; ( k < 2000 ) && ( got != 4 ) ; ++k ) {
+   got = top.hold( 4 , []( std::size_t g ) { return( g ); } );
+   if( got != 4 )
+    std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+   }
+  CHECK( got == 4 );
+  } );
+ }
+
+// a running bulk() of a team widens: a hold() takes every token of the
+// team, a bulk() of the team on a call of the pool starts with none, and
+// once the hold() ends its calls are made by more than one thread; each
+// call is made once
+ADS_TEST( "team-widen" )
+{
+ within( 120 , [] {
+  using clock = std::chrono::steady_clock;
+  const auto end = clock::now() + std::chrono::seconds( 20 );
+  ThreadPool pool( 6 );
+  ThreadPool::Team team( pool , 4 );
+  std::atomic< bool > held{ false } , release{ false };
+  std::atomic< int > begun{ 0 };
+  std::vector< std::atomic< int > > made( 400 );
+  std::mutex lock;
+  std::set< std::thread::id > threads;
+  pool.invoke(
+    [ & ] {
+     team.hold( 4 , [ & ]( std::size_t ) {
+      held.store( true );
+      while( ! release.load() && ( clock::now() < end ) )
+       std::this_thread::yield();
+      return( 0 );
+      } );
+     } ,
+    [ & ] {
+     while( ! held.load() && ( clock::now() < end ) )
+      std::this_thread::yield();
+     team.bulk( 400 , [ & ]( std::size_t i ) {
+      if( begun.fetch_add( 1 ) == 20 )
+       release.store( true );
+      made[ i ].fetch_add( 1 );
+      {
+       std::lock_guard< std::mutex > g( lock );
+       threads.insert( std::this_thread::get_id() );
+       }
+      std::this_thread::sleep_for( std::chrono::microseconds( 200 ) );
+      } );
+     } );
+  CHECK( clock::now() < end );
+  bool once = true;
+  for( auto & m : made )
+   once = once && ( m.load() == 1 );
+  CHECK( once );
+  CHECK( threads.size() > 1 );
+  } );
+ }
+
+// a group of a team: its tasks are made by at most q threads at once (the
+// thread that waits and the carriers of the q - 1 tokens), every task once,
+// wait_any() and the exceptions as on the pool, a nested team bounded by
+// the team above it, and a team of one thread makes every task on the
+// thread that waits
+ADS_TEST( "team-task-group" )
+{
+ static_assert( TaskExecutor< ThreadPool::Team > );
+ static_assert( TaskExecutor< ContextExecutor< ThreadPool::Team > > );
+ within( 120 , [] {
+  ThreadPool pool( 8 );
+  for( std::size_t q : { 1 , 2 , 3 , 5 } ) {
+   ThreadPool::Team team( pool , q );
+   ThreadPool::Team inner = team.split( q );
+   Width w;
+   std::atomic< int > made{ 0 };
+   auto task = [ & ] {
+    w.enter();
+    for( int k = 0 ; k < 200 ; ++k )
+     std::this_thread::yield();
+    made.fetch_add( 1 );
+    w.leave();
+    };
+   {
+    ThreadPool::Team::task_group g( team ) , h( inner );
+    for( int k = 0 ; k < 64 ; ++k ) {
+     g.run( task );
+     h.run( task );
+     }
+    g.wait();
+    h.wait();
+    }
+   CHECK( made.load() == 128 );
+   CHECK( w.most() <= int( q ) );  // the thread that waits, q - 1 tokens
+   ThreadPool::Team::task_group g( team );
+   std::vector< std::atomic< int > > once( 32 );
+   for( std::size_t k = 0 ; k < 32 ; ++k )
+    g.run( [ & , k ] { once[ k ].fetch_add( 1 ); } );
+   std::set< std::size_t > seen;
+   for( std::size_t i = g.wait_any() ; i != g.npos ; i = g.wait_any() )
+    seen.insert( i );
+   CHECK( seen.size() == 32 );
+   bool each = true;
+   for( auto & o : once )
+    each = each && ( o.load() == 1 );
+   CHECK( each );
+   g.run( [] { throw( std::runtime_error( "task" ) ); } );
+   CHECK_THROWS( g.wait() , std::runtime_error );
+   g.run( task );
+   g.wait();
+   }
+  ThreadPool::Team one( pool , 1 );
+  ThreadPool::Team::task_group g( one );
+  const auto me = std::this_thread::get_id();
+  std::atomic< int > elsewhere{ 0 };
+  for( int k = 0 ; k < 32 ; ++k )
+   g.run( [ & ] {
+    elsewhere.fetch_add( std::this_thread::get_id() == me ? 0 : 1 );
+    } );
+  g.wait();
+  CHECK( elsewhere.load() == 0 );
+  } );
+ }
+
+// hold(): on a pool whose workers are idle it parks k - 1 of them, which
+// make no call meanwhile (a bulk() of the holder runs on the free ones),
+// a run that needs them is refused, and they are back once hold()
+// returns, also when its call throws; on a team, the workers parked are
+// also tokens of the team
+ADS_TEST( "hold" )
+{
+ within( 120 , [] {
+  ThreadPool pool( 4 );
+  // the workers back to idle once their last task is over
+  auto idle = [ & ]( std::size_t p ) {
+   for( int k = 0 ; k < 2000 ; ++k ) {
+    if( pool.try_run( p , []( std::size_t ) { } ) )
+     return( true );
+    std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+    }
+   return( false );
+   };
+  const std::size_t w = pool.hold( 3 , [ & ]( std::size_t g ) {
+   CHECK( ! pool.try_run( 3 , []( std::size_t ) { } ) );
+   std::mutex lock;
+   std::set< std::thread::id > threads;
+   pool.bulk( 256 , [ & ]( std::size_t ) {
+    std::lock_guard< std::mutex > l( lock );
+    threads.insert( std::this_thread::get_id() );
+    } );
+   CHECK( threads.size() <= 4 - ( g - 1 ) );
+   return( g );
+   } );
+  CHECK( w == 3 );  // the workers of a pool just made are idle
+  CHECK( idle( 4 ) );
+  CHECK_THROWS(
+    pool.hold(
+      4 ,
+      []( std::size_t ) -> int { throw( std::runtime_error( "hold" ) ); } ) ,
+    std::runtime_error );
+  CHECK( idle( 4 ) );
+  CHECK( pool.hold( 1 , []( std::size_t g ) { return( g ); } ) == 1 );
+  // on a team: once every worker is idle, the team gets all its quota, and
+  // its tokens are then out, so that its bulk() runs on the caller
+  ThreadPool::Team team( pool , 3 );
+  std::size_t got = 0;
+  std::atomic< int > elsewhere{ 0 };
+  for( int k = 0 ; ( k < 2000 ) && ( got != 3 ) ; ++k ) {
+   got = team.hold( 8 , [ & ]( std::size_t g ) {
+    if( g == 3 ) {
+     const auto me = std::this_thread::get_id();
+     team.bulk( 64 , [ & ]( std::size_t ) {
+      elsewhere.fetch_add( std::this_thread::get_id() == me ? 0 : 1 );
+      } );
+     }
+    return( g );
+    } );
+   if( got != 3 )
+    std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+   }
+  CHECK( got == 3 );
+  CHECK( elsewhere.load() == 0 );
+  CHECK( idle( 4 ) );
+  } );
+ }
+
 // the decorator on every executor: each call of bulk(), invoke(), run(),
 // try_run() and run_upto(), and each task of a group, sees the stack of the
 // scopes and the handle of the frame that handed it, on whatever thread it
