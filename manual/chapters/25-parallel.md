@@ -4749,9 +4749,9 @@ so that it may widen later, while a caller outside the pool that finds no token
 free makes the calls alone, as before. The places of a job still enter its
 deque only above its own tokens, and the seats of the board belong to the
 publication that the caller holds, so that
-[Lemma 25.3](25-parallel.md#lem-25-3) holds as it is; the claims of a job of a team follow the guided schedule on
-the $\min\{ q , n \}$ threads that it may reach, i.e., on its $h + 1$ threads
-when it has all the tokens of its team.
+[Lemma 25.3](25-parallel.md#lem-25-3) holds as it is; the claims of a job of a
+team follow the guided schedule on the $\min\{ q , n \}$ threads that it may
+reach, i.e., on its $h + 1$ threads when it has all the tokens of its team.
 
 A group of a team (`Team::task_group`) makes its tasks on the threads of the
 team alone. Its tasks wait in a list of the group, as on the pool, but no
