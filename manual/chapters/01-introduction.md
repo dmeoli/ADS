@@ -4295,11 +4295,14 @@ $s$ (an abstraction, a heuristic, a bound). An event that may loosen the
 problem reaches $O$ at once, after the queue only when the queue holds an
 event of the same item or of a kind with which it does not commute (by
 `mod::commute_traits`), so that $O$ reads the values of each item in their
-order, and a decrease of one cost does not send the raises of the others; an
-event that cannot loosen the problem is queued, and the queue
-reaches $O$ as its net effect, by the traits of $L$, when the recompute policy
-$P$ finds it too long for an instance of size $n$ (`scratch()` on the count of
-the events queued), at `flush()`, or never, by `drop()`. The relaxation stays
+order, and a decrease of one cost does not send the raises of the others. The
+items queued are kept in a filter of at least $n$ bits, exact on the integral
+handles in $[ 0 , n )$; any other handle is hashed under a fixed seed, so that
+a false positive only sends the queue first, at the same events in every run.
+An event that cannot loosen the problem is queued, and the queue reaches $O$
+as its net effect, by the traits of $L$, when the recompute policy $P$ finds
+it too long for an instance of size $n$ (`scratch()` on the count of the
+events queued), at `flush()`, or never, by `drop()`. The relaxation stays
 valid throughout: a change that only tightens the problem cannot lower its
 optimum, so that a bound valid before it is valid after it, and every change
 that may lower the optimum reaches $O$ before it returns. Of course, the bound

@@ -112,8 +112,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `attachAt< mod::Labelled< Lb > >()` to the observers of that label alone;
   `RelaxationRelay< O , L , S , P >`, which sends the changes that loosen a
   relaxation at once, ahead of the queue unless it holds an event of their
-  item or of a kind they do not commute with, and queues the others for its
-  recompute policy;
+  item or of a kind they do not commute with (by a filter of the items
+  queued, exact on the integral handles of the instance and under a fixed
+  seed for the others, so that every run sends the queue at the same
+  events), and queues the others for its recompute policy;
   `Shadow::every( k )`, the observer from scratch rebuilt one batch in
   $k$; `mod::EventLog< L >`, the net events of each batch as a persistent
   trace with `replay()`; `mod::Deferred< L , Inbox >`, an observer that any

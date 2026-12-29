@@ -4125,6 +4125,16 @@ ADS_TEST( "mod-relaxation-relay" )
  t.setCost( 0 , 4 );
  t.setCost( 0 , 2 );
  CHECK( ( p.changes == 1 ) && ( q.queued() == 1 ) );
+ // the filter is exact on the handles of the instance, whatever the seed
+ // of the hashes: no insertion of another item sends the queue
+ Lower u;
+ R v( u , 8 );
+ Keyed< Static< R > > w( 8 , v );
+ w.insert( 0 , 1 , 1 );
+ w.setCost( 0 , 5 );
+ for( int h = 1 ; h < 8 ; ++h )
+  w.insert( h , 1 , 1 );
+ CHECK( ( v.queued() == 1 ) && ( u.inserts == 8 ) && ( u.changes == 0 ) );
  }
 
 ADS_TEST( "mod-shadow-every" )

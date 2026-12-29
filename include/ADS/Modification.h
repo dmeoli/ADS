@@ -7451,7 +7451,8 @@ class RelaxationRelay
  /// whether the event \f$ e \f$ may reach \f$ o \f$ before the queue:
  /// the queue is empty, or \f$ e \f$ is an event of an item that commutes
  /// with every kind queued (by the list, see `mod::commute_traits`) and no
- /// event of its handle is queued, by a filter of the handles whose false
+ /// event of its handle is queued, by a filter of the handles, exact for
+ /// the integral handles below the bits of the filter, whose false
  /// positives only send the queue first
  template< class E >
  [[nodiscard]] bool passes( const E & e ) const {
@@ -7470,10 +7471,18 @@ class RelaxationRelay
    return( false );
   }
 
- /// the place of the handle \f$ h \f$ in the filter
+ /// the place of the handle \f$ h \f$ in the filter: an integral handle
+ /// itself, so that the handles of an instance of size \f$ n \f$ in
+ /// \f$ [ 0 , n ) \f$ never share a bit, any other its hash under a fixed
+ /// seed, so that a run sends the queue at the same events as any other
  template< class H >
  [[nodiscard]] static std::uint64_t bit( const H & h ) {
-  return( std::uint64_t( DefaultHash< H >()( h ) ) );
+  if constexpr( std::is_integral_v< H > )
+   return( std::uint64_t( h ) );
+  else {
+   static const DefaultHash< H > c_h = detail::fixedHash< DefaultHash< H > >();
+   return( std::uint64_t( c_h( h ) ) );
+   }
   }
 
  /// the handle \f$ h \f$ marked as queued
