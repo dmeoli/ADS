@@ -1410,6 +1410,16 @@ class Width
  std::atomic< int > f_now{ 0 } , f_most{ 0 };
  };
 
+/// a call that lasts d of the clock: on a machine whose processors are all
+/// taken, a count of yields may last whole quanta of the scheduler each,
+/// while this ends once d has passed
+void busy( std::chrono::microseconds d )
+{
+ const auto end = std::chrono::steady_clock::now() + d;
+ while( std::chrono::steady_clock::now() < end ) {
+  }
+ }
+
 }  // end( namespace )
 
 // the scopes of a thread: they nest, the label on top is seen, a label
@@ -1849,18 +1859,17 @@ ADS_TEST( "isolated-waits" )
  CHECK( ! IsolationScope::active() );
  within( 120 , [] {
   using clock = std::chrono::steady_clock;
-  const auto end = clock::now() + std::chrono::seconds( 20 );
   ThreadPool pool( 4 );
   ThreadPool::Team team( pool , 3 );
   static thread_local bool tl_isolated = false;  // the thread in a scope
   std::atomic< bool > flooding{ false } , stop{ false } , stolen{ false };
   std::atomic< int > foreign{ 0 } , own{ 0 } , floods{ 0 };
+  // a foreign task of 10 us of the clock, whatever the load of the machine
   auto flood = [ & ]( std::size_t ) {
    if( tl_isolated )
     foreign.fetch_add( 1 );
    floods.fetch_add( 1 );
-   for( int k = 0 ; k < 50 ; ++k )
-    std::this_thread::yield();
+   busy( std::chrono::microseconds( 10 ) );
    };
   // a call that another thread makes, long enough for the caller to wait
   auto slow = [ & ] {
@@ -1868,13 +1877,16 @@ ADS_TEST( "isolated-waits" )
    std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
    own.fetch_add( 1 );
    };
+  // until slow is stolen, for at most 1 s: past it, the caller makes slow
+  // itself after this call, and that invoke() has no wait
   auto waitStolen = [ & ] {
+   const auto end = clock::now() + std::chrono::seconds( 1 );
    while( ! stolen.load() && ( clock::now() < end ) )
     std::this_thread::yield();
    };
   pool.run( 3 , [ & ]( std::size_t i ) {
    if( i == 1 ) {  // floods the deques until the isolated part ends
-    while( ! stop.load() && ( clock::now() < end ) ) {
+    while( ! stop.load() ) {
      pool.bulk( 64 , flood );
      flooding.store( true );
      }
@@ -1882,7 +1894,7 @@ ADS_TEST( "isolated-waits" )
     }
    if( i == 2 )
     return;
-   while( ! flooding.load() && ( clock::now() < end ) )
+   while( ! flooding.load() )
     std::this_thread::yield();
    const IsolationScope scope;
    tl_isolated = true;
@@ -1903,7 +1915,6 @@ ADS_TEST( "isolated-waits" )
    tl_isolated = false;
    stop.store( true );
    } );
-  CHECK( clock::now() < end );
   CHECK( own.load() == 4 * ( 2 + 16 + 16 ) );
   CHECK( foreign.load() == 0 );
   CHECK( floods.load() > 0 );
@@ -1953,8 +1964,7 @@ ADS_TEST( "team-nested" )
   std::atomic< int > calls{ 0 };
   auto body = [ & ]( std::size_t ) {
    w.enter();
-   for( int k = 0 ; k < 100 ; ++k )
-    std::this_thread::yield();
+   busy( std::chrono::microseconds( 20 ) );
    calls.fetch_add( 1 );
    w.leave();
    };
@@ -2046,8 +2056,7 @@ ADS_TEST( "team-task-group" )
    std::atomic< int > made{ 0 };
    auto task = [ & ] {
     w.enter();
-    for( int k = 0 ; k < 200 ; ++k )
-     std::this_thread::yield();
+    busy( std::chrono::microseconds( 20 ) );
     made.fetch_add( 1 );
     w.leave();
     };

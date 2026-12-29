@@ -3399,13 +3399,18 @@ ADS_TEST( "min-board-raise" )
 // the board of a token of bound 10 handed among p = 2, 4 workers: the
 // worker that gets it lowers its slot by raise() before the one that gives
 // it raises its own, so that a slot covers the token at every moment, and
-// two readers check that every value of consistentMin() is at most 10
+// two readers check that every value of consistentMin() is at most 10; a
+// worker waits for its turn asleep on an atomic, and a reader yields every
+// 8 reads, so that a hand-off does not wait for the scheduler to pick its
+// two threads among others that spin, on a machine with fewer processors
+// than threads
 ADS_TEST( "min-board-raise-threads" )
 {
  const std::uint64_t none = std::numeric_limits< std::uint64_t >::max();
  for( std::size_t p : { std::size_t( 2 ) , std::size_t( 4 ) } ) {
   MinBoard< std::uint64_t > B( p , none );
   B.raise( 0 , 10 );
+  // next is p when no worker is called, p + 1 once the game is over
   std::atomic< std::size_t > holder{ 0 } , next{ p } , ack{ p };
   std::atomic< std::uint64_t > given{ 0 };
   std::atomic< bool > done{ false };
@@ -3416,40 +3421,52 @@ ADS_TEST( "min-board-raise-threads" )
   for( std::size_t t = 0 ; t < p ; ++t )
    T.emplace_back( [ & , t ] {
     std::mt19937_64 g( 31 + t );
-    for( ; ; )
+    for( ; ; ) {
+     std::size_t n = p;
      if( holder.load( std::memory_order_acquire ) == t ) {
       if( given.load( std::memory_order_relaxed ) == rounds ) {
        done = true;  // set by the holder alone, which waits for nobody
+       next.store( p + 1 );
+       next.notify_all();
        break;
        }
       std::size_t j = std::size_t( g() % ( p - 1 ) );
       j += ( j >= t );
       next.store( j , std::memory_order_release );
-      while( ack.load( std::memory_order_acquire ) != j )
-       std::this_thread::yield();
+      next.notify_all();
+      for( std::size_t a = ack.load( std::memory_order_acquire ) ; a != j ;
+	   a = ack.load( std::memory_order_acquire ) )
+       ack.wait( a , std::memory_order_acquire );
       ack.store( p , std::memory_order_relaxed );
       next.store( p , std::memory_order_relaxed );
       B.raise( t , none );  // covered by j from here on
       given.fetch_add( 1 , std::memory_order_relaxed );
       holder.store( j , std::memory_order_release );
+      holder.notify_all();
       }
-     else if( next.load( std::memory_order_acquire ) == t ) {
+     else if( ( n = next.load( std::memory_order_acquire ) ) == t ) {
       B.raise( t , 10 );  // a lower, before the ack
       ack.store( t , std::memory_order_release );
-      while( holder.load( std::memory_order_acquire ) != t )
-       std::this_thread::yield();
+      ack.notify_all();
+      for( std::size_t h = holder.load( std::memory_order_acquire ) ; h != t ;
+	   h = holder.load( std::memory_order_acquire ) )
+       holder.wait( h , std::memory_order_acquire );
       }
      else if( done.load() )
       break;
-     else
-      std::this_thread::yield();
+     else  // until a store of next calls this worker or ends the game
+      next.wait( n , std::memory_order_acquire );
+     }
     } );
   std::vector< std::thread > R;
   for( int r = 0 ; r < 2 ; ++r )
    R.emplace_back( [ & ] {
-    while( ! done.load() )
+    for( unsigned k = 1 ; ! done.load() ; ++k ) {
      if( const std::optional< std::uint64_t > m = B.consistentMin() )
       bad += *m > 10;
+     if( k % 8 == 0 )
+      std::this_thread::yield();
+     }
     } );
   for( auto & t : T )
    t.join();
