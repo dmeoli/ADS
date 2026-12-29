@@ -4524,7 +4524,8 @@ its own runs), and $\sigma_s$ the state of the worker $s$.
 A team (`split( q )`, the concept `QuotaExecutor`, `ThreadPool::Team` on
 `ThreadPool`) is an executor on at most $q$ threads of a pool. Its `bulk()` and
 `invoke()` give out at most $q - 1$ tokens at once, taken from a count of the
-team by a compare-and-swap and given back when the call returns, so that a
+team by a compare-and-swap and given back when the call returns (by a job of
+`bulk()`, as soon as each thread has made its share, see below), so that a
 computation of one caller on the team, nested calls on the team included,
 uses at most $q$ threads; and its runs are those of `run_upto()` under a mutex
 of the team, so that the runs of two teams go on at once, while a run of a
@@ -4635,6 +4636,230 @@ instructions per call of a `bulk()` without hooks and 28 with them, about
 70 and 100 per task of a group, whose closure holds the context; a pool
 with no team, scope or decorator keeps the cost of its `bulk()` and
 `run()` within 1 %.
+
+Since 0.2.0 the waits of `ThreadPool` may also be *isolated*, as those of a
+group are ([§25.16](25-parallel.md#sec-25-16)). By default a thread that waits
+in `bulk()`, in `invoke()` or in a run steals any task of the pool, which keeps
+its processor busy but may run, below the wait, a call of another computation;
+if the waiting thread holds a lock that such a call asks for (e.g., the lock of
+a part of a model that a parallel loop of the client updates), the thread waits
+for itself. An `IsolationScope` of `Executor.h` marks the running thread, for
+the time of the object, as a thread whose waits steal nothing: in the scope,
+the caller of a job makes the calls that it claims and then waits for the
+places taken by the other threads by pauses alone, the caller of `invoke()`
+makes $f$, and $g$ if nobody took it, and the caller of a run makes
+$f( 0 )$. The mark is a state of the thread (in `ADS::runtime` with
+`ADS_SHARED_RUNTIME`), seen by every call made on the thread in the scope, its
+own calls of a job included, so that their nested waits are isolated as well,
+and by no call that another thread makes. On `TBBExecutor` the waits of
+`bulk()` and `invoke()` in the scope are those of `this_task_arena::isolate()`
+of oneTBB ([Voss, Asenjo and Reinders 2019](Z-bibliography.md#ref-voss2019)),
+which may also run the tasks spawned by the calls of the job; an
+`OpenMPExecutor`, whose points of scheduling run any task of its team, ignores
+the scope. Isolation is not the default, since the help of a wait is worth its
+throughput when no lock is held across it: the scope costs two stores to a
+variable of the thread, and a wait in it saves the steals instead of making
+them (as counted by callgrind on empty calls, 2 instructions more per
+`bulk()` of two calls on a pool of two threads).
+
+```cpp
+// declarations of <ADS/parallel/Executor.h>
+class IsolationScope
+{
+ public:
+ IsolationScope( void ) noexcept;
+ static bool active( void ) noexcept;
+ };
+template< class F >
+decltype( auto ) isolate( F && f );
+```
+
+```cpp
+ADS::ThreadPool pool( 4 );
+std::mutex m;
+std::vector< int > v( 64 , 0 );
+{
+ std::lock_guard< std::mutex > held( m );  // a lock held across the loop
+ const ADS::IsolationScope scope;          // no task of another loop here
+ pool.bulk( 64 , [ & ]( std::size_t i ) { v[ i ] = int( i ); } );
+ }
+```
+
+<span id="lem-25-42"></span>**Lemma 25.42.** *Let the calls of the jobs and
+of the runs return once their own waits return. Then, in an `IsolationScope`,
+a thread that waits in `bulk()`, `invoke()`, `run()`, `try_run()` or
+`run_upto()` of a `ThreadPool` or of one of its teams makes, below that wait,
+only calls of the job, of `invoke()` or of the run that it waits for (and the
+tasks of the groups that those calls wait for), and the wait returns, as it
+does out of the scope.*
+
+*Proof.* Out of a scope, a thread runs a task of another computation only in
+`help()`, which the loops of the waits call between their pauses; in a scope
+the four loops (that of a job, of `invoke()`, of `run()` and of an admitted
+run) read the mark of the thread once and then only pause, and `help()` is
+the only place where a wait takes a task from a deque or a seat from the
+board. Before its loop, the thread makes only the calls that it claims from its
+own job, or $f$ and $g$ of its own `invoke()`, or $f( 0 )$ of its own run, and
+a wait of a group makes only the tasks of the group (Lemma 25.40); this is the
+first part. For the second, the places of a job that other threads took, the
+stolen $g$ and the calls of a run are made by threads that the waiting one
+does not block, since it holds no place of theirs and makes no task while it
+pauses; their calls return once their own waits return, which happens by
+induction on the depth of the nesting of the waits, as out of a scope; and
+the counts that the loops read ($\mathit{out}$, the flag of $g$, the calls of
+the run returned) reach their final values when those calls return.
+$\square$
+
+The lemma excludes a cycle through a lock of the client only below the wait,
+on the waiting thread; a call of the job that another thread makes and that
+asks for a lock held by the caller still waits for it, as it would in any
+executor. Of course, a thread in a scope makes nothing while it waits, so that
+a job of $n$ calls on $p$ threads whose places are all taken ends with the
+caller idle for the last calls of the others, and the bound of [Lemma
+25.4](25-parallel.md#lem-25-4) holds with the cost of the steals of the
+caller replaced by its pauses.
+
+Teams nest since 0.2.0: `Team::split( q )` (or the constructor `Team( parent ,
+q )`) makes a team of at most $q$ threads of a team, which takes each of its
+tokens also from that team and from every team above it, so that the jobs of
+the teams made from a team $T$ use together at most the quota of $T$, and those
+of $T$ count in the quota of the team above $T$. Each team keeps the count of
+its tokens out, and a call that wants $h$ tokens takes what it can on its own
+team and asks the team above for as many, giving back on its own team the
+tokens that the team above did not grant; a token comes back to every team of
+the path at once. A team made from a team is thus the tree of counters of a
+client that splits its threads among nested computations, with the counters
+in ADS, and its `concurrency()` is its own quota, while the threads that it
+gets at a given moment depend on the tokens that its ancestors have left.
+
+The tokens of a job of a team also come back sooner than before: a thread that
+runs a place of the job gives back its token as soon as it has made its share
+of the calls (before the decrement of $\mathit{out}$, its last access to the
+job), so that a sibling computation of the team that starts meanwhile finds
+it; and the caller of the job, after each claim, publishes more places of the
+job if tokens of the team are free and calls are left, up to $q - 1$ places
+not returned, by adding seats to the board if the job holds it (a
+compare-and-swap on the word, whose number of publication does not change) and
+otherwise by pushing tokens on its deque, above the tokens of the job not
+stolen. Hence a running `bulk()` of a team widens when another computation of
+the team returns its tokens. A job of a team is made also with no token, by a
+caller that holds a slot of the pool (a call or a task of the pool, which
+enters the pool without waiting for a mutex, [§25.3](25-parallel.md#sec-25-3)),
+so that it may widen later, while a caller outside the pool that finds no token
+free makes the calls alone, as before. The places of a job still enter its
+deque only above its own tokens, and the seats of the board belong to the
+publication that the caller holds, so that
+[Lemma 25.3](25-parallel.md#lem-25-3) holds as it is; the claims of a job of a team follow the guided schedule on
+the $\min\{ q , n \}$ threads that it may reach, i.e., on its $h + 1$ threads
+when it has all the tokens of its team.
+
+A group of a team (`Team::task_group`) makes its tasks on the threads of the
+team alone. Its tasks wait in a list of the group, as on the pool, but no
+worker looks for them there: `run( f )`, once the task is in the list, takes a
+token of the team (and of the teams above it) if one is free, and hands the
+pool a *carrier*, a task of a hidden group of the pool that holds the token,
+which a worker idle in its loop takes as it takes the tasks of a group of the
+pool. A carrier makes the tasks of the list until none is left, then gives back
+its token and looks at the list once more, taking a token again if a task has
+come meanwhile ([Algorithm 25.44](25-parallel.md#alg-25-44)); the thread that
+waits for the group, which holds no token, makes the tasks left in the list,
+and only those.
+
+<span id="alg-25-44"></span>**Algorithm 25.44.** A group of tasks on a team
+$T$ of a `ThreadPool`: `run()` and the carrier of the tasks; $L_g$ the tasks of
+the group $g$ to make and $C$ the hidden group of its carriers.
+
+--8<-- "generated/ThreadPool-runInTeamGroup.pseudo.md"
+
+<span id="lem-25-43"></span>**Lemma 25.43.** *(i) At any time, the threads
+that make calls of the jobs of a team $T$, tasks of its groups and calls of
+`invoke()` on it, besides the callers of those operations, are at most the
+tokens of $T$ out, hence at most $q_T - 1$, and the same holds for $T$
+together with the teams made from it. (ii) A group of a team satisfies
+[Lemma 25.40](25-parallel.md#lem-25-40) under its hypotheses, and a task
+handed to it while a token of the team is free, or while a carrier of the
+group has not given back its token, is made by a worker or by the thread that
+waits.*
+
+*Proof.* A place of a job and a carrier exist only with a token taken from
+every team of the path, a token comes back only after the last call or task
+that it allowed has returned (a place gives it back after its share, a carrier
+after its last look at the list), and the counts of the teams change only by
+these takings and returns; a team takes for its descendants exactly what they
+hold, and gives back on its own count what its ancestors refuse. Hence (i).
+For (ii), a task is taken out of $L_g$ under the lock of the group, by a
+carrier or by the waiting thread, and made once; the waiting thread makes the
+tasks left, as on the pool, so that the proof of [Lemma
+25.40](25-parallel.md#lem-25-40) applies with the carriers as the threads of
+the executor. Let a task $t$ be appended while every carrier of $g$ is at its
+last look: a carrier gives back its token, then reads $L_g$ under the lock;
+if it reads $L_g$ after the append, it sees $t$ and takes a token again,
+which is free unless another computation of the team took it; otherwise its
+return of the token happens before the append, under the same lock, and the
+token is free for the `run()` of $t$, which takes it after the append.
+$\square$
+
+The lemma does not promise that a task is begun while the tokens of the team
+are all held by its jobs: such a task waits for a carrier of the group, or for
+the thread that waits, which makes it. A task costs, besides those of a group
+of the pool, a carrier when a token is free, i.e., about 1360 instructions
+more per task on empty tasks (as counted by callgrind on a team of two
+threads, against about 6500 for a task of a group of the pool),
+and the memory of the carriers made comes back at each `wait()`.
+
+Finally, `hold( k , f )` of `ThreadPool` and of a team runs the call
+$f( w )$ while $w - 1$ workers of the pool, $w \le k$, are *parked*: a fourth
+state of a worker, beside busy, idle and held, which an admission of `hold()`
+gives by a compare-and-swap from idle, under the lock of the claims, to at
+most $k - 1$ idle workers, and in which the worker sleeps on the event count
+of the pool and takes no task, no seat and no call of a run, until the end of
+`hold()` (also by an exception of $f$) turns $w - 1$ parked workers back to
+idle and wakes them. The call $f$ starts a runtime with threads of its own,
+e.g., a solver that runs its own threads or a region of OpenMP, with width
+$w$, so that the pool and that runtime together keep about the threads of the
+pool, while `hold()` never waits for a worker nor for a mutex, and grants fewer
+workers when fewer are idle. On a team, the workers parked are also tokens of
+the team, and of the teams above it, taken for the time of $f$, so that $w \le
+\min\{ k , q \}$ and the jobs of the team give out fewer tokens meanwhile.
+
+```cpp
+// declarations of <ADS/parallel/ThreadPool.h>
+class ThreadPool
+{
+ public:
+ template< class F >
+ std::invoke_result_t< F & , std::size_t > hold( std::size_t k , F && f );
+ };
+```
+
+<span id="lem-25-44"></span>**Lemma 25.44.** *A call of `hold()` waits for no
+thread, takes only the lock of the claims, which it holds for one pass over
+the workers without any wait or call of the user, and leaves every worker that
+it parked idle when it returns; a worker parked makes no task and no call
+until then, and an admission of a run counts it as not idle, so that the
+rules of [§25.3](25-parallel.md#sec-25-3) and [Lemma
+25.41](25-parallel.md#lem-25-41) still exclude a deadlock.*
+
+*Proof.* A worker leaves the state idle only by a compare-and-swap, its own
+(to busy) or that of an admission (to held, or to parked), so that a worker
+parked was idle, held no task and no call, and is parked by one `hold()`; it
+takes a task, a seat or a call only from the state idle, and while parked it
+only sleeps. The end of `hold()` turns back to idle as many parked workers as
+it parked, by compare-and-swaps from parked under the same lock, and the
+parked workers are alike, hence each `hold()` returns its own count, and none
+is left parked once every `hold()` has returned. Since `hold()` takes only the
+lock of the claims, which the admissions also hold for one pass and without
+waiting, it adds to a chain of waits at most one link at its end, as in the
+proof of [Lemma 25.41](25-parallel.md#lem-25-41); a run that needs the parked
+workers waits for them (by `run()` on a thread that holds nothing) or is
+refused, until $f$ returns, and $f$ waits for no call of the pool through
+`hold()`. $\square$
+
+Of course, `hold()` bounds only the workers of the pool: the threads that $f$
+starts are outside it, and a thread of that runtime that calls back into the
+pool enters as any thread outside the pool does, one at a time on the slot of
+the $p$-th; and a `run()` with all the threads of the pool called meanwhile
+waits for the end of $f$.
 
 ## 25.18 Discussion and references {#sec-25-18}
 

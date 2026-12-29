@@ -291,6 +291,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `team-run-nested`, `team-stress` and `context-executor`, and the scopes and
   the runs of a team across the modules in `runtime-modules`.
 
+- The gaps of the pool of threads for a client that splits it among nested
+  computations (since 0.2.0, `include/ADS/parallel/Executor.h`,
+  `ThreadPool.h`, `TBBExecutor.h`, section 25.17 of the manual with Algorithm
+  25.44 and Lemmas 25.42 to 25.44): `IsolationScope` and `isolate( f )`, a
+  region of the running thread in which the waits of `bulk()`, `invoke()`,
+  `run()`, `try_run()` and `run_upto()` of `ThreadPool` and of its teams steal
+  no task (the caller makes only the calls of its own job and waits by
+  pauses), so that a thread that holds a lock never runs below its wait a call
+  of another loop that asks for it, the mark kept in `ADS::runtime` with
+  `ADS_SHARED_RUNTIME`, the waits of `TBBExecutor` in the region those of
+  `this_task_arena::isolate()`, the default waits unchanged; the nested teams,
+  `Team::split( q )` and `Team( parent , q )`, whose tokens are taken also from
+  every team above them, with `Team::parent()`; `Team::task_group`, a group of
+  tasks made by workers that hold tokens of the team (carriers, tasks of a
+  hidden group of the pool), at most $q - 1$ at once together with the jobs of
+  the team, and by the thread that waits; and `hold( k , f )` of `ThreadPool`
+  and of `Team`, which parks up to $k - 1$ idle workers (a fourth state of a
+  worker, in which it sleeps) and, on a team, as many of its tokens, while
+  `f( w )` runs a runtime with threads of its own, never waiting for a worker
+  or a mutex. Tests `engineered_runtime.isolated-waits`, `team-nested`,
+  `team-widen`, `team-task-group` and `hold`.
+
 - `ADS::runtime` (since 0.2.0), with the option `ADS_SHARED_RUNTIME` of CMake
   (the variable of the makefile, `lib/makefile-runtime`), always a shared
   library, which keeps the state of the threads of the runtime (the stack of
@@ -1889,6 +1911,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and sections C.4, C.15 and C.16 of the manual
 
 ### Changed
+
+- The jobs of `bulk()` of `ThreadPool::Team` (since 0.2.0,
+  `include/ADS/parallel/ThreadPool.h`, section 25.17 of the manual): a thread
+  gives back the token of its place as soon as it has made its share of the
+  calls, before the job returns, and the caller publishes more places of the
+  job between its claims while tokens of the team are free and calls are
+  left, so that a running `bulk()` of a team widens; a caller on a slot of the
+  pool that finds no token free makes a job of no place, which may widen,
+  instead of the calls alone; the claims follow the guided schedule on the
+  $\min\{ q , n \}$ threads that the job may reach. As counted by callgrind
+  on 64 empty calls on a team of 2 threads, 196 instructions more per
+  `bulk()` (3 per call); the jobs of the pool are unchanged.
 
 - `Arena::index( p )` and `Arena::fresh( p )` (since 0.2.0,
   `include/ADS/memory/Arena.h`, Proposition 5.1 of the manual): the block
