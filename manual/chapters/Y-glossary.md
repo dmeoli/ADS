@@ -405,6 +405,11 @@ vectors of bits place by place into a vector of sums and one of carries; it
 speeds up the population count of an array
 ([§18.3](18-combinatorial.md#sec-18-3)).
 
+**Carrier.** A task of a hidden group of a pool that holds a token of a
+team and makes the tasks of a group of the team until none is left, so that
+the group uses the threads of the team alone (since 0.2.0,
+[§25.17](25-parallel.md#sec-25-17)).
+
 **Cartesian tree.** The binary tree of an array whose root is the leftmost
 minimum and whose subtrees are the Cartesian trees of the two parts around
 it; it reduces the range minima to the lowest common ancestors
@@ -1222,6 +1227,12 @@ the same depth ([§8.10.1](08-tree.md#sec-8-10-1)).
 kept on a stack, a node with no unused edge being popped and written
 ([§14.12.2](14-graph.md#sec-14-12-2)).
 
+**Hold.** The call `hold( k , f )` of a pool or of a team, which parks up to
+$k - 1$ idle workers (and, on a team, as many of its tokens) while $f$ runs a
+runtime with threads of its own, so that the two together do not
+oversubscribe the processors (since 0.2.0,
+[§25.17](25-parallel.md#sec-25-17)).
+
 **Huffman code.** The prefix-free code of least average length for given
 frequencies of the symbols, built by merging the two least frequent trees
 until one is left ([§21.2](21-compression.md#sec-21-2)).
@@ -1320,8 +1331,10 @@ unit of cost of the external-memory model
 **Isolated wait.** A wait for a job or a group of tasks during which the
 waiting thread runs only the tasks of that job or group, never one of
 another, so that it never runs, below the wait, a task of another
-computation that needs a lock which the waiting thread holds (since 0.2.0,
-[§25.16](25-parallel.md#sec-25-16)).
+computation that needs a lock which the waiting thread holds: always for a
+group, and for the jobs and the runs of a pool in an `IsolationScope`
+(since 0.2.0, [§25.16](25-parallel.md#sec-25-16) and
+[§25.17](25-parallel.md#sec-25-17)).
 
 **Iterator.** A position in a container that can be read and moved, of the
 category its moves allow in constant time
@@ -1679,6 +1692,11 @@ with no two on a row, a column or a diagonal, solved by backtracking
 **Natural merge sort.** A merge sort that merges the runs that the input
 already has, in an order that decides its cost
 ([§12.5](12-sort.md#sec-12-5)).
+
+**Nested team.** A team made from a team (`Team::split( q )`), which takes
+each of its tokens also from every team above it, so that nested
+computations share the quota of their ancestors (since 0.2.0,
+[§25.17](25-parallel.md#sec-25-17)).
 
 **Next fit.** The rule of an allocator that starts the search of the free
 list where the last one stopped ([§5.2](05-memory.md#sec-5-2)).

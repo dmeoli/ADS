@@ -504,6 +504,23 @@
  so that the modules of a program see the same ones
  (\manual{25-parallel,sec-25-17,section 25.17}).
 
+ Since 0.2.0 the client may also isolate the waits of a thread, nest the
+ teams and lend workers to another runtime. In an `IsolationScope` the waits
+ of `bulk()`, `invoke()` and the runs of `ThreadPool` steal no task: the
+ caller makes only the calls of its own job and waits for the others by
+ pauses, so that a thread that holds a lock never runs, below its wait, a
+ call of another loop that asks for it
+ (\manual{25-parallel,lem-25-42,Lemma 25.42}). A team made from a team
+ (`Team::split( q )`) takes each token also from every team above it; a
+ thread gives back the token of a job of a team once it has made its share,
+ and the caller of the job publishes more places between its claims while
+ tokens are free, so that a running `bulk()` of a team widens; a group of a
+ team makes its tasks on carriers that hold tokens of the team
+ (\manual{25-parallel,lem-25-43,Lemma 25.43}). Finally `hold( k , f )` parks
+ up to \f$ k - 1 \f$ idle workers, which sleep and take nothing, while
+ \f$ f \f$ runs a runtime with threads of its own
+ (\manual{25-parallel,lem-25-44,Lemma 25.44}).
+
  \section theory_parallel_channels Channels between workers
 
  Each of \f$ p \f$ workers has an <em>inbox</em>, into which the others

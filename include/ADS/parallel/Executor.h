@@ -66,8 +66,9 @@
  * its own, so that the runs of two teams go on at once; and a
  * `ContextScope` marks a region of a thread with a label that the nested
  * calls read, and may hold the thread, so that it never waits for the
- * slots of a pool. `ContextExecutor.h` carries the scopes and an opaque
- * handle of the client to the tasks.
+ * slots of a pool, while an `IsolationScope` makes the waits of a thread
+ * isolated, as those of a group are. `ContextExecutor.h` carries the scopes
+ * and an opaque handle of the client to the tasks.
  *
  * On these the header builds the patterns that the algorithms share, each a
  * function of the executor:
@@ -642,6 +643,20 @@ inline thread_local const runtime::RunEntry * tl_runs = nullptr;
   return( tl_runs );
  }
 
+/// the mark of the isolated waits of the running thread [see
+/// `IsolationScope`], when the state is in the headers
+inline thread_local bool tl_isolated = false;
+
+/// the mark of the isolated waits of the running thread: `tl_isolated`, or
+/// its field in `ADS::runtime` with `ADS_SHARED_RUNTIME` [see `Runtime.h`]
+[[nodiscard]] inline bool & isolatedMark( void ) noexcept
+{
+ if constexpr( runtime::kShared )
+  return( runtime::here().isolated );
+ else
+  return( tl_isolated );
+ }
+
 ADS_CONFIG_END
 
 }  // end( namespace detail )
@@ -738,6 +753,64 @@ class ContextScope
  private:
  detail::runtime::ScopeEntry f_entry;  ///< this scope on the stack
  };
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------- CLASS IsolationScope --------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// a region of the running thread whose waits are isolated, from the
+/// construction of the scope to its end (since 0.2.0): a call of `bulk()`,
+/// `invoke()`, `run()`, `try_run()` or `run_upto()` of `ThreadPool` or of
+/// one of its teams, made on the thread in the region, waits for the calls
+/// that other threads make without running any task of the pool meanwhile,
+/// i.e., the thread makes only the calls of its own job (those that it
+/// claims, \f$ f() \f$ and, if nobody took it, \f$ g() \f$ of `invoke()`,
+/// \f$ f( 0 ) \f$ of a run), and never a task of another job or of another
+/// call, as the wait of a group of tasks already does. A thread that holds a
+/// lock which a task of another computation of the pool may ask for thus
+/// never runs that task below its wait, at the price of the help that the
+/// wait would give. On `TBBExecutor` the waits of `bulk()` and `invoke()`
+/// in the region are those of `this_task_arena::isolate()` of oneTBB,
+/// which may also run the tasks spawned by the calls of the job (its runs
+/// wait on their own threads); `OpenMPExecutor`, whose points of
+/// scheduling run any task of the team, ignores the region, and
+/// `Sequential` makes only its own calls anyway. The mark is a state of the
+/// thread, in `ADS::runtime` with `ADS_SHARED_RUNTIME` [see `Runtime.h`]: the
+/// calls made in the region on the thread, its own calls of a job included,
+/// see it, while a call made by another thread does not (see
+/// \ref theory_parallel_teams). The scopes of a thread nest, and end in the
+/// reverse order of their construction, on that thread
+class IsolationScope
+{
+ public:
+ /// the waits of the running thread isolated until the end of the scope
+ IsolationScope( void ) noexcept : f_old( detail::isolatedMark() ) {
+  detail::isolatedMark() = true;
+  }
+ /// no copy, since its end puts back the mark of its thread
+ IsolationScope( const IsolationScope & ) = delete;
+ /// no copy, since its end puts back the mark of its thread
+ IsolationScope & operator=( const IsolationScope & ) = delete;
+ /// the mark of the thread back as it was before the scope
+ ~IsolationScope() { detail::isolatedMark() = f_old; }
+
+ /// true if the waits of the running thread are isolated
+ [[nodiscard]] static bool active( void ) noexcept {
+  return( detail::isolatedMark() );
+  }
+
+ private:
+ bool f_old;  ///< the mark before the scope
+ };
+
+/// the call `f()` in an `IsolationScope` of the running thread, and its
+/// result (since 0.2.0)
+template< class F >
+decltype( auto ) isolate( F && f )
+{
+ const IsolationScope scope;
+ return( std::forward< F >( f )() );
+ }
 
 ADS_CONFIG_END
 
@@ -977,6 +1050,12 @@ class TaskGroupCore
    return( false );
   execute( t );
   return( true );
+  }
+
+ /// true if a task is left to make, read under the lock of the group
+ [[nodiscard]] bool queued( void ) {
+  std::lock_guard< std::mutex > g( *f_lock );
+  return( f_head != nullptr );
   }
 
  /// makes the tasks left to make, then waits for those running, and

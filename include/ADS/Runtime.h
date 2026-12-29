@@ -6,12 +6,13 @@
  * each thread (the stack of the pools of threads on which it runs, the mark
  * of the caller of a run, the stack of the groups of tasks whose tasks it
  * makes, the stack of the scopes of the client and that of the runs of the
- * teams whose caller it is, the marks of the calls of the executors, the
- * hooks of the channel of modifications that it closes, its bin of hazard
- * pointers and its index in the inboxes) and the objects of the whole
- * process (the domain of the hazard pointers, the indices of the inboxes,
- * the pools of size classes of `global()` and the counters that give the
- * identities of the pools and of the concurrent tables).
+ * teams whose caller it is, the mark of its isolated waits, the marks of
+ * the calls of the executors, the hooks of the channel of modifications
+ * that it closes, its bin of hazard pointers and its index in the inboxes)
+ * and the objects of the whole process (the domain of the hazard pointers,
+ * the indices of the inboxes, the pools of size classes of `global()` and
+ * the counters that give the identities of the pools and of the concurrent
+ * tables).
  *
  * By default (`ADS_SHARED_RUNTIME` 0) each of them is an `inline
  * thread_local` variable, or a static object of an inline function, of the
@@ -154,6 +155,7 @@ struct ThreadState
  bool runCaller = false;                  ///< in the call of a caller of a run
  bool farmInside = false;                 ///< in a call of `FastFlowExecutor`
  bool inboxGone = false;      ///< the index of the inboxes given back
+ bool isolated = false;       ///< its waits isolated [see `IsolationScope`]
  std::uint64_t inside = 0;    ///< the marks of the tags, bit `tagIndex()`
  void * arena = nullptr;      ///< the arena of `TBBExecutor` running
  void * channel = nullptr;    ///< the hooks of the channel being closed
