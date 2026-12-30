@@ -576,6 +576,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `NetworkSimplex`; the tests of `engineered_lemon` have the ctest label
   `lemon`, that one also `differential`, and the job `interop` of the CI
   runs `ctest -L lemon` on abLEMON with its warm starts
+- The certificate of the maximum flow of `FlowNetwork`
+  (`include/ADS/graph/MaxFlow.h`, section 14.10.3 of the manual): after
+  `maxFlow( s , t )` the network keeps the nodes S that s reaches in the
+  residual network and those T that reach t, each computed by a visit at its
+  first need (S from the last levels of `DINIC`), and tests each arc that
+  enters the residual network against both (Picard and Queyranne): an arc
+  from S into T drops the certificate, any other grows S or T by the nodes
+  that it joins, in the arcs of those nodes; `certified( s , t )` tells it in
+  O(1), and `maxFlow( s , t )` then returns 0 at once instead of a visit of
+  the side of s, while the push-relabel skips that visit when an arc into T
+  dropped it; `certify( s , t )` takes the flow of another solver given by
+  `assignFlow()`, `sourceSide()` and `sinkSide()` give the two sides,
+  `certificateScans()` counts the arcs scanned by their visits, `minCut( s )`
+  copies S while it is the set of the nodes reached. On 256
+  random changes of a capacity of the networks of `bench/flows` at 10^4
+  nodes, callgrind counts 0.37 (rmf), 0.77 (grid) and 0.62 (a unit
+  matching) of the instructions of the warm `DINIC`, 0.71, 0.95 and 0.87 of
+  those of the warm push-relabel; `engineered_dynamic.max-flow-certificate`
+  checks the certificate against networks built again over 400 seeds
 - `FlowNetwork::rebalanceVisits()`, the visits in breadth made by the
   routings of what `setCapacity()` leaves; `DisjointSets::add()` and
   `grow( k )`, which append singletons to the union-find (an online Kruskal

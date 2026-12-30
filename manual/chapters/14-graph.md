@@ -3523,7 +3523,34 @@ the side of $s$ marks the nodes by the number of the visit, so that a warm call
 that finds the flow maximum costs that side and not the $n$ nodes; likewise
 `DINIC` resets its levels and its cursors only on the nodes of its last visit
 of the levels. `clearFlow()` sets the flow of every edge to zero, as
-`assignFlow()` of the zero flow does with no vector to give. The network also
+`assignFlow()` of the zero flow does with no vector to give.
+
+After `maxFlow( s , t )` the network keeps a certificate of its flow
+(since 0.2.0): the side $S$ of the nodes that $s$ reaches in the residual
+network and the side $T$ of those that reach $t$, each computed by a visit at
+its first need (for `DINIC`, $S$ is the last visit of the levels). By
+[Picard and Queyranne 1980](Z-bibliography.md#ref-picard1980) all the minimum
+cuts lie between them; hence a change can raise the flow only by a capacity
+cut below the flow of its edge or by an arc $( a , b )$ entering the residual
+network with $a \in S$ and $b \in T$ ([Lemma 14.64](14-graph.md#lem-14-64)).
+Any other arc that enters it grows $S$ by the nodes that $b$ reaches, if
+$a \in S$, or $T$ by those that reach $a$, if $b \in T$, in time
+proportional to the arcs of the nodes added, while an arc that leaves it
+keeps both sides closed. `certified( s , t )` tells in $O( 1 )$ whether the
+flow is still known to be maximum, in which case `maxFlow( s , t )` returns 0
+at once instead of a visit of the side of $s$. Otherwise, after an arc into
+$T$ has dropped the certificate with no arc left since the sides were
+computed, the push-relabel knows the augmenting path to exist and skips that
+visit. `sourceSide()` and `sinkSide()` give the two
+sides, `minCut( s )` copies $S$ while it is still the set of the nodes
+reached, and `certificateScans()` counts the arcs that the visits of the
+certificate scan. A flow given by another solver through `assignFlow()` is
+certified by `certify( s , t )`, as the observer of
+[§14.13](14-graph.md#sec-14-13) does after each solve of its engine.
+The test of an arc that enters the residual network is the following:
+
+--8<-- "generated/MaxFlow-FlowNetwork-arcEntered.pseudo.md"
+ The network also
 keeps the ends of the flow there is (since 0.2.0): a `maxFlow( s' , t' )` after
 a flow for other ends, or after `assignFlow()`, first takes the net flow into
 each node other than $s'$ and $t'$ as its excess (or, if negative, its
@@ -3557,7 +3584,13 @@ class FlowNetwork
  void clearFlow( void );
  long long maxFlow( int s , int t , Augment how = Augment::DINIC ,
                     long long * paths = nullptr );
+ [[nodiscard]] std::size_t rebalanceVisits( void ) const;
  [[nodiscard]] std::vector< bool > minCut( int s ) const;
+ [[nodiscard]] bool certified( int s , int t ) const;
+ void certify( int s , int t );
+ [[nodiscard]] const std::vector< bool > & sourceSide( void );
+ [[nodiscard]] const std::vector< bool > & sinkSide( void );
+ [[nodiscard]] std::size_t certificateScans( void ) const;
  };
 
 struct BoundedEdge
