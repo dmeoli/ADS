@@ -75,25 +75,30 @@ inline void MinMaxHeap< T , Better >::push( const T & x )
   }
  f_run = 0;
  f_A.push_back( x );
- const std::size_t i = f_A.size() - 1;
- if( i > 0 ) {
-  const std::size_t p = ( i - 1 ) / 2;
-  if( minLevel( i ) ) {
-   if( f_better( f_A[ p ] , f_A[ i ] ) ) {  // worse than its parent of a
-    std::swap( f_A[ i ] , f_A[ p ] );       // level for the worst
-    up< false >( p );
-    }
-   else
-    up< true >( i );
-   }
-  else if( f_better( f_A[ i ] , f_A[ p ] ) ) {  // better than its parent
-   std::swap( f_A[ i ] , f_A[ p ] );            // of a level for the best
-   up< true >( p );
+ settle( f_A.size() - 1 );
+ ADS_INVARIANT( ordered() );
+ }
+
+template< class T , class Better >
+inline void MinMaxHeap< T , Better >::settle( std::size_t i )
+{
+ if( i == 0 )
+  return;
+ const std::size_t p = ( i - 1 ) / 2;
+ if( minLevel( i ) ) {
+  if( f_better( f_A[ p ] , f_A[ i ] ) ) {  // worse than its parent of a
+   std::swap( f_A[ i ] , f_A[ p ] );       // level for the worst
+   up< false >( p );
    }
   else
-   up< false >( i );
+   up< true >( i );
   }
- ADS_INVARIANT( ordered() );
+ else if( f_better( f_A[ i ] , f_A[ p ] ) ) {  // better than its parent
+  std::swap( f_A[ i ] , f_A[ p ] );            // of a level for the best
+  up< true >( p );
+  }
+ else
+  up< false >( i );
  }
 
 template< class T , class Better >
@@ -152,6 +157,43 @@ inline void MinMaxHeap< T , Better >::down( std::size_t i )
  }
 
 template< class T , class Better >
+template< bool Min >
+inline void MinMaxHeap< T , Better >::pull( std::size_t i , T y )
+{
+ const std::size_t n = f_A.size();
+ // the hole down by the best of the four grandchildren, 3 comparisons per
+ // two levels: it is better than the rest below i, since each child of i,
+ // on the other kind of level, is not better than its own children
+ for( ; ; ) {
+  const std::size_t g = 4 * i + 3;
+  if( g + 3 >= n )
+   break;
+  std::size_t m = g;
+  for( std::size_t k = g + 1 ; k < g + 4 ; ++k )
+   m = first< Min >( f_A[ k ] , f_A[ m ] ) ? k : m;
+  f_A[ i ] = std::move( f_A[ m ] );
+  i = m;
+  }
+ // the last level: the best of the grandchildren there are, and of the
+ // children only if better than all of them, since a child with children
+ // is not better than they are; the place it leaves is a leaf
+ const std::size_t c = 2 * i + 1;
+ if( c < n ) {
+  std::size_t m = n;
+  for( std::size_t k = 4 * i + 3 ; k < n ; ++k )
+   if( ( m == n ) || first< Min >( f_A[ k ] , f_A[ m ] ) )
+    m = k;
+  for( std::size_t k = c ; ( k < c + 2 ) && ( k < n ) ; ++k )
+   if( ( m == n ) || first< Min >( f_A[ k ] , f_A[ m ] ) )
+    m = k;
+  f_A[ i ] = std::move( f_A[ m ] );
+  i = m;
+  }
+ f_A[ i ] = std::move( y );  // a leaf: up from there, as a push
+ settle( i );
+ }
+
+template< class T , class Better >
 T MinMaxHeap< T , Better >::popMin( void )
 {
  ADS_PRE( ! empty() );
@@ -166,10 +208,8 @@ T MinMaxHeap< T , Better >::popMin( void )
  T x = std::move( f_A[ 0 ] );
  T y = std::move( f_A.back() );
  f_A.pop_back();
- if( ! f_A.empty() ) {
-  f_A[ 0 ] = std::move( y );
-  down< true >( 0 );
-  }
+ if( ! f_A.empty() )
+  pull< true >( 0 , std::move( y ) );
  ADS_INVARIANT( ordered() );
  return( x );
  }
@@ -190,10 +230,8 @@ T MinMaxHeap< T , Better >::popMax( void )
  T x = std::move( f_A[ k ] );
  T y = std::move( f_A.back() );
  f_A.pop_back();
- if( k < f_A.size() ) {
-  f_A[ k ] = std::move( y );
-  down< false >( k );
-  }
+ if( k < f_A.size() )
+  pull< false >( k , std::move( y ) );
  ADS_INVARIANT( ordered() );
  return( x );
  }

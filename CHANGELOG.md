@@ -1914,6 +1914,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `MinMaxHeap::popMin()` and `popMax()` (since 0.2.0,
+  `include/ADS/priority/MinMaxHeap.h`, section 9.10 of the manual): the
+  hole left by the removal goes down from the bottom up, by the best of
+  the four grandchildren while there are four, 3 comparisons per two
+  levels, to a leaf, where the last item goes and moves up as a push
+  (Floyd; Wegener), in place of the walk from the top that compares it with
+  the children, the grandchildren and their parent. As counted by
+  cachegrind, the hold model on 2^16 items at both ends takes 48% fewer
+  instructions and 66% fewer mispredicted branches. Test
+  `heaps.double-ended-heaps`.
+
 - The jobs of `bulk()` of `ThreadPool::Team` (since 0.2.0,
   `include/ADS/parallel/ThreadPool.h`, section 25.17 of the manual): a thread
   gives back the token of its place as soon as it has made its share of the
