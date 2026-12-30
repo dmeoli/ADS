@@ -1914,6 +1914,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the tables of the benchmarks in the README and in `results/` are those
+  of the run of commit f58eda3d on the AMD EPYC 9654 of dantzig, on NUMA
+  node 0 with the other users on node 1 (A/A noise 1.9% at the 90th
+  percentile), and `results/README.md` says which cells are not comparable
+  (the parallel products of dense matrices, run on one thread of OpenBLAS,
+  and the geometric graphs in place of the road networks); the run of
+  November stays in `results/` among the earlier runs
 - The jobs of `bulk()` of `ThreadPool::Team` (since 0.2.0,
   `include/ADS/parallel/ThreadPool.h`, section 25.17 of the manual): a thread
   gives back the token of its place as soon as it has made its share of the
