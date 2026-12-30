@@ -999,6 +999,25 @@ ADS_TEST( "reopt-max-flow" )
  og.insertEdge( 0 , 1 ,
 		-1 );  // a negative capacity, seen
  CHECK_THROWS( mf.solve() , std::invalid_argument );  // at the query
+ // the two-sided test: an arc out of S into a node that does not reach
+ // t keeps the flow, and grows S, so that the arc that then joins it to
+ // t is a repair
+ {
+  LG h( 4 );
+  h.insertEdge( 0 , 1 , 5 );
+  h.insertEdge( 1 , 3 , 2 );
+  MaxFlowObserver< LG > q( h , 0 , 3 );
+  q.setRecomputeRatio( 10 );
+  Observable< LG , MaxFlowObserver< LG > > oh( h , q );
+  CHECK( q.value() == 2 );
+  oh.insertEdge( 1 , 2 , 4 );  // into the middle
+  CHECK( ( q.value() == 2 ) && ( q.outcome() == Reopt::CERTIFIED ) &&
+	 q.minCut()[ 2 ] );
+  oh.insertEdge( 2 , 3 , 1 );  // from S, grown, into T
+  CHECK( ( q.value() == 3 ) && ( q.outcome() == Reopt::WARM ) );
+  oh.insertEdge( 3 , 2 , 6 );  // out of t, into S: harmless
+  CHECK( ( q.value() == 3 ) && ( q.outcome() == Reopt::CERTIFIED ) );
+  }
  // a graph with no path from s to t
  {
   LG h( 2 );
@@ -1206,6 +1225,170 @@ ADS_TEST( "max-flow-counters" )
  CHECK( B.maxFlow( 0 , 2 , Augment::PUSH_RELABEL ) == 2 );
  B.setCapacity( e , 1 );
  CHECK( B.maxFlow( 0 , 2 , Augment::PUSH_RELABEL ) == -8 );
+ }
+
+// the certificate of the maximum flow against networks built again, over
+// many seeds: after each change the flow is certified only if the maximum
+// from scratch is its value, the two sides hold their ends, are closed and
+// cut the value, minCut() is the nodes reached (the same for every
+// maximum flow), and an arc entering the residual network with no arc
+// left since the last solve drops the certificate only if the flow then
+// grows; the flows of other solvers taken by assignFlow() and certify()
+ADS_TEST( "max-flow-certificate" )
+{
+ struct Arc
+ {
+  int u , v , e;
+  long long c;
+  };
+ long long kept = 0 , grown = 0;
+ for( int seed = 0 ; seed < ADS::test::scaled( 400 , 80 ) ; ++seed ) {
+  std::mt19937 rng( 1000u + unsigned( seed ) );
+  int n = 2 + int( rng() % 24 );
+  const int s = 0 , t = 1;
+  FlowNetwork N( n );
+  std::vector< Arc > A;
+  auto add = [ & ]( int u , int v , long long c ) {
+   A.push_back( { u , v , N.addEdge( u , v , c ) , c } );
+   };
+  for( int i = 1 + int( rng() % ( 4 * n ) ) ; i > 0 ; --i )
+   add( int( rng() % n ) , int( rng() % n ) ,
+	static_cast< long long >( rng() % 12 ) );
+  // a network built again: its maximum flow and the nodes reached
+  auto fresh = [ & ]( FlowNetwork & F ) {
+   F = FlowNetwork( n );
+   for( const Arc & a : A )
+    F.addEdge( a.u , a.v , a.c );
+   return( F.maxFlow( s , t , Augment( rng() % 4 ) ) );
+   };
+  // whether X has no arc of positive residual capacity out of it
+  // (forward) or into it
+  auto closed = [ & ]( const std::vector< bool > & X , bool forward ) {
+   for( const Arc & a : A ) {
+    const long long f = N.flow( a.e );
+    const bool out = X[ a.u ] && ! X[ a.v ] , in = X[ a.v ] && ! X[ a.u ];
+    if( ( a.c > f ) && ( forward ? out : in ) )
+     return( false );
+    if( ( f > 0 ) && ( forward ? in : out ) )
+     return( false );
+    }
+   return( true );
+   };
+  // the capacity of the arcs from X out of it, or into X
+  auto cut = [ & ]( const std::vector< bool > & X , bool forward ) {
+   long long c = 0;
+   for( const Arc & a : A )
+    if( forward ? X[ a.u ] && ! X[ a.v ] : X[ a.v ] && ! X[ a.u ] )
+     c += a.c;
+   return( c );
+   };
+  long long value = N.maxFlow( s , t , Augment( rng() % 4 ) );
+  bool left = false;  // an arc left the residual network since the solve
+  for( int step = 0 ; step < 40 ; ++step ) {
+   FlowNetwork F( 0 );
+   CHECK( N.certified( s , t ) && ! N.certified( t , s ) );
+   CHECK( value == fresh( F ) );
+   CHECK( N.minCut( s ) == F.minCut( s ) );
+   const std::vector< bool > S = N.sourceSide() , T = N.sinkSide();
+   CHECK( S[ s ] && ! S[ t ] && T[ t ] && ! T[ s ] );
+   CHECK( closed( S , true ) && closed( T , false ) );
+   CHECK( ( cut( S , true ) == value ) && ( cut( T , false ) == value ) );
+   // a change: a node, an arc, a capacity, or the flow of another solver
+   const int what = int( rng() % 10 );
+   bool up = false;
+   if( what == 0 ) {
+    N.addNode();
+    ++n;
+    }
+   else if( what == 1 ) {
+    add( int( rng() % n ) , int( rng() % n ) ,
+	 static_cast< long long >( rng() % 12 ) );
+    up = true;
+    }
+   else if( what == 2 ) {
+    fresh( F );
+    std::vector< long long > X( A.size() );
+    for( std::size_t k = 0 ; k < A.size() ; ++k )
+     X[ k ] = F.flow( int( 2 * k ) );
+    N.assignFlow( X );
+    CHECK( ! N.certified( s , t ) );
+    N.certify( s , t );
+    left = true;  // sides of another flow
+    continue;
+    }
+   else {
+    Arc & a = A[ rng() % A.size() ];
+    const long long c = static_cast< long long >( rng() % 12 );
+    up = c > a.c;
+    left = left || ( ( c < a.c ) && ( a.c > N.flow( a.e ) ) &&
+		     ( c <= N.flow( a.e ) ) );
+    a.c = c;
+    N.setCapacity( a.e , c );
+    }
+   if( N.certified( s , t ) ) {
+    ++kept;
+    CHECK( N.maxFlow( s , t , Augment( rng() % 4 ) ) == 0 );
+    continue;
+    }
+   const long long d = N.maxFlow( s , t , Augment( rng() % 4 ) );
+   if( up && ! left ) {  // the two sides exact: a path through the arc
+    CHECK( d > 0 );
+    ++grown;
+    }
+   value += d;
+   left = false;
+   }
+  }
+ CHECK( ( kept > 0 ) && ( grown > 0 ) );
+ }
+
+// the observer against networks built again over many seeds, oriented and
+// not, by every way of the repairs: its value and the capacity of its cut
+ADS_TEST( "reopt-max-flow-seeds" )
+{
+ long long seen[ 3 ] = { 0 , 0 , 0 };
+ for( int seed = 0 ; seed < ADS::test::scaled( 120 , 24 ) ; ++seed ) {
+  std::mt19937 rng( 2000u + unsigned( seed ) );
+  const int n = 3 + int( rng() % 14 );
+  const bool directed = rng() % 2;
+  const Augment how = Augment( rng() % 4 );
+  LG h( n , directed );
+  for( int i = 0 ; i < 2 * n ; ++i ) {
+   const int u = int( rng() % n ) , v = int( rng() % n );
+   if( u != v )
+    h.insertEdge( u , v , static_cast< long long >( rng() % 10 ) );
+   }
+  MaxFlowObserver< LG > q( h , 0 , n - 1 , how );
+  q.setRecomputeRatio( 0.5 );
+  Observable< LG , MaxFlowObserver< LG > > oh( h , q );
+  for( int step = 0 ; step < 60 ; ++step ) {
+   {
+    auto b = oh.batch();
+    for( int j = 1 + int( rng() % 3 ) ; j > 0 ; --j ) {
+     const int u = int( rng() % n ) , v = int( rng() % n );
+     if( u == v )
+      continue;
+     if( rng() % 4 )
+      oh.insertEdge( u , v , static_cast< long long >( rng() % 10 ) );
+     else
+      oh.deleteEdge( u , v );
+     }
+    }
+   const long long f = q.value();
+   ++seen[ q.outcome() ];
+   CHECK( f == freshFlow( h , 0 , n - 1 ) );
+   const std::vector< bool > S = q.minCut();
+   long long c = 0;
+   for( int u : h.V() )
+    if( S[ u ] )
+     h.forEachEdge( u , [ & ]( int v , long long w ) {
+      if( ! S[ v ] )
+       c += w;
+      } );
+   CHECK( S[ 0 ] && ! S[ n - 1 ] && ( c == f ) );
+   }
+  }
+ CHECK( ( seen[ 0 ] > 0 ) && ( seen[ 1 ] > 0 ) && ( seen[ 2 ] > 0 ) );
  }
 
 // the solves from scratch of the observer on its network kept: a policy

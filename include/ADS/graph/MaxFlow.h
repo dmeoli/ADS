@@ -44,6 +44,15 @@
  * new ends as an excess or a deficit of the same kind, in
  * \f$ O( n + m ) \f$, so that it starts from a flow from s to t and not
  * from one that is conserved elsewhere.
+ * After `maxFlow( s , t )` the network keeps a certificate of the flow, the
+ * nodes \f$ S \f$ that \f$ s \f$ reaches in the residual network and
+ * those \f$ T \f$ that reach \f$ t \f$, computed at their first need:
+ * by Picard and Queyranne all the minimum cuts lie between them, so that an
+ * arc \f$ ( a , b ) \f$ that enters the residual network opens an
+ * augmenting path if and only if \f$ a \in S \f$ and \f$ b \in T \f$,
+ * and otherwise grows \f$ S \f$ or \f$ T \f$ by the nodes it joins; the
+ * next `maxFlow( s , t )` then returns 0 in \f$ O( 1 ) \f$, and a
+ * repair needs no visit to know that it has work to do.
  * `feasibleCirculation()` decides whether a circulation with lower and
  * upper bounds on the edges exists, by a maximum flow from a new source
  * that gives each node the lower bounds entering it.
@@ -83,6 +92,9 @@
  * \see A. V. Goldberg, R. E. Tarjan, A new approach to the maximum-flow
  *      problem, Journal of the ACM 35(4), 921-940, 1988,
  *      doi:10.1145/48014.61051
+ * \see J.-C. Picard, M. Queyranne, On the structure of all minimum cuts
+ *      in a network and applications, Mathematical Programming Study 13,
+ *      8-16, 1980, doi:10.1007/BFb0120902
  * \see P. Kohli, P. H. S. Torr, Dynamic graph cuts for efficient inference
  *      in Markov random fields, IEEE Transactions on Pattern Analysis and
  *      Machine Intelligence 29(12), 2079-2088, 2007,
@@ -269,7 +281,8 @@ class FlowNetwork
   }
 
  /// the side \f$ S \f$ of a minimum cut, the nodes reached from \f$ s \f$ in
- /// the residual network, after `maxFlow()`
+ /// the residual network, after `maxFlow()`: a copy of the side of the
+ /// certificate when it is those nodes, and a visit otherwise
  ///
  /// In pseudocode (Theorem 15.1): with \f$ f \f$ maximum, the nodes reached
  /// from \f$ s \f$ by edges of positive residual capacity are one side of a
@@ -285,6 +298,51 @@ class FlowNetwork
  /// \f]
  /// \pre \f$ s \f$ is a node
  ADS_LEVEL_TAG [[nodiscard]] std::vector< bool > minCut( int s ) const;
+
+ /// whether the flow there is is a maximum flow from \f$ s \f$ to
+ /// \f$ t \f$ by the certificate that the network keeps, in \f$ O( 1 )
+ /// \f$, so that `maxFlow( s , t )` returns 0 at once (since 0.2.0): true
+ /// after `maxFlow( s , t )` or `certify( s , t )` until a change that may
+ /// raise the flow, a capacity cut below the flow of its edge, an arc
+ /// \f$ ( a , b ) \f$ entering the residual network with \f$ a \in S \f$
+ /// and \f$ b \in T \f$ [see `sourceSide()` and `sinkSide()`],
+ /// `assignFlow()` or `clearFlow()`
+ [[nodiscard]] bool certified( int s , int t ) const {
+  return( ( f_cs >= 0 ) && ( f_cs == s ) && ( f_ct == t ) );
+  }
+
+ /// the flow there is declared a maximum flow from \f$ s \f$ to \f$ t \f$,
+ /// conserved at every other node, as after `maxFlow( s , t )`, e.g., one
+ /// that another solver gave by `assignFlow()` (since 0.2.0)
+ /// \pre \f$ s \f$ and \f$ t \f$ are distinct nodes, the flow is a
+ ///      maximum flow from \f$ s \f$ to \f$ t \f$ (audit) with no excess
+ ///      left by `setCapacity()`
+ ADS_LEVEL_TAG void certify( int s , int t );
+
+ /// the side \f$ S \f$ of the certificate, a set of nodes that holds
+ /// \f$ s \f$, not \f$ t \f$, and no tail of an arc of the residual
+ /// network whose head is out of it, so that \f$ ( S , V \setminus S ) \f$
+ /// is a minimum cut (since 0.2.0): the nodes reached from \f$ s \f$ when
+ /// it is computed, by a visit, at the first need after `maxFlow()` (or
+ /// from the levels of the last visit of `DINIC`, which are those nodes),
+ /// then grown by the nodes that an arc entering the residual network
+ /// makes reachable, and kept when an arc leaves it
+ /// \pre `certified( s , t )` for some \f$ s \f$ and \f$ t \f$
+ ADS_LEVEL_TAG [[nodiscard]] const std::vector< bool > & sourceSide( void );
+
+ /// the side \f$ T \f$ of the certificate, a set of nodes that holds
+ /// \f$ t \f$, not \f$ s \f$, and no head of an arc of the residual
+ /// network whose tail is out of it (since 0.2.0): the nodes that reach
+ /// \f$ t \f$ when it is computed, by a visit backwards, then grown and
+ /// kept as \f$ S \f$ [see `sourceSide()`]
+ /// \pre `certified( s , t )` for some \f$ s \f$ and \f$ t \f$
+ ADS_LEVEL_TAG [[nodiscard]] const std::vector< bool > & sinkSide( void );
+
+ /// the arcs scanned by the visits that compute and grow the sides of the
+ /// certificate (since 0.2.0)
+ [[nodiscard]] std::size_t certificateScans( void ) const {
+  return( f_certScans );
+  }
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -432,6 +490,44 @@ class FlowNetwork
  /// each edge and its twin carry opposite flows within their capacities
  [[nodiscard]] bool skewSymmetric( void ) const;
 
+ /// the certificate dropped: no ends whose flow is known to be maximum
+ void uncertify( void );
+
+ /// the sides of the certificate that are not kept computed on the
+ /// residual network there is, \f$ S \f$ forwards from the source and
+ /// \f$ T \f$ backwards from the sink; false, and the certificate
+ /// dropped, if one reaches the other end
+ bool sides( void );
+
+ /// the side \f$ S \f$ (if `forward`) grown by the nodes that \f$ x \f$
+ /// reaches in the residual network, or \f$ T \f$ by those that reach
+ /// \f$ x \f$, \f$ x \f$ included
+ void grow( bool forward , int x );
+
+ /// the arc \f$ ( a , b ) \f$ entered the residual network, of a residual
+ /// capacity 0 before: the certificate dropped if \f$ a \in S \f$ and
+ /// \f$ b \in T \f$, an augmenting path through it then known to exist
+ /// if no arc left the residual network since the sides were computed,
+ /// and otherwise \f$ S \f$ grown from \f$ b \f$ if \f$ a \in S \f$,
+ /// \f$ T \f$ from \f$ a \f$ if \f$ b \in T \f$
+ ///
+ /// In pseudocode (beyond the book; the two sides of Picard and Queyranne,
+ /// between which lie all the minimum cuts), \f$ S \f$ closed forwards and
+ /// \f$ T \f$ backwards in the residual network before the arc entered:
+ /// \f[
+ /// \class{pseudocode}{\begin{array}{r@{\quad}l}
+ /// 1 & \textbf{procedure}\ \mathrm{arcEntered}( a , b ) \cr
+ /// 2 & \quad \textbf{if}\ a \in S \textbf{ and } b \in T\ \textbf{then}
+ ///     \ \text{drop the certificate}\quad \triangleright\ s \leadsto a
+ ///     \to b \leadsto t \cr
+ /// 3 & \quad \textbf{else if}\ a \in S \textbf{ and } b \notin S
+ ///     \ \textbf{then}\ S \gets S \cup \{ x : b \leadsto x \} \cr
+ /// 4 & \quad \textbf{else if}\ b \in T \textbf{ and } a \notin T
+ ///     \ \textbf{then}\ T \gets T \cup \{ x : x \leadsto a \}
+ /// \end{array}}
+ /// \f]
+ ADS_LEVEL_TAG void arcEntered( int a , int b );
+
  /// an edge out of a node: its number and its head, kept together so
  /// that a visit reads the edge only when its head is of use
  struct Incidence
@@ -473,6 +569,21 @@ class FlowNetwork
  std::size_t f_visits = 0;  ///< the visits of `rebalance()`
  int f_rs = -1;             ///< the node whose room out is counted
  long long f_room = 0;      ///< its residual capacity out, the loops apart
+
+ /// the certificate of the flow there is: the ends whose flow it proves
+ /// maximum, and its two sides, each computed at its first need
+ int f_cs = -1;                ///< the source, -1 with no certificate
+ int f_ct = -1;                ///< the sink
+ bool f_haveS = false;         ///< whether f_cS is computed
+ bool f_haveT = false;         ///< whether f_cT is computed
+ bool f_exactS = false;        ///< whether f_cS is the nodes reached
+ bool f_exactT = false;        ///< whether f_cT is the nodes reaching
+ std::vector< bool > f_cS;     ///< the side S
+ std::vector< bool > f_cT;     ///< the side T
+ std::vector< int > f_cQ;      ///< the stack of their visits
+ std::size_t f_certScans = 0;  ///< the arcs scanned by those visits
+ int f_ps = -1;                ///< the ends between which an augmenting
+ int f_pt = -1;                ///< path is known to exist, -1 if none
 
  /// the work arrays of `pushRelabel()`, kept from a call to the next so
  /// that a call allocates nothing once the network has stopped growing

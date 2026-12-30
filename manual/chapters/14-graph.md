@@ -3569,7 +3569,34 @@ the side of $s$ marks the nodes by the number of the visit, so that a warm call
 that finds the flow maximum costs that side and not the $n$ nodes; likewise
 `DINIC` resets its levels and its cursors only on the nodes of its last visit
 of the levels. `clearFlow()` sets the flow of every edge to zero, as
-`assignFlow()` of the zero flow does with no vector to give. The network also
+`assignFlow()` of the zero flow does with no vector to give.
+
+After `maxFlow( s , t )` the network keeps a certificate of its flow
+(since 0.2.0): the side $S$ of the nodes that $s$ reaches in the residual
+network and the side $T$ of those that reach $t$, each computed by a visit at
+its first need (for `DINIC`, $S$ is the last visit of the levels). By
+[Picard and Queyranne 1980](Z-bibliography.md#ref-picard1980) all the minimum
+cuts lie between them; hence a change can raise the flow only by a capacity
+cut below the flow of its edge or by an arc $( a , b )$ entering the residual
+network with $a \in S$ and $b \in T$ ([Lemma 14.64](14-graph.md#lem-14-64)).
+Any other arc that enters it grows $S$ by the nodes that $b$ reaches, if
+$a \in S$, or $T$ by those that reach $a$, if $b \in T$, in time
+proportional to the arcs of the nodes added, while an arc that leaves it
+keeps both sides closed. `certified( s , t )` tells in $O( 1 )$ whether the
+flow is still known to be maximum, in which case `maxFlow( s , t )` returns 0
+at once instead of a visit of the side of $s$. Otherwise, after an arc into
+$T$ has dropped the certificate with no arc left since the sides were
+computed, the push-relabel knows the augmenting path to exist and skips that
+visit. `sourceSide()` and `sinkSide()` give the two
+sides, `minCut( s )` copies $S$ while it is still the set of the nodes
+reached, and `certificateScans()` counts the arcs that the visits of the
+certificate scan. A flow given by another solver through `assignFlow()` is
+certified by `certify( s , t )`, as the observer of
+[§14.13](14-graph.md#sec-14-13) does after each solve of its engine.
+The test of an arc that enters the residual network is the following:
+
+--8<-- "generated/MaxFlow-FlowNetwork-arcEntered.pseudo.md"
+ The network also
 keeps the ends of the flow there is (since 0.2.0): a `maxFlow( s' , t' )` after
 a flow for other ends, or after `assignFlow()`, first takes the net flow into
 each node other than $s'$ and $t'$ as its excess (or, if negative, its
@@ -3603,7 +3630,13 @@ class FlowNetwork
  void clearFlow( void );
  long long maxFlow( int s , int t , Augment how = Augment::DINIC ,
                     long long * paths = nullptr );
+ [[nodiscard]] std::size_t rebalanceVisits( void ) const;
  [[nodiscard]] std::vector< bool > minCut( int s ) const;
+ [[nodiscard]] bool certified( int s , int t ) const;
+ void certify( int s , int t );
+ [[nodiscard]] const std::vector< bool > & sourceSide( void );
+ [[nodiscard]] const std::vector< bool > & sinkSide( void );
+ [[nodiscard]] std::size_t certificateScans( void ) const;
  };
 
 struct BoundedEdge
@@ -5213,15 +5246,18 @@ $O( n \log n )$ at each change of its shape.
 
 For the maximum flow from $s$ to $t$ (`MaxFlowObserver( g , s , t , how )`,
 with `value()` and `minCut()`, on a graph whose integral weights are the
-capacities) the certificate is the side $S$ of a minimum cut with
-$\lvert f \rvert = c( S , V \setminus S )$, by (iii) of [Theorem
-14.4](14-graph.md#thm-14-4). A new capacity $c'$ of $( u , v )$ with
-$c' \ge f( u , v )$ is harmless unless $( u , v )$ leaves $S$ and grows.
-Indeed, the flow stays feasible, and the capacity of the cut neither falls
-below $\lvert f \rvert$ nor rises (an edge of the cut is saturated, and hence
-lowering it below its flow is caught by the other test). If $( u , v )$
-crosses the cut and grows, the flow is still feasible, and the maximum is
-sought from it rather than from zero. If $c' < f( u , v )$ the flow is cut to
+capacities) the certificate is that of its network
+([§14.10.3](14-graph.md#sec-14-10-3)), the two sides $S$ and $T$ of the
+minimum cuts with $\lvert f \rvert = c( S , V \setminus S ) = c( V
+\setminus T , T )$, by (iii) of [Theorem 14.4](14-graph.md#thm-14-4)
+(since 0.2.0; before, $S$ alone). A new capacity $c'$ of $( u , v )$ with
+$c' \ge f( u , v )$ is harmless unless $( u , v )$ enters the residual
+network with $u \in S$ and $v \in T$. Indeed, the flow stays feasible, and
+an arc that enters it elsewhere only grows one side, so that the edges from
+$S$ into the middle region $V \setminus ( S \cup T )$, which the test on
+$S$ alone sent to a repair that found nothing, are certified. If $u \in S$
+and $v \in T$ the flow is still feasible, and the maximum is sought from it
+rather than from zero. If $c' < f( u , v )$ the flow is cut to
 $c'$, its excess and its deficit are routed as in
 [§14.10.3](14-graph.md#sec-14-10-3), and the maximum is sought from the flow
 so obtained ([Kumar and Gupta 2003](Z-bibliography.md#ref-kumar2003);
@@ -5237,17 +5273,37 @@ first query and after `Rebuilt`. A capacity below 0 or beyond `LLONG_MAX`
 the query throw `std::invalid_argument` at every level of the contracts
 (since 0.2.0), and the next query computes from scratch.
 
-<span id="lem-14-64"></span>**Lemma 14.64.** *Let $f$ be a maximum flow
-and $S$ the side of a minimum cut with $\lvert f \rvert = c( S , V
-\setminus S )$. After new capacities $c' \ge f$ on edges none of which
-goes from $S$ out of it with $c' > c$, the flow $f$ is still maximum.*
+<span id="lem-14-64"></span>**Lemma 14.64.** *Let $f$ be a maximum flow,
+$S \ni s$ a set of nodes that no arc of the residual network leaves and
+$T \ni t$ one that no arc of it enters, $S \cap T = \emptyset$. If an arc
+$( a , b )$ enters the residual network, the flow $f$ is still maximum
+unless $a \in S$ and $b \in T$, and then $S \cup \{ x : b \leadsto x \}$
+(if $a \in S$) and $T \cup \{ x : x \leadsto a \}$ (if $b \in T$) are sets
+of the same kind. An arc that leaves the residual network keeps $f$ maximum
+and $S$ and $T$ of their kind. If $S$ and $T$ are the nodes that $s$ reaches
+and those that reach $t$, the flow grows when $a \in S$ and $b \in T$.*
 
-*Proof.* We first note that the flow is feasible, since $f \le c'$. An edge
-from $S$ out of it was saturated, $f( u , v ) = c( u , v )$, and so its new
-capacity, neither below $f( u , v )$ nor above $c( u , v )$, is $c( u , v )$;
-the other edges do not count in the capacity of the cut. Hence
-$c'( S , V \setminus S ) = \lvert f \rvert$, and $f$ is maximum by (iii) of
-[Theorem 14.4](14-graph.md#thm-14-4). $\square$ Finally,
+*Proof.* The flow is feasible, since the capacities do not fall below it.
+An augmenting path after the change would use $( a , b )$, the only new arc,
+once: its part up to $a$ is a path of the residual network before, which
+starts in $S$ and cannot leave it, and its part from $b$ is one that ends in
+$T$ and cannot enter it from outside. Hence $a \in S$ and $b \in T$.
+Otherwise, if $a \in S$, the nodes that $b$ reaches do not meet $T$, since a
+path from $b \notin T$ into $T$ would enter it by an old arc, and their union
+with $S$ has no arc out of it; the case of $T$ is symmetric. Removing arcs
+leaves no new path and no new arc out of $S$ or into $T$. Finally, if $S$
+and $T$ are those reached, $s \leadsto a \to b \leadsto t$ is an augmenting
+path. $\square$
+
+By [Picard and Queyranne 1980](Z-bibliography.md#ref-picard1980), $S$ and
+$V \setminus T$ are the least and the greatest side of a minimum cut, and the
+minimum cuts are the closed sets between them of the graph of the strong
+components of the residual network. We remark that the two sides are tested
+arc by arc, each change on the sides grown by the ones before it: two arcs
+that enter the residual network together, $( a , b )$ with $a \in S$ and
+$( c , d )$ with $d \in T$, may open a path $s \leadsto a \to b \leadsto c
+\to d \leadsto t$ that neither opens alone, and the growth of $S$ by the
+first puts $c$ in $S$ before the second is tested. Finally,
 `AssignmentObserver( g , k )` keeps the `Assignment` of
 [§14.11.3](14-graph.md#sec-14-11-3) of the $k$ rows $0 , \ldots , k - 1$ of
 the graph to its $k$ columns $k , \ldots , 2 k - 1$. The weights of the edges
@@ -5353,6 +5409,7 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  void solve( void );
  [[nodiscard]] long long value( void );
  [[nodiscard]] const std::vector< bool > & minCut( void );
+ [[nodiscard]] const FlowNetwork & network( void ) const;
  [[nodiscard]] ReoptStats reoptStats( std::size_t k ) const;
  };
 
@@ -5402,7 +5459,7 @@ change of the edge $( u , v )$, and the work of each outcome.
 |---|---|---|---|
 | `ShortestPathsObserver` | off $T$ with $d[ u ] + w' \ge d[ v ]$, $O( 1 )$, and $O( \mathrm{indeg}( v ) )$ for its list of the arcs into $v$ once kept | an improving edge, the prototype from its tail; an edge of $T$ raised or deleted, (14.13) on its subtree and the prototype | a subtree of more than $n / 2$ nodes |
 | `SpanningForestObserver` | (14.14) still true, $O( \log n )$ amortized, and $O( \deg u + \deg v )$ for the incidences | a swap on a cycle, $O( \log n )$; an edge of $F$ raised or deleted, the lightest edge out of the smaller part | more than $\rho m$ events |
-| `MaxFlowObserver` | $c' \ge f( u , v )$ off the cut, $O( 1 )$ expected | an edge of the cut raised, the maximum from $f$; $c' < f( u , v )$, the excess and the deficit routed first | more than $\rho m$ events |
+| `MaxFlowObserver` | $c' \ge f( u , v )$ unless $( u , v )$ enters the residual network from $S$ into $T$, $O( 1 )$ expected and the arcs of the nodes that join $S$ or $T$ | an edge from $S$ into $T$ raised, the maximum from $f$; $c' < f( u , v )$, the excess and the deficit routed first | more than $\rho m$ events |
 | `AssignmentObserver` | a cost off the assignment with reduced cost still $\ge 0$, $O( 1 )$ | a row or a column changed, one augmentation | more than $n / 2$ rows and columns changed |
 
 The certificates of these observers are an instance of three capabilities of

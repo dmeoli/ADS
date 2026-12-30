@@ -64,7 +64,9 @@
  * edges of the tree as well as after the decreases, on the subtrees whose
  * distances are lost (\manual{14-graph,lem-14-62,Lemma 14.62} of the
  * manual). The maximum flow starts again from the flow there is when an
- * edge of the minimum cut grows, and when a capacity falls below the flow
+ * edge enters the residual network from a node that \f$ s \f$ reaches
+ * into one that reaches \f$ t \f$ (the two sides of the certificate of
+ * the network, since 0.2.0), and when a capacity falls below the flow
  * of its edge, after its excess and its deficit are routed
  * [see `FlowNetwork::setCapacity()`], by the augmenting paths or by the
  * push-relabel: a warm start that the maximum flow of OR-Tools leaves to
@@ -1017,10 +1019,12 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  /// brings the flow up to date
  ///
  /// In pseudocode (beyond the book), the tests of the events \f$ P \f$
- /// coalesced against the minimum cut \f$ S \f$ (by Theorem 5 of
- /// \ref theory_graph_flow); a capacity cut below the flow of its edge
- /// leaves an excess and a deficit that `maxFlow()` routes first [see
- /// `FlowNetwork::setCapacity()`]:
+ /// coalesced, each in turn, against the two sides of the certificate of
+ /// the network, \f$ S \f$ reached from \f$ s \f$ and \f$ T \f$ reaching
+ /// \f$ t \f$ (by Picard and Queyranne, all the minimum cuts lie between
+ /// them) [see `FlowNetwork::certified()`]; a capacity cut below the flow
+ /// of its edge leaves an excess and a deficit that `maxFlow()` routes
+ /// first [see `FlowNetwork::setCapacity()`]:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{procedure}\ \mathrm{solve}() \cr
@@ -1029,13 +1033,18 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  ///     \text{ in } P\ \textbf{do} \cr
  /// 4 & \qquad \textbf{if}\ c' < f( u , v )\ \textbf{then}\ \mathit{warm}
  ///     \gets \textbf{true} \cr
- /// 5 & \qquad \textbf{if}\ u \in S \textbf{ and } v \notin S
- ///     \textbf{ and } c' > c\ \textbf{then}\ \mathit{warm} \gets
- ///     \textbf{true} \cr
- /// 6 & \quad \text{set the capacities of } P \cr
- /// 7 & \quad \textbf{if}\ \mathit{warm}\ \textbf{then}\ | f | \gets | f |
- ///     + \mathrm{maxFlow}( s , t ) \text{ from } f;
- ///     \ S \gets \mathrm{minCut}( s )
+ /// 5 & \qquad \textbf{else if}\ c_f( u , v ) \text{ grows from } 0
+ ///     \ \textbf{then} \cr
+ /// 6 & \qquad\quad \textbf{if}\ u \in S \textbf{ and } v \in T
+ ///     \ \textbf{then}\ \mathit{warm} \gets \textbf{true}\quad
+ ///     \triangleright\ s \leadsto u \to v \leadsto t \cr
+ /// 7 & \qquad\quad \textbf{else if}\ u \in S\ \textbf{then}\ S \gets
+ ///     S \cup \{ x : v \leadsto x \}\ \textbf{else if}\ v \in T
+ ///     \ \textbf{then}\ T \gets T \cup \{ x : x \leadsto u \} \cr
+ /// 8 & \qquad \text{set the capacity of } ( u , v ) \cr
+ /// 9 & \quad \textbf{if}\ \mathit{warm}\ \textbf{then}\ | f | \gets | f |
+ ///     + \mathrm{maxFlow}( s , t ) \text{ from } f \text{, and } S
+ ///     \text{ and } T \text{ at their next need}
  /// \end{array}}
  /// \f]
  /// With more events than the policy repairs, the network is kept: the
@@ -1052,11 +1061,17 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
   return( f_value );
   }
 
- /// the side of \f$ s \f$ of a minimum cut
+ /// the side of \f$ s \f$ of a minimum cut, that of the certificate of
+ /// the network [see `FlowNetwork::sourceSide()`]: the nodes reached from
+ /// \f$ s \f$ in the residual network after a solve, grown or kept by
+ /// the changes certified since
  [[nodiscard]] const std::vector< bool > & minCut( void ) {
   solve();
-  return( f_S );
+  return( f_net.sourceSide() );
   }
+
+ /// the network, whose flow is maximum after a query (since 0.2.0)
+ [[nodiscard]] const FlowNetwork & network( void ) const { return( f_net ); }
 
  /// the statistics of a query after \f$ k \f$ more events, for the
  /// policy: the events queued and the edges
@@ -1098,8 +1113,8 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
   return( a + b );
   }
 
- /// the capacity of the cut `f_S` in the graph
- [[nodiscard]] long long cutCapacity( void ) const;
+ /// the capacity of the cut \f$ ( S , V \setminus S ) \f$ in the graph
+ [[nodiscard]] long long cutCapacity( const std::vector< bool > & S ) const;
 
  const G & f_g;           ///< the graph
  int f_s;                 ///< the source
@@ -1111,8 +1126,7 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  E f_engine;              ///< the engine of the solves
  /// the number of the arc \f$ ( u , v ) \f$ in the network
  ADS::detail::NativeFlatHashTable< std::uint64_t , int > f_arc;
- long long f_value = 0;    ///< \f$ | f | \f$
- std::vector< bool > f_S;  ///< the side of \f$ s \f$
+ long long f_value = 0;  ///< \f$ | f | \f$
 
  };  // end( class MaxFlowObserver )
 

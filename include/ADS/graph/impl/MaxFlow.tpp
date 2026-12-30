@@ -44,8 +44,11 @@ inline int FlowNetwork::addEdge( int u , int v , long long c )
  f_cap.push_back( 0 );
  f_res.push_back( 0 );
  f_adj[ v ].push_back( { e + 1 , u } );
- if( u != v )
+ if( u != v ) {
   roomChanged( u , c );
+  if( ( f_cs >= 0 ) && ( c > 0 ) )
+   arcEntered( u , v );
+  }
  ADS_INVARIANT( skewSymmetric() );
  return( e );
  }
@@ -55,6 +58,10 @@ inline int FlowNetwork::addNode( void )
  f_adj.emplace_back();
  if( ! f_imb.empty() )
   f_imb.push_back( 0 );
+ if( f_haveS )              // a node with no edge, on
+  f_cS.push_back( false );  // neither side
+ if( f_haveT )
+  f_cT.push_back( false );
  return( n() - 1 );
  }
 
@@ -63,6 +70,7 @@ inline void FlowNetwork::setCapacity( int e , long long c )
  ADS_PRE( ( e >= 0 ) && ( e < int( f_to.size() ) ) && ( e % 2 == 0 ) &&
 	  ( c >= 0 ) );
  const int a = f_to[ e ^ 1 ] , b = f_to[ e ];
+ const long long r0 = f_res[ e ];
  if( c < flow( e ) ) {                // the flow cut to c: the
   const long long d = flow( e ) - c;  // tail keeps the excess,
   push( e , -d );                      // the head the deficit
@@ -74,12 +82,24 @@ inline void FlowNetwork::setCapacity( int e , long long c )
   f_imbNodes.push_back( f_to[ e ^ 1 ] );
   f_imbNodes.push_back( f_to[ e ] );
   f_unbalanced = true;
+  uncertify();  // f may grow again
+  f_ps = f_pt = -1;
   }
  const long long r = c - flow( e );
  if( a != b )
   roomChanged( a , r - f_res[ e ] );
  f_res[ e ] = r;
  f_cap[ e ] = c;
+ // the certificate: an arc that enters the residual network is tested,
+ // one that leaves it keeps the sides closed, though S may no longer be
+ // the nodes reached, and a path known may lose it
+ if( ( a != b ) && ( r0 == 0 ) && ( r > 0 ) && ( f_cs >= 0 ) )
+  arcEntered( a , b );
+ else if( ( a != b ) && ( r0 > 0 ) && ( r == 0 ) ) {
+  f_exactS = f_exactS && ! ( f_haveS && f_cS[ a ] );
+  f_exactT = f_exactT && ! ( f_haveT && f_cT[ b ] );
+  f_ps = f_pt = -1;
+  }
  ADS_INVARIANT( skewSymmetric() );
  }
 
@@ -181,6 +201,8 @@ inline void FlowNetwork::assignFlow( const std::vector< long long > & F )
  f_unbalanced = false;
  f_vt = f_rs = -1;  // the sums again at the next need
  f_ends = false;    // conserved who knows where
+ uncertify();
+ f_ps = f_pt = -1;
  ADS_INVARIANT( skewSymmetric() );
  }
 
@@ -194,6 +216,8 @@ inline void FlowNetwork::clearFlow( void )
  f_rs = -1;         // the capacities out of s, summed at the next need
  f_es = f_et = -1;  // a flow between any two nodes
  f_ends = true;
+ uncertify();
+ f_ps = f_pt = -1;
  ADS_INVARIANT( skewSymmetric() );
  }
 
@@ -241,6 +265,11 @@ inline long long FlowNetwork::maxFlow( int s , int t , Augment how ,
 {
  ADS_PRE( ( s >= 0 ) && ( s < n() ) && ( t >= 0 ) && ( t < n() ) &&
 	  ( s != t ) );
+ if( certified( s , t ) ) {  // no change since that may raise it
+  ADS_AUDIT( ! minCut( s )[ t ] );
+  return( 0 );
+  }
+ uncertify();
  // a flow for other ends, or of assignFlow(), conserved at every node but
  // s and t only once the net flows into the others are routed
  if( ! f_ends || ( ( f_es >= 0 ) && ( ( f_es != s ) || ( f_et != t ) ) ) )
@@ -263,8 +292,13 @@ inline long long FlowNetwork::maxFlow( int s , int t , Augment how ,
   for( ; ; ) {
    long long d = 0;
    if( how == Augment::DINIC ) {
-    if( ! levels( s , t ) )
+    if( ! levels( s , t ) ) {  // the last visit: the nodes reached
+     f_cS.assign( std::size_t( n() ) , false );
+     for( const int v : f_lq )
+      f_cS[ std::size_t( v ) ] = true;
+     f_haveS = f_exactS = true;
      break;
+     }
     // the cursors of the nodes leveled, the only ones that blocking()
     // reads
     if( f_next.size() != std::size_t( n() ) )
@@ -289,12 +323,19 @@ inline long long FlowNetwork::maxFlow( int s , int t , Augment how ,
  ADS_AUDIT( ! minCut( s )[ t ] );
  ADS_AUDIT( countersHold() );
  ADS_INVARIANT( skewSymmetric() );
+ // the flow maximum: certified, its sides at their first need (S already
+ // there after DINIC)
+ f_cs = s;
+ f_ct = t;
+ f_ps = f_pt = -1;
  return( inflow( t ) - before );
  }
 
 inline std::vector< bool > FlowNetwork::minCut( int s ) const
 {
  ADS_PRE( ( s >= 0 ) && ( s < n() ) );
+ if( ( f_cs == s ) && f_haveS && f_exactS )  // the side kept: a copy
+  return( f_cS );
  std::vector< bool > S( n() , false );
  std::vector< int > Q = { s };
  S[ s ] = true;
@@ -305,6 +346,121 @@ inline std::vector< bool > FlowNetwork::minCut( int s ) const
     Q.push_back( v );
     }
  return( S );
+ }
+
+inline void FlowNetwork::certify( int s , int t )
+{
+ ADS_PRE( ( s >= 0 ) && ( s < n() ) && ( t >= 0 ) && ( t < n() ) &&
+	  ( s != t ) && ! f_unbalanced );
+ ADS_AUDIT( ! minCut( s )[ t ] );
+ if( certified( s , t ) )
+  return;
+ uncertify();
+ f_es = f_cs = s;
+ f_et = f_ct = t;
+ f_ends = true;
+ f_ps = f_pt = -1;
+ }
+
+inline const std::vector< bool > & FlowNetwork::sourceSide( void )
+{
+ ADS_PRE( f_cs >= 0 );
+ if( ! f_haveS ) {
+  [[maybe_unused]] const bool ok = sides();
+  ADS_INVARIANT( ok );  // the flow is maximum
+  }
+ return( f_cS );
+ }
+
+inline const std::vector< bool > & FlowNetwork::sinkSide( void )
+{
+ ADS_PRE( f_cs >= 0 );
+ if( ! f_haveT ) {
+  [[maybe_unused]] const bool ok = sides();
+  ADS_INVARIANT( ok );
+  }
+ return( f_cT );
+ }
+
+inline void FlowNetwork::uncertify( void )
+{
+ f_cs = f_ct = -1;
+ f_haveS = f_haveT = f_exactS = f_exactT = false;
+ }
+
+inline bool FlowNetwork::sides( void )
+{
+ const int s = f_cs , t = f_ct;
+ if( ! f_haveS ) {
+  f_cS.assign( std::size_t( n() ) , false );
+  grow( true , s );
+  f_haveS = f_exactS = true;
+  }
+ if( ! f_haveT ) {
+  f_cT.assign( std::size_t( n() ) , false );
+  grow( false , t );
+  f_haveT = f_exactT = true;
+  }
+ if( f_cS[ std::size_t( t ) ] || f_cT[ std::size_t( s ) ] ) {
+  uncertify();  // an augmenting path
+  return( false );
+  }
+ return( true );
+ }
+
+inline void FlowNetwork::grow( bool forward , int x )
+{
+ // forwards along the arcs e of positive residual capacity, backwards
+ // along the twins of the arcs into a node, which are its incidences
+ std::vector< bool > & X = forward ? f_cS : f_cT;
+ std::vector< int > & Q = f_cQ;
+ const long long * const R = f_res.data();
+ const int flip = forward ? 0 : 1;
+ Q.assign( 1 , x );
+ X[ std::size_t( x ) ] = true;
+ std::size_t scans = 0;
+ while( ! Q.empty() ) {
+  const int u = Q.back();
+  Q.pop_back();
+  scans += f_adj[ std::size_t( u ) ].size();
+  for( const auto & [ e , v ] : f_adj[ std::size_t( u ) ] )
+   if( ! X[ std::size_t( v ) ] && ( R[ e ^ flip ] > 0 ) ) {
+    X[ std::size_t( v ) ] = true;
+    Q.push_back( v );
+    }
+  }
+ f_certScans += scans;
+ }
+
+inline void FlowNetwork::arcEntered( int a , int b )
+{
+ // the sides not kept are computed on the network there is, with the
+ // arc, and then those of the arc are tested as those kept: a side
+ // computed now is closed, and holds b if it holds a
+ const int s = f_cs , t = f_ct;
+ if( ( ! f_haveS || ! f_haveT ) && ! sides() ) {
+  f_ps = s;  // through the arc
+  f_pt = t;
+  return;
+  }
+ if( f_cS[ std::size_t( a ) ] && f_cT[ std::size_t( b ) ] ) {
+  // a path through the arc if the sides are the nodes reached and those
+  // reaching, and maybe none if an arc left them
+  const bool path = f_exactS && f_exactT;
+  uncertify();
+  if( path ) {
+   f_ps = s;
+   f_pt = t;
+   }
+  }
+ else if( f_cS[ std::size_t( a ) ] && ! f_cS[ std::size_t( b ) ] ) {
+  grow( true , b );  // nothing of T, closed backwards, is reached
+  ADS_INVARIANT( ! f_cS[ std::size_t( t ) ] );
+  }
+ else if( f_cT[ std::size_t( b ) ] && ! f_cT[ std::size_t( a ) ] ) {
+  grow( false , a );
+  ADS_INVARIANT( ! f_cT[ std::size_t( s ) ] );
+  }
  }
 
 /*--------------------------------------------------------------------------*/

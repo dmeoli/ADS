@@ -90,8 +90,10 @@ namespace ADS
 /// 2 & \quad e \gets \text{the excesses left by } \mathrm{setCapacity}()
 ///     \cr
 /// 3 & \quad \textbf{if}\ e = 0 \textbf{ and } | f | > 0 \textbf{ and }
-///     t \text{ is not reached from } s \text{ in the residual network}
-///     \ \textbf{then}\ \textbf{return} \cr
+///     \text{no path is known and } t \text{ is not reached from } s
+///     \cr
+///   & \qquad \text{in the residual network}\ \textbf{then}
+///     \ \textbf{return} \cr
 /// 4 & \quad \textbf{foreach}\ ( s , v )\ \textbf{with}\ c_f( s , v )
 ///     > 0\ \textbf{do}\ \text{push } c_f( s , v ) \text{ on it} \cr
 /// 5 & \quad d \gets \mathrm{labels}( t ) \cr
@@ -160,7 +162,10 @@ inline void FlowNetwork::pushRelabel( int s , int t )
   f_imbNodes.clear();
   f_unbalanced = false;
   }
- if( ! any && ( in0 != 0 ) ) {  // a flow already: warm
+ // a path known by the certificate [see `FlowNetwork::arcEntered()`]
+ // needs no visit
+ const bool known = ( f_ps == s ) && ( f_pt == t );
+ if( ! any && ( in0 != 0 ) && ! known ) {  // a flow already: warm
   // the marks are the numbers of the visits, so that a visit costs the
   // side of s and not the nodes
   if( W.seen.size() < std::size_t( N ) )
