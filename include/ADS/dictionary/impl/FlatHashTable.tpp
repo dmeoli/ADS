@@ -99,15 +99,15 @@ ADS_FLAT_NATIVE::FlatHashTable( const FlatHashTable & o )
  std::memcpy( static_cast< void * >( ctrl ) , o.f_ctrl , G * sizeof( Group ) );
  std::size_t n = 0;  // the pairs copied so far
  try {               // the same places, copied
-  o.each( [ & ]( std::size_t i ) {
-   std::construct_at( &slot[ i - i / GROUP ].kv , o.slot( i )->kv );
+  o.eachSlot( [ & ]( const Slot * p ) {
+   std::construct_at( &slot[ p - o.f_slot ].kv , p->kv );
    ++n;
    } );
   }
  catch( ... ) {
-  o.each( [ & ]( std::size_t i ) {
+  o.eachSlot( [ & ]( const Slot * p ) {
    if( n > 0 ) {
-    std::destroy_at( &slot[ i - i / GROUP ].kv );
+    std::destroy_at( &slot[ p - o.f_slot ].kv );
     --n;
     }
    } );
@@ -142,15 +142,15 @@ void ADS_FLAT_NATIVE::copy( const FlatHashTable & o )
  std::memcpy( static_cast< void * >( ctrl ) , o.f_ctrl , G * sizeof( Group ) );
  std::size_t n = 0;  // the pairs copied so far
  try {               // the same places, copied
-  o.each( [ & ]( std::size_t i ) {
-   std::construct_at( &slot[ i - i / GROUP ].kv , o.slot( i )->kv );
+  o.eachSlot( [ & ]( const Slot * p ) {
+   std::construct_at( &slot[ p - o.f_slot ].kv , p->kv );
    ++n;
    } );
   }
  catch( ... ) {
-  o.each( [ & ]( std::size_t i ) {
+  o.eachSlot( [ & ]( const Slot * p ) {
    if( n > 0 ) {
-    std::destroy_at( &slot[ i - i / GROUP ].kv );
+    std::destroy_at( &slot[ p - o.f_slot ].kv );
     --n;
     }
    } );
@@ -190,9 +190,8 @@ ADS_FLAT_NATIVE::FlatHashTable( FlatHashTable && o , const A & alloc )
   return;
   }
  reserve( o.f_size );  // else the pairs, one by one
- o.each( [ & ]( std::size_t i ) {
-  auto & kv = o.slot( i )->kv;
-  put( std::move( kv.first ) , std::move( kv.second ) );
+ o.eachSlot( [ & ]( Slot * p ) {
+  put( std::move( p->kv.first ) , std::move( p->kv.second ) );
   } );
  o.clear();
  }
@@ -341,7 +340,7 @@ bool ADS_FLAT_NATIVE::remove( const K & k )
   }
  if( ! ( over & bit( x ) ) ) [[likely]]
   return( false );  // no key of x went past g
- Slot * s = further( x , g , k );
+ Slot * s = further< K >( x , g , k );
  if( ! s )
   return( false );
  const std::size_t e = std::size_t( s - f_slot );  // the place of s
@@ -416,7 +415,7 @@ template< class K , class V , class H , class Eq , class A >
 void ADS_FLAT_NATIVE::clear( void )
 {
  if constexpr( ! std::is_trivially_destructible_v< std::pair< K , V > > )
-  each( [ & ]( std::size_t i ) { std::destroy_at( &slot( i )->kv ); } );
+  eachSlot( [ & ]( Slot * p ) { std::destroy_at( &p->kv ); } );
  if( f_cap )
   std::memset( static_cast< void * >( f_ctrl ) , 0 ,
 	       ( f_mask + 1 ) * sizeof( Group ) );
@@ -427,9 +426,8 @@ template< class K , class V , class H , class Eq , class A >
 template< class F >
 void ADS_FLAT_NATIVE::forEach( F && f ) const
 {
- each( [ & ]( std::size_t i ) {
-  const auto & kv = slot( i )->kv;
-  f( kv.first , std::as_const( kv.second ) );
+ eachSlot( [ & ]( const Slot * p ) {
+  f( p->kv.first , std::as_const( p->kv.second ) );
   } );
  }
 
@@ -437,10 +435,8 @@ template< class K , class V , class H , class Eq , class A >
 template< class F >
 void ADS_FLAT_NATIVE::forEach( F && f )
 {
- each( [ & ]( std::size_t i ) {
-  auto & kv = slot( i )->kv;
-  f( std::as_const( kv.first ) , kv.second );
-  } );
+ eachSlot(
+   [ & ]( Slot * p ) { f( std::as_const( p->kv.first ) , p->kv.second ); } );
  }
 
 template< class K , class V , class H , class Eq , class A >
@@ -481,6 +477,86 @@ ADS_FLAT_NATIVE::erase( const_iterator it )
  }
 
 template< class K , class V , class H , class Eq , class A >
+auto ADS_FLAT_NATIVE::erase( const K & k ) -> size_type
+{
+ return( remove( k ) ? 1 : 0 );
+ }
+
+template< class K , class V , class H , class Eq , class A >
+auto ADS_FLAT_NATIVE::count( const K & k ) const -> size_type
+{
+ return( contains( k ) ? 1 : 0 );
+ }
+
+template< class K , class V , class H , class Eq , class A >
+V & ADS_FLAT_NATIVE::operator[]( const K & k )
+{
+ return( *place< false >( k ).first );
+ }
+
+template< class K , class V , class H , class Eq , class A >
+V & ADS_FLAT_NATIVE::operator[]( K && k )
+{
+ return( *place< false >( std::move( k ) ).first );
+ }
+
+template< class K , class V , class H , class Eq , class A >
+template< class M >
+std::pair< V * , bool > ADS_FLAT_NATIVE::insert_or_assign( const K & k ,
+							  M && v )
+{
+ return( place< true >( k , std::forward< M >( v ) ) );
+ }
+
+template< class K , class V , class H , class Eq , class A >
+template< class M >
+std::pair< V * , bool > ADS_FLAT_NATIVE::insert_or_assign( K && k , M && v )
+{
+ return( place< true >( std::move( k ) , std::forward< M >( v ) ) );
+ }
+
+template< class K , class V , class H , class Eq , class A >
+template< class... Args >
+std::pair< V * , bool > ADS_FLAT_NATIVE::emplace( Args &&... a )
+{
+ std::pair< K , V > kv( std::forward< Args >( a )... );
+ return( place< false >( std::move( kv.first ) , std::move( kv.second ) ) );
+ }
+
+template< class K , class V , class H , class Eq , class A >
+void ADS_FLAT_NATIVE::merge( FlatHashTable & o )
+{
+ if( this == &o )
+  return;
+ // a key moves only when it is inserted, since place() forwards it only to
+ // build the new pair; the walk of o by the masks of its groups taken
+ // before each group is visited is not disturbed by the removals
+ o.eachSlot( [ & ]( Slot * p ) {
+  if( place< false >( std::move( p->kv.first ) , std::move( p->kv.second ) )
+	.second ) {
+   const std::size_t e = std::size_t( p - o.f_slot );  // the place of p
+   o.drop( e + e / SLOTS );
+   }
+  } );
+ }
+
+template< class K , class V , class H , class Eq , class A >
+void ADS_FLAT_NATIVE::rehash( size_type n )
+{
+ if( ( f_size == 0 ) && ( n == 0 ) ) {
+  release();
+  return;
+  }
+ if( n > mostGroups() * SLOTS )
+  throw( std::length_error( "FlatHashTable::rehash: more places than "
+			    "max_size() needs" ) );
+ std::size_t G = std::max( groups( f_size ) , std::size_t( 2 ) );
+ while( G * SLOTS < n )
+  G *= 2;
+ rebuild( G , []( FlatHashTable & , auto & ) { } );
+ }
+
+template< class K , class V , class H , class Eq , class A >
 void ADS_FLAT_NATIVE::const_iterator::forward( void )
 {
  do {  // the sentinel ends it
@@ -510,7 +586,8 @@ ADS_FLAT_NATIVE::const_iterator::operator--( void )
 /*--------------------------------------------------------------------------*/
 
 template< class K , class V , class H , class Eq , class A >
-ADS_FLAT_INLINE std::uint64_t ADS_FLAT_NATIVE::mix( const K & k ) const
+template< class Q >
+ADS_FLAT_INLINE std::uint64_t ADS_FLAT_NATIVE::mix( const Q & k ) const
 {
  if constexpr( AVALANCHING )
   return( detail::hash64( f_h , k ) );
@@ -709,8 +786,9 @@ void ADS_FLAT_NATIVE::yield( Slot * s , Group * c , std::size_t G ) noexcept
 /*--------------------------------------------------------------------------*/
 
 template< class K , class V , class H , class Eq , class A >
+template< class Q >
 ADS_FLAT_INLINE typename ADS_FLAT_NATIVE::Slot *
-ADS_FLAT_NATIVE::scan( std::size_t g , Mask m , const K & k ) const
+ADS_FLAT_NATIVE::scan( std::size_t g , Mask m , const Q & k ) const
 {
  Slot * p = f_slot + g * SLOTS;
  ADS::detail::prefetchLine( p );  // issued while m is predicted
@@ -724,8 +802,9 @@ ADS_FLAT_NATIVE::scan( std::size_t g , Mask m , const K & k ) const
  }
 
 template< class K , class V , class H , class Eq , class A >
+template< class Q >
 ADS_FLAT_INLINE typename ADS_FLAT_NATIVE::Slot *
-ADS_FLAT_NATIVE::locate( std::uint64_t x , const K & k ) const
+ADS_FLAT_NATIVE::locate( std::uint64_t x , const Q & k ) const
 {
  // the whole inspection in line, with no call: a call would take the
  // registers that the loop of the caller keeps its values in, and the
@@ -747,8 +826,10 @@ ADS_FLAT_NATIVE::locate( std::uint64_t x , const K & k ) const
  }
 
 template< class K , class V , class H , class Eq , class A >
+template< class Q >
 typename ADS_FLAT_NATIVE::Slot *
-ADS_FLAT_NATIVE::further( std::uint64_t x , std::size_t g , KeyArg k ) const
+ADS_FLAT_NATIVE::further( std::uint64_t x , std::size_t g ,
+			  ArgOf< Q > k ) const
 {
  const std::uint32_t t = tag( x );
  for( std::size_t i = 1 ; i <= f_mask ; ++i ) {
@@ -808,50 +889,61 @@ ADS_FLAT_INLINE std::pair< V * , bool > ADS_FLAT_NATIVE::place( KK && k ,
  // new key when it has an empty one, the common case
  const std::uint64_t x = mix( k );
  const std::size_t g = home( x );
- const Group & c = f_ctrl[ g ];
+ Group & c = f_ctrl[ g ];
+ const std::uint8_t over = c.c[ OVER ];
  Slot * s = nullptr;
  if( const Mask m = match( c , tag( x ) ) )
   s = scan( g , m , k );
- if( ! s && ( c.c[ OVER ] & bit( x ) ) ) [[unlikely]]
-  s = further( x , g , k );
+ if( ! s && ( over & bit( x ) ) ) [[unlikely]]
+  s = further< K >( x , g , k );
  if( s ) {
   if constexpr( Assign )  // replaced in place
    ( ( s->kv.second = std::forward< Args >( a ) ) , ... );
   ADS_INVARIANT( consistent( x ) );
   return( std::pair< V * , bool >( &s->kv.second , false ) );
   }
- std::size_t i;
  if( ( f_size + f_deleted >= f_max ) && ! recount() ) [[unlikely]]
-  i = grow( x , std::forward< KK >( k ) , std::forward< Args >( a )... );
+  s = grow( x , std::forward< KK >( k ) , std::forward< Args >( a )... );
  else {
-  const Mask e = empties( c );
-  i = e ? g * GROUP + lowest( e ) : claim( x );
-  std::construct_at( &slot( i )->kv , std::piecewise_construct ,
+  // the place by its group and its lane, the first group of x when it has
+  // an empty place, the common case, whose overflow is the one read above
+  std::size_t h = g , j;
+  std::uint8_t o = over;
+  if( const Mask e = empties( c ) ) [[likely]]
+   j = lowest( e );
+  else {
+   const std::size_t i = claim( x );
+   h = i / GROUP;
+   j = i % GROUP;
+   o = f_ctrl[ h ].c[ OVER ];
+   }
+  s = f_slot + h * SLOTS + j;
+  std::construct_at( &s->kv , std::piecewise_construct ,
 		     std::forward_as_tuple( std::forward< KK >( k ) ) ,
 		     std::forward_as_tuple( std::forward< Args >( a )... ) );
-  // a place counted, by no branch past the test of the bound, 0 with no
-  // removals; an empty place of a group with some overflow was emptied by
-  // a removal, so that then the bound is at least 1
-  if( f_deleted ) [[unlikely]]
-   f_deleted -= std::size_t( f_ctrl[ i / GROUP ].c[ OVER ] != 0 );
-  ctrl( i ) = std::uint8_t( tag( x ) );
+  // a place counted, with no branch: an empty place of a group with some
+  // overflow was emptied by a removal after the group was full, so that
+  // then the bound is at least 1
+  f_deleted -= std::size_t( o != 0 );
+  f_ctrl[ h ].c[ j ] = std::uint8_t( tag( x ) );
   ++f_size;
   }
- ADS_POST( locate( x , slot( i )->kv.first ) == slot( i ) );
+ ADS_POST( locate( x , s->kv.first ) == s );
  ADS_INVARIANT( consistent( x ) );
- return( std::pair< V * , bool >( &slot( i )->kv.second , true ) );
+ return( std::pair< V * , bool >( &s->kv.second , true ) );
  }
 
 template< class K , class V , class H , class Eq , class A >
 template< class KK , class... Args >
-std::size_t ADS_FLAT_NATIVE::grow( std::uint64_t x , KK && k , Args &&... a )
+typename ADS_FLAT_NATIVE::Slot *
+ADS_FLAT_NATIVE::grow( std::uint64_t x , KK && k , Args &&... a )
 {
  const std::size_t G = f_cap ? f_mask + 1 : 0;
  const bool twice = f_size + 1 > f_max / 2;
  if( twice && ( G == mostGroups() ) ) [[unlikely]]
   throw( std::length_error( "FlatHashTable::grow: more pairs than "
 			    "max_size()" ) );
- std::size_t i = 0;
+ std::size_t i = 0;  // the place in the new table
  rebuild(
    twice ? ( G ? 2 * G : 2 ) : G , [ & ]( FlatHashTable & o , auto & place ) {
     i = place( x );
@@ -861,7 +953,7 @@ std::size_t ADS_FLAT_NATIVE::grow( std::uint64_t x , KK && k , Args &&... a )
     o.ctrl( i ) = std::uint8_t( tag( x ) );
     ++o.f_size;
     } );
- return( i );
+ return( slot( i ) );  // the new places are those of this table now
  }
 
 template< class K , class V , class H , class Eq , class A >
@@ -920,12 +1012,16 @@ void ADS_FLAT_NATIVE::rebuild( std::size_t G , F && first )
   big.p = Traits::allocate( big.a , G );
  std::uint8_t * const n = big.p ? big.p : local;
  std::memset( n , 0 , G );
- auto place = [ & ]( std::uint64_t x ) {  // claim( x ) on o, by n
+ auto group = [ & ]( std::uint64_t x ) {  // the group of claim( x ) on o
   std::size_t g = o.home( x );
   for( std::size_t r = 1 ; n[ g ] == SLOTS ; ++r ) {
    o.f_ctrl[ g ].c[ OVER ] |= bit( x );  // x goes past g
    g = ( g + r ) & o.f_mask;
    }
+  return( g );
+  };
+ auto place = [ & ]( std::uint64_t x ) {  // claim( x ) on o, by n
+  const std::size_t g = group( x );
   return( g * GROUP + n[ g ]++ );
   };
  // a pair that moves with no exception is destroyed at once, while its
@@ -951,50 +1047,52 @@ void ADS_FLAT_NATIVE::rebuild( std::size_t G , F && first )
    return( None() );
   }();
  std::size_t q = 0;
- auto move = [ & ]( std::size_t i ) {
-  auto & kv = this->slot( i )->kv;
+ // the old and the new place by their slots, the new one by its group and
+ // its lane, with no index of a place to turn into a slot
+ auto move = [ & ]( Slot * p ) {
+  auto & kv = p->kv;
   std::uint64_t x;
   if constexpr( FIRST )
    x = X[ q++ ];
   else
    x = mix( kv.first );
-  const std::size_t j = place( x );
-  std::construct_at( &o.slot( j )->kv , std::move_if_noexcept( kv ) );
+  const std::size_t g = group( x ) , j = n[ g ]++;
+  std::construct_at( &o.f_slot[ g * SLOTS + j ].kv ,
+		     std::move_if_noexcept( kv ) );
   if constexpr( MOVES )
    std::destroy_at( &kv );
-  o.ctrl( j ) = std::uint8_t( tag( x ) );
-  ++o.f_size;
+  o.f_ctrl[ g ].c[ j ] = std::uint8_t( tag( x ) );
   };
  // when the hash of a key reads memory at a random place, a miss per key in
  // the order of the places, the memory of a key is prefetched when the walk
- // of the places reaches it, and f( i ) (the hash or the move of the key)
+ // of the places reaches it, and f( p ) (the hash or the move of the key)
  // runs AHEAD places later, from a ring of the places in between on the
  // stack, so that the misses overlap with no list of the places
  auto walk = [ & ]( auto && f ) {
   if constexpr( detail::kIndirectKey< K > ) {
    constexpr std::size_t AHEAD = 8;
-   std::size_t ring[ AHEAD ];
+   Slot * ring[ AHEAD ];
    std::size_t r = 0;
-   each( [ & ]( std::size_t i ) {
-    detail::prefetchKey( slot( i )->kv.first );
+   eachSlot( [ & ]( Slot * p ) {
+    detail::prefetchKey( p->kv.first );
     if( r >= AHEAD )
      f( ring[ r % AHEAD ] );
-    ring[ r++ % AHEAD ] = i;
+    ring[ r++ % AHEAD ] = p;
     } );
    for( std::size_t p = r > AHEAD ? r - AHEAD : 0 ; p < r ; ++p )
     f( ring[ p % AHEAD ] );
    }
   else
-   each( f );
+   eachSlot( f );
   };
  if constexpr( FIRST ) {
   X.reserve( f_size );
-  walk(
-    [ & ]( std::size_t i ) { X.push_back( mix( slot( i )->kv.first ) ); } );
+  walk( [ & ]( const Slot * p ) { X.push_back( mix( p->kv.first ) ); } );
   }
  if constexpr( MOVES )
   first( o , place );
  walk( move );
+ o.f_size += f_size;
  if constexpr( ! MOVES )
   first( o , place );
  if constexpr( MOVES )
@@ -1045,13 +1143,25 @@ void ADS_FLAT_NATIVE::each( F && f ) const
  }
 
 template< class K , class V , class H , class Eq , class A >
+template< class F >
+void ADS_FLAT_NATIVE::eachSlot( F && f ) const
+{
+ if( f_cap == 0 )
+  return;
+ Slot * b = f_slot;  // the slot of the place 0 of the group g
+ for( std::size_t g = 0 ; g <= f_mask ; ++g , b += SLOTS )
+  for( Mask m = fulls( f_ctrl[ g ] ) ; m ; m &= m - 1 )
+   f( b + lowest( m ) );
+ }
+
+template< class K , class V , class H , class Eq , class A >
 void ADS_FLAT_NATIVE::release( bool pairs ) noexcept
 {
  if( f_cap == 0 )
   return;
  if constexpr( ! std::is_trivially_destructible_v< std::pair< K , V > > )
   if( pairs )
-   each( [ & ]( std::size_t i ) { std::destroy_at( &slot( i )->kv ); } );
+   eachSlot( [ & ]( Slot * p ) { std::destroy_at( &p->kv ); } );
  if constexpr( STD )
   deallocate( f_slot , f_ctrl , f_mask + 1 );
  else
@@ -1388,6 +1498,25 @@ ADS_FLAT_BOOSTED::erase( const_iterator it )
 
 #undef ADS_FLAT_NATIVE
 #undef ADS_FLAT_BOOSTED
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------ THE REMOVALS ------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+template< class K , class V , class H , class Eq , class A , class Policy ,
+	  class Pred >
+typename FlatHashTable< K , V , H , Eq , A , Policy >::size_type
+erase_if( FlatHashTable< K , V , H , Eq , A , Policy > & t , Pred p )
+{
+ // erase( it ) keeps the other iterators valid and gives the next one
+ const std::size_t n = t.size();
+ for( auto it = t.begin() ; it != t.end() ; )
+  if( p( *it ) )
+   it = t.erase( it );
+  else
+   ++it;
+ return( n - t.size() );
+ }
 
 /*--------------------------------------------------------------------------*/
 

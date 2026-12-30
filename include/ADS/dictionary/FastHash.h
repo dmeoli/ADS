@@ -394,8 +394,8 @@ struct FastHash< std::string_view >
 {
  using is_avalanching = void;  ///< the hash needs no further mixing
  /// for the lookups by any string, in the tables that have them (Boost,
- /// the unordered containers of C++20); the tables of ADS look up by the
- /// key type alone
+ /// the unordered containers of C++20, `FlatHashTable` and `DenseHashMap`)
+ /// with an equality that declares it too, as `std::equal_to<>`
  using is_transparent = void;
 
  /// the hash of the seed of the hashes of the process, `processHashSeed()`

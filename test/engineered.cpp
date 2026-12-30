@@ -1606,6 +1606,99 @@ ADS_TEST( "flat-hash-table" )
  CHECK( Alive::count == 0 );  // nothing leaked
  }
 
+// the operations of the standard library on the table with control bytes,
+// against std::unordered_map: operator[], insert_or_assign(), emplace(),
+// erase() and count() of a key, erase_if(), merge() of two tables with
+// common keys and of a table with itself, rehash() up, of the same size,
+// down to the fewest groups and to no places, the load factors, a rehash()
+// past max_size(); and the searches by keys of another type, std::string_view
+// and C strings, of a table of std::string with a transparent hash and
+// equality, which change the value found in place
+ADS_TEST( "flat-hash-table-std" )
+{
+ FlatHashTable< std::uint64_t , std::uint64_t > T;
+ std::unordered_map< std::uint64_t , std::uint64_t > R;
+ const auto same = [ & ]( void ) {
+  CHECK( T.size() == R.size() );
+  for( const auto & [ k , v ] : R )
+   CHECK( T.contains( k ) && ( *T.find( k ) == v ) );
+  };
+ for( std::uint64_t i = 0 ; i < 3000 ; ++i ) {
+  T[ i ] += i;
+  R[ i ] += i;
+  }
+ for( std::uint64_t i = 0 ; i < 4000 ; i += 3 ) {
+  const auto [ v , fresh ] = T.insert_or_assign( i , 2 * i );
+  CHECK( ( fresh == R.insert_or_assign( i , 2 * i ).second ) &&
+	 ( *v == 2 * i ) );
+  }
+ CHECK( T.emplace( 5000 , 1 ).second && ! T.emplace( 5000 , 2 ).second &&
+	( *T.find( 5000 ) == 1 ) );
+ R.emplace( 5000 , 1 );
+ CHECK( ( T.erase( std::uint64_t( 7 ) ) == 1 ) &&
+	( T.erase( std::uint64_t( 7 ) ) == 0 ) && ( T.count( 7 ) == 0 ) &&
+	( T.count( 8 ) == 1 ) );
+ R.erase( 7 );
+ const auto odd = []( const auto & r ) { return( r.first % 2 == 1 ); };
+ CHECK( erase_if( T , odd ) == std::erase_if( R , odd ) );
+ same();
+ // the keys of S not in T move to T, the others stay in S
+ FlatHashTable< std::uint64_t , std::uint64_t > S;
+ std::size_t common = 0;
+ for( std::uint64_t i = 0 ; i < 2000 ; ++i ) {
+  S.insert( 3 * i , 7 );
+  common += T.contains( 3 * i ) ? 1 : 0;
+  }
+ const std::size_t n = T.size();
+ T.merge( S );
+ CHECK( ( T.size() == n + 2000 - common ) && ( S.size() == common ) );
+ S.forEach( [ & ]( std::uint64_t k , std::uint64_t v ) {
+  CHECK( ( v == 7 ) && ( *T.find( k ) == R.at( k ) ) );
+  } );
+ for( std::uint64_t i = 0 ; i < 2000 ; ++i )
+  R.try_emplace( 3 * i , 7 );
+ same();
+ T.merge( T );
+ same();
+ const std::size_t c = T.capacity();
+ T.rehash( 4 * c );
+ CHECK( ( T.capacity() >= 4 * c ) && ( T.bucket_count() == T.capacity() ) );
+ same();
+ T.rehash( T.capacity() );
+ same();
+ T.rehash( 0 );
+ CHECK( ( T.capacity() <= c ) && ( T.load_factor() <= T.max_load_factor() ) &&
+	( T.deleted() == 0 ) );
+ same();
+ T.max_load_factor( 0.5f );
+ CHECK( T.max_load_factor() == 0.875f );
+ CHECK_THROWS( T.rehash( std::numeric_limits< std::size_t >::max() ) ,
+	       std::length_error );
+ same();
+ T.clear();
+ T.rehash( 0 );
+ CHECK( ( T.capacity() == 0 ) && ( T.begin() == T.end() ) );
+ T[ 1 ] = 2;
+ CHECK( ( T.size() == 1 ) && ( *T.find( 1 ) == 2 ) );
+ // the searches by another type of key
+ using W = FlatHashTable< std::string , int , DefaultHash< std::string > ,
+			  std::equal_to<> >;
+ static_assert( W::TRANSPARENT && ! decltype( T )::TRANSPARENT );
+ W w;
+ const std::string b( 40 , 'b' );
+ w.insert( "alpha" , 1 );
+ w[ b ] = 2;
+ const std::string_view a = "alpha";
+ CHECK( w.contains( a ) && ( *w.find( a ) == 1 ) &&
+	( w.count( "alpha" ) == 1 ) &&
+	( w.lookup( std::string_view( b ) ) == 2 ) );
+ CHECK( ! w.contains( std::string_view( "beta" ) ) &&
+	( w.count( "beta" ) == 0 ) && ! w.lookup( "beta" ) &&
+	( std::as_const( w ).find( "beta" ) == nullptr ) );
+ *w.find( a ) = 3;
+ CHECK( w.lookup( std::string( "alpha" ) ) == 3 );
+ }
+
 // the arena: the addresses never change across many blocks, the objects
 // are built from the arguments and destroyed with the arena; the edge
 // cases: no object, blocks of one object, the last block exactly full, and

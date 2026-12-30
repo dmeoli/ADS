@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The members of `std::unordered_map` on `FlatHashTable` and of `std::map`
+  on `BTreeMap`, and the searches by a key of another type (since 0.2.0,
+  `include/ADS/dictionary/FlatHashTable.h`, `DenseHashMap.h`,
+  `include/ADS/tree/BTreeMap.h`, sections 7.3.6, 7.6 and 8.11.3 of the
+  manual): on `FlatHashTable` `operator[]`, `insert_or_assign()`,
+  `emplace()`, `erase( k )`, `count()`, `merge()`, `rehash()` (also of the
+  same size, `rehash( 0 )` giving back the memory of an empty table),
+  `bucket_count()`, `load_factor()`, `max_load_factor()` and the free
+  `erase_if()`, on the places of ADS and on those of Boost, and on the table
+  with observers those that tell their changes as `insert()`,
+  `try_emplace()` and `remove()` do; with a hash and an equality that both
+  declare `is_transparent` (`TRANSPARENT`, e.g., `DefaultHash< std::string
+  >` and `std::equal_to<>`), `find()`, `lookup()`, `contains()` and
+  `count()` of `FlatHashTable` and `DenseHashMap` take a key of any type
+  that both take, with no key built; `lower_bound()`, `upper_bound()`,
+  `equal_range()` and `count()` on `BTreeMap`. Tests
+  `engineered.flat-hash-table-std`, `engineered_boost.boost-flat-hash-table`,
+  `engineered_emitters_dict.emit-flathash`, `hashing.dense-hash-map` and
+  `ordered.btree-map`.
+
 - `IndexedHeapPair::grow( n )`, the mode of one heap
   `IndexedHeapPair< K , KeyIsBound >` and `SlotHeapPair< T , K , Bd , D ,
   Sh , S , A >` (since 0.2.0, `include/ADS/priority/IndexedHeapPair.h`,
@@ -1913,6 +1933,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and sections C.4, C.15 and C.16 of the manual
 
 ### Changed
+
+- The insertions and the rebuilds of `FlatHashTable`, and the searches of
+  `OpenHashTable` (since 0.2.0, `include/ADS/dictionary/FlatHashTable.h`,
+  `OpenHashTable.h`): a new pair is placed by its group and its lane, the
+  bound of the places counted lowered with no branch from the overflow byte
+  already read, and a rebuild, a copy and `forEach()` walk the slots of each
+  group with no index of a place to turn into a slot; a search of
+  `OpenHashTable` no longer tracks the first deleted place, which only an
+  insertion reuses. As counted by callgrind on 10^6 keys of 64 bits with the
+  default hash, an insertion from 181 to 164 instructions (75 to 71 after
+  `reserve()`), a removal and an insertion on a table of 53000 keys from 154
+  to 144, a visit by `forEach()` from 11.3 to 7.6 per pair, and a search of
+  `OpenHashTable` at load 1/2 from 90 to 80 (96 to 84 for an absent key);
+  the searches of `FlatHashTable` are unchanged.
 
 - The jobs of `bulk()` of `ThreadPool::Team` (since 0.2.0,
   `include/ADS/parallel/ThreadPool.h`, section 25.17 of the manual): a thread

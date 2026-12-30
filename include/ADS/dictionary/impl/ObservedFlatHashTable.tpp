@@ -132,11 +132,47 @@ class FlatHashTable
  using Base::end;
  using Base::cbegin;
  using Base::cend;
+ using Base::max_size;
+ using Base::count;
+ using Base::bucket_count;
+ using Base::load_factor;
+ using Base::max_load_factor;
+ using Base::rehash;
+ using Base::TRANSPARENT;
 
  /// the value of \f$ k \f$, constant, or nullptr
  [[nodiscard]] const V * find( const K & k ) const {
   return( Base::find( k ) );
   }
+
+ /// the value of \f$ q \f$, a key of another type, constant, or nullptr
+ /// (since 0.2.0)
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] const V * find( const Q & q ) const {
+  return( Base::find( q ) );
+  }
+
+ /// as `insert( k , v )`, the value built from \f$ v \f$ of any type: the
+ /// value, constant, and true if \f$ k \f$ is new (since 0.2.0)
+ template< class M >
+ std::pair< const V * , bool > insert_or_assign( const K & k , M && v ) {
+  const V w( std::forward< M >( v ) );
+  const bool fresh = insert( k , w );
+  return( std::pair< const V * , bool >( Base::find( k ) , fresh ) );
+  }
+
+ /// the pair built from `a` inserted if its key is not there, as
+ /// `try_emplace()`: `Inserted` (since 0.2.0)
+ template< class... Args >
+ std::pair< V * , bool > emplace( Args &&... a ) {
+  std::pair< K , V > kv( std::forward< Args >( a )... );
+  return( try_emplace( std::move( kv.first ) , std::move( kv.second ) ) );
+  }
+
+ /// removes \f$ k \f$ as `remove( k )`: 1 if it was there, 0 otherwise
+ /// (since 0.2.0)
+ size_type erase( const K & k ) { return( remove( k ) ? 1 : 0 ); }
 
  /// \f$ f( k , v ) \f$ for each pair, with a constant value
  template< class F >

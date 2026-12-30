@@ -526,6 +526,25 @@ ADS_TEST( "emit-flathash" )
 			[]( const auto & r ) { return( r.first == 4 ); } ) );
  CHECK( m3.ev == ( std::vector< Rec >{ Ins{ 4 , 4 , 44 } , Ins{ 5 , 5 , 55 } ,
 				       Era{ 4 , 4 , 44 } } ) );
+ // the operations of the standard library, told as insert(), try_emplace()
+ // and remove() tell them: insert_or_assign() of a key there and of a new
+ // one, emplace() of a new key and of one there, erase() of a key there
+ // and of an absent one
+ m3.ev.clear();
+ const auto ia = d.insert_or_assign( 5 , 56 );
+ const auto ib = d.insert_or_assign( 6 , 66 );
+ CHECK( ! ia.second && ( *ia.first == 56 ) && ib.second &&
+	( *ib.first == 66 ) );
+ CHECK( d.emplace( 7 , 77 ).second && ! d.emplace( 7 , 78 ).second );
+ CHECK( ( d.erase( 6 ) == 1 ) && ( d.erase( 6 ) == 0 ) &&
+	( d.count( 7 ) == 1 ) );
+ CHECK( m3.ev == ( std::vector< Rec >{ Asg{ 5 , 55 , 56 } , Ins{ 6 , 6 , 66 } ,
+				       Ins{ 7 , 7 , 77 } ,
+				       Era{ 6 , 6 , 66 } } ) );
+ CHECK( erase_if( d , []( const auto & r ) { return( r.first == 7 ); } ) ==
+	1 );
+ CHECK( m3.ev.back() == Rec( Era{ 7 , 7 , 77 } ) );
+ CHECK( content( d ) == ( std::map< int , int >{ { 5 , 56 } } ) );
  // a swap: Rebuilt to both
  DM e;
  MapMirror m4;
