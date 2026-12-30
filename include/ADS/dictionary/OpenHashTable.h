@@ -487,11 +487,12 @@ class OpenHashTable
  /// whether the place \f$ i \f$ is full with the key \f$ k \f$
  [[nodiscard]] bool is( std::size_t i , const K & k ) const;
 
- /// `scan( k , insert )` of the book: the place of \f$ k \f$, or the one
- /// where the
- /// inspection stopped (nil, or the last after m inspections); for an
- /// insertion of a key that is not there, the first deleted place met
- ADS_LEVEL_TAG std::size_t scan( const K & k , bool insert ) const;
+ /// `scan( k , insert )` of the book, \f$ \mathit{insert} \f$ = `Insert`:
+ /// the place of \f$ k \f$, or the one where the inspection stopped (nil,
+ /// or the last after m inspections); for an insertion of a key that is not
+ /// there, the first deleted place met, which a search does not track
+ template< bool Insert >
+ ADS_LEVEL_TAG std::size_t scan( const K & k ) const;
 
  /// the hash \f$ h( k ) \f$, or for a `PlaceHash` on \f$ m = 2^d \f$
  /// places \f$ p \f$ = `h.place( k , m )`, and
