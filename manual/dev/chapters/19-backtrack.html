@@ -1,0 +1,3136 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A user manual for ADS 0.1.0, algorithms and data structures in C++20.">
+      
+      
+        <meta name="author" content="Donato Meoli">
+      
+      
+      
+        <link rel="prev" href="18-combinatorial.html">
+      
+      
+        <link rel="next" href="20-complexity.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>19. Backtracking - ADS — A User Manual</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    
+      <link rel="stylesheet" href="../build/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ch-19" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden="">
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="ADS — A User Manual" class="md-header__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ADS — A User Manual
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              19. Backtracking
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="deep-purple" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="ADS — A User Manual" class="md-nav__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    ADS — A User Manual
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Front matter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2">
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part I — Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part I — Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="01-introduction.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="02-sequence.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Sequences
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="03-stack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Stacks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="04-queue.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Queues and deques
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="05-memory.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Memory management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part II — Searching and ordering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part II — Searching and ordering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="06-search.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Searching
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="07-dictionary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Hashing and dictionaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="08-tree.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Trees
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="09-priority.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Priority queues
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="10-set.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Sets and filters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="11-mfset.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Disjoint sets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="12-sort.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. Sorting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked="">
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part III — Algorithms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part III — Algorithms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="13-algorithm.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13. Algorithm design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="14-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14. Graphs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="15-string.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    15. Strings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="16-geometry.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16. Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="17-numeric.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    17. Numerical algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="18-combinatorial.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    18. Combinatorial generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19. Backtracking
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="19-backtrack.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19. Backtracking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.1 The scheme of the enumeration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.2 Subsets and permutations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.3 The \(n\) queens
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.4 The tour of the knight, the Sudoku and the anagrams
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.5 Exact cover and the dancing links
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.6 Exact cover with colors on sparse sets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.7 Satisfiability
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.8 Discussion and references
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.9 Exercises
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="20-complexity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    20. Complexity and intractable problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5">
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part IV — Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part IV — Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="21-compression.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    21. Compression
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="22-succinct.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    22. Succinct structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="23-external.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    23. External memory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="24-concurrent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    24. Concurrency
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="25-parallel.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    25. Parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="26-distributed.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    26. Distributed computing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6">
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendices
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendices
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="A-writing-structure.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix A Writing a new structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="B-benchmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix B The benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="C-libraries.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix C Working with other libraries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="D-installing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix D Installing ADS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="E-building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix E Customizing the build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="F-troubleshooting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix F Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7">
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back matter
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Back matter
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Y-glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Z-bibliography.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bibliography
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.1 The scheme of the enumeration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.2 Subsets and permutations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.3 The \(n\) queens
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.4 The tour of the knight, the Sudoku and the anagrams
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.5 Exact cover and the dancing links
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.6 Exact cover with colors on sparse sets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.7 Satisfiability
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.8 Discussion and references
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-19-9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        19.9 Exercises
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="ch-19">19. Backtracking<a class="headerlink" href="#ch-19" title="Permanent link">¶</a></h1>
+<p>[Source: <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/backtrack/Enumeration.h"><code>include/ADS/backtrack/Enumeration.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/backtrack/NQueens.h"><code>NQueens.h</code></a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/backtrack/KnightTour.h"><code>KnightTour.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/backtrack/Sudoku.h"><code>Sudoku.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/backtrack/Anagrams.h"><code>Anagrams.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/backtrack/DancingLinks.h"><code>DancingLinks.h</code></a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/backtrack/FastExactCover.h"><code>FastExactCover.h</code></a>, <code>SatSolvers.h</code>]</p>
+<p>We are concerned in this chapter with the problems of <em>enumeration</em>, in
+which one looks for all the feasible solutions of an instance, for one of them,
+or for their number. In <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+chapter 16</a> the <em>backtrack</em> solves them by
+a visit in depth of the tree of the partial choices. Its scheme is general, and
+its cost is the number of the nodes visited, which is usually exponential, and
+hence the art is in the tests that prune the tree, and in the data
+structures that make a node "cheap". <a href="19-backtrack.html#sec-19-1">§19.1</a> states
+the scheme and its correctness, and <a href="19-backtrack.html#sec-19-2">§19.2</a>
+applies it to the subsets and the permutations of the book. Then the puzzles of
+its exercises (the <span class="arithmatex">\(n\)</span> queens, the tour of the knight, the Sudoku and the
+anagrams) follow in <a href="19-backtrack.html#sec-19-3">§19.3</a> and
+<a href="19-backtrack.html#sec-19-4">§19.4</a>. Beyond the book, two families of search
+rest on the same scheme: the exact cover of Knuth, on dancing links
+(<a href="19-backtrack.html#sec-19-5">§19.5</a>) and on sparse sets
+(<a href="19-backtrack.html#sec-19-6">§19.6</a>), and the satisfiability of a formula in
+conjunctive normal form, by DPLL and by the learning of clauses
+(<a href="19-backtrack.html#sec-19-7">§19.7</a>). Generating the combinatorial
+objects in a fixed order, without tests, is instead the subject of
+<a href="18-combinatorial.html#ch-18">Chapter 18</a>. In the sets of
+<a href="01-introduction.html#sec-1-9">§1.9</a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/backtrack/FastExactCover.h"><code>FastExactCover.h</code></a> is advanced and the
+other headers of this chapter are base.</p>
+<h2 id="sec-19-1">19.1 The scheme of the enumeration<a class="headerlink" href="#sec-19-1" title="Permanent link">¶</a></h2>
+<p>A solution is a vector <span class="arithmatex">\(S[ 0 .. n - 1 ]\)</span> whose item <span class="arithmatex">\(S[ i ]\)</span> is taken from a
+set of <em>choices</em> <span class="arithmatex">\(C( S , i )\)</span>, which depends on the items before it
+(<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, §16.2</a>). Its prefixes
+<span class="arithmatex">\(S[ 0 .. i - 1 ]\)</span> are the <em>partial solutions</em>, which form the <em>tree of
+the choices</em>: its root is the empty vector, and the node <span class="arithmatex">\(S[ 0 .. i - 1 ]\)</span>
+has a child <span class="arithmatex">\(S[ 0 .. i ]\)</span> for each choice of <span class="arithmatex">\(C( S , i )\)</span>. Some of its
+nodes (usually leaves) are the feasible solutions, and to <em>prune</em> is to
+leave a subtree unvisited because a test on its root proves that it holds
+no feasible solution. Thus the backtrack is the recursive visit of this
+tree: at the node <span class="arithmatex">\(S[ 0 .. i - 1 ]\)</span> it tries each choice <span class="arithmatex">\(c \in C( S , i )\)</span> in
+turn, sets <span class="arithmatex">\(S[ i ] \gets c\)</span>, processes <span class="arithmatex">\(S\)</span> if it is a feasible solution, and
+goes on from <span class="arithmatex">\(S[ 0 .. i ]\)</span> unless a test prunes it; when the choices of the
+place <span class="arithmatex">\(i\)</span> are over, it goes back to the place <span class="arithmatex">\(i - 1\)</span>, whence the name of
+the method. Its only state is <span class="arithmatex">\(S\)</span>, updated in place and restored on the way
+back. Hence the space is that of the deepest path, <span class="arithmatex">\(O( n )\)</span> items, while
+the tree may well have exponentially many nodes.</p>
+<p><span id="lem-19-1"></span><strong>Lemma 19.1.</strong> <em>If each feasible solution is
+a node of the tree of the choices, and each pruned subtree holds none, the
+backtrack processes each feasible solution once; if <span class="arithmatex">\(C( S , i )\)</span> is
+scanned in increasing order, it does so in the lexicographic order of the
+choices.</em></p>
+<p><em>Proof.</em> Two nodes of the tree are distinct vectors, a visit in depth meets
+once each node of the subtrees that it enters, and the subtrees that it
+skips hold no solution by hypothesis. As for the order, it follows since the
+visit in depth of an ordered tree meets its nodes in the lexicographic order of
+their paths from the root. <span class="arithmatex">\(\square\)</span></p>
+<p>Hence the cost of the backtrack is the number of the nodes visited times the
+cost of a node, i.e., of building <span class="arithmatex">\(C( S , i )\)</span> and of the tests. All the
+functions of this chapter take the processing as a callable <code>f( S )</code> (or
+<code>visit</code>), which returns true to stop the enumeration at the solution at hand.
+They return the number of the solutions processed, the last one included. Note
+that the recursion is a convenience rather than a need: <code>nQueensIterative()</code>
+of <a href="19-backtrack.html#sec-19-3">§19.3</a> keeps the place <span class="arithmatex">\(k\)</span> and the choice
+<span class="arithmatex">\(V[ k ]\)</span> of each place, advances <span class="arithmatex">\(V[ k ]\)</span> to its next feasible value, and
+moves <span class="arithmatex">\(k\)</span> forward when one is found and backward when the values are over.
+This is the same visit, with the vector <span class="arithmatex">\(V\)</span> in place of the stack of the
+calls.</p>
+<h2 id="sec-19-2">19.2 Subsets and permutations<a class="headerlink" href="#sec-19-2" title="Permanent link">¶</a></h2>
+<p>In <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/backtrack/Enumeration.h"><code>Enumeration.h</code></a> we give the examples and the exercises 16.2 to
+16.4 of <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025</a>.
+<code>subsets( n , k , f )</code> visits the subsets of <span class="arithmatex">\(k\)</span> of the items
+<span class="arithmatex">\(0 , \ldots , n - 1\)</span> as vectors of <span class="arithmatex">\(n\)</span> booleans, each place in or out of
+the subset, the place in tried first
+(<a href="19-backtrack.html#alg-19-1">Algorithm 19.1</a>). It prunes a node when <span class="arithmatex">\(k\)</span>
+items are in (the node is then a solution, and the places after it stay
+out), and when the items left are too few to reach <span class="arithmatex">\(k\)</span>.</p>
+<p><span id="alg-19-1"></span><strong>Algorithm 19.1.</strong> The subsets of <span class="arithmatex">\(k\)</span> of <span class="arithmatex">\(n\)</span>
+items by backtrack (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+§16.2</a>).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{subsets}( S , i , c )\quad \triangleright
+    \ c \text{ of the items before } i \text{ taken; true to stop} \cr
+2 &amp; \quad \textbf{if}\ c = k\ \textbf{then return}\ f( S ) \cr
+3 &amp; \quad \textbf{if}\ k - c &gt; n - i\ \textbf{then return false}\quad
+    \triangleright\ \text{too few items left, } i = n \text{ included} \cr
+4 &amp; \quad S[ i ] \gets \textbf{true};\ \textbf{if}\ \mathrm{subsets}( S ,
+    i + 1 , c + 1 )\ \textbf{then return true} \cr
+5 &amp; \quad S[ i ] \gets \textbf{false};\ \textbf{return}
+    \ \mathrm{subsets}( S , i + 1 , c )
+\end{array}
+\]</div>
+<p><span id="fig-19-1"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/backtrack-subsets.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 19.1. The tree of the calls of subsets( 4 , 2 , f ): each edge sets a place in (1) or out (0), the violet nodes are the solutions, with their vectors, and the other leaves are pruned by line 3, since the items left cannot reach \(k = 2\)." src="../figures/backtrack-subsets.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/backtrack-subsets-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 19.1. The tree of the calls of subsets( 4 , 2 , f ): each edge sets a place in (1) or out (0), the violet nodes are the solutions, with their vectors, and the other leaves are pruned by line 3, since the items left cannot reach \(k = 2\)." src="../figures/backtrack-subsets-dark.svg#only-dark"></a></p>
+<p><a href="19-backtrack.html#fig-19-1">Figure 19.1</a> shows the tree of the calls for
+<span class="arithmatex">\(n = 4\)</span> and <span class="arithmatex">\(k = 2\)</span>. The solutions come in the decreasing order of their
+vectors read as binary numbers, since the place in is tried first. Note
+that the text of the book counts the subsets as <span class="arithmatex">\(n! / ( n - k )!\)</span>, which is
+the number of their orderings, while the subsets of <span class="arithmatex">\(k\)</span> items are
+<span class="arithmatex">\(\binom{n}{k} = n! / ( k! ( n - k )! )\)</span>, as in the comment of the header.</p>
+<p><span id="lem-19-2"></span><strong>Lemma 19.2.</strong> <em>For <span class="arithmatex">\(k \le n\)</span>, <code>subsets( n , k , f
+)</code> visits at most <span class="arithmatex">\(( n + 1 ) \binom{n}{k}\)</span> nodes that are not pruned, and at
+most as many pruned ones; hence it costs <span class="arithmatex">\(O( n \binom{n}{k} )\)</span> time, i.e., <span class="arithmatex">\(O(
+n )\)</span> per subset, and <span class="arithmatex">\(O( n )\)</span> space.</em></p>
+<p><em>Proof.</em> A node <span class="arithmatex">\(( i , c )\)</span> (the place <span class="arithmatex">\(i\)</span>, with <span class="arithmatex">\(c\)</span> items in) that is not
+pruned has <span class="arithmatex">\(c &lt; k\)</span> and <span class="arithmatex">\(c + ( n - i ) \ge k\)</span>, and hence at least one
+solution below it (put in the next <span class="arithmatex">\(k - c\)</span> places). It therefore lies on
+one of the <span class="arithmatex">\(\binom{n}{k}\)</span> paths from the root to a solution, each of at
+most <span class="arithmatex">\(n + 1\)</span> nodes. Its child "in" is never pruned, since <span class="arithmatex">\(i + 1 = n\)</span> would
+give <span class="arithmatex">\(c + 1 = k\)</span>, a solution; its child "out" is pruned only if
+<span class="arithmatex">\(c + ( n - i ) = k\)</span>. Each pruned node is thus the child of a distinct node
+that is not pruned. <span class="arithmatex">\(\square\)</span></p>
+<p><code>permutations( A , f )</code> visits the <span class="arithmatex">\(n!\)</span> permutations of the items of <span class="arithmatex">\(A\)</span>,
+each place taking in turn each item not used yet. The items are distinguished
+by their places, and equal items give each permutation of the values
+more than once. <code>derangements( A , f )</code> prunes the item of the place <span class="arithmatex">\(i\)</span> at
+the place <span class="arithmatex">\(i\)</span>, and visits the permutations in which no item stays in its place
+of <span class="arithmatex">\(A\)</span> (again by places, not by values).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{derangements}( A , S )\quad
+    \triangleright\ \text{as } \mathrm{permutations}
+    \text{, no item in its own place} \cr
+2 &amp; \quad \textbf{if}\ |S| = n\ \textbf{then return}\ f( S ) \cr
+3 &amp; \quad \textbf{foreach}\ c \in [ 0 , n ) \text{ not used and } \ne |S|
+    \text{, in increasing order}\ \textbf{do} \cr
+4 &amp; \qquad \mathit{used}[ c ] \gets \textbf{true};\ \text{push } A[ c ]
+    \text{ on } S \cr
+5 &amp; \qquad \textbf{if}\ \mathrm{derangements}( A , S )
+    \ \textbf{then return true} \cr
+6 &amp; \qquad \text{pop } S;\ \mathit{used}[ c ] \gets \textbf{false} \cr
+7 &amp; \quad \textbf{return false}
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{permutations}( A , S )\quad
+    \triangleright\ S \text{ the prefix built, } \mathit{used}
+    \text{ its places of } A \cr
+2 &amp; \quad \textbf{if}\ |S| = n\ \textbf{then return}\ f( S ) \cr
+3 &amp; \quad \textbf{foreach}\ c \in [ 0 , n )
+    \text{ not used, in increasing order}\ \textbf{do} \cr
+4 &amp; \qquad \mathit{used}[ c ] \gets \textbf{true};\ \text{push } A[ c ]
+    \text{ on } S \cr
+5 &amp; \qquad \textbf{if}\ \mathrm{permutations}( A , S )
+    \ \textbf{then return true} \cr
+6 &amp; \qquad \text{pop } S;\ \mathit{used}[ c ] \gets \textbf{false}\quad
+    \triangleright\ \text{undo, then the next choice} \cr
+7 &amp; \quad \textbf{return false}
+\end{array}
+\]</div>
+<p><span id="lem-19-3"></span><strong>Lemma 19.3.</strong> <em>The tree of <code>permutations()</code>
+has</em></p>
+<div class="arithmatex">\[
+\sum_{i=0}^{n} \frac{n!}{( n - i )!} = n! \sum_{j=0}^{n} \frac{1}{j!}
+&lt; e \, n! \tag{19.1}
+\]</div>
+<p><em>nodes; hence the enumeration costs <span class="arithmatex">\(O( n \cdot n! )\)</span> time, i.e., <span class="arithmatex">\(O( n )\)</span>
+per permutation.</em></p>
+<p><em>Proof.</em> A node of the depth <span class="arithmatex">\(i\)</span> is an ordered choice of <span class="arithmatex">\(i\)</span> distinct
+places among <span class="arithmatex">\(n\)</span>, and there are <span class="arithmatex">\(n! / ( n - i )!\)</span> of them; the sum is
+rewritten with <span class="arithmatex">\(j = n - i\)</span>, and it is bounded by the series of <span class="arithmatex">\(e\)</span>. Each
+node scans the <span class="arithmatex">\(n\)</span> flags <span class="arithmatex">\(\mathit{used}\)</span>, which costs <span class="arithmatex">\(O( n )\)</span>. <span class="arithmatex">\(\square\)</span></p>
+<p>Pruning only removes nodes, and hence the tree of <code>derangements()</code> has
+fewer than <span class="arithmatex">\(e \, n!\)</span> nodes too, while the derangements of <span class="arithmatex">\(n\)</span> items are
+<span class="arithmatex">\(D_n = \lfloor n! / e + 1 / 2 \rfloor\)</span>, i.e., <span class="arithmatex">\(n! \le e ( D_n + 1 / 2 )\)</span>.
+For <span class="arithmatex">\(n \ge 2\)</span>, where <span class="arithmatex">\(D_n \ge 1\)</span>, the nodes are therefore fewer than
+<span class="arithmatex">\(e^2 ( D_n + 1 / 2 ) \le 1.5 \, e^2 D_n\)</span>, and the enumeration costs
+<span class="arithmatex">\(O( n )\)</span> time per derangement as well (some of these nodes are dead ends,
+e.g., a last place left with its own item only).
+Finally, <code>subsetSum( A , k , f )</code> visits the subsets of the positive items
+of <span class="arithmatex">\(A\)</span> whose sum is <span class="arithmatex">\(k\)</span>, as the lists of their places. Its pruning rests on
+the positivity of the items: a partial sum larger than <span class="arithmatex">\(k\)</span> cannot come
+back, since no item added later can lower it, and the branch is cut as
+soon as <span class="arithmatex">\(s + A[ j ] &gt; k\)</span>.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{subsetSum}( A , S , i , s )\quad
+    \triangleright\ s \text{ the sum of the places in } S \cr
+2 &amp; \quad \textbf{if}\ s = k\ \textbf{then return}\ f( S ) \cr
+3 &amp; \quad \textbf{foreach}\ j \in [ i , n ) \text{ with } s + A[ j ] \le
+    k \text{, in increasing order}\ \textbf{do}\quad \triangleright
+    \ \text{each subset once} \cr
+4 &amp; \qquad \text{push } j \text{ on } S;\ \textbf{if}
+    \ \mathrm{subsetSum}( A , S , j + 1 , s + A[ j ] )
+    \ \textbf{then return true} \cr
+5 &amp; \qquad \text{pop } S \cr
+6 &amp; \quad \textbf{return false}
+\end{array}
+\]</div>
+<p>All the functions of the area are written on the same pattern (a
+recursive lambda over the state, a counter of the solutions, and a flag
+that stops the visit as soon as <code>f</code> returns true), and they are called as
+in the following lines, which print the six subsets of
+<a href="19-backtrack.html#fig-19-1">Figure 19.1</a> in the order of the figure and
+return 6:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">"ADS/backtrack/Enumeration.h"</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kt">long</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ADS</span><span class="o">::</span><span class="n">subsets</span><span class="p">(</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w"> </span><span class="k">for</span><span class="p">(</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="p">)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w">  </span><span class="c1">// 1100 , 1010 , ... , 0011</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w"> </span><span class="k">return</span><span class="p">(</span><span class="w"> </span><span class="nb">false</span><span class="w"> </span><span class="p">);</span><span class="w">  </span><span class="c1">// go on: all the subsets</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">);</span>
+</code></pre></div>
+<h2 id="sec-19-3">19.3 The <span class="arithmatex">\(n\)</span> queens<a class="headerlink" href="#sec-19-3" title="Permanent link">¶</a></h2>
+<p>In the problem of the <span class="arithmatex">\(n\)</span> queens one looks for the placements of <span class="arithmatex">\(n\)</span> queens on
+an <span class="arithmatex">\(n \times n\)</span> board, no two on a row, a column or a diagonal (exercise 16.5
+of <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025</a>). Since two queens
+on a row attack each other, each row holds one queen, and a solution is
+the vector <span class="arithmatex">\(Q\)</span> of their columns, <span class="arithmatex">\(Q[ r ]\)</span> the column of the queen of the
+row <span class="arithmatex">\(r\)</span>. Such a vector is a permutation, and hence the candidates are <span class="arithmatex">\(n!\)</span>
+instead of the <span class="arithmatex">\(\binom{n^2}{n}\)</span> placements of <span class="arithmatex">\(n\)</span> queens on the board. Two
+queens <span class="arithmatex">\(( r , Q[ r ] )\)</span> and <span class="arithmatex">\(( r' , Q[ r' ] )\)</span> share a diagonal if and only if
+<span class="arithmatex">\(| Q[ r ] - Q[ r' ] | = | r - r' |\)</span>, which is the test of <code>admissible()</code>,
+<span class="arithmatex">\(O( n^2 )\)</span> on a whole placement, and of the iterative version
+<code>nQueensIterative()</code>, <span class="arithmatex">\(O( r )\)</span> for the queen of the row <span class="arithmatex">\(r\)</span>.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{admissible}( Q ) \cr
+2 &amp; \quad \textbf{return}\ \text{whether } Q[ i ] \ne Q[ j ] \text{ and }
+    | Q[ j ] - Q[ i ] | \ne j - i \text{ for every } i &lt; j
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{nQueensIterative}( n )\quad
+    \triangleright\ V[ k ] \text{ the column of row } k \text{, } -1
+    \text{ none yet} \cr
+2 &amp; \quad V \gets ( -1 , \ldots , -1 );\ k \gets 0 \cr
+3 &amp; \quad \textbf{while}\ k \ge 0\ \textbf{do} \cr
+4 &amp; \qquad V[ k ] \gets \text{the first column after } V[ k ]
+    \text{ with } \mathrm{free}( k ) \text{, or } n \text{ if none} \cr
+5 &amp; \qquad \textbf{if}\ V[ k ] = n\ \textbf{then}\ V[ k ] \gets -1;\ k
+    \gets k - 1\quad \triangleright\ \text{back to the row above} \cr
+6 &amp; \qquad \textbf{else if}\ k &lt; n - 1\ \textbf{then}\ k \gets k + 1 \cr
+7 &amp; \qquad \textbf{else if}\ f( V )\ \textbf{then return}\quad
+    \triangleright\ \text{a solution, and the visitor stops} \cr
+8 &amp; \textbf{function}\ \mathrm{free}( k )\quad \triangleright
+    \ \text{no queen above shares a column or a diagonal} \cr
+9 &amp; \quad \textbf{return}\ V[ h ] \ne V[ k ] \text{ and } | V[ k ] - V[ h
+    ] | \ne k - h \text{ for every } h &lt; k
+\end{array}
+\]</div>
+<p>In <code>nQueens()</code>, instead, the test of a choice costs <span class="arithmatex">\(O( 1 )\)</span>, since the
+function keeps three sets of the columns attacked on the current row <span class="arithmatex">\(r\)</span>: <span class="arithmatex">\(C\)</span>,
+the columns taken; <span class="arithmatex">\(D_1\)</span>, the columns attacked along the diagonals that go down
+to the right; and <span class="arithmatex">\(D_2\)</span>, those attacked along the diagonals that go down to
+the left
+(<a href="19-backtrack.html#alg-19-2">Algorithm 19.2</a>). Moving to the next row shifts
+<span class="arithmatex">\(D_1\)</span> by one column to the right and <span class="arithmatex">\(D_2\)</span> by one to the left, and the free
+columns of a row are the complement of <span class="arithmatex">\(C \cup D_1 \cup D_2\)</span>.</p>
+<p><span id="alg-19-2"></span><strong>Algorithm 19.2.</strong> The <span class="arithmatex">\(n\)</span> queens with the
+attacked columns as sets (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, exercise
+16.5</a>).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{queens}( r , C , D_1 , D_2 )\quad
+    \triangleright\ \text{the columns of the row } r
+    \text{ that the queens above attack} \cr
+2 &amp; \quad \textbf{if}\ r = n\ \textbf{then return}\ f( Q ) \cr
+3 &amp; \quad \textbf{foreach}\ c \notin C \cup D_1 \cup D_2 \text{, from } 0
+    \text{ to } n - 1\ \textbf{do} \cr
+4 &amp; \qquad Q[ r ] \gets c\quad \triangleright
+    \ \text{the diagonals move one column at the next row} \cr
+5 &amp; \qquad D'_1 \gets \{ x + 1 : x \in D_1 \cup \{ c \} \} \cap [ 0 , n
+    );\ D'_2 \gets \{ x - 1 : x \in D_2 \cup \{ c \} \} \cap [ 0 , n ) \cr
+6 &amp; \qquad \textbf{if}\ \mathrm{queens}( r + 1 , C \cup \{ c \} , D'_1 ,
+    D'_2 )\ \textbf{then return true} \cr
+7 &amp; \quad \textbf{return false}
+\end{array}
+\]</div>
+<p><span id="lem-19-4"></span><strong>Lemma 19.4.</strong> <em>At the row <span class="arithmatex">\(r\)</span>, the set <span class="arithmatex">\(D_1\)</span>
+of <a href="19-backtrack.html#alg-19-2">Algorithm 19.2</a> is the set of the columns
+<span class="arithmatex">\(Q[ r' ] + ( r - r' ) &lt; n\)</span> for <span class="arithmatex">\(r' &lt; r\)</span>, and <span class="arithmatex">\(D_2\)</span> that of the columns
+<span class="arithmatex">\(Q[ r' ] - ( r - r' ) \ge 0\)</span>; hence a column <span class="arithmatex">\(c\)</span> is free on the row <span class="arithmatex">\(r\)</span> if
+and only if the queen <span class="arithmatex">\(( r , c )\)</span> attacks none of the queens above it.</em></p>
+<p><em>Proof.</em> By induction on <span class="arithmatex">\(r\)</span>; both sets are empty at the row 0. Line 5
+adds the column <span class="arithmatex">\(c = Q[ r ]\)</span>, at the distance 0 from its row, and adds 1 to
+(resp. subtracts 1 from) each column of the set, dropping those that leave the
+board, which keeps the invariant at the row <span class="arithmatex">\(r + 1\)</span>. Finally, the queen
+<span class="arithmatex">\(( r , c )\)</span> attacks the queen <span class="arithmatex">\(( r' , Q[ r' ] )\)</span> along a diagonal if and only
+if <span class="arithmatex">\(c = Q[ r' ] \pm ( r - r' )\)</span>. <span class="arithmatex">\(\square\)</span></p>
+<p>As masks of <span class="arithmatex">\(n \le 32\)</span> bits, the three sets cost a few operations on a
+word: the shift of <span class="arithmatex">\(D_1\)</span> is a shift left by one place with the mask of the
+<span class="arithmatex">\(n\)</span> places, that of <span class="arithmatex">\(D_2\)</span> a shift right, and the free columns are visited
+from the lowest 1 of <span class="arithmatex">\(\lnot ( C \mid D_1 \mid D_2 )\)</span>, by the identities of
+<a href="18-combinatorial.html#sec-18-2">§18.2</a> (cf. (18.1)). Each node of the tree
+thus costs <span class="arithmatex">\(O( 1 )\)</span>, and the tree has at most <span class="arithmatex">\(e \, n!\)</span> nodes by (19.1).
+<a href="19-backtrack.html#tab-19-1">Table 19.1</a> follows the masks along the path to
+the first solution for <span class="arithmatex">\(n = 4\)</span>.</p>
+<p><span id="tab-19-1"></span><strong>Table 19.1.</strong> <code>nQueens( 4 , f )</code> along the
+path to its first solution <span class="arithmatex">\(Q = ( 1 , 3 , 0 , 2 )\)</span>: the sets of the columns
+at each row, the free ones and the column chosen (the least free one that
+leads to a solution; at the row 0 the column 0 is tried first and fails).</p>
+<table>
+<thead>
+<tr>
+<th>Row <span class="arithmatex">\(r\)</span></th>
+<th><span class="arithmatex">\(C\)</span></th>
+<th><span class="arithmatex">\(D_1\)</span></th>
+<th><span class="arithmatex">\(D_2\)</span></th>
+<th>Free</th>
+<th><span class="arithmatex">\(Q[ r ]\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td><span class="arithmatex">\(\emptyset\)</span></td>
+<td><span class="arithmatex">\(\emptyset\)</span></td>
+<td><span class="arithmatex">\(\emptyset\)</span></td>
+<td><span class="arithmatex">\(\{ 0 , 1 , 2 , 3 \}\)</span></td>
+<td>1</td>
+</tr>
+<tr>
+<td>1</td>
+<td><span class="arithmatex">\(\{ 1 \}\)</span></td>
+<td><span class="arithmatex">\(\{ 2 \}\)</span></td>
+<td><span class="arithmatex">\(\{ 0 \}\)</span></td>
+<td><span class="arithmatex">\(\{ 3 \}\)</span></td>
+<td>3</td>
+</tr>
+<tr>
+<td>2</td>
+<td><span class="arithmatex">\(\{ 1 , 3 \}\)</span></td>
+<td><span class="arithmatex">\(\{ 3 \}\)</span></td>
+<td><span class="arithmatex">\(\{ 2 \}\)</span></td>
+<td><span class="arithmatex">\(\{ 0 \}\)</span></td>
+<td>0</td>
+</tr>
+<tr>
+<td>3</td>
+<td><span class="arithmatex">\(\{ 0 , 1 , 3 \}\)</span></td>
+<td><span class="arithmatex">\(\{ 1 \}\)</span></td>
+<td><span class="arithmatex">\(\{ 1 \}\)</span></td>
+<td><span class="arithmatex">\(\{ 2 \}\)</span></td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+<p>For <span class="arithmatex">\(n = 1 , \ldots , 10\)</span> the solutions are <span class="arithmatex">\(1 , 0 , 0 , 2 ,
+10 , 4 , 40 , 92 , 352 , 724\)</span>, and the tests check them. Note that the
+masks need <span class="arithmatex">\(n \le 32\)</span>, which the contract checks. At the contract level 3
+each solution is also checked by <code>admissible()</code>. Finally, <code>board( Q )</code>
+draws a placement as a string of <span class="arithmatex">\(n\)</span> lines, one per row, with the letter Q
+for a queen and a dot for an empty square. Many more results
+on the problem, including the placements that can be written down directly
+without search, are in the survey of <a href="Z-bibliography.html#ref-bell2009">Bell and Stevens
+2009</a>.</p>
+<h2 id="sec-19-4">19.4 The tour of the knight, the Sudoku and the anagrams<a class="headerlink" href="#sec-19-4" title="Permanent link">¶</a></h2>
+<p><strong>The tour of the knight.</strong> <code>knightTour( n , x , y , warnsdorff )</code> looks
+for a path of the knight that visits each square of an <span class="arithmatex">\(n \times n\)</span> board
+once, from the square <span class="arithmatex">\(( x , y )\)</span> (exercise 16.6 of <a href="Z-bibliography.html#ref-montresor2025">Montresor
+2025</a>). This is a Hamiltonian path
+from <span class="arithmatex">\(( x , y )\)</span> in the graph of the moves of the knight, whose nodes are
+the <span class="arithmatex">\(n^2\)</span> squares and have degree at most 8. Our backtrack extends the path
+by a move to a square not visited yet, and goes back from a square with no
+such move. It returns the board with the step of each square, from 1, or
+no board if there is no tour from <span class="arithmatex">\(( x , y )\)</span>.</p>
+<p><span id="alg-19-3"></span><strong>Algorithm 19.3.</strong> The tour of the knight, in
+the order of the book or by the rule of Warnsdorff.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{knightTour}( n , x , y ) \cr
+2 &amp; \quad A \gets \text{an } n \times n \text{ board of zeros}\quad
+    \triangleright\ A[ a ][ b ] \text{ the step that reaches the square}
+    \cr
+3 &amp; \quad \textbf{return}\ A \text{ if } \mathrm{tour}( 0 , x , y )
+    \text{, else } \textbf{nil} \cr
+4 &amp; \textbf{function}\ \mathrm{tour}( k , a , b ) \cr
+5 &amp; \quad A[ a ][ b ] \gets k + 1;\ \textbf{if}\ k + 1 = n^2
+    \ \textbf{then return true} \cr
+6 &amp; \quad M \gets \text{the moves from } ( a , b )
+    \text{ to a free square, in the order of the book} \cr
+7 &amp; \quad \textbf{if}\ \mathit{warnsdorff}\ \textbf{then}
+    \ \text{reorder } M
+    \text{ stably, the target with the fewest free moves first} \cr
+8 &amp; \quad \textbf{foreach}\ ( a' , b' ) \in M\ \textbf{do}\ \textbf{if}
+    \ \mathrm{tour}( k + 1 , a' , b' )\ \textbf{then return true} \cr
+9 &amp; \quad A[ a ][ b ] \gets 0;\ \textbf{return false}\quad
+    \triangleright\ \text{no way on: the square is freed}
+\end{array}
+\]</div>
+<p>In the order of the book (the 8 moves always in the same order) the tree
+may be explored for a long time before a tour is found. Instead, the rule of
+<a href="Z-bibliography.html#ref-warnsdorf1823">Warnsdorff 1823</a> tries first the
+moves to the squares with the fewest onward moves (line 7, a stable sort,
+so that ties keep the order of the book), i.e., it visits first the squares
+that would otherwise become dead ends. It is a heuristic, with no bound on
+the backtracks that it saves; yet, on the boards of practical size it
+usually finds a tour almost without going back. On the <span class="arithmatex">\(5 \times 5\)</span> board
+from a corner, e.g., the order of the book makes 329 calls of
+<span class="arithmatex">\(\mathrm{tour}()\)</span> before it finds the tour of
+<a href="19-backtrack.html#tab-19-2">Table 19.2</a> (left), while the rule of
+Warnsdorff makes 25, one per square, and 64 on the <span class="arithmatex">\(8 \times 8\)</span> board.</p>
+<p><span id="tab-19-2"></span><strong>Table 19.2.</strong> The tours of the knight of
+<code>knightTour( 5 , 0 , 0 )</code> on the <span class="arithmatex">\(5 \times 5\)</span> board, the step of each
+square, in the order of the book (left) and by the rule of Warnsdorff
+(right).</p>
+<table>
+<thead>
+<tr>
+<th>Book</th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+<th>Warnsdorff</th>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>14</td>
+<td>9</td>
+<td>20</td>
+<td>23</td>
+<td></td>
+<td>1</td>
+<td>24</td>
+<td>13</td>
+<td>18</td>
+<td>7</td>
+</tr>
+<tr>
+<td>10</td>
+<td>19</td>
+<td>22</td>
+<td>15</td>
+<td>8</td>
+<td></td>
+<td>14</td>
+<td>19</td>
+<td>8</td>
+<td>25</td>
+<td>12</td>
+</tr>
+<tr>
+<td>5</td>
+<td>2</td>
+<td>13</td>
+<td>24</td>
+<td>21</td>
+<td></td>
+<td>9</td>
+<td>2</td>
+<td>23</td>
+<td>6</td>
+<td>17</td>
+</tr>
+<tr>
+<td>18</td>
+<td>11</td>
+<td>4</td>
+<td>7</td>
+<td>16</td>
+<td></td>
+<td>20</td>
+<td>15</td>
+<td>4</td>
+<td>11</td>
+<td>22</td>
+</tr>
+<tr>
+<td>3</td>
+<td>6</td>
+<td>17</td>
+<td>12</td>
+<td>25</td>
+<td></td>
+<td>3</td>
+<td>10</td>
+<td>21</td>
+<td>16</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<p><span id="lem-19-5"></span><strong>Lemma 19.5 (tour of the knight).</strong> <em>For <span class="arithmatex">\(n \ge 1\)</span>
+and <span class="arithmatex">\(( x , y )\)</span> on the board, <code>knightTour( n , x , y , warnsdorff )</code>
+returns, for either value of <code>warnsdorff</code>, a board whose entries are
+<span class="arithmatex">\(1 , \ldots , n^2\)</span>, with the entry 1 at <span class="arithmatex">\(( x , y )\)</span> and the entries <span class="arithmatex">\(k\)</span>
+and <span class="arithmatex">\(k + 1\)</span> a move of the knight apart for <span class="arithmatex">\(1 \le k &lt; n^2\)</span>, if such a
+tour from <span class="arithmatex">\(( x , y )\)</span> exists, and no board otherwise. Each node of its tree
+costs <span class="arithmatex">\(O( 1 )\)</span> time, and the space is <span class="arithmatex">\(O( n^2 )\)</span>.</em></p>
+<p><em>Proof.</em> The node <span class="arithmatex">\(\mathrm{tour}( k , a , b )\)</span> is the path of the knight
+from <span class="arithmatex">\(( x , y )\)</span> written on <span class="arithmatex">\(A\)</span> with the steps <span class="arithmatex">\(1 , \ldots , k + 1\)</span> (line
+5), and its children are the moves to the squares with the entry 0 (line 6).
+Since line 9 writes 0 back on the way back, <span class="arithmatex">\(A\)</span> holds exactly that path at each
+node. Hence the nodes of the tree are the paths of the knight from <span class="arithmatex">\(( x , y )\)</span>
+that visit no square twice, the paths of <span class="arithmatex">\(n^2\)</span> squares are its feasible
+solutions (line 5), and no subtree is pruned. The reorder of line 7 permutes
+the children of a node without changing their set, and therefore, by <a href="19-backtrack.html#lem-19-1">Lemma
+19.1</a>, the visit meets a tour if there is one, in
+either order, and stops at the first one found with <span class="arithmatex">\(A\)</span> filled by it; otherwise
+it exhausts the tree and returns no board. A node tries at most 8 moves, and
+with the rule of Warnsdorff it counts the free moves of each target (8 tests
+each) and sorts at most 8 pairs, i.e., <span class="arithmatex">\(O( 1 )\)</span> work. The board takes <span class="arithmatex">\(n^2\)</span>
+entries, and the depth of the recursion is at most <span class="arithmatex">\(n^2\)</span>. <span class="arithmatex">\(\square\)</span></p>
+<p>The lemma bounds the work per node, not the number of the nodes, which
+may grow exponentially with <span class="arithmatex">\(n^2\)</span> in the order of the book. The rule of
+Warnsdorff changes only the order of the children, and its effect on the number
+of the nodes is the empirical one described above.</p>
+<p>A tour need not exist: there is none on the boards of side 2, 3 and 4.
+On the <span class="arithmatex">\(5 \times 5\)</span> board there is none from a square of the color other
+than that of the corners, since the knight changes color at each move and
+that color has 12 squares against 13. In these cases the backtrack proves
+the absence by exhausting the tree (cf. <a href="19-backtrack.html#lem-19-5">Lemma
+19.5</a>), and the test <code>ch16.ex16.6</code> checks these cases
+with both orders of the moves.</p>
+<p><strong>The Sudoku.</strong> <code>sudoku( S )</code> fills the empty squares (the zeros) of a
+<code>Grid</code>, i.e., a vector of rows of <code>int</code>, of side <span class="arithmatex">\(N = n^2\)</span> in the order of the
+rows, each with a number of <span class="arithmatex">\(1 , \ldots , N\)</span> that is not on its row, its column
+or its block of <span class="arithmatex">\(n \times n\)</span> squares (<code>check()</code>, <span class="arithmatex">\(O( N )\)</span>), and skips the
+squares given (section 16.3 and exercise 16.7 of <a href="Z-bibliography.html#ref-montresor2025">Montresor
+2025</a>); it returns true, with the grid
+filled, if it can.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{sudoku}( S , i )\quad \triangleright
+    \ \text{the squares in the order of the rows} \cr
+2 &amp; \quad \textbf{if}\ i = N^2\ \textbf{then return true} \cr
+3 &amp; \quad ( x , y ) \gets ( \lfloor i / N \rfloor , i \bmod N ) \cr
+4 &amp; \quad \textbf{if}\ S[ x ][ y ] \ne 0\ \textbf{then return}
+    \ \mathrm{sudoku}( S , i + 1 )\quad \triangleright
+    \ \text{a given number stays} \cr
+5 &amp; \quad \textbf{foreach}\ c \in [ 1 , N ] \text{ with } \mathrm{check}(
+    S , x , y , c )\ \textbf{do} \cr
+6 &amp; \qquad S[ x ][ y ] \gets c;\ \textbf{if}\ \mathrm{sudoku}( S , i + 1
+    )\ \textbf{then return true} \cr
+7 &amp; \quad S[ x ][ y ] \gets 0;\ \textbf{return false}\quad
+    \triangleright\ \text{the square is emptied on the way back}
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{check}( S , x , y , c )\quad
+    \triangleright\ N = n^2 \text{, the blocks } n \times n \cr
+2 &amp; \quad \textbf{if}\ c \text{ is in the row } x
+    \text{ or in the column } y\ \textbf{then return false} \cr
+3 &amp; \quad ( b_x , b_y ) \gets ( n \lfloor x / n \rfloor , n \lfloor y / n
+    \rfloor )\quad \triangleright
+    \ \text{the upper left square of the block} \cr
+4 &amp; \quad \textbf{return}\ \text{whether } c
+    \text{ is in none of the squares } S[ b_x + i ][ b_y + j ] \text{, }
+    0 \le i , j &lt; n
+\end{array}
+\]</div>
+<p>Its tree has depth <span class="arithmatex">\(n^4\)</span> and at most <span class="arithmatex">\(N\)</span> children per node, and its
+recursion, one call per square, is as deep, so that the stack of the
+thread bounds <span class="arithmatex">\(n\)</span> (since 0.2.0). For the classic
+<span class="arithmatex">\(n = 3\)</span> the cost is therefore bounded by a constant (a "huge" one), and it
+presumably grows superpolynomially with <span class="arithmatex">\(n\)</span>, since the completion of a
+Sudoku of side <span class="arithmatex">\(n^2\)</span> is known to be NP-complete. In practice the
+order of the rows is a poor one: the exact cover of
+<a href="19-backtrack.html#sec-19-5">§19.5</a> chooses at each step the square (or the
+row, column or block) with the fewest candidates, which typically shrinks
+the tree by orders of magnitude, and the test <code>taocp.dancing-links</code> solves
+the same grid both ways.</p>
+<p><strong>The anagrams.</strong> <code>anagrams( s , word , prefix )</code> returns the strings made
+of all the characters of <span class="arithmatex">\(s\)</span>, in any order, that split into words for which
+<code>word( w )</code> is true, written with one blank between the words (exercise
+16.8 of <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025</a>). Its
+backtrack chooses the characters one at a time, as the permutations do,
+but takes each <em>distinct</em> character once per place, from the multiset <span class="arithmatex">\(L\)</span>
+of the characters left. Hence each permutation of the multiset is built
+once, and no anagram comes twice. After each character, the word being
+built either goes on or, if it is a word, ends there. Also, the test
+<code>prefix( w )</code>, true when <span class="arithmatex">\(w\)</span> begins some word, prunes a branch as soon as
+its current word cannot be completed, and on a real dictionary it typically
+removes most of the <span class="arithmatex">\(n! / \prod_c m_c!\)</span> permutations (<span class="arithmatex">\(m_c\)</span> the
+multiplicity of the character <span class="arithmatex">\(c\)</span>).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{anagrams}( L , w , T )\quad
+    \triangleright\ L \text{ the letters left, } w
+    \text{ the word open, } T \text{ the words closed} \cr
+2 &amp; \quad \textbf{if}\ L = \emptyset\ \textbf{then}\ \text{record } T
+    \text{ if } w = \varepsilon;\ \textbf{return}\quad \triangleright
+    \ \text{a half word is no anagram} \cr
+3 &amp; \quad \textbf{foreach}\ \text{letter } c \text{ of } L
+    \text{, each value once, in increasing order}\ \textbf{do} \cr
+4 &amp; \qquad \text{move } c \text{ from } L \text{ to the end of } w \cr
+5 &amp; \qquad \textbf{if}\ \mathrm{prefix}( w )\ \textbf{then}\quad
+    \triangleright\ \text{else no word starts with } w \cr
+6 &amp; \qquad\quad \mathrm{anagrams}( L , w , T )\quad \triangleright\ w
+    \text{ grows} \cr
+7 &amp; \qquad\quad \textbf{if}\ \mathrm{word}( w )\ \textbf{then}
+    \ \mathrm{anagrams}( L , \varepsilon , T \cdot w )\quad
+    \triangleright\ w \text{ is closed} \cr
+8 &amp; \qquad \text{move the last letter of } w \text{ back to } L
+\end{array}
+\]</div>
+<h2 id="sec-19-5">19.5 Exact cover and the dancing links<a class="headerlink" href="#sec-19-5" title="Permanent link">¶</a></h2>
+<p>We now leave the exercises of the book. Let a set of <em>items</em> be given, some
+<em>primary</em> and some <em>secondary</em>, together with a family of <em>options</em>, each
+a set of items. An <em>exact cover</em> is a set of options that contains each
+primary item once and each secondary item at most once (<a href="Z-bibliography.html#ref-knuth2022">Knuth 2022,
+§7.2.2.1</a>). Many puzzles are exact covers.
+For instance, the <span class="arithmatex">\(n\)</span> queens have the rows and the columns as primary items and
+the <span class="arithmatex">\(2 ( 2 n - 1 )\)</span> diagonals as secondary ones, with an option per square
+(its row, its column and its two diagonals); the Sudoku has 324 primary
+items (a square, a row with a number, a column with a number, a block with
+a number) and an option for each number that a square may take. Knuth's
+search, his Algorithm X, is a backtrack whose place is a primary item
+not covered yet, and whose choices are the options that contain it and
+none of the items already covered. Choosing an option covers its items and
+removes from the problem each option that meets one of them.</p>
+<p><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ExactCover.html"><code>ExactCover</code></a> of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/backtrack/DancingLinks.h"><code>DancingLinks.h</code></a> realizes Algorithm X on the <em>dancing
+links</em> of <a href="Z-bibliography.html#ref-knuth2000">Knuth 2000</a>. There the primary
+items are a circular doubly linked list (the links <span class="arithmatex">\(L\)</span> and <span class="arithmatex">\(R\)</span>, with the head
+0), and each secondary item is a list with no other item. An option is a set
+of nodes, one per item, each in the vertical circular list of the nodes of
+its item (the links <span class="arithmatex">\(U\)</span> and <span class="arithmatex">\(D\)</span>, with the head of the item, whose
+<span class="arithmatex">\(\mathit{len}\)</span> counts the nodes). Furthermore, the nodes of an option are
+consecutive in the arrays, which lets the code walk an option by the index, and
+<code>addOption( items )</code> appends one at the bottom of the list of each of its
+items and returns its index. All the method
+rests on the following property of the doubly
+linked lists (<a href="19-backtrack.html#fig-19-2">Figure 19.2</a>).</p>
+<p><span id="lem-19-6"></span><strong>Lemma 19.6.</strong> <em>On a circular doubly linked
+list, the removal of a node <span class="arithmatex">\(x\)</span> by</em></p>
+<div class="arithmatex">\[
+R[ L[ x ] ] \gets R[ x ] , \qquad L[ R[ x ] ] \gets L[ x ] \tag{19.2}
+\]</div>
+<p><em>leaves <span class="arithmatex">\(L[ x ]\)</span> and <span class="arithmatex">\(R[ x ]\)</span> as they were; hence the assignments
+<span class="arithmatex">\(R[ L[ x ] ] \gets x\)</span> and <span class="arithmatex">\(L[ R[ x ] ] \gets x\)</span> put it back, provided that
+the removals made after that of <span class="arithmatex">\(x\)</span> have been undone before, in the
+reverse order.</em></p>
+<p><em>Proof.</em> Since the assignments (19.2) write only the links of the
+neighbors of <span class="arithmatex">\(x\)</span>, they leave <span class="arithmatex">\(L[ x ]\)</span> and <span class="arithmatex">\(R[ x ]\)</span> unchanged. Once the
+later removals are undone, in the reverse order, the list is
+the one right after the removal of <span class="arithmatex">\(x\)</span> (by induction on their number), in
+which the node after <span class="arithmatex">\(L[ x ]\)</span> is <span class="arithmatex">\(R[ x ]\)</span>; hence the two assignments make
+<span class="arithmatex">\(x\)</span> again the neighbor of both. <span class="arithmatex">\(\square\)</span></p>
+<p><span id="fig-19-2"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/backtrack-dance.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 19.2. The dance of Lemma 19.6: the node x before its removal, after it (its links, dashed, still point to its old neighbors), and after its reinsertion." src="../figures/backtrack-dance.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/backtrack-dance-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 19.2. The dance of Lemma 19.6: the node x before its removal, after it (its links, dashed, still point to its old neighbors), and after its reinsertion." src="../figures/backtrack-dance-dark.svg#only-dark"></a></p>
+<p>Covering an item <span class="arithmatex">\(i\)</span> takes it off the list of the items and <em>hides</em> each
+option that contains it, i.e., takes the other nodes of the option off
+their vertical lists (and decrements the <span class="arithmatex">\(\mathit{len}\)</span> of their items);
+uncovering undoes the same steps in the reverse order
+(<a href="19-backtrack.html#alg-19-4">Algorithm 19.4</a>).</p>
+<p><span id="alg-19-4"></span><strong>Algorithm 19.4.</strong> Algorithm X on the dancing
+links (<a href="Z-bibliography.html#ref-knuth2022">Knuth 2022, §7.2.2.1</a>; <a href="Z-bibliography.html#ref-knuth2000">Knuth
+2000</a>).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{search}() \cr
+2 &amp; \quad \textbf{if}\ \text{no primary item is left }\ \textbf{then}
+    \ \mathrm{visit}( \mathit{chosen} );\ \textbf{return} \cr
+3 &amp; \quad i \gets \text{a primary item of least } \mathit{len}( i )\quad
+    \triangleright\ \text{the MRV heuristic} \cr
+4 &amp; \quad \textbf{if}\ \mathit{len}( i ) = 0\ \textbf{then return} \cr
+5 &amp; \quad \mathrm{cover}( i ) \cr
+6 &amp; \quad \textbf{foreach}\ x \text{ in the list of } i \text{, top}
+    \text{ down}\ \textbf{do} \cr
+7 &amp; \qquad \text{append the option of } x \text{ to } \mathit{chosen} \cr
+8 &amp; \qquad \textbf{foreach}\ p \ne x \text{ in the option of } x
+    \ \textbf{do}\ \mathrm{cover}( \mathit{top}( p ) ) \cr
+9 &amp; \qquad \mathrm{search}() \cr
+10 &amp; \qquad \textbf{foreach}\ p \ne x \text{ in the option of } x
+     \text{, in the reverse order}\ \textbf{do}\ \mathrm{uncover}(
+     \mathit{top}( p ) ) \cr
+11 &amp; \qquad \text{remove the last option of } \mathit{chosen} \cr
+12 &amp; \quad \mathrm{uncover}( i ) \cr
+13 &amp; \textbf{procedure}\ \mathrm{cover}( i ) \cr
+14 &amp; \quad \textbf{foreach}\ p \text{ in the list of } i \text{, top}
+     \text{ down}\ \textbf{do} \cr
+15 &amp; \qquad \textbf{foreach}\ q \ne p \text{ in the option of } p
+     \ \textbf{do}\quad \triangleright\ \text{the option hidden} \cr
+16 &amp; \qquad\quad U[ D[ q ] ] \gets U[ q ];\ D[ U[ q ] ] \gets D[ q ];
+     \ \mathit{len}( \mathit{top}( q ) ) \gets \mathit{len}(
+     \mathit{top}( q ) ) - 1 \cr
+17 &amp; \quad L[ R[ i ] ] \gets L[ i ];\ R[ L[ i ] ] \gets R[ i ]\quad
+     \triangleright\ i \text{ off the list of the items} \cr
+18 &amp; \textbf{procedure}\ \mathrm{uncover}( i ) \cr
+19 &amp; \quad L[ R[ i ] ] \gets i;\ R[ L[ i ] ] \gets i \cr
+20 &amp; \quad \textbf{foreach}\ p \text{ in the list of } i \text{, bottom}
+     \text{ up}\ \textbf{do} \cr
+21 &amp; \qquad \textbf{foreach}\ q \ne p \text{ in the option of } p
+     \text{, in the reverse order}\ \textbf{do} \cr
+22 &amp; \qquad\quad U[ D[ q ] ] \gets q;\ D[ U[ q ] ] \gets q;
+     \ \mathit{len}( \mathit{top}( q ) ) \gets \mathit{len}(
+     \mathit{top}( q ) ) + 1
+\end{array}
+\]</div>
+<p>The interface of the class is made of four members: the items are numbered
+from 0, the first <code>primary</code> of them primary and the next <code>secondary</code> ones
+secondary, and <code>solve()</code> calls <code>visit( options )</code> on each solution, with
+the indices of its options in the order in which they were chosen, until
+<code>visit</code> returns true; it returns the number of the solutions visited.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// declarations of &lt;ADS/backtrack/DancingLinks.h&gt;</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">ExactCover</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">primary</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">secondary</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kt">int</span><span class="w"> </span><span class="nf">addOption</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">items</span><span class="w"> </span><span class="p">);</span><span class="w">  </span><span class="c1">// its index</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="kt">long</span><span class="w"> </span><span class="n">solve</span><span class="p">(</span><span class="w"> </span><span class="n">F</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">visit</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="kt">long</span><span class="w"> </span><span class="nf">updates</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">  </span><span class="c1">// the links updated</span>
+</code></pre></div>
+<p>For instance, on the three primary items <span class="arithmatex">\(0 , 1 , 2\)</span> and the options
+<span class="arithmatex">\(\{ 0 , 1 \}\)</span>, <span class="arithmatex">\(\{ 2 \}\)</span>, <span class="arithmatex">\(\{ 1 , 2 \}\)</span> and <span class="arithmatex">\(\{ 0 \}\)</span> (with the indices 0 to
+3), the search branches on the item 0, which has two options, and visits the
+two exact covers <span class="arithmatex">\(( 0 , 1 )\)</span> and <span class="arithmatex">\(( 3 , 2 )\)</span>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">ADS</span><span class="o">::</span><span class="n">ExactCover</span><span class="w"> </span><span class="nf">X</span><span class="p">(</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">for</span><span class="p">(</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="o">:</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">     </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&gt;</span><span class="p">{</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">,</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">                                        </span><span class="p">{</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">)</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w"> </span><span class="n">X</span><span class="p">.</span><span class="n">addOption</span><span class="p">(</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="kt">long</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">X</span><span class="p">.</span><span class="n">solve</span><span class="p">(</span><span class="w"> </span><span class="p">[](</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w"> </span><span class="k">return</span><span class="p">(</span><span class="w"> </span><span class="nb">false</span><span class="w"> </span><span class="p">);</span><span class="w">  </span><span class="c1">// ( 0 , 1 ) , then ( 3 , 2 )</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">);</span><span class="w">                </span><span class="c1">// s == 2</span>
+</code></pre></div>
+<p><span id="lem-19-7"></span><strong>Lemma 19.7.</strong> <em><code>ExactCover::solve()</code> visits
+each exact cover once, and the links after the search are those before
+it.</em></p>
+<p><em>Proof.</em> At a node of the search, the items on the list are the primary
+items not covered yet, and the options on the vertical lists are those that
+meet no covered item. This holds at the root and is kept by <code>cover()</code>. Hence
+the choices at the item <span class="arithmatex">\(i\)</span> are the options that may still cover it, and a
+solution is reached when the list of the primary items is empty. Furthermore,
+an exact cover contains one option with the item <span class="arithmatex">\(i\)</span> chosen at a node, and
+hence it lies below one child only of each node on its path; by <a href="19-backtrack.html#lem-19-1">Lemma
+19.1</a> it is visited once. Finally, the calls of
+<code>uncover()</code> mirror those of <code>cover()</code> in the reverse order, and by <a href="19-backtrack.html#lem-19-6">Lemma
+19.6</a> they restore the links, which the class checks
+as an audit. <span class="arithmatex">\(\square\)</span></p>
+<p>Each removal and each reinsertion costs <span class="arithmatex">\(O( 1 )\)</span>, and the work of a node
+of the tree is the number of links updated (the measure of Knuth that
+<code>updates()</code> returns, which counts the nodes hidden in the other items and
+leaves out the unlinking of the item covered), plus the scan of the
+primary items still active that chooses the item below. At each level the
+search branches on the primary item with the fewest options left (the "minimum
+remaining values" heuristic, MRV): an item with none ends the branch at once,
+and an item with one forces its option without branching, which usually keeps
+the tree small. Note that an option made of secondary items only is refused by
+the contract, since it would never be chosen. Our test <code>taocp.dancing-links</code>
+counts the <span class="arithmatex">\(n\)</span> queens as exact covers against <code>nQueens()</code>, solves the Sudoku of
+<code>sudoku()</code>, and compares random small instances with the enumeration of all the
+subsets of options.</p>
+<h2 id="sec-19-6">19.6 Exact cover with colors on sparse sets<a class="headerlink" href="#sec-19-6" title="Permanent link">¶</a></h2>
+<p><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1FastExactCover.html"><code>FastExactCover</code></a> solves the <em>exact cover with colors</em>, Knuth's Algorithm C,
+in which an option may give a color to a secondary item, and several
+options may share the item if they give it the same color (an uncolored
+secondary item is still taken at most once). Without colors it is the
+exact cover of <a href="19-backtrack.html#sec-19-5">§19.5</a>, with the same solutions
+visited in another order (possibly). Its <code>addOption( items , colors )</code>
+takes the color of each item, 0 (or no <code>colors</code>) for none. Its engineering
+replaces the linked lists by
+<em>sparse sets</em> (<a href="Z-bibliography.html#ref-briggs1993">Briggs and Torczon 1993</a>),
+the "dancing cells" of Knuth's program SSXCC (<a href="Z-bibliography.html#ref-knuth2023ssxcc">Knuth
+2023</a>). All the nodes of the options
+are one array of records <span class="arithmatex">\(\{ \mathit{item} , \mathit{loc} , \mathit{color} \}\)</span>
+of 16 bytes (with one int of padding). Those of an option are consecutive and
+followed by a spacer whose item is minus the size of the option, and hence the
+other nodes of an option are walked by the index. Each item <span class="arithmatex">\(x\)</span> has a segment
+of an array <span class="arithmatex">\(\mathit{set}\)</span>, whose first <span class="arithmatex">\(\mathrm{size}( x )\)</span> entries are its
+active options, and each node knows its place <span class="arithmatex">\(\mathit{loc}\)</span> in the
+segment of its item. An option leaves the set of <span class="arithmatex">\(x\)</span> by a swap with the last
+active entry and a decrement of <span class="arithmatex">\(\mathrm{size}( x )\)</span>, in <span class="arithmatex">\(O( 1 )\)</span>
+(<a href="19-backtrack.html#fig-19-3">Figure 19.3</a>), and the active items form a
+sparse set too, with the place <span class="arithmatex">\(\mathrm{pos}( x )\)</span> of each.</p>
+<p><span id="fig-19-3"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/backtrack-sparse.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 19.3. The segment of \(\mathit{set}( x )\) before and after the option o2 leaves it: a swap with the last active entry, o4, and the decrement of \(\mathrm{size}( x )\); the entries after the bar are inactive, and the order of the active ones has changed." src="../figures/backtrack-sparse.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/backtrack-sparse-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 19.3. The segment of \(\mathit{set}( x )\) before and after the option o2 leaves it: a swap with the last active entry, o4, and the decrement of \(\mathrm{size}( x )\); the entries after the bar are inactive, and the order of the active ones has changed." src="../figures/backtrack-sparse-dark.svg#only-dark"></a></p>
+<p><span id="lem-19-8"></span><strong>Lemma 19.8.</strong> <em>Let the sizes of the active
+items be saved at a level of the search. After any sequence of removals by
+swaps from the sets of those items, writing the saved sizes back makes the
+active entries of each set the same as at the save, possibly in another
+order.</em></p>
+<p><em>Proof.</em> A removal swaps two entries among the first <span class="arithmatex">\(\mathrm{size}( x )\)</span>
+of the segment of <span class="arithmatex">\(x\)</span>, and then decrements <span class="arithmatex">\(\mathrm{size}( x )\)</span>; it never
+moves an entry out of the first <span class="arithmatex">\(s\)</span> places, for the size <span class="arithmatex">\(s\)</span> at the save,
+since the sizes only decrease after it. Hence the first <span class="arithmatex">\(s\)</span> entries are,
+at any later time, a permutation of the entries that were active at the
+save; the entries removed are among them, after the active ones.
+<span class="arithmatex">\(\square\)</span></p>
+<p>Restoring a level therefore needs no inverse swap, only the sizes written
+back. This costs <span class="arithmatex">\(O( a )\)</span> per level for <span class="arithmatex">\(a\)</span> active items, against an update
+per link of the dancing links. Also, the memory is read by consecutive
+indices rather than by pointers. At each level the search
+(<a href="19-backtrack.html#alg-19-5">Algorithm 19.5</a>) takes the active primary item
+<span class="arithmatex">\(x\)</span> of least <span class="arithmatex">\(\mathrm{size}( x )\)</span> (ties to the least index), takes it out
+of the active items, hides its options from the other items, and pushes
+the sizes of the active items on a stack. Then each option of <span class="arithmatex">\(x\)</span> in turn
+takes its other items out and hides their incompatible options (all of
+them for a primary or uncolored item, those of another color for a colored
+one), and the search goes one level deeper.</p>
+<p><span id="alg-19-5"></span><strong>Algorithm 19.5.</strong> Algorithm C on sparse sets
+(<a href="Z-bibliography.html#ref-knuth2022">Knuth 2022, §7.2.2.1</a>; <a href="Z-bibliography.html#ref-knuth2023ssxcc">Knuth
+2023</a>); the code keeps the levels on
+a stack of its own, with <code>goto</code> between the steps as in the program of
+Knuth.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{search}() \cr
+2 &amp; \quad \textbf{if}\ \text{a forced item } x \text{ is pending }
+    \ \textbf{then}\ \text{branch on } x \text{ without saving the sizes}
+    \cr
+3 &amp; \quad \textbf{if}\ \text{no primary item is active }
+    \ \textbf{then}\ \mathrm{visit}( \mathit{chosen} );\ \textbf{return}
+    \cr
+4 &amp; \quad x \gets \text{the active primary item of least }
+    \mathrm{size}( x ) \text{, the least index on ties} \cr
+5 &amp; \quad \textbf{if}\ \mathrm{size}( x ) = 0\ \textbf{then return} \cr
+6 &amp; \quad \text{take } x \text{ out of the active items};
+    \ \mathrm{hide}( x , 0 )\quad \triangleright\ \text{without the tests}
+    \text{ of lines 17 and 18} \cr
+7 &amp; \quad \text{push the sizes of the active items} \cr
+8 &amp; \quad \textbf{foreach}\ o \text{ among the first } \mathrm{size}(
+    x ) \text{ of } \mathit{set}( x )\ \textbf{do} \cr
+9 &amp; \qquad \text{take the other items of } o \text{ out of the active}
+    \text{ ones} \cr
+10 &amp; \qquad \textbf{if}\ \mathrm{hide}( c , \text{the color of } c
+     \text{ in } o ) \text{ for each other item } c \text{ of } o
+     \ \textbf{then} \cr
+11 &amp; \qquad\quad \text{append } o \text{ to } \mathit{chosen};
+     \ \mathrm{search}();\ \text{remove } o \text{ from }
+     \mathit{chosen} \cr
+12 &amp; \qquad \text{write the sizes pushed back}\quad \triangleright
+     \ \text{no swap undone} \cr
+13 &amp; \textbf{function}\ \mathrm{hide}( c , k ) \cr
+14 &amp; \quad \textbf{foreach}\ o \text{ among the first } \mathrm{size}(
+     c ) \text{ of } \mathit{set}( c ) \text{, of a color other than }
+     k \text{ if } k \ne 0\ \textbf{do} \cr
+15 &amp; \qquad \textbf{foreach}\ \text{active item } u \ne c \text{ of } o
+     \ \textbf{do} \cr
+16 &amp; \qquad\quad \text{swap } o \text{ with the last active option of }
+     \mathit{set}( u );\ \mathrm{size}( u ) \gets \mathrm{size}( u ) - 1
+     \cr
+17 &amp; \qquad\quad \textbf{if}\ u \text{ is primary and } \mathrm{size}(
+     u ) = 0\ \textbf{then return false}\quad \triangleright
+     \ \text{uncoverable} \cr
+18 &amp; \qquad\quad \textbf{if}\ u \text{ is primary and } \mathrm{size}(
+     u ) = 1\ \textbf{then}\ \text{mark } u \text{ as forced} \cr
+19 &amp; \quad \textbf{return true}
+\end{array}
+\]</div>
+<p>Hiding an option checks the size of each primary item that it leaves: a
+size 0 abandons the choice at once, before going deeper, and a size 1
+makes the item a <em>forced move</em>, taken at the next level without saving the
+sizes (its only option needs no return). This check is made in the loop
+that updates the sets (lines 17 and 18 of
+<a href="19-backtrack.html#alg-19-5">Algorithm 19.5</a>), which therefore serves both
+purposes. Note that the hiding of line 6 is made without it: an item <span class="arithmatex">\(u\)</span>
+whose options all contain <span class="arithmatex">\(x\)</span> drops to the size 0 there, and yet it is no
+dead end, since the option of <span class="arithmatex">\(x\)</span> chosen at line 8 covers it too.</p>
+<p><span id="lem-19-9"></span><strong>Lemma 19.9.</strong> <em><code>FastExactCover::solve()</code>
+visits each exact cover with colors once, as the list of its options.</em></p>
+<p><em>Proof.</em> We show that, at the entry of a level, (i) the active items are
+the primary items not covered by the options chosen and the secondary items
+that they do not contain, and (ii) the first <span class="arithmatex">\(\mathrm{size}( u )\)</span> entries of
+<span class="arithmatex">\(\mathit{set}( u )\)</span>, for an active item <span class="arithmatex">\(u\)</span>, are the options that contain
+<span class="arithmatex">\(u\)</span> and are compatible with the options chosen, i.e., that contain no
+primary or uncolored item covered by them and give each colored item met
+by them its color. Both hold at the root, where nothing is chosen. When the
+option <span class="arithmatex">\(o\)</span> of <span class="arithmatex">\(x\)</span> is chosen, lines 6 and 9 take <span class="arithmatex">\(x\)</span> and the other items of
+<span class="arithmatex">\(o\)</span> out of the active ones, and lines 6 and 10 remove from the sets of the
+items left active exactly the options that <span class="arithmatex">\(o\)</span> makes incompatible: those
+with <span class="arithmatex">\(x\)</span> or with a primary or uncolored item of <span class="arithmatex">\(o\)</span> (all of the options of
+such an item), and those that give a colored item of <span class="arithmatex">\(o\)</span> another color.
+Hence (i) and (ii) hold one level deeper, and by
+<a href="19-backtrack.html#lem-19-8">Lemma 19.8</a> they hold again at each option
+tried after the sizes are written back at line 12. By (i) a solution is
+visited when no primary item is active, and by (ii) the options chosen are
+then compatible, i.e., an exact cover with colors. The branches cut are
+those of lines 5 and 17, where an active primary item has no compatible
+option left, and which therefore hold no solution; and a forced item (line
+2) is a branch with one choice, for which the sizes saved by the level
+above suffice, since it changes only the sizes of items active there.
+Finally, a solution has exactly one option with the item <span class="arithmatex">\(x\)</span> chosen at a
+level, so that it lies below one child of each node of its path, and
+<a href="19-backtrack.html#lem-19-1">Lemma 19.1</a> gives the claim. <span class="arithmatex">\(\square\)</span></p>
+<p>The interface is that of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ExactCover.html"><code>ExactCover</code></a>, with the colors of the items of an
+option (0, or no <code>colors</code>, for none) and the count of the nodes of the
+tree:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// declarations of &lt;ADS/backtrack/FastExactCover.h&gt;</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">FastExactCover</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">primary</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">secondary</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kt">int</span><span class="w"> </span><span class="nf">addOption</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">items</span><span class="w"> </span><span class="p">,</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">               </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">colors</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="kt">long</span><span class="w"> </span><span class="n">solve</span><span class="p">(</span><span class="w"> </span><span class="n">F</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">visit</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="kt">long</span><span class="w"> </span><span class="nf">updates</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">  </span><span class="c1">// the options moved</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="kt">long</span><span class="w"> </span><span class="nf">nodes</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">    </span><span class="c1">// the nodes visited</span>
+</code></pre></div>
+<p>The time is <span class="arithmatex">\(O( 1 )\)</span> per update of a set, and <code>updates()</code> and <code>nodes()</code>
+count the updates and the nodes of the tree. In both classes the worst
+case stays exponential, the exact cover being NP-complete. The comparison
+of the two on the same instances, and with the program of Knuth, belongs to
+the campaign of Appendix B. Finally, the test
+<code>engineered_combinatorial.fast-exact-cover</code> checks that <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1FastExactCover.html"><code>FastExactCover</code></a>
+finds the same solutions as <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ExactCover.html"><code>ExactCover</code></a> on random instances, and the
+colors against an enumeration.</p>
+<h2 id="sec-19-7">19.7 Satisfiability<a class="headerlink" href="#sec-19-7" title="Permanent link">¶</a></h2>
+<p>A formula in <em>conjunctive normal form</em> is a set of <em>clauses</em>, each a
+disjunction of <em>literals</em>, i.e., of variables and of negated variables; it
+is satisfiable if some assignment of truth values makes each clause true
+(a <em>model</em>). In the library a literal is the integer <span class="arithmatex">\(v + 1\)</span> or
+<span class="arithmatex">\(-( v + 1 )\)</span> for the variable <span class="arithmatex">\(v \in [ 0 , n )\)</span>, and the type <code>Cnf</code> with
+the checker <code>satCertificate()</code> comes from <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/complexity/Problems.h"><code>ADS/complexity/Problems.h</code></a>
+(cf. Chapter 20). Under a partial assignment, a clause is <em>satisfied</em> if one
+of its literals is true, <em>conflicting</em> if all are false, and <em>unit</em> if all
+are false but one, which is free and then must be true in each model that
+extends the assignment.</p>
+<p><span id="lem-19-10"></span><strong>Lemma 19.10.</strong> <em>Making true the free literal
+of a unit clause, until no clause is unit or one is conflicting, loses no
+model of the formula that extends the assignment; a conflicting clause
+proves that there is none.</em></p>
+<p><em>Proof.</em> A model that extends the assignment makes the unit clause true,
+and its other literals are false; hence it makes the free literal true, and
+it extends the new assignment too. A conflicting clause is false under any
+extension. <span class="arithmatex">\(\square\)</span></p>
+<p><strong>DPLL.</strong> In the procedure of Davis, Putnam, Logemann and Loveland (<a href="Z-bibliography.html#ref-davis1960">Davis and
+Putnam 1960</a>; <a href="Z-bibliography.html#ref-davis1962">Davis et al.
+1962</a>) this propagation alternates with a
+branch on a free literal, both values tried, and the search goes back on a
+conflict
+(<a href="19-backtrack.html#alg-19-6">Algorithm 19.6</a>). <code>dpll( F , n )</code> branches on
+the first free literal of a shortest open clause, which makes the
+propagation of the branch likely to produce more units. It returns a model
+(the variables left free set to false), or no model if there is none.</p>
+<p><span id="alg-19-6"></span><strong>Algorithm 19.6.</strong> DPLL (<a href="Z-bibliography.html#ref-davis1962">Davis et al.
+1962</a>).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{dpll}( F , a ) \cr
+2 &amp; \quad \textbf{repeat}\quad \triangleright\ \text{the unit}
+    \text{ propagation} \cr
+3 &amp; \qquad \textbf{foreach}\ C \in F \text{ not satisfied by } a
+    \ \textbf{do} \cr
+4 &amp; \qquad\quad \textbf{if}\ \text{every literal of } C \text{ is}
+    \text{ false }\ \textbf{then}\ \text{undo the forced ones};
+    \ \textbf{return false} \cr
+5 &amp; \qquad\quad \textbf{if}\ \text{one literal } \ell \text{ of } C
+    \text{ alone is free }\ \textbf{then}\ \text{make } \ell
+    \text{ true, a forced one} \cr
+6 &amp; \quad \textbf{until}\ \text{no literal was forced} \cr
+7 &amp; \quad \textbf{if}\ \text{every clause is satisfied }
+    \ \textbf{then return true} \cr
+8 &amp; \quad \ell \gets \text{the first free literal of a shortest open}
+    \text{ clause} \cr
+9 &amp; \quad \textbf{foreach}\ \text{value of } \ell \text{, true}
+    \text{ first}\ \textbf{do} \cr
+10 &amp; \qquad \text{give it to } \ell;\ \textbf{if}\ \mathrm{dpll}( F ,
+     a )\ \textbf{then return true} \cr
+11 &amp; \quad \text{free } \ell \text{ and undo the forced ones};
+     \ \textbf{return false}
+\end{array}
+\]</div>
+<p>By <a href="19-backtrack.html#lem-19-1">Lemma 19.1</a> and
+<a href="19-backtrack.html#lem-19-10">Lemma 19.10</a> the procedure is complete, and its
+tree has at most <span class="arithmatex">\(2^n\)</span> leaves for <span class="arithmatex">\(n\)</span> variables. It is fair to remark,
+however, that the propagation of <code>dpll()</code> scans all the clauses at each
+pass, and possibly <span class="arithmatex">\(n\)</span> passes per node. The procedure is thus simple and
+slow, and it serves as a reference. Its recursion is one call per
+branching variable, at most <span class="arithmatex">\(n + 1\)</span> deep, so that the stack of the thread
+bounds <span class="arithmatex">\(n\)</span> (since 0.2.0).</p>
+<p><strong>Conflict-driven clause learning.</strong> <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BasicCdcl.html"><code>BasicCdcl</code></a> is the method of the
+modern solvers (<a href="Z-bibliography.html#ref-marquessilva1999">Marques-Silva and Sakallah
+1999</a>; <a href="Z-bibliography.html#ref-moskewicz2001">Moskewicz et al.
+2001</a>; <a href="Z-bibliography.html#ref-knuth2022">Knuth 2022,
+§7.2.2.2</a>). It keeps the literals assigned
+in a <em>trail</em>, each with its <em>level</em> (the number of decisions before it) and
+its <em>reason</em> (the clause that forced it, none for a decision); a variable
+is decided only when the propagation has no literal left to force
+(<a href="19-backtrack.html#alg-19-7">Algorithm 19.7</a>).</p>
+<p><span id="alg-19-7"></span><strong>Algorithm 19.7.</strong> Conflict-driven clause
+learning, with the propagation on two watched literals and the analysis to
+the first unique implication point.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{solve}( \mathit{maxConflicts} ) \cr
+2 &amp; \quad \textbf{if}\ F \text{ has an empty clause }\ \textbf{then
+    return}\ \text{UNSAT} \cr
+3 &amp; \quad \textbf{loop} \cr
+4 &amp; \qquad \kappa \gets \mathrm{propagate}() \cr
+5 &amp; \qquad \textbf{if}\ \kappa \ne \textbf{nil}\ \textbf{then}\quad
+    \triangleright\ \text{a conflict} \cr
+6 &amp; \qquad\quad \textbf{if}\ \text{the level is } 0\ \textbf{then
+    return}\ \text{UNSAT} \cr
+7 &amp; \qquad\quad ( C , b ) \gets \mathrm{analyze}( \kappa );
+    \ \text{cancel the levels above } b \cr
+8 &amp; \qquad\quad \text{assign the first literal of } C \text{, with}
+    \text{ the reason } C \text{ if } |C| &gt; 1 \cr
+9 &amp; \qquad\quad \textbf{if}\ \text{the conflicts are }
+    \mathit{maxConflicts}\ \textbf{then return}\ \text{UNKNOWN} \cr
+10 &amp; \qquad\quad \textbf{if}\ \text{the budget is over }
+     \ \textbf{then}\ \text{cancel the levels above } 0;
+     \ \text{the budget } 100\, \mathrm{luby}( k ) \text{ for the }
+     k \text{-th restart} \cr
+11 &amp; \qquad \textbf{else} \cr
+12 &amp; \qquad\quad v \gets \text{the free variable of largest activity}
+     \cr
+13 &amp; \qquad\quad \textbf{if}\ v = \textbf{nil}\ \textbf{then return}
+     \ \text{SAT} \cr
+14 &amp; \qquad\quad \text{open a level and give } v \text{ its saved}
+     \text{ phase} \cr
+15 &amp; \textbf{function}\ \mathrm{propagate}() \cr
+16 &amp; \quad \textbf{foreach}\ \ell \text{ of the trail not}
+     \text{ propagated yet}\ \textbf{do} \cr
+17 &amp; \qquad \textbf{foreach}\ c \text{ watching } \lnot \ell
+     \ \textbf{do}\quad \triangleright\ \lnot \ell \text{ now false} \cr
+18 &amp; \qquad\quad \textbf{if}\ \text{the other watch of } c \text{ is}
+     \text{ true }\ \textbf{then continue} \cr
+19 &amp; \qquad\quad \textbf{if}\ \text{a literal of } c \text{ not}
+     \text{ watched is not false }\ \textbf{then}\ \text{watch it}
+     \text{ instead};\ \textbf{continue} \cr
+20 &amp; \qquad\quad \textbf{if}\ \text{the other watch is false }
+     \ \textbf{then return}\ c \cr
+21 &amp; \qquad\quad \text{assign the other watch, with the reason } c \cr
+22 &amp; \quad \textbf{return nil} \cr
+23 &amp; \textbf{function}\ \mathrm{analyze}( \kappa ) \cr
+24 &amp; \quad C \gets ();\ P \gets 0 \cr
+25 &amp; \quad \textbf{repeat} \cr
+26 &amp; \qquad \textbf{foreach}\ q \in \kappa \text{, but the literal}
+     \text{ resolved on, of a variable } v \text{ not seen, of a level}
+     \text{ above } 0\ \textbf{do} \cr
+27 &amp; \qquad\quad \text{mark } v \text{ as seen and raise its}
+     \text{ activity} \cr
+28 &amp; \qquad\quad \textbf{if}\ v \text{ is of the current level }
+     \ \textbf{then}\ P \gets P + 1\ \textbf{else}\ \text{append } q
+     \text{ to } C \cr
+29 &amp; \qquad p \gets \text{the last literal of the trail whose variable}
+     \text{ is seen};\ \kappa \gets \text{its reason};\ P \gets P - 1
+     \cr
+30 &amp; \quad \textbf{until}\ P = 0\quad \triangleright\ p \text{ is}
+     \text{ the first unique implication point} \cr
+31 &amp; \quad \textbf{return}\ ( \lnot p \cdot C , \text{the largest}
+     \text{ level of } C \text{, } 0 \text{ if } C = () )
+\end{array}
+\]</div>
+<p><em>Watched literals.</em> Each clause of at least two literals <em>watches</em> two of
+them, the first two of its vector (a unit clause is an assignment of the
+level 0). When a literal becomes false,
+the propagation visits only the clauses that watch it. If the other watched
+literal is true, the clause is satisfied; otherwise the propagation looks
+for another literal that is not false and watches it instead, and if there
+is none the clause is unit (the other watch is forced) or conflicting.
+This is <span class="arithmatex">\(\mathrm{propagate}()\)</span>, lines 15 to 22 of
+<a href="19-backtrack.html#alg-19-7">Algorithm 19.7</a>, where a watch moved is swapped
+into the second place of the vector. Its invariant, and the reason why going
+back needs no update of the watches, are as follows. We call <em>pending</em> a
+literal of the trail that <span class="arithmatex">\(\mathrm{propagate}()\)</span> has not visited yet.</p>
+<p><span id="lem-19-11"></span><strong>Lemma 19.11.</strong> <em>At each call of
+<span class="arithmatex">\(\mathrm{propagate}()\)</span>, for each clause <span class="arithmatex">\(c\)</span> of at least two literals and
+each watched literal <span class="arithmatex">\(w\)</span> of <span class="arithmatex">\(c\)</span> that is false, either <span class="arithmatex">\(\lnot w\)</span> is pending,
+or the other watched literal <span class="arithmatex">\(w'\)</span> of <span class="arithmatex">\(c\)</span> is true and its level is at most
+that of <span class="arithmatex">\(w\)</span>. Hence, when <span class="arithmatex">\(\mathrm{propagate}()\)</span> returns no conflict, no
+clause is unit or conflicting.</em></p>
+<p><em>Proof.</em> At the first call only the unit clauses of the formula are
+assigned, all of them pending. Within a call, the pending literals are of
+the current level: after the constructor only the level 0 exists, and a
+jump back or a restart sets the head of the trail to its end before the
+first literal of the new level is assigned. When the pending <span class="arithmatex">\(\lnot w\)</span> is
+visited, <span class="arithmatex">\(\mathrm{propagate}()\)</span> looks at each clause <span class="arithmatex">\(c\)</span> that watches <span class="arithmatex">\(w\)</span>.
+If <span class="arithmatex">\(w'\)</span> is true, its level is at most the current one, which is that of
+<span class="arithmatex">\(w\)</span>. If a literal not watched is not false, it replaces <span class="arithmatex">\(w\)</span>, and <span class="arithmatex">\(c\)</span> has a
+false watch only if <span class="arithmatex">\(w'\)</span> is false, in which case <span class="arithmatex">\(\lnot w'\)</span> is pending
+(otherwise, by the invariant when it was visited, <span class="arithmatex">\(w\)</span> would have been
+true). Otherwise <span class="arithmatex">\(w'\)</span> is either false, a conflict, or free, and then it is
+assigned at the current level with the reason <span class="arithmatex">\(c\)</span>, which satisfies the
+condition with equal levels. Canceling the levels above <span class="arithmatex">\(b\)</span> removes <span class="arithmatex">\(w'\)</span>
+only if its level exceeds <span class="arithmatex">\(b\)</span>, and then also the false <span class="arithmatex">\(w\)</span>, of a level at
+least as large; the pending literals skipped at a conflict are all of the
+current level, which the jump back cancels. A learned clause watches
+<span class="arithmatex">\(\lnot p\)</span>, assigned at the level <span class="arithmatex">\(b\)</span> of the jump, and a literal of the level
+<span class="arithmatex">\(b\)</span> (the code moves one of the largest level of <span class="arithmatex">\(C\)</span> to the second place).
+Finally, if no conflict is returned, nothing is pending, and each clause
+with a false watch has a true one, i.e., it is satisfied; the others have
+two literals that are not false, and are neither unit nor conflicting.
+<span class="arithmatex">\(\square\)</span></p>
+<p><em>The analysis of a conflict.</em> One resolves the conflicting clause with the
+reasons of its literals of the current level, from the last one assigned
+backwards, until a single literal of that level is left, the <em>first unique
+implication point</em> <span class="arithmatex">\(p\)</span> (lines 23 to 31 of
+<a href="19-backtrack.html#alg-19-7">Algorithm 19.7</a>). The clause learned is made
+of <span class="arithmatex">\(\lnot p\)</span> and of the literals of the lower levels met on the way,
+and the search then jumps back to the largest of their levels, where the clause
+forces <span class="arithmatex">\(\lnot p\)</span>.</p>
+<p><span id="lem-19-12"></span><strong>Lemma 19.12.</strong> <em>The learned clause <span class="arithmatex">\(C\)</span> is
+implied by the formula, it is false under the trail at the conflict, and
+after the levels above the second largest level of its literals are
+canceled it is unit, with <span class="arithmatex">\(\lnot p\)</span> free; hence it forces <span class="arithmatex">\(\lnot p\)</span> there,
+and the assignment of the conflict cannot occur again. The search is
+complete, and <code>solve()</code> ends with SAT or UNSAT when no bound of conflicts is
+given.</em> (With a bound <code>maxConflicts</code>, the third value of the enumeration
+<code>Result</code>, UNKNOWN, is returned when the conflicts allowed are over.)</p>
+<p><em>Proof.</em> Resolution preserves the models, and each step resolves the
+clause at hand with a clause of the formula or a learned one, which are
+implied by induction. At each step the clause is false, since its literals
+are false under the trail. At the end it has one literal of the current
+level, <span class="arithmatex">\(\lnot p\)</span>, while the others have smaller levels, the largest of
+which is <span class="arithmatex">\(b\)</span>; after the levels above <span class="arithmatex">\(b\)</span> are canceled they are still false
+while <span class="arithmatex">\(p\)</span> is free, and the clause is unit. Moreover, <span class="arithmatex">\(C\)</span> was not among the
+clauses of the solver before the conflict: it would have been unit at the
+level <span class="arithmatex">\(b\)</span>, and since a decision is taken only when the propagation has no
+literal left to force
+(<a href="19-backtrack.html#lem-19-11">Lemma 19.11</a>), <span class="arithmatex">\(\lnot p\)</span> would have been assigned
+at that level, before the decision of the current one. Hence each conflict adds
+a new clause (a learned unit clause is kept as an assignment of the level 0,
+which neither a jump back nor a restart cancels), the clauses on <span class="arithmatex">\(n\)</span>
+variables are at most <span class="arithmatex">\(3^n\)</span>, and the number of conflicts is finite; the
+restarts do not change this, since they keep the learned clauses. Between
+two conflicts at most <span class="arithmatex">\(n\)</span> decisions are taken, and hence the search ends.
+It answers SAT only when every variable is assigned with no conflict, i.e.,
+on a model; and it answers UNSAT only on a conflict at the level 0, where
+every literal of the trail is forced by the formula and by clauses implied
+by it, so that by <a href="19-backtrack.html#lem-19-10">Lemma 19.10</a> no model exists.
+<span class="arithmatex">\(\square\)</span></p>
+<p><em>Decisions and restarts.</em> Each decision takes the free variable of largest
+<em>activity</em>, which grows at each conflict for the variables met in
+the analysis, and decays by the increase of the increment (the factor
+<span class="arithmatex">\(1 / 0.95\)</span> at each conflict, the VSIDS rule of <a href="Z-bibliography.html#ref-moskewicz2001">Moskewicz et al.
+2001</a>). A variable chosen takes the value
+that it had last (the <em>phase saving</em> of <a href="Z-bibliography.html#ref-pipatsrisawat2007">Pipatsrisawat and Darwiche
+2007</a>). We keep the variables in
+a lazy heap: a raised activity pushes a new pair <span class="arithmatex">\(( \mathit{activity} , v )\)</span>,
+the stale ones are dropped when they reach the top, and the activities are
+rescaled by <span class="arithmatex">\(10^{-100}\)</span> when one of them exceeds <span class="arithmatex">\(10^{100}\)</span>. A restart
+cancels all the levels after <span class="arithmatex">\(100 \, \mathrm{luby}( k )\)</span> conflicts for the
+<span class="arithmatex">\(k\)</span>-th restart, and keeps the learned clauses and the activities. Here
+<span class="arithmatex">\(\mathrm{luby}\)</span> is the sequence <span class="arithmatex">\(1 , 1 , 2 , 1 , 1 , 2 , 4 , \ldots\)</span> of
+<a href="Z-bibliography.html#ref-luby1993">Luby et al. 1993</a>, which for a search of
+unknown length is within a logarithmic factor of the best strategy of
+restarts (in their model of Las Vegas algorithms, at least). Learned
+clauses are never deleted, which suits formulae of moderate size; also, an
+unsatisfiable formula comes with no certificate (a proof of the learned
+clauses, as in the format DRAT, would be one). The heap is a parameter of the
+class (<code>Cdcl</code> is <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BasicCdcl.html"><code>BasicCdcl</code></a> on <code>std::priority_queue</code>), and the heaps of Boost
+and the <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DaryHeap.html"><code>DaryHeap</code></a> of Chapter 9 give the same decisions
+and conflicts, since the pairs are ordered totally.</p>
+<h2 id="sec-19-8">19.8 Discussion and references<a class="headerlink" href="#sec-19-8" title="Permanent link">¶</a></h2>
+<p>The backtrack of <a href="19-backtrack.html#sec-19-1">§19.1</a> to
+<a href="19-backtrack.html#sec-19-4">§19.4</a> follows chapter 16 of <a href="Z-bibliography.html#ref-montresor2025">Montresor
+2025</a>, with its exercises; the rule of
+the knight goes back to <a href="Z-bibliography.html#ref-warnsdorf1823">Warnsdorff 1823</a>,
+and <a href="Z-bibliography.html#ref-bell2009">Bell and Stevens 2009</a> survey the <span class="arithmatex">\(n\)</span>
+queens. Both the exact cover and the dancing links are those of <a href="Z-bibliography.html#ref-knuth2000">Knuth
+2000</a> and of <a href="Z-bibliography.html#ref-knuth2022">Knuth 2022,
+§7.2.2.1</a>, where Algorithm C adds the
+colors; the sparse sets are due to <a href="Z-bibliography.html#ref-briggs1993">Briggs and Torczon
+1993</a>, and their use in the exact cover
+to the program SSXCC of <a href="Z-bibliography.html#ref-knuth2023ssxcc">Knuth 2023</a>.
+DPLL is the procedure of <a href="Z-bibliography.html#ref-davis1960">Davis and Putnam
+1960</a> with the branching of <a href="Z-bibliography.html#ref-davis1962">Davis et al.
+1962</a>, and the learning of clauses is that of
+GRASP (<a href="Z-bibliography.html#ref-marquessilva1999">Marques-Silva and Sakallah
+1999</a>), with the watched literals
+and the activities of Chaff (<a href="Z-bibliography.html#ref-moskewicz2001">Moskewicz et al.
+2001</a>), and <a href="Z-bibliography.html#ref-knuth2022">Knuth 2022,
+§7.2.2.2</a> describes all of them. Our
+solvers are meant to be read, and to be compared on the
+same decisions; the industrial solvers add the deletion of the learned
+clauses, the preprocessing and many other refinements, and we make no
+claim of competing with them. The comparison of the two exact covers, and
+of the heaps under <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BasicCdcl.html"><code>BasicCdcl</code></a>, is left to the campaign of Appendix B.</p>
+<h2 id="sec-19-9">19.9 Exercises<a class="headerlink" href="#sec-19-9" title="Permanent link">¶</a></h2>
+<p>Each exercise names the test of the library that solves it (run it with
+<code>ctest -R &lt;name&gt;</code>).</p>
+<ol>
+<li>Enumerate the subsets of <span class="arithmatex">\(k\)</span> of <span class="arithmatex">\(n\)</span> items by backtrack, pruning the
+   nodes with <span class="arithmatex">\(k\)</span> items in or with too few items left, and count them
+   against <span class="arithmatex">\(\binom{n}{k}\)</span>. Test: <code>ch16.sec16.2.subsets</code>.</li>
+<li>Enumerate the permutations of <span class="arithmatex">\(n\)</span> items, and their derangements, by
+   backtrack, and check the numbers <span class="arithmatex">\(n!\)</span> and <span class="arithmatex">\(!n\)</span>. Tests: <code>ch16.ex16.2</code>,
+   <code>ch16.ex16.3</code>.</li>
+<li>Enumerate the subsets of positive items whose sum is <span class="arithmatex">\(k\)</span>, pruning a
+   branch as soon as its sum exceeds <span class="arithmatex">\(k\)</span>. Test: <code>ch16.ex16.4</code>.</li>
+<li>Count the placements of <span class="arithmatex">\(n\)</span> queens with the attacked columns and
+   diagonals kept as masks of bits, and check the counts for
+   <span class="arithmatex">\(n = 1 , \ldots , 10\)</span>. Test: <code>ch16.ex16.5</code>.</li>
+<li>Write the backtrack of the <span class="arithmatex">\(n\)</span> queens without recursion, keeping the
+   place <span class="arithmatex">\(k\)</span> and the vector <span class="arithmatex">\(V\)</span> of the choices. Test:
+   <code>beyond.nqueens-iterative</code>.</li>
+<li>Find a tour of the knight by the plain backtrack and by the rule of
+   Warnsdorff, and show that there is none on the boards of side 3 and 4
+   and from a square of the wrong color on the <span class="arithmatex">\(5 \times 5\)</span> board. Test:
+   <code>ch16.ex16.6</code>.</li>
+<li>Solve a Sudoku by backtrack, with <code>check()</code> testing the row, the column
+   and the block of a square. Tests: <code>ch16.sec16.3.sudoku</code>,
+   <code>ch16.ex16.7</code>.</li>
+<li>Find the anagrams of a string that split into the words of a
+   dictionary, each one once, pruning by the prefixes of the words. Test:
+   <code>ch16.ex16.8</code>.</li>
+<li>Solve the exact cover on dancing links, count the <span class="arithmatex">\(n\)</span> queens as exact
+   covers, and solve the Sudoku as one. Test: <code>taocp.dancing-links</code>.</li>
+<li>Solve the exact cover with colors on sparse sets, and check that it
+    finds the same solutions as the dancing links. Test:
+    <code>engineered_combinatorial.fast-exact-cover</code>.</li>
+<li>Decide the satisfiability of random 3-SAT formulae at the threshold by
+    DPLL and by clause learning, and prove the pigeonholes unsatisfiable.
+    Test: <code>taocp.sat-solvers</code>.</li>
+<li>Enumerate the derangements of <span class="arithmatex">\(n\)</span> items, and check them against the
+    permutations of <code>std::next_permutation</code> with no fixed point and their
+    number against the recurrence <span class="arithmatex">\(D_n = ( n - 1 ) ( D_{n-1} + D_{n-2} )\)</span>.
+    Test: <code>exam_backtrackb.backtrack-47</code>.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+      
+        <script src="../build/figcaption.js"></script>
+      
+        <script src="../build/figure-zoom.js"></script>
+      
+        <script src="../build/katex-init.js"></script>
+      
+        <script src="../build/code-break.js"></script>
+      
+        <script src="../build/text-size.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": false, "draggable": false, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>

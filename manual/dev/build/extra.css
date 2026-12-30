@@ -1,0 +1,167 @@
+/* The web site of the manual set as its PDF: Latin Modern for the text and
+   the code, at the size of a book on any screen, the text justified and
+   hyphenated in a column as wide as the line of the PDF, the headings in
+   the weight of LaTeX, the tables with the rules of LaTeX, and the colors
+   of the PDF (black text, the primary 7030A0 for the links). */
+
+@font-face { font-family: "Latin Modern Roman";
+  src: url("fonts/lmroman10-regular.otf") format("opentype"); }
+@font-face { font-family: "Latin Modern Roman"; font-weight: bold;
+  src: url("fonts/lmroman10-bold.otf") format("opentype"); }
+@font-face { font-family: "Latin Modern Roman"; font-style: italic;
+  src: url("fonts/lmroman10-italic.otf") format("opentype"); }
+@font-face { font-family: "Latin Modern Roman"; font-weight: bold;
+  font-style: italic;
+  src: url("fonts/lmroman10-bolditalic.otf") format("opentype"); }
+@font-face { font-family: "Latin Modern Mono";
+  src: url("fonts/lmmono10-regular.otf") format("opentype"); }
+@font-face { font-family: "Latin Modern Mono"; font-style: italic;
+  src: url("fonts/lmmono10-italic.otf") format("opentype"); }
+
+/* also on the attributes of the palette, on which Material sets its own */
+:root, [data-md-color-primary], [data-md-color-accent],
+[data-md-color-scheme] {
+  --md-text-font: "Latin Modern Roman";
+  --md-code-font: "Latin Modern Mono";
+  --md-typeset-a-color: #7030A0;
+  --md-accent-fg-color: #7030A0;
+}
+
+/* Material enlarges every size on a wide screen (the root at 137.5% from
+   100em, at 150% from 125em); the page keeps the size of a book instead,
+   16 px up to 95em and 18 px from there, where the column still holds the
+   line of the PDF, and a wider screen gives a wider column */
+html { font-size: 125%; }
+@media screen and (min-width: 95em) { html { font-size: 140%; } }
+@media screen and (min-width: 100em) { html { font-size: 140%; } }
+@media screen and (min-width: 125em) { html { font-size: 140%; } }
+
+.md-typeset {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  text-align: justify;
+  hyphens: auto;
+}
+
+/* the column of the text as wide as the line of the PDF (about 110
+   characters), between the navigation and the table of contents */
+.md-grid { max-width: 72rem; }
+
+/* a heading too long for one line breaks where it fits, its lines of
+   balanced length, never at a break written in its source */
+.md-typeset h1, .md-typeset h2, .md-typeset h3 {
+  color: inherit;
+  text-align: left;
+  text-wrap: balance;
+  font-weight: bold;
+  letter-spacing: 0;
+}
+.md-typeset h1 { font-size: 1.7em; margin-bottom: 1em; }
+.md-typeset h2 { font-size: 1.3em; }
+.md-typeset h3 { font-size: 1.1em; }
+
+.md-typeset code, .md-typeset pre {
+  font-size: 0.95em;
+  text-align: left;
+}
+
+/* the tables as in the PDF: plain, at the width of the text, with the
+   rules of LaTeX (above, below the header, below) and no rule between the
+   rows, the cells set ragged right and not hyphenated, and no minimum
+   width of Material on a cell, so that many short columns fit */
+.md-typeset__table { display: block; }
+.md-typeset table:not([class]) {
+  display: table;
+  width: 100%;
+  font-size: 0.9em;
+  box-shadow: none;
+  border-radius: 0;
+  border-top: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+}
+.md-typeset table:not([class]) th,
+.md-typeset table:not([class]) td {
+  min-width: 0;
+  padding: 0.3em 0.6em;
+  text-align: left;
+  hyphens: manual;
+  vertical-align: top;
+}
+.md-typeset table:not([class]) th {
+  font-weight: bold;
+  border-bottom: 0.5px solid currentColor;
+}
+.md-typeset table:not([class]) td { border-top: none; }
+.md-typeset table:not([class]) tbody tr:hover {
+  background: none;
+  box-shadow: none;
+}
+
+/* the code within the prose as \texttt in the PDF: no box around it, and
+   broken only after the characters that separate the parts of a name,
+   where code-break.js puts a <wbr>; a name is cut only when it is wider
+   than the whole line */
+.md-typeset :not(pre) > code {
+  background: none;
+  padding: 0;
+  box-shadow: none;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+/* the displays as in the PDF: the mathematics at the size of the text, and
+   the number of an equation after the formula, pushed to the right margin,
+   instead of over it when the formula is as wide as the column; a formula
+   wider than the column scrolls with its number */
+.md-typeset .katex { font-size: 1.05em; }
+.md-typeset .katex-display { overflow-x: auto; overflow-y: hidden; }
+.md-typeset .katex-display > .katex > .katex-html {
+  display: flex;
+  align-items: baseline;
+}
+.md-typeset .katex-display > .katex > .katex-html > .base:first-child {
+  margin-left: auto;
+}
+.md-typeset .katex-display > .katex > .katex-html > .tag {
+  position: static;
+  margin-left: auto;
+  padding-left: 1.5em;
+}
+.md-typeset .katex-display > .katex > .katex-html:not(:has(> .tag))
+  > .base:last-child { margin-right: auto; }
+.md-typeset div.arithmatex { margin: 0.5em 0; }
+.md-typeset .katex-display { margin: 0; padding: 0.2em 0; }
+
+/* the front matter centered, as \maketitle sets it (title, byline,
+   version line): the title and the paragraphs before its rule, which comes
+   before any section; the paragraphs that open a chapter stay justified */
+.md-typeset > p:not(h2 ~ p):has(~ hr:not(h2 ~ hr)),
+.md-typeset > h1:has(~ hr:not(h2 ~ hr)) { text-align: center; }
+.md-typeset > h1:has(~ hr:not(h2 ~ hr)) .headerlink { display: none; }
+
+/* dark theme: a lighter violet for links, readable on the dark surface */
+[data-md-color-scheme="slate"] {
+  --md-typeset-a-color: #b388d9;
+  --md-accent-fg-color: #b388d9;
+}
+
+/* a figure enlarged by glightbox lies on the page colour of the theme,
+   since on the dark theme it is shown in its dark variant [see hooks.py] */
+[data-md-color-scheme="slate"] .gslide-image img {
+  background: var(--md-default-bg-color);
+}
+
+/* the two magnifiers of text-size.js in the header, the one at the end of
+   its range dimmed */
+.md-header__button.text-size { margin: 0.2rem 0.1rem; }
+.md-header__button.text-size[disabled] { opacity: 0.35; cursor: default; }
+/* on a phone the page is enlarged with the fingers, and the header keeps
+   its room for the name of the manual */
+@media screen and (max-width: 44.984375em) {
+  .md-header__button.text-size { display: none; }
+}
+
+/* the [Source: ...] line under the title of a chapter (marked by
+   code-break.js) set ragged right, as its long paths would open wide gaps
+   in a justified line */
+.md-typeset p.source-line { text-align: left; }

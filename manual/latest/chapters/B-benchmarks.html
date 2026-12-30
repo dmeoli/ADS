@@ -1,0 +1,3247 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A user manual for ADS 0.1.0, algorithms and data structures in C++20.">
+      
+      
+        <meta name="author" content="Donato Meoli">
+      
+      
+      
+        <link rel="prev" href="A-writing-structure.html">
+      
+      
+        <link rel="next" href="C-libraries.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Appendix B The benchmarks - ADS — A User Manual</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    
+      <link rel="stylesheet" href="../build/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#app-B" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden="">
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="ADS — A User Manual" class="md-header__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ADS — A User Manual
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Appendix B The benchmarks
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="deep-purple" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="ADS — A User Manual" class="md-nav__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    ADS — A User Manual
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Front matter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2">
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part I — Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part I — Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="01-introduction.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="02-sequence.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Sequences
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="03-stack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Stacks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="04-queue.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Queues and deques
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="05-memory.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Memory management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part II — Searching and ordering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part II — Searching and ordering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="06-search.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Searching
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="07-dictionary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Hashing and dictionaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="08-tree.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Trees
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="09-priority.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Priority queues
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="10-set.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Sets and filters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="11-mfset.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Disjoint sets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="12-sort.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. Sorting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4">
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part III — Algorithms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part III — Algorithms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="13-algorithm.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13. Algorithm design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="14-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14. Graphs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="15-string.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    15. Strings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="16-geometry.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16. Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="17-numeric.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    17. Numerical algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="18-combinatorial.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    18. Combinatorial generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="19-backtrack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19. Backtracking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="20-complexity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    20. Complexity and intractable problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5">
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part IV — Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part IV — Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="21-compression.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    21. Compression
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="22-succinct.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    22. Succinct structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="23-external.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    23. External memory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="24-concurrent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    24. Concurrency
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="25-parallel.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    25. Parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="26-distributed.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    26. Distributed computing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked="">
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendices
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendices
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="A-writing-structure.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix A Writing a new structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix B The benchmarks
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="B-benchmarks.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix B The benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.1 The programs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.2 The measure of a cell
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.3 The noise
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.4 The machine
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.5 Reproducing a campaign
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.6 The comparison with Morin's code
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="B.6 The comparison with Morin's code">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sec-B-6-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.6.1 The code of the book
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-B-6-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.6.2 The cells
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-B-6-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.6.3 The outcome expected
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-B-6-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.6.4 The tables and the figures
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-B-6-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.6.5 The attack on the hash tables
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.7 Where the numbers go
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="C-libraries.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix C Working with other libraries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="D-installing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix D Installing ADS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="E-building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix E Customizing the build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="F-troubleshooting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix F Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7">
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back matter
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Back matter
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Y-glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Z-bibliography.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bibliography
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.1 The programs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.2 The measure of a cell
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.3 The noise
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.4 The machine
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.5 Reproducing a campaign
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.6 The comparison with Morin's code
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="B.6 The comparison with Morin's code">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sec-B-6-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.6.1 The code of the book
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-B-6-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.6.2 The cells
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-B-6-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.6.3 The outcome expected
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-B-6-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.6.4 The tables and the figures
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-B-6-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.6.5 The attack on the hash tables
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-B-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B.7 Where the numbers go
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="app-B">Appendix B. The benchmarks<a class="headerlink" href="#app-B" title="Permanent link">¶</a></h1>
+<p>[Source: <code>bench/*.cpp</code>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/Bench.h"><code>bench/Bench.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/Texts.h"><code>bench/Texts.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/tables.py"><code>bench/tables.py</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/summary.py"><code>bench/summary.py</code></a>, the section Performance of the
+README, <code>results/README.md</code>]</p>
+<p>We are concerned in this appendix with the programs of <a href="https://github.com/dmeoli/ADS/tree/main/bench"><code>bench/</code></a>, which
+time the structures and the algorithms of ADS against those of the
+standard library and of the libraries of reference in each field, and
+with the method by which they are run. No chapter of this manual gives a
+measured time: wherever a comparison belongs, the chapter leaves it to a
+campaign on an idle machine. This appendix fixes what that campaign runs,
+how a cell is measured and how its noise is estimated, how a campaign is
+reproduced, and where each chapter reports its numbers. The tables below
+give the structure of the results, and their values are to be filled in
+from the files that <a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a> writes in <a href="https://github.com/dmeoli/ADS/tree/main/results"><code>results/</code></a>
+(<a href="B-benchmarks.html#sec-B-7">§B.7</a>), where <a href="https://github.com/dmeoli/ADS/blob/main/results/README.md"><code>results/README.md</code></a> already
+tabulates a single run of the campaign. We gave in
+<a href="A-writing-structure.html#sec-A-7">§A.7</a> the rules by which a new structure
+enters a benchmark.</p>
+<h2 id="sec-B-1">B.1 The programs<a class="headerlink" href="#sec-B-1" title="Permanent link">¶</a></h2>
+<p>There are 48 programs of timing in <a href="https://github.com/dmeoli/ADS/tree/main/bench"><code>bench/</code></a>, one per family of structures or of
+algorithms, each a file <code>bench/&lt;name&gt;.cpp</code> built as <code>bench-&lt;name&gt;</code> (by <code>make
+bench</code>, or with the CMake option <code>-DADS_BENCHMARKS=ON</code>, which builds all of
+them but <a href="https://github.com/dmeoli/ADS/blob/main/bench/compression.cpp"><code>compression</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/succinct.cpp"><code>succinct</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/mpi.cpp"><code>mpi</code></a>). Each program states in its
+<code>@file</code> comment the cases, the sizes, the unit of a cell and what the clock
+excludes. It also lists the competitors, each with the macro or the variable of
+the makefile that compiles it in when its library is found. <a href="B-benchmarks.html#tab-B-1">Table
+B.1</a> summarizes them, with the chapter whose
+comparison each program measures. The two further sources <a href="https://github.com/dmeoli/ADS/blob/main/bench/zerocost.cpp"><code>bench/zerocost.cpp</code></a>
+and <a href="https://github.com/dmeoli/ADS/blob/main/bench/zerocost_asm.cpp"><code>bench/zerocost_asm.cpp</code></a> measure no time; the script <a href="https://github.com/dmeoli/ADS/blob/main/bench/zerocost.py"><code>bench/zerocost.py</code></a>
+compiles them at <code>-O2</code> with each compiler found, counts by callgrind the
+instructions of one change of a structure that publishes its changes, and
+compares the machine code of each change with that of the plain structure byte
+by byte, so that the claim of <a href="01-introduction.html#sec-1-13">§1.13</a> that a
+change nobody listens to costs no instruction is checked by counts and by code,
+which do not depend on the load of the machine. With <code>--before REV</code> the script
+also compiles them on the headers of an earlier revision, and compares there
+and here the count of each workload with no observer and the code of every
+function, e.g., of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1IndexedDaryHeap.html"><code>IndexedDaryHeap</code></a> (<a href="01-introduction.html#sec-1-15-1">§1.15.1</a>)
+and of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1JoinTree.html"><code>JoinTree</code></a> (<a href="08-tree.html#sec-8-12-7">§8.12.7</a>).</p>
+<p>Two auxiliary headers serve the programs. One is <a href="https://github.com/dmeoli/ADS/blob/main/bench/Bench.h"><code>bench/Bench.h</code></a>, with the
+timing, the options and the output that all of them share
+(<a href="B-benchmarks.html#sec-B-2">§B.2</a>), the selection of the structures of
+<a href="B-benchmarks.html#sec-B-4">§B.4</a>, and <code>keys( n , seed )</code>, which gives <span class="arithmatex">\(n\)</span>
+distinct random keys of 63 bits (from <code>std::mt19937_64</code>, so that they fit a
+signed key too); while <a href="https://github.com/dmeoli/ADS/blob/main/bench/Texts.h"><code>bench/Texts.h</code></a> holds the texts of the benchmarks on
+strings, each of <span class="arithmatex">\(n\)</span> bytes from a seed: random bytes over alphabets of 4, 26
+and 256 symbols, words of a Zipf vocabulary with the frequencies of the
+English letters, the Fibonacci word, a highly repetitive text, and the
+repeated byte on which the naive search takes its worst case.</p>
+<p><span id="tab-B-1"></span><strong>Table B.1.</strong> The programs of <a href="https://github.com/dmeoli/ADS/tree/main/bench"><code>bench/</code></a>: what each
+one measures, the structures of other libraries it is compared with (those of
+Boost whenever its headers are found, those in parentheses only when their
+library is given to <code>make bench</code>, as stated in the <code>@file</code> comment of the
+program), and the chapter where its comparison belongs.</p>
+<table>
+<thead>
+<tr>
+<th>Program</th>
+<th>What it measures</th>
+<th>Compared with</th>
+<th>Chapter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/allocators.cpp"><code>allocators</code></a></td>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1PoolAllocator.html"><code>PoolAllocator</code></a> in the node containers and in <code>std::allocate_shared</code>, also freed by another thread</td>
+<td><code>std::allocator</code>, <code>std::pmr</code> pools, <code>boost::fast_pool_allocator</code>, (mimalloc)</td>
+<td><a href="05-memory.html#sec-5-11">§5.11</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/arrays.cpp"><code>arrays</code></a></td>
+<td>lower bound in sorted arrays, selection by rank, range minima</td>
+<td><code>std::lower_bound</code>, Eytzinger layout, <code>std::nth_element</code>, (PGM-index, miniselect, sdsl-lite)</td>
+<td><a href="06-search.html#sec-6-10">§6.10</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/assembly.cpp"><code>assembly</code></a></td>
+<td>sparse matrices by columns from triplets, rows of cuts appended and removed</td>
+<td><code>std::map</code>, a vector of rows, (Eigen)</td>
+<td><a href="17-numeric.html#sec-17-11">§17.11</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/assignment.cpp"><code>assignment</code></a></td>
+<td>the assignment from scratch and after the change of a row, <code>maxWeightMatching()</code></td>
+<td>Boost <code>maximum_weighted_matching</code>, (abLEMON <code>NetworkSimplex</code>)</td>
+<td><a href="14-graph.html#sec-14-14">§14.14</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/backtrack.cpp"><code>backtrack</code></a></td>
+<td>dancing links on exact covers; clause learning, A* and subset sum on the structures of each library</td>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ExactCover.html"><code>ExactCover</code></a> of the book, <code>std</code>, Boost, (DLX1, DLX2, SSXCC of Knuth)</td>
+<td><a href="19-backtrack.html#sec-19-8">§19.8</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/bestfirst.cpp"><code>bestfirst</code></a></td>
+<td>the closed set, the addressable frontier, the ordered frontier and the packed arrays of a best-first search</td>
+<td><code>std::unordered_set</code>, <code>std::set</code>, <code>std::vector&lt; bool &gt;</code>, Boost.Heap, <code>boost::unordered_flat_set</code>, <code>boost::dynamic_bitset</code></td>
+<td><a href="07-dictionary.html#ch-7">7</a>, <a href="08-tree.html#ch-8">8</a>, <a href="09-priority.html#sec-9-14">§9.14</a>, <a href="22-succinct.html#ch-22">22</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/bignum.cpp"><code>bignum</code></a></td>
+<td>products, quotients, conversion, gcd and square roots of long integers, sums of rationals</td>
+<td><code>boost::multiprecision::cpp_int</code>, <code>boost::rational</code>, (GMP, FLINT)</td>
+<td><a href="17-numeric.html#sec-17-11">§17.11</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/combinatorial.cpp"><code>combinatorial</code></a></td>
+<td>population counts, Morton codes, permutations and combinations</td>
+<td><code>std::popcount</code>, <code>std::next_permutation</code>, <code>boost::dynamic_bitset</code>, (libpopcnt, libmorton, Hinnant's combinations)</td>
+<td><a href="18-combinatorial.html#sec-18-10">§18.10</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/compression.cpp"><code>compression</code></a></td>
+<td>entropy coders, codes of integers, BWT, FM-index and r-index, LZ parses, light-weight codes of columns, space</td>
+<td>(huff0, FSE, Stream VByte, FastPFor, sdsl-lite, libsais, LZ4, ryg_rans, fsst, ALP, Chimp128, FastLanes, Zstandard)</td>
+<td><a href="21-compression.html#sec-21-14">§21.14</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/concurrent.cpp"><code>concurrent</code></a></td>
+<td>queues between two threads (the inbox at <span class="arithmatex">\(10^6\)</span> and <span class="arithmatex">\(10^7\)</span> messages, where a backlog no longer fits the caches), the inbox of <span class="arithmatex">\(k\)</span> producers, work-stealing deques, the wait of a consumer, the reclamation of the nodes of a lock-free queue</td>
+<td>Boost.Lockfree, <code>std::deque</code> under a mutex, (rigtorp, moodycamel, folly, xenium)</td>
+<td><a href="24-concurrent.html#sec-24-14">§24.14</a>, <a href="24-concurrent.html#sec-24-17">§24.17</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/dictionaries.cpp"><code>dictionaries</code></a></td>
+<td>insertions, lookups and visits of hash tables and search trees</td>
+<td><code>std::unordered_map</code>, <code>std::map</code>, <code>boost::unordered_flat_map</code>, <code>boost::container::flat_map</code></td>
+<td><a href="07-dictionary.html#sec-7-6">§7.6</a>, <a href="08-tree.html#ch-8">8</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/dynamic.cpp"><code>dynamic</code></a></td>
+<td>the observers that keep shortest paths, spanning forests and flows after a change; link-cut trees; union-find with rollback; offline connectivity</td>
+<td>the algorithms of the book from scratch, a vector of parents, <code>UnionFind</code></td>
+<td><a href="14-graph.html#sec-14-14">§14.14</a>, <a href="08-tree.html#ch-8">8</a>, <a href="11-mfset.html#sec-11-6">§11.6</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/edit.cpp"><code>edit</code></a></td>
+<td>edit distance, longest common subsequence, approximate search</td>
+<td>the dynamic programming of the textbook, (edlib, rapidfuzz-cpp)</td>
+<td><a href="15-string.html#sec-15-9">§15.9</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/external.cpp"><code>external</code></a></td>
+<td>multiway merges, the mergesort of the notes in two-level memory, random sampling</td>
+<td><code>std::priority_queue</code>, <code>__gnu_parallel::multiway_merge</code>, <code>std::ranges::sample</code>, Boost.Heap, (tlx)</td>
+<td><a href="23-external.html#sec-23-9">§23.9</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/fingerprints.cpp"><code>fingerprints</code></a></td>
+<td>hashes of rows of doubles, the comparison of two rows</td>
+<td><code>std::hash</code> combined, <code>std::equal</code>, <code>boost::hash_range</code></td>
+<td><a href="07-dictionary.html#ch-7">7</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/flows.cpp"><code>flows</code></a></td>
+<td>maximum flows from scratch and after a change of a capacity</td>
+<td>Boost <code>push_relabel_max_flow</code>, (abLEMON <code>Preflow</code>)</td>
+<td><a href="14-graph.html#sec-14-14">§14.14</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/geometry.cpp"><code>geometry</code></a></td>
+<td>convex hull, closest pair</td>
+<td>Boost.Geometry, (CGAL)</td>
+<td><a href="16-geometry.html#sec-16-5">§16.5</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/graphs.cpp"><code>graphs</code></a></td>
+<td>visits, shortest paths, spanning trees, components, blocks and cut nodes, Eulerian trails, matchings, union-find, grid maps, each on the structures of <code>std</code>, Boost and ADS (the visit in breadth also on <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1PackedGraph.html"><code>PackedGraph</code></a>)</td>
+<td>the same code on <code>std</code> and Boost structures, Boost Graph Library</td>
+<td><a href="14-graph.html#sec-14-14">§14.14</a>, <a href="09-priority.html#sec-9-13">§9.13</a>, <a href="09-priority.html#sec-9-14">§9.14</a>, <a href="11-mfset.html#sec-11-6">§11.6</a>, <a href="14-graph.html#sec-14-4-4">§14.4.4</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/greedy.cpp"><code>greedy</code></a></td>
+<td>parallel Kruskal, spanning forest, independent set and matching by deterministic reservations</td>
+<td>the sequential algorithms, (ParlayLib)</td>
+<td><a href="25-parallel.html#sec-25-18">§25.18</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/hashattack.cpp"><code>hashattack</code></a></td>
+<td>the keys of exercise 5.11 of Morin's book against random keys</td>
+<td><code>std::unordered_map</code></td>
+<td><a href="07-dictionary.html#ch-7">7</a>, <a href="B-benchmarks.html#sec-B-6">§B.6</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/hashing.cpp"><code>hashing</code></a></td>
+<td>hash functions, hash maps, filters, range filters, sketches of streams, perfect hashing, concurrent maps</td>
+<td><code>std::hash</code>, <code>std::unordered_map</code>, Boost, a plain HyperLogLog, (Abseil, unordered_dense, XXH3, wyhash, rapidhash, robin-map, libcuckoo, fastfilter_cpp, xor filters, cqf, vqf, Memento_Filter, DataSketches, PTHash, BBHash, RecSplit, Consensus-RecSplit)</td>
+<td><a href="07-dictionary.html#sec-7-6">§7.6</a>, <a href="07-dictionary.html#sec-7-8">§7.8</a>, <a href="10-set.html#sec-10-9">§10.9</a>, <a href="10-set.html#sec-10-11">§10.11</a>, <a href="10-set.html#sec-10-12">§10.12</a>, <a href="10-set.html#sec-10-13">§10.13</a>, <a href="24-concurrent.html#sec-24-17">§24.17</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/joins.cpp"><code>joins</code></a></td>
+<td>union, intersection, difference, batch insertion and building of trees based on join, and the batches of the packed memory arrays, on <span class="arithmatex">\(t\)</span> threads</td>
+<td><code>std::map</code>, (PAM), (CPMA of its authors)</td>
+<td><a href="08-tree.html#ch-8">8</a>, <a href="25-parallel.html#sec-25-18">§25.18</a>, <a href="06-search.html#sec-6-11">§6.11</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/lce.cpp"><code>lce</code></a></td>
+<td>longest common extensions</td>
+<td>the suffix array of the textbook, direct comparison, (sdsl-lite)</td>
+<td><a href="15-string.html#sec-15-9">§15.9</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/learned.cpp"><code>learned</code></a></td>
+<td>LA-vector, PGM-index, dynamic PGM-index</td>
+<td>Elias-Fano, <code>std::map</code>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BTreeMap.html"><code>BTreeMap</code></a>, (sdsl-lite, la_vector, PGM-index)</td>
+<td><a href="06-search.html#sec-6-10">§6.10</a>, <a href="22-succinct.html#sec-22-13">§22.13</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/matrix.cpp"><code>matrix</code></a></td>
+<td>dense products and transposition</td>
+<td>the products of the book, (Eigen, OpenBLAS)</td>
+<td><a href="17-numeric.html#sec-17-11">§17.11</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/memory.cpp"><code>memory</code></a></td>
+<td>arenas, object pools, allocators of blocks of any size</td>
+<td><code>new</code>/<code>delete</code>, <code>std::pmr</code>, Boost.Pool, (mimalloc, jemalloc)</td>
+<td><a href="05-memory.html#sec-5-11">§5.11</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/modifications.cpp"><code>modifications</code></a></td>
+<td>the time of one change of a graph, an array, a heap and a dictionary that tell their changes, by subject policy, by observers attached, in batches and under a mute; a channel over three arrays against a batch on each; a graph followed by its mirror in abLEMON</td>
+<td>the plain structure, its own code with <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1NoObservers.html"><code>NoObservers</code></a></td>
+<td><a href="01-introduction.html#sec-1-13">§1.13</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/mpi.cpp"><code>mpi</code></a></td>
+<td>the sort and the mailbox over the processes of MPI</td>
+<td>none (the scaling over <span class="arithmatex">\(P\)</span>)</td>
+<td><a href="26-distributed.html#sec-26-6">§26.6</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/multi.cpp"><code>multi</code></a></td>
+<td>search of many patterns at once</td>
+<td><code>std::string_view::find()</code>, (Vectorscan)</td>
+<td><a href="15-string.html#sec-15-9">§15.9</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/numeric.cpp"><code>numeric</code></a></td>
+<td>gcd, modular powers, primality, factorization, generators, deviates, shuffles, alias tables, sampling</td>
+<td><code>std</code>, Boost, (GMP, hurchalla, PCG, Random123)</td>
+<td><a href="17-numeric.html#sec-17-11">§17.11</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/ods.cpp"><code>ods</code></a></td>
+<td>the lists, hash tables, heaps, sorts and graphs of Open Data Structures, each class of Morin's book next to the class of ADS of its interface</td>
+<td><code>std::deque</code>, <code>std::vector</code>, <code>std::unordered_set</code>, <code>std::priority_queue</code>, <code>std::sort</code>, (the code of Morin)</td>
+<td><a href="02-sequence.html#ch-2">2</a>, <a href="04-queue.html#ch-4">4</a>, <a href="07-dictionary.html#ch-7">7</a>, <a href="09-priority.html#ch-9">9</a>, <a href="12-sort.html#ch-12">12</a>, <a href="14-graph.html#ch-14">14</a>, <a href="B-benchmarks.html#sec-B-6">§B.6</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/ordered.cpp"><code>ordered</code></a></td>
+<td>ordered dictionaries and sorted sets (the packed memory arrays): insertions, lookups, lower bounds, removals, scans</td>
+<td><code>std::map</code>, <code>std::set</code>, <code>boost::container::flat_map</code>, Boost.Intrusive trees, (Abseil and tlx B-trees, CPMA of its authors)</td>
+<td><a href="08-tree.html#ch-8">8</a>, <a href="06-search.html#sec-6-11">§6.11</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a></td>
+<td>parallel sorts, patterns, primitives on sequences, merges, sparse products (rows of equal lengths and from a power law, by whole rows and on the merge path) and dense products, graphs, blocks and cut nodes, shortest paths, succinct builds, suffix and LCP arrays, concurrent tables, ordered maps and queues, branch and bound, on <span class="arithmatex">\(t\)</span> threads</td>
+<td>GNU parallel mode, OpenMP, Boost, (oneTBB, <code>std::execution</code> on oneTBB, IPS4o, ParlayLib, libsais on OpenMP, FastFlow, tlx, GAP benchmark suite, FAST-BCC, Eigen, OpenBLAS, sdsl-lite, libcuckoo, growt, BTreeOLC, MultiQueue, k-LSM, SprayList)</td>
+<td><a href="25-parallel.html#sec-25-18">§25.18</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/positions.cpp"><code>positions</code></a></td>
+<td>indices from the addresses of objects to their positions, and the index that follows an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ObservableArray.html"><code>ObservableArray</code></a> of the objects as its observer</td>
+<td><code>std::unordered_map</code>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1FlatHashTable.html"><code>FlatHashTable</code></a>, <code>boost::unordered_flat_map</code>, the renumbering by hand</td>
+<td><a href="07-dictionary.html#ch-7">7</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/priority.cpp"><code>priority</code></a></td>
+<td>heaps, sequence heap, bucket queues and radix heap in the hold model, double-ended queues, Dijkstra, best-first searches</td>
+<td><code>std::priority_queue</code>, <code>std::multiset</code>, Boost.Heap, (tlx, radix-heap)</td>
+<td><a href="09-priority.html#sec-9-14">§9.14</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/queues.cpp"><code>queues</code></a></td>
+<td>queues, deques and stacks</td>
+<td><code>std::deque</code>, <code>std::vector</code>, <code>boost::circular_buffer</code>, <code>boost::container::devector</code></td>
+<td><a href="03-stack.html#sec-3-9">3</a>, <a href="04-queue.html#ch-4">4</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/reopt.cpp"><code>reopt</code></a></td>
+<td>the solve after each batch of <span class="arithmatex">\(k\)</span> changes of the observers of the shortest paths, of the spanning forest, of the maximum flow, of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Assignment.html"><code>Assignment</code></a> and of the warm minimum cost flow, by kind of change and by <span class="arithmatex">\(k\)</span></td>
+<td>the algorithms of ADS from scratch, Boost <code>dijkstra_shortest_paths</code>, <code>kruskal_minimum_spanning_tree</code>, <code>push_relabel_max_flow</code>, (abLEMON <code>Preflow</code>, <code>MinCostAssignment</code>, <code>NetworkSimplex</code>)</td>
+<td><a href="14-graph.html#sec-14-13-4">§14.13.4</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/runtime.cpp"><code>runtime</code></a></td>
+<td>the channels, the mailbox, its coalescing of the messages of one key and the termination of the long-lived workers</td>
+<td>the workers of OpenMP, (oneTBB, FastFlow), the coalescing on <code>std::unordered_map</code></td>
+<td><a href="25-parallel.html#sec-25-13">§25.13</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/search.cpp"><code>search</code></a></td>
+<td>exact search of a pattern</td>
+<td><code>std::string_view::find()</code>, the searchers of <code>std</code>, <code>memmem()</code>, Boost.Algorithm</td>
+<td><a href="15-string.html#sec-15-9">§15.9</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/sequences.cpp"><code>sequences</code></a></td>
+<td>sequences, tiered and small vectors, stacks, rearrangements and sorts of lists</td>
+<td><code>std::vector</code>, <code>std::list</code>, <code>std::forward_list</code>, <code>std::deque</code>, <code>std::stack</code>, Boost.Container</td>
+<td><a href="02-sequence.html#ch-2">2</a>, <a href="03-stack.html#sec-3-9">3</a>, <a href="12-sort.html#sec-12-15">§12.15</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/sets.cpp"><code>sets</code></a></td>
+<td>intersections of sorted lists, union-find, boolean vectors, compressed bitmaps (<code>RoaringBitmap</code> also on the engine of CRoaring)</td>
+<td><code>std::set_intersection</code>, <code>boost::disjoint_sets</code>, <code>boost::dynamic_bitset</code>, (SIMD intersections of Lemire et al., CRoaring)</td>
+<td><a href="10-set.html#sec-10-6">§10.6</a>, <a href="10-set.html#sec-10-13">§10.13</a>, <a href="11-mfset.html#sec-11-6">§11.6</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/sort.cpp"><code>sort</code></a></td>
+<td>sorts of integers, doubles, strings and records in six patterns</td>
+<td><code>std::sort</code>, <code>std::stable_sort</code>, Boost.Sort, (IPS4o, IPS2Ra, x86-simd-sort, ska_sort, fluxsort, crumsort, quadsort, vqsort)</td>
+<td><a href="12-sort.html#sec-12-15">§12.15</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/sparse.cpp"><code>sparse</code></a></td>
+<td>sparse products by a vector and transposition</td>
+<td>the orthogonal lists of the book, (Eigen)</td>
+<td><a href="17-numeric.html#sec-17-11">§17.11</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/ssets.cpp"><code>ssets</code></a></td>
+<td>the sorted sets of Open Data Structures (exercise 9.14 of Morin's book), with the tries and the B-trees</td>
+<td><code>std::set</code>, (the code of Morin)</td>
+<td><a href="07-dictionary.html#ch-7">7</a>, <a href="08-tree.html#ch-8">8</a>, <a href="23-external.html#ch-23">23</a>, <a href="B-benchmarks.html#sec-B-6">§B.6</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/stringdicts.cpp"><code>stringdicts</code></a></td>
+<td>static dictionaries of strings by rank and by prefix</td>
+<td>sorted <code>std::string</code>, (HAT-trie, marisa-trie, tx-trie, path-decomposed tries)</td>
+<td><a href="07-dictionary.html#ch-7">7</a>, <a href="15-string.html#sec-15-9">§15.9</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/succinct.cpp"><code>succinct</code></a></td>
+<td>rank and select, compressed bit vectors, Elias-Fano, balanced parentheses, wavelet structures, directly addressable codes, space</td>
+<td>(sdsl-lite, sux, pasta, succinct)</td>
+<td><a href="22-succinct.html#sec-22-13">§22.13</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/suffix.cpp"><code>suffix</code></a></td>
+<td>suffix arrays and LCP arrays</td>
+<td>the constructions of the textbook, (libsais, libdivsufsort)</td>
+<td><a href="15-string.html#sec-15-9">§15.9</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/tries.cpp"><code>tries</code></a></td>
+<td>dictionaries of strings with enumeration by prefix</td>
+<td><code>std::map</code>, <code>std::unordered_map</code>, (Abseil, HAT-trie, libart)</td>
+<td><a href="07-dictionary.html#ch-7">7</a></td>
+</tr>
+</tbody>
+</table>
+<p>Three programs have more than one build or mode. On one side, <a href="https://github.com/dmeoli/ADS/blob/main/bench/bignum.cpp"><code>bignum</code></a>
+and <a href="https://github.com/dmeoli/ADS/blob/main/bench/matrix.cpp"><code>matrix</code></a> measure <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BigInteger.html"><code>BigInteger</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Rational.html"><code>Rational</code></a>, <code>gemm()</code> and
+<code>multiplyStrassen()</code> as they are built, i.e., on GMP and on a CBLAS where
+those are found. On the other, <code>bench-bignum-own</code> and <code>bench-matrix-own</code>,
+built with <code>ADS_BENCH_OWN</code> when the backends are on, measure the code of
+ADS without them, under the labels <code>... own</code>. These rows, like those of the
+parses <code>lzssParseHashed()</code> and <code>lzssDecode()</code> of the textbook, are not paired
+with GMP, OpenBLAS or LZ4 in the summary (<a href="B-benchmarks.html#sec-B-7">§B.7</a>),
+since they are the fallback of a backend or the code of the book, and the
+structures of ADS that the summary pairs with GMP and with OpenBLAS are the
+ones built on them. Also, <a href="https://github.com/dmeoli/ADS/blob/main/bench/external.cpp"><code>external</code></a> takes as
+its first argument the part to run (<code>merge</code>, <code>book</code> or <code>sampling</code>), and
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/ods.cpp"><code>ods</code></a> takes its part (<code>lists</code>, <code>hash</code>, <code>heaps</code>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/sort.cpp"><code>sort</code></a> or <a href="https://github.com/dmeoli/ADS/blob/main/bench/graphs.cpp"><code>graphs</code></a>)
+anywhere among its arguments, all of them when none is given.
+Finally, <a href="https://github.com/dmeoli/ADS/blob/main/bench/mpi.cpp"><code>mpi</code></a> is not among the programs of <code>make bench</code>: one builds it
+with <code>mpicxx</code> (the variable <code>MPICXX</code>) by <code>make build-make/bench-mpi</code> and
+runs it by <code>mpirun</code> on <span class="arithmatex">\(P\)</span> processes, and with <code>-m</code> it measures the
+mailbox in place of the sort.</p>
+<p>Besides the options of <a href="https://github.com/dmeoli/ADS/blob/main/bench/Bench.h"><code>bench/Bench.h</code></a> (<a href="B-benchmarks.html#sec-B-2">§B.2</a>), some
+programs take options of their own, all of which default to running
+everything. The programs of several threads take <code>-t</code>, the number of the
+threads (1 by default in <a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/joins.cpp"><code>joins</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/greedy.cpp"><code>greedy</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/mpi.cpp"><code>mpi</code></a>, 4 in
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/runtime.cpp"><code>runtime</code></a>); <a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a> also takes <code>-b</code>, one of its parts (<a href="https://github.com/dmeoli/ADS/blob/main/bench/sort.cpp"><code>sort</code></a>, <code>patterns</code>,
+<code>merge</code>, <code>spmv</code>, <code>gemm</code>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/graphs.cpp"><code>graphs</code></a>, <code>sssp</code>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/succinct.cpp"><code>succinct</code></a>, <code>lcp</code>, <code>sa</code>,
+<code>primitives</code>, <code>hash</code>, <code>closed</code>, <code>omap</code>, <code>pq</code>, <code>rank</code>, <code>bnb</code> and <code>bcc</code>), and
+<code>-w</code>, one family of executors (<code>pool</code>, <code>fastflow</code>, <code>ff</code>, <code>openmp</code>, <code>tbb</code>,
+<code>parlay</code>, <code>ips</code> or <code>seq</code>). Variables of the
+environment select the rest: <code>ONLY=a|b|...</code> the structures whose label
+contains one of the words (in <a href="https://github.com/dmeoli/ADS/blob/main/bench/arrays.cpp"><code>arrays</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/ordered.cpp"><code>ordered</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/sets.cpp"><code>sets</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/tries.cpp"><code>tries</code></a>); <code>PART</code>
+one part of <a href="https://github.com/dmeoli/ADS/blob/main/bench/arrays.cpp"><code>arrays</code></a> (<code>array search</code>, <code>select</code> or <code>rmq</code>) or of <a href="https://github.com/dmeoli/ADS/blob/main/bench/sets.cpp"><code>sets</code></a>
+(<code>intersection</code>, <code>mfset</code>, <code>boolset</code> or <code>bitmap</code>); <code>PARTS</code> the parts of
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/hashing.cpp"><code>hashing</code></a> named by their first words (e.g., <code>PARTS=filters , perfect</code>), and
+<code>THREADS</code> the threads of its concurrent maps (<code>1 , 2</code> by default);
+<code>ADS_GRAPHS</code> the benchmarks of <a href="https://github.com/dmeoli/ADS/blob/main/bench/graphs.cpp"><code>graphs</code></a>, separated by commas;
+<code>ADS_BESTFIRST_CASE</code> one family of <a href="https://github.com/dmeoli/ADS/blob/main/bench/bestfirst.cpp"><code>bestfirst</code></a> (<code>closed</code>, <code>frontier</code>,
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/ordered.cpp"><code>ordered</code></a> or <code>packed</code>). In <a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a>, <code>ADS_SSSP_DELTA</code> and <code>ADS_SSSP_RHO</code> set
+the parameters of the shortest paths (32 and <span class="arithmatex">\(2^{20}\)</span> by default, 256 and
+<span class="arithmatex">\(2^{12}\)</span> on the grid), <code>ADS_SSSP_CASE</code> keeps one graph (e.g., <code>kronecker20</code>),
+and <code>ADS_SSSP_DUMP</code>, <code>ADS_BCC_DUMP</code> and <code>ADS_WAVELET_DUMP</code> name folders where
+the graphs and the sequences are written for the programs of GBBS and of pwm.
+Finally, <a href="https://github.com/dmeoli/ADS/blob/main/bench/joins.cpp"><code>joins</code></a> sets <code>PARLAY_NUM_THREADS</code> to the number of its threads unless
+it is given, and <a href="https://github.com/dmeoli/ADS/blob/main/bench/numeric.cpp"><code>numeric</code></a> built with the macro <code>ADS_BENCH_OLD</code> leaves out what
+the previous release lacks.</p>
+<p>The codes of other authors that bring their own copy of ParlayLib are compiled
+in units of their own, with the flags of their makefiles, so that their
+templates do not meet those of the ParlayLib of the other cells: the CPMA of
+<a href="Z-bibliography.html#ref-wheatman2024">Wheatman et al. 2024</a> (<code>CPMA=&lt;dir&gt;</code>, in
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/pma_authors.cpp"><code>bench/pma_authors.cpp</code></a>) in <a href="https://github.com/dmeoli/ADS/blob/main/bench/ordered.cpp"><code>ordered</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/joins.cpp"><code>joins</code></a>, and FAST-BCC of <a href="Z-bibliography.html#ref-dong2023">Dong et al.
+2023</a> (<code>FASTBCC=&lt;dir&gt;</code>, or <code>ADS_FASTBCC</code> of
+CMake, in <a href="https://github.com/dmeoli/ADS/blob/main/bench/fastbcc_authors.cpp"><code>bench/fastbcc_authors.cpp</code></a>, where its ParlayLib is also renamed) in
+the case <code>bcc</code> of <a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a>, where it runs on the <span class="arithmatex">\(t\)</span> workers of its ParlayLib
+and is checked by its counts of the blocks and of the cut nodes, since its
+labels of the nodes are not those of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BiconnectedComponents.html"><code>BiconnectedComponents</code></a>. The B+-tree of
+<a href="Z-bibliography.html#ref-leis2016">Leis et al. 2016</a> (<code>BTREEOLC=&lt;dir&gt;</code>, the
+folder of <code>BTreeOLC.h</code> of index-microbench, or <code>ADS_BTREEOLC</code> of CMake) runs in
+the case <code>omap</code> of <a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a> as its authors wrote it, with pages of 4 KB, no
+erasure and a scan that stops at the end of the leaf of its first key, so that
+its scans may report fewer pairs than those of the other maps; the scans of the
+mix E take their length uniformly from 1 to 100, as in <a href="Z-bibliography.html#ref-cooper2010">Cooper et al.
+2010</a>, and the handles of
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ConcurrentBTreeMap.html"><code>ConcurrentBTreeMap</code></a> renew a pin every 64 operations (cf.
+<a href="24-concurrent.html#sec-24-15">§24.15</a>). We remark that <a href="https://github.com/dmeoli/ADS/blob/main/bench/ordered.cpp"><code>ordered</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/joins.cpp"><code>joins</code></a>
+draw their keys uniformly among the integers of 40 bits, as the experiments of
+<a href="Z-bibliography.html#ref-wheatman2024">Wheatman et al. 2024</a> do, and give the
+same keys to the packed memory arrays of ADS and to those of the authors. The
+width sets the gaps between consecutive keys, and hence the length of the codes
+of a compressed set; with keys of 63 bits, both compressed sets would be
+measured on gaps about <span class="arithmatex">\(2^{23}\)</span> times larger than those of the paper (its
+skewed keys, of 34 bits from a Zipf law, are not drawn here).</p>
+<p>The bit vectors of pasta (<a href="Z-bibliography.html#ref-kurpicz2022">Kurpicz 2022</a>)
+enter <a href="https://github.com/dmeoli/ADS/blob/main/bench/succinct.cpp"><code>succinct</code></a> from their sources with <code>PASTA=&lt;dir&gt;</code>, where its
+<code>bit_vector</code>, its <code>utils</code> and tlx are cloned, before any copy that <code>OPT</code>
+installs. The job <code>bench-succinct</code> of the continuous integration builds
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/succinct.cpp"><code>succinct</code></a> so, on sdsl-lite, sux and pasta at fixed commits, runs it once on a
+small size, and checks that the rows that <a href="https://github.com/dmeoli/ADS/blob/main/bench/summary.py"><code>bench/summary.py</code></a> pairs are there.</p>
+<h2 id="sec-B-2">B.2 The measure of a cell<a class="headerlink" href="#sec-B-2" title="Permanent link">¶</a></h2>
+<p>A <em>cell</em> is one structure on one case at one size. It is measured by the
+function <code>median( prepare , work , r , ops )</code> of <a href="https://github.com/dmeoli/ADS/blob/main/bench/Bench.h"><code>bench/Bench.h</code></a>, which
+<span class="arithmatex">\(r\)</span> times calls <code>prepare()</code>, untimed, and then times <code>work()</code> on what
+<code>prepare()</code> returned with <code>std::chrono::steady_clock</code>. Each time
+is divided by the number <code>ops</code> of its operations, and the cell is the
+median of the <span class="arithmatex">\(r\)</span> times, i.e., the element of rank <span class="arithmatex">\(\lfloor r / 2
+\rfloor\)</span> found by <code>std::nth_element</code> (the true median for <span class="arithmatex">\(r\)</span> odd). We
+prefer the median to the mean and to the minimum, since it discards both
+the runs slowed by an interruption and those that a lucky state of the
+caches made faster, and it needs no assumption on the distribution of
+the times.</p>
+<p>A result that the compiler could drop is added to the <code>volatile</code> variable
+<code>sink</code>. Where a wrong result is possible, each program checks the results
+of its structures against each other or against the standard library.
+For instance, <a href="https://github.com/dmeoli/ADS/blob/main/bench/sort.cpp"><code>sort</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a> give <span class="arithmatex">\(-1\)</span> to a sort that leaves a
+copy out of order (and <a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a> also to any result that differs from
+the sequential one), while <a href="https://github.com/dmeoli/ADS/blob/main/bench/joins.cpp"><code>joins</code></a> does the same with a result that
+differs from that of <code>std::map</code>, and <a href="https://github.com/dmeoli/ADS/blob/main/bench/ssets.cpp"><code>ssets</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/ods.cpp"><code>ods</code></a> with a run that
+leaves a structure different from what the standard library leaves, by
+<code>checked( prepare , work , check , r , ops )</code>, which calls <code>check()</code> on
+what each run left, out of the clock (<a href="B-benchmarks.html#sec-B-6-2">§B.6.2</a>).
+Similarly, <a href="https://github.com/dmeoli/ADS/blob/main/bench/graphs.cpp"><code>graphs</code></a> runs the same
+algorithm on three families of structures, and it stops when they differ
+in the counts of the nodes extracted, of the arcs examined or of the
+decreases of a priority.</p>
+<p>In general, the clock excludes what is not the operation measured: the building
+of the input and its copy (a sort runs on a fresh copy of the same input at
+each run, made in <code>prepare()</code>), the conversion to the types of the other
+libraries (in <a href="https://github.com/dmeoli/ADS/blob/main/bench/geometry.cpp"><code>geometry</code></a>), the building of the graphs (in <a href="https://github.com/dmeoli/ADS/blob/main/bench/graphs.cpp"><code>graphs</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/flows.cpp"><code>flows</code></a> and
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/dynamic.cpp"><code>dynamic</code></a>), the first solution of the dynamic algorithms, and the counts by
+which the check reads the results of the other libraries (the nodes reached by
+the visit and the labels of the components of the GAP benchmark suite, in
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a>). In the case <code>bfs-insert</code> of <a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a>, the clock of
+<code>bfsInsertArcs()</code> likewise excludes the copy of the distances before the
+insertions, made in <code>prepare()</code>. Each exception is deliberate, and stated in
+the comment of its program. Thus, <a href="https://github.com/dmeoli/ADS/blob/main/bench/search.cpp"><code>search</code></a> includes the preparation of the
+pattern, which a searcher pays at each pattern, and <a href="https://github.com/dmeoli/ADS/blob/main/bench/backtrack.cpp"><code>backtrack</code></a> includes the
+building of the exact cover from its options (and, for the programs of Knuth,
+run as processes, the reading of the file and the start of the process). Also,
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/graphs.cpp"><code>graphs</code></a> includes the building of the structures of the run, e.g., of the
+priority queue.</p>
+<p>The programs <a href="https://github.com/dmeoli/ADS/blob/main/bench/modifications.cpp"><code>modifications</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/reopt.cpp"><code>reopt</code></a> measure the machinery of
+<a href="01-introduction.html#sec-1-13">§1.13</a> rather than a structure. In
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/modifications.cpp"><code>modifications</code></a> a cell is the time of one change of a graph (<code>setWeight()</code>), of
+an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ObservableArray.html"><code>ObservableArray</code></a> (<code>set()</code>), of an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1IndexedDaryHeap.html"><code>IndexedDaryHeap</code></a> (<code>decrease()</code>) or of a
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DenseHashMap.html"><code>DenseHashMap</code></a> (a removal alternated with an insertion), on random handles and
+on handles among the first 64 (whose changes a batch coalesces), under each
+subject policy: <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1NoObservers.html"><code>NoObservers</code></a>, which should take the time of the plain
+structure (the A/A of the claim that a change nobody listens to costs nothing),
+one static observer, zero, one and four dynamic ones, one dynamic observer with
+the changes in batches of 16 and of 256, and one under a mute; its case
+<code>modifications channel</code> makes the changes of three <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ObservableArray.html"><code>ObservableArray</code></a>s with one
+observer attached to all of them, in groups of 256 under a batch on each array
+(<code>3 batches 256</code>) and under one <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Channel.html"><code>Channel</code></a> over the three (<code>channel 256</code>); its
+case <code>modifications relay</code> writes an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ObservableArray.html"><code>ObservableArray</code></a> that is the inner block
+of an outer structure (<a href="01-introduction.html#sec-1-13-1">§1.13.1</a>), against the
+array alone with no observer (<a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1NoObservers.html"><code>NoObservers</code></a>) and with one static (<code>Static 1</code>)
+or dynamic (<code>Dynamic 1</code>) observer, the outer structure with a static observer
+that wants none of the events of the array (<code>Relay off</code>), one that adds them
+up at the depths one to four (<code>Relay Static 1</code>, then <code>Relay depth 2 Static 1</code>
+to <code>Relay depth 4 Static 1</code>, through bare middle blocks), and one dynamic
+observer of the outer structure (<code>Relay Dynamic 1</code>), the last two of the array
+alone and of the outer structure also in batches of 256; on the case <code>payload
+8</code>, a leaf tells <span class="arithmatex">\(n\)</span> times an event of a client that holds 8 values on the heap
+to the static observer of the root of a chain of depth 0 (the leaf alone) to 4
+(<code>Payload depth 0</code> to <code>Payload depth 4</code>), the event built once out of the loop,
+so that the copies on its way up are all the allocations of the loop; with
+abLEMON, its case <code>modifications mirror</code> changes the weights of the graph that
+a <code>LemonMirror</code> (<a href="14-graph.html#sec-14-14-2">§14.14.2</a>) keeps in step with a
+<code>lemon::ListDigraph</code>, the mirror static (<code>Static mirror</code>) and attached at run
+time, with the changes one at a time (<code>Dynamic mirror</code>) and in batches of 256
+(<code>Dynamic mirror batch 256</code>). In <a href="https://github.com/dmeoli/ADS/blob/main/bench/positions.cpp"><code>positions</code></a>, the cases <code>renumber-array</code> and
+<code>renumber-array-one</code> erase the positions from the vector itself, by
+<code>erase_bulk()</code> of an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ObservableArray.html"><code>ObservableArray</code></a> whose static observer is the
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1PositionIndex.html"><code>PositionIndex</code></a> (<code>ADS::PositionIndex observer</code>), against the same compaction of
+a <code>std::vector</code> followed by <code>renumber()</code> (<code>ADS::PositionIndex by hand</code>), the
+difference being the cost of the event. In <a href="https://github.com/dmeoli/ADS/blob/main/bench/runtime.cpp"><code>runtime</code></a>, the case <code>coalesce</code> sends
+messages of 256 keys through a <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Mailbox.html"><code>Mailbox</code></a> that merges those of one key, on the
+map of its default policy (<code>mesh coalesce</code>) and on a <code>std::unordered_map</code>
+(<code>mesh coalesce-std</code>). In <a href="https://github.com/dmeoli/ADS/blob/main/bench/reopt.cpp"><code>reopt</code></a> a cell is one <em>round</em>, i.e., <span class="arithmatex">\(k\)</span> changes
+followed by a solve, and its case is <code>&lt;kind&gt; k=&lt;k&gt;</code>: the kinds are a cost (or a
+capacity) raised, lowered or set at random, an arc inserted or erased, and, for
+the minimum cost flow, an upper bound changed or a supply moved, while <span class="arithmatex">\(k\)</span> runs
+over <span class="arithmatex">\(1 , 4 , 16 , \ldots\)</span> up to the arcs <span class="arithmatex">\(m\)</span> (up to <span class="arithmatex">\(m / 16\)</span> for the erasures,
+which must leave half of the arcs). The algorithm that keeps its solution runs
+as <code>ADS reopt</code>, with the default recompute policy, and as <code>ADS repair</code>, with a
+policy that never computes from scratch, so that the cost of a repair is also
+seen past the threshold of the policy; both are compared with <code>ADS scratch</code> and
+with the other libraries, which run from scratch on the first 8 rounds of the
+same stream of changes (the warm rounds are <span class="arithmatex">\(\max( 8 , 1024 / k )\)</span>). For the
+maximum flow <code>ADS scratch</code> keeps its <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1FlowNetwork.html"><code>FlowNetwork</code></a> from round to round, sets
+the capacities changed and the flow back to zero (by <code>assignFlow()</code>) and solves
+by Dinic, as the networks of abLEMON and of Boost are kept, while <code>ADS scratch
+rebuilt</code> builds the network again from the graph at each round, as the observer
+does when it computes from scratch; the minimum cost flow takes its changes of
+a round through one channel over its three maps. The variable <code>ADS_REOPT</code> keeps
+some of the problems (<code>sssp</code>, <code>mst</code>, <code>flow</code>, <code>assign</code>, <code>mcf</code>), by which
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a> runs the minimum cost flow on <span class="arithmatex">\(10^3\)</span> and <span class="arithmatex">\(10^4\)</span> nodes and the
+others on <span class="arithmatex">\(10^4\)</span> and <span class="arithmatex">\(10^5\)</span>. The answer of each round is compared with that of
+the solve from scratch of ADS, a cell whose answers differ printing <span class="arithmatex">\(-1\)</span>, and
+the outcomes of the queries of <code>ADS reopt</code> by cause
+(<a href="14-graph.html#sec-14-13-4">§14.13.4</a>) are printed as rows of the benchmark
+<code>&lt;name&gt;:count</code>, which <a href="https://github.com/dmeoli/ADS/blob/main/bench/tables.py"><code>bench/tables.py</code></a> leaves out.</p>
+<p>Note that the programs of several threads (<a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/runtime.cpp"><code>runtime</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/mpi.cpp"><code>mpi</code></a>)
+make a first run that is not timed, which starts the threads of the runtime. In
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/matrix.cpp"><code>matrix</code></a>, an untimed product of the same library precedes each product of up to
+512 rows, and 20 ms of scalar work precede each cell; thus each product starts
+with its operands in the cache and the processor at the same clock. A cell is
+printed as one line of five fields separated by tabs, <code>( benchmark , case , n ,
+structure , ns/op )</code>, with four decimals below one nanosecond and two above.
+Each program takes the options <code>-r</code> (the runs, 5 by default), <code>-s</code> (the seed of
+the random input) and the sizes after them.</p>
+<h2 id="sec-B-3">B.3 The noise<a class="headerlink" href="#sec-B-3" title="Permanent link">¶</a></h2>
+<p>Two runs of the same code on the same machine do not give the same time,
+and a ratio of two structures means something only when it is compared
+with that difference. We measure it in two ways. Within a run,
+each program but <a href="https://github.com/dmeoli/ADS/blob/main/bench/hashattack.cpp"><code>hashattack</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/ssets.cpp"><code>ssets</code></a> runs its first structure twice,
+the second time under its label followed by <code>A/A</code> (e.g., <code>std::vector
+A/A</code> in the stack cells of <a href="https://github.com/dmeoli/ADS/blob/main/bench/queues.cpp"><code>queues</code></a>). These two rows measure the same
+code in the same process, and <a href="https://github.com/dmeoli/ADS/blob/main/bench/tables.py"><code>bench/tables.py</code></a> takes as the noise of a
+table the largest relative difference between them over its cells.</p>
+<p>Across runs, <a href="https://github.com/dmeoli/ADS/blob/main/bench/summary.py"><code>bench/summary.py</code></a> takes the files of two whole campaigns on
+the same machine and computes the relative difference of each cell
+between them, of which it reports the median, the 90th percentile and
+the largest value; each cell of its summary is then the mean of the two
+runs. Hence we report as a tie a ratio of two structures that lies
+within the A/A noise of its table. Also, the text gives the comparisons
+as ranges (e.g., "1.2 to 1.9 times faster"), and never as a single ratio
+with more digits than the noise allows.</p>
+<h2 id="sec-B-4">B.4 The machine<a class="headerlink" href="#sec-B-4" title="Permanent link">¶</a></h2>
+<p>A campaign runs on a machine that nobody else uses meanwhile, and we check its
+load before starting, by the load average and by the busy time of the
+processors in <code>/proc/stat</code> (the count of the processes is not a reliable
+measure). In the header of its file, <a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a> records the model of the
+processor, the number of cores, the compiler, the load average at the start and
+at the end, the date, the core, the runs per cell, the mode of the processes
+and the text of the compressors; thus each file carries the conditions of its
+measurements. A campaign whose load rose during the run is repeated, and its
+file is discarded (its A/A noise would usually show it, cf.
+<a href="B-benchmarks.html#sec-B-3">§B.3</a>).</p>
+<p>Each program runs pinned by <code>taskset</code> on one core (<code>CORE</code>, 0 by default). Those
+of two threads (<a href="https://github.com/dmeoli/ADS/blob/main/bench/concurrent.cpp"><code>concurrent</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/allocators.cpp"><code>allocators</code></a>) run on <code>CORE</code> and on <code>CORE2</code>, by
+default the core after <code>CORE</code>, and <a href="https://github.com/dmeoli/ADS/blob/main/bench/concurrent.cpp"><code>concurrent</code></a> pins its two threads to the
+first two processors that the process may use. The inbox of many producers
+(<code>mpsc producers</code>) runs <a href="https://github.com/dmeoli/ADS/blob/main/bench/concurrent.cpp"><code>concurrent</code></a> once more with <code>ADS_BENCH_PRODUCERS</code> set
+to <code>PRODUCERS</code> (4 by default) on the cores of <code>MPSC_CORES</code>, by default <code>CORE</code>
+and the <code>PRODUCERS</code> cores after it, the consumer on the first. As for the
+parallel programs (<a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/joins.cpp"><code>joins</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/greedy.cpp"><code>greedy</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/runtime.cpp"><code>runtime</code></a>), they run on
+the cores of <code>PCORES</code> (by default only <code>CORE</code>), at 1, 2, 4, and so on threads
+up to their number (and at most 128); the lines that the GAP benchmark suite
+prints directly inside <a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a> are left out. With <code>ISOLATE=1</code>, the
+default, each structure of each benchmark runs in a separate process
+(<code>ISOLATE=0</code> runs each benchmark in one process). To
+this aim, <code>run.sh</code> first obtains from the binary the labels of its structures
+(<code>ADS_BENCH_LIST=1</code>), and then runs it once per label
+(<code>ADS_BENCH_WHO=&lt;label&gt;</code>); hence no cell depends on the structures measured
+before it in the same process, through the state of the heap, the caches or the
+layout of the code.</p>
+<p>We compile the benchmarks by the makefile with <code>-std=c++20 -O3 -march=native
+-DNDEBUG -DADS_CONTRACTS=0</code>. On x86 it adds
+<code>-Wa,-mbranches-within-32B-boundaries</code> when the assembler accepts it,
+which keeps the branches off the boundaries of 32 bytes, where the
+erratum JCC of Skylake slows a loop by its alignment only. These flags
+are the same for ADS and for the libraries it is compared with, and
+therefore a ratio should depend little on where the code falls. Finally,
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/queues.cpp"><code>queues</code></a> keeps the memory freed in the heap of <code>malloc</code> (by <code>mallopt</code>);
+otherwise a structure might pay the faults of pages that another one did
+not, depending on the order of the cells.</p>
+<h2 id="sec-B-5">B.5 Reproducing a campaign<a class="headerlink" href="#sec-B-5" title="Permanent link">¶</a></h2>
+<p>A campaign is made of two runs of <a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a> on the same idle
+machine, after the programs have been built with the competitors that
+are installed:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>make bench GMP=&lt;prefix&gt; HASHING=&lt;dir&gt; ABSL=&lt;prefix&gt; ...
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>CORE=2 RUNS=11 bench/run.sh
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>CORE=2 RUNS=11 bench/run.sh
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>python3 bench/tables.py results/&lt;host&gt;-&lt;date&gt;.tsv
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>python3 bench/summary.py results/&lt;run 1&gt;.tsv results/&lt;run 2&gt;.tsv
+</code></pre></div>
+<p>The variables of <code>make bench</code> name the prefix or the sources of each
+competitor. They are listed at the head of <a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a>, and the comment
+before <code>BENCHES</code> in the makefile gives the benchmark to which each one adds a
+competitor; a competitor whose variable is not given is left out, and its
+benchmark still builds. Then <code>run.sh</code> runs the programs at the sizes of its
+lines (e.g., <span class="arithmatex">\(10^5\)</span> and <span class="arithmatex">\(10^6\)</span> for the dictionaries, and from 16 to 32768 words
+for the long integers), with <code>RUNS</code> runs per cell (11 by default), and writes
+<code>results/&lt;host&gt;-&lt;date&gt;.tsv</code>, whose name it prints at the end. It takes
+the programs from the folder <code>BUILD</code> (<code>build-make</code> by default), runs
+<code>bignum-own</code> and <code>matrix-own</code> only if they were built, and renames the
+benchmark of each type of the sorts as <code>sort &lt;type&gt;</code> (e.g., <code>sort
+uint32</code>), its pattern being the case.</p>
+<p>Two inputs come from outside the repository when they are given: the
+text of the compressors is the file of <code>ADS_BENCH_TEXT</code>, repeated up to
+each size (otherwise, words drawn from a Zipf law), and the road networks of
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/graphs.cpp"><code>graphs</code></a> are those of the 9th DIMACS Implementation Challenge when the folder
+<code>ADS_DIMACS</code> holds them, and <a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a> fetches them into it (by default
+<code>~/.cache/ads-dimacs</code>) when they are missing; otherwise the case is points of
+the unit square joined to their nearest neighbors, a graph of many small
+components, whose cells are named <code>geometric</code> instead of <code>road</code> (since 0.2.0;
+before, they were named <code>road</code>, so that no cell of <code>road</code> of the run of
+appendix B is a road network). The header of the file records which. The
+visits of <a href="https://github.com/dmeoli/ADS/blob/main/bench/graphs.cpp"><code>graphs</code></a> start at the least node of the largest component, found
+before the clock starts (since 0.2.0; before, at the tail of the first edge,
+which on the geometric graph of <span class="arithmatex">\(10^6\)</span> nodes lay in a component of 4 nodes, so
+that the cells of <code>road</code> at that size measured 4 nodes). Then
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/tables.py"><code>bench/tables.py</code></a> turns a file into one Markdown table per benchmark, with a
+row per structure and a column per case and size, each cell the time followed,
+in parentheses, by its ratio to the first structure (the one run again as A/A),
+both to 3 and 2 significant digits. It leaves out the lines of the benchmarks
+named <code>&lt;name&gt;:count</code>, with which <a href="https://github.com/dmeoli/ADS/blob/main/bench/graphs.cpp"><code>graphs</code></a> records the counts that identify a
+run, and it notes the tables that have no A/A row. Finally, <a href="https://github.com/dmeoli/ADS/blob/main/bench/summary.py"><code>bench/summary.py</code></a>
+turns the two files into the summary of <a href="B-benchmarks.html#tab-B-3">Table B.3</a>.</p>
+<p>Two programs are not in <code>run.sh</code>, and we run them by hand in the same
+conditions: <a href="https://github.com/dmeoli/ADS/blob/main/bench/hashattack.cpp"><code>hashattack</code></a> (<a href="B-benchmarks.html#sec-B-6-5">§B.6.5</a>), and <a href="https://github.com/dmeoli/ADS/blob/main/bench/mpi.cpp"><code>mpi</code></a>,
+as <code>mpirun -np &lt;P&gt; build-make/bench-mpi [-t &lt;threads&gt;] [-m]</code> on 1, 2, 4,
+and so on processes. Their lines have the same form, and they are appended
+to the file of the campaign, with <code>taskset</code> on the same core for the
+first one. The comparison with the code of Morin's book, by <a href="https://github.com/dmeoli/ADS/blob/main/bench/ssets.cpp"><code>ssets</code></a> and
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/ods.cpp"><code>ods</code></a>, is in <code>run.sh</code>, and it needs the sources of the book patched as
+<a href="B-benchmarks.html#sec-B-6-1">§B.6.1</a> states and given to <code>make bench</code> as
+<code>ODS=&lt;dir&gt;</code>.</p>
+<h2 id="sec-B-6">B.6 The comparison with Morin's code<a class="headerlink" href="#sec-B-6" title="Permanent link">¶</a></h2>
+<p>For the structures of <a href="Z-bibliography.html#ref-morin-cpp">Morin 2013</a>, ADS
+has the code of the book to compare with. Several of its headers claim to
+be faster than that code (in a paragraph "Where it is meant to be faster
+than the ... of Morin" or "Against Morin's code"), and such reasons become
+results only through a measurement. Two programs make it: <a href="https://github.com/dmeoli/ADS/blob/main/bench/ssets.cpp"><code>ssets</code></a>, the
+experiment of exercise 9.14 of Morin's book extended to every sorted set
+of the book (its tries and its B-tree included), and <a href="https://github.com/dmeoli/ADS/blob/main/bench/ods.cpp"><code>ods</code></a>, which compares
+the lists, the hash tables, the heaps, the sorts and the graphs. Built with
+<code>ODS=&lt;dir&gt;</code> (<code>ODS_DIR</code> with CMake), where <code>&lt;dir&gt;</code> is the folder <code>cpp/</code> of
+the sources of the book, each program runs every class of Morin next to
+the class of ADS that realizes the same interface. Without it, they run
+only ADS and the standard library. We now describe the code compared, the
+cells, the outcome that we expect from the code, and where the campaign
+writes its results.</p>
+<h3 id="sec-B-6-1">B.6.1 The code of the book<a class="headerlink" href="#sec-B-6-1" title="Permanent link">¶</a></h3>
+<p>We compare with the C++ sources of the repository <code>patmorin/ods</code> at its
+commit <code>9d22c44906dda2017b2ef0c762025bee644b58aa</code> (8 December 2019), the
+last of its history. The job <code>bench-ods</code> of the CI fetches, patches and
+builds it as follows, and the campaign does the same (with the variables of
+the other competitors given to <code>make bench</code> as well):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>c=9d22c44906dda2017b2ef0c762025bee644b58aa
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>git -C &lt;ods&gt; fetch --depth 1 origin $c &amp;&amp; git -C &lt;ods&gt; checkout $c
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>patch -d &lt;ods&gt;/cpp -p1 &lt; bench/ods.patch
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>make bench ODS=&lt;ods&gt;/cpp
+</code></pre></div>
+<p>The file <a href="https://github.com/dmeoli/ADS/blob/main/bench/ods.patch"><code>bench/ods.patch</code></a> mends the defects that the runs meet, i.e.,
+those that make a cell crash, answer wrongly or fail to compile, and
+nothing else; hence the times should remain those of the code of the book.
+Two of them concern the sorted sets that <a href="https://github.com/dmeoli/ADS/blob/main/bench/ssets.cpp"><code>ssets</code></a> already ran. First, (i)
+the constructor of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ScapegoatTree.html"><code>ScapegoatTree</code></a> leaves the bound <span class="arithmatex">\(q\)</span> uninitialized, and
+a tree may then rebuild at random or climb past its root; moreover, its
+<code>remove()</code> of the last key rebuilds the empty tree, reading the parent of
+a null root. Second, (ii) <code>SkiplistSSet</code> frees with <code>delete</code> the nodes that
+it allocates with <code>malloc</code>, and once a removal has emptied the list, its
+<code>clear()</code> (as that of <code>SkiplistList</code>) zeroes <span class="arithmatex">\(h = -1\)</span> links of the sentinel,
+i.e., it calls <code>memset()</code> with a negative size. Three defects concern the
+tries. In fact, (iii) <code>BinaryTrie::remove()</code> reads the links of the leaf
+after it frees it, and it resets each jump pointer above the cut that
+pointed to the leaf to the neighbor on the wrong side; a later successor
+search may then return a wrong key. Also, (iv) <code>XFastTrie::remove()</code> does
+the same, and it removes from the tables of the prefixes the key <span class="arithmatex">\(w - i\)</span> in
+place of the prefix of the node it deletes, so that a later search may
+follow a pointer to a freed node. Besides, (v) both tries return an
+uninitialized value for a key with no successor.</p>
+<p>Two more concern the external memory: (vi) <code>BlockStore::placeBlock()</code> takes a
+free index one past the top of its stack, and does not store the block there.
+In turn, (vii) the B-tree leaves its count of keys and the keys of a new node
+uninitialized. A root with no key may then not give way to its child, and
+<code>size()</code> may not find the end of a node, which it takes at the first null key.
+The B-tree also merges a node with a sibling of <span class="arithmatex">\(B\)</span> keys, where the text of the
+book borrows from it. The merge is not a fault of the answers, but we patch it
+to borrow, as <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BlockBTree.html"><code>BlockBTree</code></a> does, so that both trees run the algorithm of the
+text. The last three concern <code>Algorithms.h</code> and the headers: (viii) <code>bfs()</code> and
+<code>dfs()</code> leave their marks uninitialized, and (ix) <code>array::copyOfRange()</code> copies
+the first <span class="arithmatex">\(j - i\)</span> items in place of those from <span class="arithmatex">\(i\)</span>, whence <code>mergeSort()</code> sorts
+two copies of the first half of its array. Finally, (x) <code>Algorithms.h</code> uses
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a> and <code>BinaryHeap</code> without including them, <code>LinearHashTable.h</code> puts
+<code>using namespace std</code> at the global scope of the unit that includes it, and the
+<code>BDeque</code> of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/sequence/SEList.h"><code>SEList.h</code></a> calls <code>size()</code> of its base without <code>this-&gt;</code>, which a
+compiler of C++20 does not accept. The <code>@file</code> comment of <a href="https://github.com/dmeoli/ADS/blob/main/bench/ods.cpp"><code>bench/ods.cpp</code></a>
+describes each patch. We remark that the leaks of the code (e.g., the blocks of
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RootishArrayStack.html"><code>RootishArrayStack</code></a> and the treaps of the y-fast trie) are left as they are,
+since they change neither an answer nor the work timed in a cell.</p>
+<h3 id="sec-B-6-2">B.6.2 The cells<a class="headerlink" href="#sec-B-6-2" title="Permanent link">¶</a></h3>
+<p>Keys are distinct random integers of 31 bits, since the classes of Morin hold
+<code>int</code>, and some of them mark an empty place by <code>INT_MIN</code> or by 0. The classes
+of ADS hold the same keys (its maps with a value of 4 bytes). A class of Morin
+is held by a <code>std::unique_ptr</code>, since his classes cannot be copied safely, and
+it is called through the pointer, as a program that uses it would usually do.
+Its virtual <code>add()</code> and <code>remove()</code> (in <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a>, <code>ArrayDeque</code>,
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DualArrayDeque.html"><code>DualArrayDeque</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RootishArrayStack.html"><code>RootishArrayStack</code></a>, <code>DLList</code> and <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayQueue.html"><code>ArrayQueue</code></a>) then cost an
+indirect call, which we count as part of the code compared.</p>
+<p>After each run, and out of the clock, a program compares what the run left
+with what the same operations leave in the standard library. Thus it
+checks the items and their order for the lists, the size for the tables,
+the order of the minima removed for the heaps and the sorted keys for the
+sorts. For the sorted sets it checks the answers of the searches, and for
+the graphs the nodes reached by the visits of ADS (those of Morin return
+no result). A cell whose check fails in any run prints <span class="arithmatex">\(-1\)</span>, by <code>checked(
+prepare , work , check , r , ops )</code> of <a href="https://github.com/dmeoli/ADS/blob/main/bench/Bench.h"><code>bench/Bench.h</code></a>, and fails the job
+of the CI.</p>
+<p>In <a href="https://github.com/dmeoli/ADS/blob/main/bench/ssets.cpp"><code>ssets</code></a> the cases are those of the exercise. These are <span class="arithmatex">\(n\)</span> insertions in
+random and in increasing order, <span class="arithmatex">\(n\)</span> searches of present keys, <span class="arithmatex">\(n\)</span> searches
+of the least key not smaller than an absent one, and the removal of all
+the keys in random, increasing and decreasing order. Both binary search
+trees, with no balance, would take <span class="arithmatex">\(\Theta( n^2 )\)</span> time in the cases in
+order, and run the other four only. The B-trees have nodes of about the
+same size, at most 31 keys in <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BTree.html"><code>BTree</code></a> (minimum degree <span class="arithmatex">\(t = 16\)</span>) and in
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BlockBTree.html"><code>BlockBTree</code></a> (<span class="arithmatex">\(B = 16\)</span>), and at most 32 in the <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BTree.html"><code>BTree</code></a> of Morin (his
+<span class="arithmatex">\(b = 32\)</span>, which his constructor makes 33).</p>
+<p>In <a href="https://github.com/dmeoli/ADS/blob/main/bench/ods.cpp"><code>ods</code></a>, the part <code>lists</code> makes <span class="arithmatex">\(n\)</span> additions at the back and at the
+front of an empty list, <span class="arithmatex">\(n\)</span> removals from the back and from the front of a
+list of <span class="arithmatex">\(n\)</span>, gets and sets at random ranks, and additions and removals at
+random ranks. Each list runs those cases that its interface has in time
+<span class="arithmatex">\(o( n )\)</span> amortized (the stacks have none at the front, and <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayQueue.html"><code>ArrayQueue</code></a>
+and <code>SLList</code> only those at the ends). A get or a set is one of <span class="arithmatex">\(n\)</span>
+operations, or of <span class="arithmatex">\(\min( n , 1024 )\)</span> where it takes linear time, i.e., in
+<code>DLList</code>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1List.html"><code>List</code></a> and the two <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SEList.html"><code>SEList</code></a>s (whose blocks have <span class="arithmatex">\(b + 1 = 64\)</span>
+places). An addition or a removal at a random rank is one of <span class="arithmatex">\(\min( n ,
+1024 )\)</span>. Part <code>hash</code> makes <span class="arithmatex">\(n\)</span> insertions into an empty table, <span class="arithmatex">\(n\)</span>
+searches of present keys and <span class="arithmatex">\(n\)</span> of absent ones, and <span class="arithmatex">\(n\)</span> removals in
+random order. Part <code>heaps</code> makes <span class="arithmatex">\(n\)</span> insertions into an empty heap, <span class="arithmatex">\(n\)</span>
+removals of the minimum, and <span class="arithmatex">\(n\)</span> operations of the hold model (the minimum
+removed and inserted again with a random increment below <span class="arithmatex">\(2^{20}\)</span>). Part
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/sort.cpp"><code>sort</code></a> sorts <span class="arithmatex">\(n\)</span> keys of 31 bits and <span class="arithmatex">\(n\)</span> keys below <span class="arithmatex">\(n\)</span>, the counting sorts
+the latter only. Last, part <a href="https://github.com/dmeoli/ADS/blob/main/bench/graphs.cpp"><code>graphs</code></a> inserts <span class="arithmatex">\(8 n\)</span> distinct random edges
+into a directed graph of <span class="arithmatex">\(n\)</span> nodes, queries <span class="arithmatex">\(8 n\)</span> edges (half of them
+present), and visits the graph in breadth and in depth from the node 0,
+each visit timed per node and edge.</p>
+<p>Then <a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a> runs <a href="https://github.com/dmeoli/ADS/blob/main/bench/ssets.cpp"><code>ssets</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/ods.cpp"><code>ods</code></a> at <span class="arithmatex">\(10^5\)</span> and <span class="arithmatex">\(10^6\)</span> keys. Yet,
+the lists run at <span class="arithmatex">\(10^4\)</span> and <span class="arithmatex">\(10^5\)</span> items, since their cases at random ranks
+take linear time, and the graphs at <span class="arithmatex">\(10^3\)</span> and <span class="arithmatex">\(10^4\)</span> nodes, since their
+adjacency matrices take <span class="arithmatex">\(n^2\)</span> places. Like the other programs but
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/hashattack.cpp"><code>hashattack</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/ssets.cpp"><code>ssets</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/ods.cpp"><code>ods</code></a> runs its first structure twice, the second
+time as A/A (<a href="B-benchmarks.html#sec-B-3">§B.3</a>).</p>
+<h3 id="sec-B-6-3">B.6.3 The outcome expected<a class="headerlink" href="#sec-B-6-3" title="Permanent link">¶</a></h3>
+<p>We read the code of each class of Morin and of its counterpart in ADS. <a href="B-benchmarks.html#tab-B-2">Table
+B.2</a> gives, for each pair, the outcome that we expect
+from the campaign and its reason, i.e., the difference of work that should
+decide the comparison when the asymptotic costs are the same. Most reasons are
+of three kinds. One is the allocations, e.g., a call of the allocator per item
+or per level against a pool, a buffer or memory moved. Another is the layout,
+i.e., the lines of the cache that a step touches. The third is the work of an
+access (a division, a square root or an indirect call, against a mask, a
+comparison or a direct call). Two of them can be counted exactly, as follows.</p>
+<p><span id="lem-B-1"></span><strong>Lemma B.1.</strong> <em>On an array of <span class="arithmatex">\(n \ge 1\)</span> items,
+the <code>mergeSort()</code> of <code>Algorithms.h</code> makes <span class="arithmatex">\(4 ( n - 1 )\)</span> allocations, of
+which <span class="arithmatex">\(2 ( n - 1 )\)</span> are arrays holding at most <span class="arithmatex">\(n \lceil \log_2 n \rceil\)</span>
+items in total, while the <code>mergeSort()</code> of ADS makes one allocation, a
+buffer of <span class="arithmatex">\(n\)</span> items.</em></p>
+<p><em>Proof.</em> A call on an array of one item returns at once. A call on an
+array of <span class="arithmatex">\(\ell \ge 2\)</span> items constructs two empty arrays (two allocations of
+<code>new T[ 0 ]</code>), and fills them by <code>copyOfRange()</code>, which allocates the two
+halves, of <span class="arithmatex">\(\lfloor \ell / 2 \rfloor\)</span> and <span class="arithmatex">\(\lceil \ell / 2 \rceil\)</span> items;
+hence it makes four allocations. The calls form a binary tree whose <span class="arithmatex">\(n\)</span>
+leaves are the calls on one item, and whose internal nodes have two
+children each. Hence there are <span class="arithmatex">\(n - 1\)</span> calls of the second kind, and <span class="arithmatex">\(4 ( n -
+1 )\)</span> allocations. The halves made at one depth of the tree are
+disjoint parts of the array, and hold at most <span class="arithmatex">\(n\)</span> items. Since the length
+at depth <span class="arithmatex">\(k\)</span> is at most <span class="arithmatex">\(\lceil n / 2^k \rceil\)</span>, the internal calls lie at
+the depths below <span class="arithmatex">\(\lceil \log_2 n \rceil\)</span>, which bounds the total by <span class="arithmatex">\(n
+\lceil \log_2 n \rceil\)</span>. In ADS, <code>mergeSort()</code> allocates its buffer <span class="arithmatex">\(B\)</span> of
+<span class="arithmatex">\(n\)</span> items once, before its recursion, which merges between the array and
+<span class="arithmatex">\(B\)</span> (cf. <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/sort/impl/MergeSort.tpp"><code>sort/impl/MergeSort.tpp</code></a>). <span class="arithmatex">\(\square\)</span></p>
+<p><span id="lem-B-2"></span><strong>Lemma B.2.</strong> <em>Over <span class="arithmatex">\(n \ge 2\)</span> insertions of
+distinct keys into an empty table, the resizes of the <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ChainedHashTable.html"><code>ChainedHashTable</code></a>
+of Morin allocate fewer than <span class="arithmatex">\(4 n + \log_2 n\)</span> arrays, besides the growth of
+each list, and the <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ChainedHashTable.html"><code>ChainedHashTable</code></a> of ADS with the loads 1 and <span class="arithmatex">\(1 / 3\)</span>
+allocates fewer than <span class="arithmatex">\(3 n + \log_2 n\)</span> cells, besides one vector per
+rebuild.</em></p>
+<p><em>Proof.</em> The table of Morin starts with 2 lists. An insertion that finds as
+many keys as lists, <span class="arithmatex">\(n' = m\)</span>, resizes it to the least power of 2 larger than
+<span class="arithmatex">\(n'\)</span>, i.e., to <span class="arithmatex">\(2 m\)</span> lists, and a resize to <span class="arithmatex">\(m\)</span> lists allocates the table and
+one array of one place for each of its lists, <span class="arithmatex">\(m + 1\)</span> arrays in all. The sizes
+after the resizes are therefore <span class="arithmatex">\(4 , 8 , \ldots , M\)</span>, where the last resize
+happened with <span class="arithmatex">\(M / 2 \le n\)</span> keys, and therefore the arrays allocated number
+<span class="arithmatex">\(\sum ( m + 1 ) = 2 M - 4 + \log_2 M - 1 \le 4 n - 4 + \log_2 n\)</span>. The table of
+ADS starts with 2 lists too. Each insertion allocates the cell of its pair, and
+one that leaves <span class="arithmatex">\(m + 1\)</span> keys on <span class="arithmatex">\(m\)</span> lists rebuilds the table on <span class="arithmatex">\(2 m\)</span> lists,
+re-inserting each of the <span class="arithmatex">\(m + 1\)</span> pairs into a new cell (cf.
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/impl/ChainedHashTable.tpp"><code>ChainedHashTable.tpp</code></a>). These rebuilds happen at <span class="arithmatex">\(m = 2 , 4 , \ldots , M'\)</span>
+with <span class="arithmatex">\(M' + 1 \le n\)</span>, and they allocate <span class="arithmatex">\(\sum ( m + 1 ) = 2 M' - 2 + \log_2 M' &lt;
+2 n + \log_2 n - 2\)</span> cells, to which the <span class="arithmatex">\(n\)</span> cells of the insertions add.
+<span class="arithmatex">\(\square\)</span></p>
+<p>Thus both tables allocate <span class="arithmatex">\(\Theta( n )\)</span> times over <span class="arithmatex">\(n\)</span> insertions, and we
+expect them to tie on the insertions, possibly with an edge to the table of
+ADS, which allocates somewhat less. A rebuild that relinked the cells,
+instead of copying them, would save the <span class="arithmatex">\(2 n\)</span> cells of the rebuilds of
+ADS. However, it would leave in each list an order of the keys other than
+the one that the tests of chapter 7 fix; we leave it to the campaign to
+show whether the difference matters at all. By <a href="B-benchmarks.html#lem-B-1">Lemma
+B.1</a>, instead, the <code>mergeSort()</code> of the book makes
+about four calls of the allocator per item, where that of ADS makes one in
+all, and the difference should be rather clear there.</p>
+<p>We expect ADS to be slower where its structure does more than the book
+requires, by design. For instance, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1OpenHashTable.html"><code>OpenHashTable</code></a> chooses its probing at run
+time and keeps in each place a key, a value and a state, where
+<code>LinearHashTable</code> keeps the key alone in an array of <code>int</code>. Similarly,
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BlockBTree.html"><code>BlockBTree</code></a> copies a block at each read and at each write, which is how it
+counts the I/Os of the model of <a href="23-external.html#sec-23-1">§23.1</a>, while the
+B-tree of Morin keeps pointers to its nodes in its store. ADS uses
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1FlatHashTable.html"><code>FlatHashTable</code></a> (<a href="07-dictionary.html#sec-7-6">§7.6</a>) where the speed of a
+table "counts", and we also compare it with <code>LinearHashTable</code>; its B-tree of
+the main memory is <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BTree.html"><code>BTree</code></a>. As for the hashing, the tabulation of Morin
+reads 4 tables for his keys of 32 bits, and <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1TabulationHash.html"><code>TabulationHash</code></a> reads 4 of its
+8 tables for a key below <span class="arithmatex">\(2^{32}\)</span> (cf. <a href="07-dictionary.html#sec-7-3-4">§7.3.4</a>);
+the two should therefore cost about the same.</p>
+<p><span id="tab-B-2"></span><strong>Table B.2.</strong> The pairs of <a href="https://github.com/dmeoli/ADS/blob/main/bench/ssets.cpp"><code>ssets</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/ods.cpp"><code>ods</code></a>:
+the class of ADS, the class of Morin of the same interface, the outcome
+that we expect for ADS (faster, slower, or a tie within the A/A noise),
+which only the campaign can confirm, and its reason, from the code of both;
+the measured ratios go in the tables of the chapters named in
+<a href="B-benchmarks.html#sec-B-6-4">§B.6.4</a>.</p>
+<table>
+<thead>
+<tr>
+<th>ADS</th>
+<th>Morin</th>
+<th>Expected for ADS</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArraySequence.html"><code>ArraySequence</code></a></td>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a></td>
+<td>likely faster at the back and at random ranks, probably a tie on gets</td>
+<td>shifts by <code>memmove()</code> and growth by moving, where his copies item by item through a virtual <code>add()</code>; a shrink at a quarter, his at a third</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArraySequence.html"><code>ArraySequence</code></a></td>
+<td><code>FastArrayStack</code></td>
+<td>likely faster at the back, probably a tie elsewhere</td>
+<td>both shift by <code>memmove()</code> (his <code>std::copy()</code>), but his <code>add()</code> and <code>remove()</code> are virtual</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RingDeque.html"><code>RingDeque</code></a></td>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayQueue.html"><code>ArrayQueue</code></a>, <code>ArrayDeque</code></td>
+<td>likely faster</td>
+<td>a rank reduced by a mask, his by <code>%</code>, a division, at every access; a growth by <code>memcpy()</code>; no shrink</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DualArrayDeque.html"><code>DualArrayDeque</code></a></td>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DualArrayDeque.html"><code>DualArrayDeque</code></a></td>
+<td>likely faster</td>
+<td>stacks on <code>std::vector</code>, shifted by <code>memmove()</code> and balanced in place, his <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a>s copied item by item</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RootishArrayStack.html"><code>RootishArrayStack</code></a></td>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RootishArrayStack.html"><code>RootishArrayStack</code></a></td>
+<td>likely faster on shifts and growth, probably a tie on gets</td>
+<td>his shift costs two square roots per item moved (a <code>get()</code> and a <code>set()</code>); blocks of raw memory, his built by <code>new T[]</code></td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SEList.html"><code>SEList</code></a></td>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SEList.html"><code>SEList</code></a></td>
+<td>likely faster at the ends, probably a tie at random ranks</td>
+<td>blocks of raw places, a rank reduced by a comparison, his by <code>%</code>; no spread or gather at the ends; the walk dominates in the middle</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SkipListSequence.html"><code>SkipListSequence</code></a></td>
+<td><code>SkiplistList</code></td>
+<td>likely faster</td>
+<td>a link and its width in one line, his node three blocks; levels from <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SplitMix64.html"><code>SplitMix64</code></a>, his from <code>rand()</code></td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SinglyList.html"><code>SinglyList</code></a></td>
+<td><code>SLList</code></td>
+<td>likely faster</td>
+<td>cells from a pool, his a <code>new</code> and a <code>delete</code> each</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1List.html"><code>List</code></a></td>
+<td><code>DLList</code></td>
+<td>likely faster at the ends, probably a tie at random ranks</td>
+<td>cells from a pool, next to each other; the walk dominates in the middle</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ChainedHashTable.html"><code>ChainedHashTable</code></a></td>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ChainedHashTable.html"><code>ChainedHashTable</code></a></td>
+<td>probably a tie</td>
+<td><a href="B-benchmarks.html#lem-B-2">Lemma B.2</a>; his lists are arrays of <code>int</code>, those of ADS linked cells of pairs</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1OpenHashTable.html"><code>OpenHashTable</code></a></td>
+<td><code>LinearHashTable</code></td>
+<td>likely slower on searches</td>
+<td>the probing chosen at run time, places of a key, a value and a state, his of an <code>int</code></td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1FlatHashTable.html"><code>FlatHashTable</code></a></td>
+<td><code>LinearHashTable</code></td>
+<td>likely faster</td>
+<td>fingerprints of 15 places compared at once, about one line per search</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SkipList.html"><code>SkipList</code></a></td>
+<td><code>SkiplistSSet</code></td>
+<td>likely faster</td>
+<td>levels from <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SplitMix64.html"><code>SplitMix64</code></a>, his from <code>rand()</code>; <span class="arithmatex">\(\ell\)</span> links per node, his <span class="arithmatex">\(\ell + 1\)</span>; no comparison repeated across the levels</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ScapegoatTree.html"><code>ScapegoatTree</code></a></td>
+<td><code>ScapegoatTree1</code></td>
+<td>likely faster</td>
+<td>two links per node, the depth tested against a table of powers, each size counted once</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Treap.html"><code>Treap</code></a></td>
+<td><code>Treap1</code></td>
+<td>likely faster</td>
+<td>priorities from <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SplitMix64.html"><code>SplitMix64</code></a>; rotations on the way back up, with no link to the parent</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1LeftLeaningRedBlackTree.html"><code>LeftLeaningRedBlackTree</code></a></td>
+<td><code>RedBlackTree1</code></td>
+<td>likely faster</td>
+<td>the color in a byte; nil a null pointer, his a sentinel node read at each test</td>
+</tr>
+<tr>
+<td><code>BinarySearchTree</code></td>
+<td><code>BinarySearchTree1</code></td>
+<td>probably a tie</td>
+<td>the same tree with no balance</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BinaryTrie.html"><code>BinaryTrie</code></a></td>
+<td><code>BinaryTrie1</code></td>
+<td>likely faster</td>
+<td>nodes from a pool, made one after another next to each other</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1XFastTrie.html"><code>XFastTrie</code></a></td>
+<td><code>XFastTrie1</code></td>
+<td>likely faster</td>
+<td>tables of fingerprints, his <code>LinearHashTable</code> of pairs compared whole</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1YFastTrie.html"><code>YFastTrie</code></a></td>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1YFastTrie.html"><code>YFastTrie</code></a></td>
+<td>likely faster</td>
+<td>the x-fast trie above; the coin from <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SplitMix64.html"><code>SplitMix64</code></a>, his from <code>rand()</code></td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BTree.html"><code>BTree</code></a></td>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BTree.html"><code>BTree</code></a></td>
+<td>likely faster</td>
+<td>his nodes reached through the store (a pointer read from an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a> per step), their keys and children in two arrays of their own, a null key tested at each step of the binary search</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BlockBTree.html"><code>BlockBTree</code></a></td>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BTree.html"><code>BTree</code></a></td>
+<td>likely slower</td>
+<td>a block copied at each read and write, to count the I/Os</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DaryHeap.html"><code>DaryHeap</code></a> (<span class="arithmatex">\(D = 2\)</span>, <span class="arithmatex">\(4\)</span>)</td>
+<td><code>BinaryHeap</code></td>
+<td>likely faster</td>
+<td>a hole moved, one write per level, his a swap; no shrink; for <span class="arithmatex">\(D = 4\)</span> half the levels</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MeldableHeap.html"><code>MeldableHeap</code></a></td>
+<td><code>MeldableHeap1</code></td>
+<td>likely faster</td>
+<td>the merge a loop, his a recursion; 64 coins per word of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SplitMix64.html"><code>SplitMix64</code></a>, his a <code>rand()</code> per coin</td>
+</tr>
+<tr>
+<td><code>mergeSort()</code></td>
+<td><code>mergeSort()</code></td>
+<td>likely faster</td>
+<td><a href="B-benchmarks.html#lem-B-1">Lemma B.1</a></td>
+</tr>
+<tr>
+<td><code>quickSort()</code></td>
+<td><code>quickSort()</code></td>
+<td>probably a tie</td>
+<td>one partition per level in both (his three-way around a random pivot)</td>
+</tr>
+<tr>
+<td><code>heapsort()</code></td>
+<td><code>heapSort()</code></td>
+<td>probably a tie</td>
+<td>the binary heap in place in both (his then reversed)</td>
+</tr>
+<tr>
+<td><code>countingSort()</code></td>
+<td><code>countingSort()</code></td>
+<td>probably a tie</td>
+<td>the same two passes over the keys and the counts</td>
+</tr>
+<tr>
+<td><code>radixSort()</code></td>
+<td><code>radixSort()</code></td>
+<td>likely faster</td>
+<td>the bytes where all keys agree skipped, one buffer; his four passes, two arrays allocated by each</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ListGraph.html"><code>ListGraph</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MatrixGraph.html"><code>MatrixGraph</code></a></td>
+<td><code>AdjacencyLists</code>, <code>AdjacencyMatrix</code></td>
+<td>likely faster on visits, probably a tie on queries</td>
+<td>his visits copy the neighbors of each node into a new <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a>; a query scans a list, or reads a place, in both</td>
+</tr>
+</tbody>
+</table>
+<h3 id="sec-B-6-4">B.6.4 The tables and the figures<a class="headerlink" href="#sec-B-6-4" title="Permanent link">¶</a></h3>
+<p>The measured ratios go in the chapters of the structures, one table per part.
+These are <a href="02-sequence.html#tab-2-4">Table 2.4</a> for the lists (with the deques of
+chapter 4), <a href="07-dictionary.html#tab-7-5">Table 7.5</a> for the hash tables, <a href="08-tree.html#tab-8-11">Table
+8.11</a> for the sorted sets (with the tries of chapter 7 and
+the B-tree of chapter 23), <a href="09-priority.html#tab-9-2">Table 9.2</a> for the heaps,
+<a href="12-sort.html#tab-12-6">Table 12.6</a> for the sorts and <a href="14-graph.html#tab-14-5">Table
+14.5</a> for the graphs. In each of them a row is a pair of
+Table B.2 and a column a case. A cell is the ratio of the time of Morin to that
+of ADS (above 1 when ADS is faster), given as the range over the sizes of the
+campaign. A dash marks a case that the pair does not run, and the other cells
+are empty until the campaign, whose files <a href="https://github.com/dmeoli/ADS/blob/main/bench/ods_report.py"><code>bench/ods_report.py</code></a> turns into
+these tables as they are written:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python3 bench/ods_report.py results/&lt;run 1&gt;.tsv results/&lt;run 2&gt;.tsv \
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>        --figures manual/figures
+</code></pre></div>
+<p>Each cell is the mean of the runs, and a cell marked <span class="arithmatex">\(-1\)</span> in any run is
+left empty. With <code>--figures</code> the script also draws, for each pair, the
+figure <code>manual/figures/ods-&lt;ADS&gt;-&lt;Morin&gt;.svg</code> (and <code>.pdf</code>), with a panel
+per case and the time per operation against <span class="arithmatex">\(n\)</span> on logarithmic axes. ADS
+is drawn in the primary violet of the figures of the manual and Morin in
+the complementary ochre, and the campaign adds these figures to the
+chapters next to their tables. Finally, <a href="https://github.com/dmeoli/ADS/blob/main/bench/summary.py"><code>bench/summary.py</code></a> takes the pairs
+of the script as rows of its summary, against the library "Morin" (the
+faster of his classes where two of them face one class of ADS), and the
+comparison thus enters the summary of the campaign as well
+(<a href="B-benchmarks.html#sec-B-7">§B.7</a>).</p>
+<h3 id="sec-B-6-5">B.6.5 The attack on the hash tables<a class="headerlink" href="#sec-B-6-5" title="Permanent link">¶</a></h3>
+<p>The program <a href="https://github.com/dmeoli/ADS/blob/main/bench/hashattack.cpp"><code>hashattack</code></a> is the experiment of exercise 5.11 of Morin's book:
+<span class="arithmatex">\(n\)</span> integer keys chosen so that a hash table puts most of them in one place,
+against <span class="arithmatex">\(n\)</span> random keys. It searches them in <code>std::unordered_map</code>, whose hash
+of an integer is the integer itself (in libstdc++ and libc++, not in the
+library of MSVC, which hashes it by FNV-1a) taken modulo a prime number <span class="arithmatex">\(P\)</span> of
+buckets; hence the multiples of <span class="arithmatex">\(P\)</span> collide after <code>reserve( n )</code>. Then it
+searches them in <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ChainedHashTable.html"><code>ChainedHashTable</code></a> and <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1OpenHashTable.html"><code>OpenHashTable</code></a> with <code>std::hash</code> on
+<span class="arithmatex">\(2^d\)</span> places, where the multiples of <span class="arithmatex">\(2^{20}\)</span> collide while <span class="arithmatex">\(2^d \le 2^{20}\)</span>
+(as at the default sizes). Finally, it searches them in the same two tables
+with the multiplicative and the tabulation hashing of <a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, §5.1.1 and
+§5.2.3</a>. With these two libraries, this attack
+makes each search in the first two kinds of tables cost <span class="arithmatex">\(\Theta( n )\)</span>, and
+therefore the cells of the case <code>find-attack</code> should grow linearly with <span class="arithmatex">\(n\)</span> (at
+the sizes 1000, 4000 and 16000 by default). In the randomized tables, instead,
+a search should stay at <span class="arithmatex">\(O( 1 )\)</span> expected, as in the case <code>find-random</code>. We
+expect the campaign to confirm the shape of this growth, which the chapter of
+the dictionaries reports.</p>
+<h2 id="sec-B-7">B.7 Where the numbers go<a class="headerlink" href="#sec-B-7" title="Permanent link">¶</a></h2>
+<p>The numbers of the campaign enter the manual in two forms. One is the summary
+that <a href="https://github.com/dmeoli/ADS/blob/main/bench/summary.py"><code>bench/summary.py</code></a> writes from the two files of a campaign, with the
+structure of <a href="B-benchmarks.html#tab-B-3">Table B.3</a> and one row per pair of a
+structure of ADS and a library in the list <code>PAIRS</code> of the script, as an HTML
+table. To <code>PAIRS</code> the script adds, for each algorithm of <a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a> and each
+number of threads, the pool of ADS against the parallel libraries, against the
+same algorithm of ADS on the executors of FastFlow, OpenMP and oneTBB, and
+against the sequential algorithm. A pair may also name a case, and it is
+then a row of its own, <code>&lt;benchmark&gt;: &lt;case&gt;</code>, over the cells of the cases that
+begin with it: UltraLogLog against the HyperLogLog of DataSketches has three,
+the build, the estimate (its martingale estimate against the HIP estimate of
+DataSketches, both kept by the insertions) and the merge, since the ratios of
+the three may move in opposite directions. A cell enters the summary only if
+both runs
+measured it with a positive time; hence a result marked <span class="arithmatex">\(-1\)</span> as wrong
+(<a href="B-benchmarks.html#sec-B-2">§B.2</a>) is left out of the summary. Within <code>PAIRS</code> a
+structure meets the structures of a library that take about its space: the
+compact directories of rank and select (about 3% of the bits) and
+<code>TinyRankSelect</code> (about 1%) meet the flat directory of pasta and
+<code>rank_support_v5</code> of sdsl-lite, not the inventories of sux and of sdsl-lite,
+which take 50% to 75% more bits; each fixed width of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DirectAccessCodes.html"><code>DirectAccessCodes</code></a> meets
+the <code>dac_vector</code> of sdsl-lite of the same width, and its default, whose widths
+come from a dynamic program, meets the widths of 4 and 8 bits, the nearest in
+space, since sdsl-lite 3 has no <code>dac_vector_dp</code>. Its rows go in
+this appendix, and those of the structures of a chapter also go in the section
+of that chapter that Table B.1 names. The other is the table of a single
+benchmark, which <a href="https://github.com/dmeoli/ADS/blob/main/bench/tables.py"><code>bench/tables.py</code></a> writes from one file, with one row per
+structure and one column per case and size. In it each cell is the time in
+nanoseconds per operation (or per item, per byte or per arc, as the program
+states), followed by its ratio to the first structure, and the caption gives
+the A/A noise of the table and the file of results it comes from.</p>
+<p>In both, the measured values are filled in from the files of the campaign,
+<code>results/&lt;host&gt;-&lt;date&gt;.tsv</code>, as <a href="https://github.com/dmeoli/ADS/blob/main/results/README.md"><code>results/README.md</code></a> does for its summary,
+whose values come from <a href="https://github.com/dmeoli/ADS/blob/main/results/fenchel-20261122-0228.tsv"><code>results/fenchel-20261122-0228.tsv</code></a>, a run of
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a> on an AMD EPYC 9654, which <a href="https://github.com/dmeoli/ADS/blob/main/results/README.md"><code>results/README.md</code></a>
+tabulates together with the libraries compared and the conditions of the
+machine (the files <code>frangioni-20261019-*.tsv</code> hold an earlier campaign on
+the sorts, the dictionaries, the priority queues, the sequences and the
+long integers). No number of this manual is taken from elsewhere.</p>
+<p><span id="tab-B-3"></span><strong>Table B.3.</strong> The structure of the summary of
+a campaign, as <a href="https://github.com/dmeoli/ADS/blob/main/bench/summary.py"><code>bench/summary.py</code></a> writes it: for each benchmark and each
+structure of ADS, the library it is compared with, the number of cells
+(cases times sizes) where both were measured, and the median and the
+range over those cells of the time of the library divided by that of ADS
+(above 1 when ADS is faster), each cell the mean of the two runs; when a
+library has more than one candidate, a cell takes the fastest of them.
+The rows shown are examples of the list <code>PAIRS</code>, and the values are those
+of the campaign files.</p>
+<table>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th>ADS</th>
+<th>Against</th>
+<th>Cells</th>
+<th>Median</th>
+<th>Range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sort uint32</code></td>
+<td><code>ADS::sort</code></td>
+<td>std</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>Boost</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/dictionaries.cpp"><code>dictionaries</code></a></td>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1FlatHashTable.html"><code>ADS::FlatHashTable</code></a></td>
+<td>std</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>Boost</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/bench/priority.cpp"><code>priority</code></a></td>
+<td><code>ADS::DaryHeap d=4</code></td>
+<td>std</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>In its header, the summary gives the machine, the core, the compiler, the
+runs per cell, and the load at the start of the first run and at the end
+of the second (since 0.2.0, a file cut before its end, e.g., by the
+timeout of the campaign, has no load at the end, which the summary says,
+and its cells are summarized all the same; before, the summary stopped on
+it). It also gives the A/A noise across the two runs (its
+median, its 90th percentile and its largest value over all the cells);
+thus one reads each ratio against the noise of the campaign that
+produced it.</p>
+<p>With <code>--crossover</code>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/summary.py"><code>bench/summary.py</code></a> writes instead one table per problem
+of <a href="https://github.com/dmeoli/ADS/blob/main/bench/reopt.cpp"><code>reopt</code></a>, kind of change and size: a row per <span class="arithmatex">\(k\)</span> with the time of a round
+of each structure of ADS and of the fastest other library, the ratios of the
+solves from scratch to <code>ADS reopt</code>, and the share of its queries by outcome,
+followed by the least <span class="arithmatex">\(k\)</span> at which <code>ADS reopt</code> is no faster than the
+scratch of ADS and than the library. The size at which the policy stops
+repairing (the rows <code>scratch by size</code>) can thus be read next to the size at
+which a repair stops paying, which is what a campaign on an idle machine
+should settle for each algorithm. The recompute policy itself is measured
+without a clock (since 0.2.0): each observer gives the work of its last
+query and of all of them in the unit of its policy (<code>work()</code> and
+<code>totalWork()</code>, <a href="14-graph.html#sec-14-13-4">§14.13.4</a>), and an observer with a
+policy that never abandons, attached to the same graph, gives the work <span class="arithmatex">\(r\)</span>
+of the repair of each round, hence the oracle <span class="arithmatex">\(\min( r , \ell )\)</span> of
+<a href="14-graph.html#thm-14-6">Theorem 14.6</a>. The ratio of the work of a policy to
+that of the oracle, summed over the rounds of a size <span class="arithmatex">\(k\)</span> and at its worst
+round, depends on no machine, and may thus be measured on a busy one.</p>
+<p>The structures of the concurrent and parallel chapters are also drawn, since
+their ranking may change with the threads. <a href="https://github.com/dmeoli/ADS/blob/main/bench/plots.py"><code>bench/plots.py</code></a> reads the files of
+a campaign and, for each entry of its list <code>PLOTS</code> (the ordered map, the hash
+tables, the inbox, the sparse products, the visit in breadth, the suffix array
+and UltraLogLog), draws one figure with a panel per case, the time per
+operation against the threads (or against the size, for the programs that do
+not vary the threads) on logarithmic axes, ADS in the primary violet of the
+figures and the competitors in its complementary ochre and in grays, as
+<code>manual/figures/bench-&lt;name&gt;.svg</code> and <code>.pdf</code>. It also writes, per entry, the
+ratio of the time of the fastest competitor to that of ADS at the largest
+number of threads of each panel, which fills the tables of the sections that
+the entries name (<a href="10-set.html#tab-10-4">Table 10.4</a>, <a href="24-concurrent.html#tab-24-3">Table
+24.3</a>, <a href="24-concurrent.html#tab-24-4">Table 24.4</a>,
+<a href="24-concurrent.html#tab-24-7">Table 24.7</a>, <a href="25-parallel.html#tab-25-4">Table
+25.4</a> and <a href="25-parallel.html#tab-25-5">Table 25.5</a>);
+these tables are empty until the campaign, and the figures enter the sections
+with its numbers.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+      
+        <script src="../build/figcaption.js"></script>
+      
+        <script src="../build/figure-zoom.js"></script>
+      
+        <script src="../build/katex-init.js"></script>
+      
+        <script src="../build/code-break.js"></script>
+      
+        <script src="../build/text-size.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": false, "draggable": false, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>

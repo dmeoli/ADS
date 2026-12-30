@@ -1,0 +1,2666 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A user manual for ADS 0.1.0, algorithms and data structures in C++20.">
+      
+      
+        <meta name="author" content="Donato Meoli">
+      
+      
+      
+        <link rel="prev" href="26-distributed.html">
+      
+      
+        <link rel="next" href="B-benchmarks.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Appendix A Writing a new structure - ADS — A User Manual</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    
+      <link rel="stylesheet" href="../build/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#app-A" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden="">
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="ADS — A User Manual" class="md-header__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ADS — A User Manual
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Appendix A Writing a new structure
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="deep-purple" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="ADS — A User Manual" class="md-nav__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    ADS — A User Manual
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Front matter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2">
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part I — Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part I — Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="01-introduction.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="02-sequence.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Sequences
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="03-stack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Stacks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="04-queue.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Queues and deques
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="05-memory.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Memory management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part II — Searching and ordering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part II — Searching and ordering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="06-search.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Searching
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="07-dictionary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Hashing and dictionaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="08-tree.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Trees
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="09-priority.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Priority queues
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="10-set.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Sets and filters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="11-mfset.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Disjoint sets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="12-sort.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. Sorting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4">
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part III — Algorithms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part III — Algorithms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="13-algorithm.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13. Algorithm design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="14-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14. Graphs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="15-string.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    15. Strings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="16-geometry.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16. Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="17-numeric.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    17. Numerical algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="18-combinatorial.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    18. Combinatorial generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="19-backtrack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19. Backtracking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="20-complexity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    20. Complexity and intractable problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5">
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part IV — Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part IV — Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="21-compression.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    21. Compression
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="22-succinct.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    22. Succinct structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="23-external.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    23. External memory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="24-concurrent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    24. Concurrency
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="25-parallel.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    25. Parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="26-distributed.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    26. Distributed computing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked="">
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendices
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendices
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix A Writing a new structure
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="A-writing-structure.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix A Writing a new structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.1 The folder and the files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.2 The concept
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.3 The contracts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.4 The pseudocode, the code and the references
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.5 The theory page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.6 The tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.7 The benchmark
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.8 The module
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.9 The changelog
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.10 The checks before pushing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.11 The pages of this manual
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.12 Checklist
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="B-benchmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix B The benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="C-libraries.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix C Working with other libraries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="D-installing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix D Installing ADS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="E-building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix E Customizing the build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="F-troubleshooting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix F Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7">
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back matter
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Back matter
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Y-glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Z-bibliography.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bibliography
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.1 The folder and the files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.2 The concept
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.3 The contracts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.4 The pseudocode, the code and the references
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.5 The theory page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.6 The tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.7 The benchmark
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.8 The module
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.9 The changelog
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.10 The checks before pushing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.11 The pages of this manual
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-A-12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A.12 Checklist
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="app-A">Appendix A. Writing a new structure<a class="headerlink" href="#app-A" title="Permanent link">¶</a></h1>
+<p>[Source: <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/MinStack.h"><code>include/ADS/stack/MinStack.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/impl/MinStack.tpp"><code>stack/impl/MinStack.tpp</code></a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/ADT.h"><code>ADT.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Contract.h"><code>Contract.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/docs/STYLE.md"><code>docs/STYLE.md</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/docs/theory/stack.dox"><code>docs/theory/stack.dox</code></a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/test/ods_lists.cpp"><code>test/ods_lists.cpp</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/test/tests.txt"><code>test/tests.txt</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/queues.cpp"><code>bench/queues.cpp</code></a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/cmake/ads_sets.txt"><code>cmake/ads_sets.txt</code></a>, <code>src/ADSBase.cppm</code>]</p>
+<p>We are concerned in this appendix with the steps by which a structure
+enters ADS, from its header to the pages of this manual, in the order in
+which a contributor takes them. Each step is described as the repository
+does it at the time of writing. Our running example is <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a>, the
+STACK with its least item of <a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, exercise
+3.14</a>. It is small enough to be read in
+full (a header of 167 lines and a <code>.tpp</code> of 66), and yet it goes through
+almost all the steps: a concept that it models, contracts of three kinds,
+two operations with pseudocode, a paragraph of its theory page, a test in the
+registry, a line of the module and one of the changelog. It has no
+benchmark, and hence <a href="A-writing-structure.html#sec-A-7">§A.7</a> takes as its
+example the stacks that have one. A structure written for speed (the
+<em>engineered</em> level of <a href="01-introduction.html#sec-1-9">§1.9</a>) goes through the
+same steps, with the differences noted where they arise; the method of the
+benchmarks is the subject of <a href="B-benchmarks.html#app-B">Appendix B</a>.</p>
+<h2 id="sec-A-1">A.1 The folder and the files<a class="headerlink" href="#sec-A-1" title="Permanent link">¶</a></h2>
+<p>A structure goes in the folder of the abstract data type that it
+realizes, which is also the area of its chapter. Thus, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> is a
+STACK and lives in <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS/stack"><code>include/ADS/stack</code></a>, next to <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a> and
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MultiStack.html"><code>MultiStack</code></a>, while the queues and the deques with the minimum of
+exercises 3.15 and 3.16 live in <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS/queue"><code>include/ADS/queue</code></a>. A structure that
+realizes no abstract data type of the book goes in the folder of the
+problem it solves (e.g., <code>succinct</code> or <code>external</code>). A new folder needs a
+new theory page (cf. <a href="A-writing-structure.html#sec-A-5">§A.5</a>) and a row
+in the map of the areas of <a href="https://github.com/dmeoli/ADS/blob/main/manual/build/structmap.py"><code>manual/build/structmap.py</code></a>.</p>
+<p>Each structure is one header, here <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/MinStack.h"><code>MinStack.h</code></a>, which declares the class
+with its contracts. At its end, the header includes the definitions of its
+templates from the folder <code>impl/</code> next to it, here <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/impl/MinStack.tpp"><code>impl/MinStack.tpp</code></a>.
+Small members (the observers, <code>clear()</code>) are defined in the class, while
+the operations that carry pseudocode and contracts are defined in the
+<code>.tpp</code>. Both files have the frame of all the sources of ADS, which opens
+with a box of 78 columns holding the name of the file:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cm">/*--------------------------------------------------------------------------*/</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cm">/*---------------------------- File MinStack.h -----------------------------*/</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cm">/*--------------------------------------------------------------------------*/</span>
+</code></pre></div>
+<p>After it come the comment <code>/** @file</code>, which Doxygen shows as the
+description of the header, and then the boxes <code>DEFINITIONS</code>, <code>INCLUDES</code>,
+<code>NAMESPACE</code> and <code>CLASS MinStack</code>. We include the headers of ADS by their
+path from <a href="https://github.com/dmeoli/ADS/tree/main/include"><code>include/</code></a> (e.g., <code>"ADS/Contract.h"</code>), before those of the
+standard library in alphabetical order. Its guard is <code>#ifndef
+__ADS_MinStack</code>, followed by the comment <code>/* self-identification: #endif
+constant */</code>. A box <code>IMPLEMENTATION</code> precedes the line <code>#include
+"ADS/stack/impl/MinStack.tpp"</code>, and the box <code>End File MinStack.h</code> closes
+the file. As for the <code>.tpp</code>, it has no guard and only three boxes, that of its
+name, <code>IMPLEMENTATION</code> before the definitions and <code>End File MinStack.tpp</code>,
+and its <code>@file</code> comment is one sentence ("The operations of MinStack [see
+MinStack.h], with their contracts.").</p>
+<p>Inside the class, the members are named <code>f_</code> followed by the name of the text
+(<code>f_A</code> the items, <code>f_M</code> the minima, <code>f_less</code> the order). Furthermore, the type
+of the items is the alias <code>Item</code>, which the concepts require, and the order is
+a parameter <code>C</code> with <code>std::less&lt;&gt;</code> as its default, stored as
+<code>[[no_unique_address]]</code>, whereby an empty comparator takes no room. We format
+the code by the rules of the repository <code>code-style</code>, which the continuous
+integration applies to each pull request
+(cf. <a href="A-writing-structure.html#sec-A-10">§A.10</a>).</p>
+<p>In the <code>@file</code> comment a reader learns what the structure is before
+reading any code, and it follows a fixed order: (i) what the header
+realizes and from which source, with the section or the exercise ("The
+STACK with the minimum of exercise 3.14 of Morin's book, beyond the book
+[see <code>ADT.h</code>]"); (ii) the representation, its invariant and the costs,
+each with its reason when that is not obvious (e.g., the minima are one
+item per record low from the bottom, hence <span class="arithmatex">\(n\)</span> at most); (iii) the order
+of the items and the contracts, with the cost of the invariant; (iv) the
+<code>\see</code> lines of the sources; (v) the author and the copyright. In it, the words
+"beyond the book" mark a structure that the main textbook of the library,
+<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025</a>, does not describe.
+Hence the tests of such a structure go in the programs of the source it comes
+from (<a href="A-writing-structure.html#sec-A-6">§A.6</a>), not in those of the
+chapters of that book (<code>ch01</code> to <code>ch19</code>).</p>
+<p>A structure at the textbook level follows its pseudocode line by line,
+and its comment states it. An engineered one, instead, cites the paper it
+follows, and its comment states what it changes with respect to the code
+of the textbook and why that change should be faster. Where the code of
+the textbook is available, the comment compares with it explicitly. For
+instance, the headers of the skip list, of the scapegoat tree, of the
+treap and of the left-leaning Red-Black tree each have a paragraph "Where
+it is meant to be faster than the ... of Morin, for the benchmarks to
+check", whose claims are tested by the campaign of
+<a href="B-benchmarks.html#sec-B-6">§B.6</a>.</p>
+<h2 id="sec-A-2">A.2 The concept<a class="headerlink" href="#sec-A-2" title="Permanent link">¶</a></h2>
+<p>A structure models the concept of its abstract data type, i.e., the names
+and the types of its operations (the syntactic part of the specification,
+in the terms of <a href="01-introduction.html#sec-1-2">§1.2</a>). We give the concepts
+of the book in <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/ADT.h"><code>ADS/ADT.h</code></a> (<a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1Sequence.html"><code>Sequence</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1Set.html"><code>Set</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1Dictionary.html"><code>Dictionary</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1Stack.html"><code>Stack</code></a> and
+<a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1Queue.html"><code>Queue</code></a>). Those of the interfaces of Morin's book are in
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/SetInterfaces.h"><code>ADS/set/SetInterfaces.h</code></a> (<a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1USet.html"><code>USet</code></a> and <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1SSet.html"><code>SSet</code></a>, with the <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1KeyedDictionary.html"><code>KeyedDictionary</code></a>
+and <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1OrderedDictionary.html"><code>OrderedDictionary</code></a> on which <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DictionarySet.html"><code>DictionarySet</code></a> builds them) and in
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/sequence/IndexedList.h"><code>ADS/sequence/IndexedList.h</code></a> (<a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1IndexedList.html"><code>IndexedList</code></a> and <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1IndexedDeque.html"><code>IndexedDeque</code></a>). The
+concept of the STACK is</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">S</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">concept</span><span class="w"> </span><span class="nc">Stack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">requires</span><span class="p">(</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="n">cs</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">typename</span><span class="w"> </span><span class="nc">S</span><span class="o">::</span><span class="n">Item</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="p">)</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="p">{</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w"> </span><span class="k">typename</span><span class="w"> </span><span class="nc">S</span><span class="o">::</span><span class="n">Item</span><span class="p">;</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">cs</span><span class="p">.</span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">same_as</span><span class="o">&lt;</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">pop</span><span class="p">()</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">convertible_to</span><span class="o">&lt;</span><span class="w"> </span><span class="k">typename</span><span class="w"> </span><span class="nc">S</span><span class="o">::</span><span class="n">Item</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">cs</span><span class="p">.</span><span class="n">top</span><span class="p">()</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">convertible_to</span><span class="o">&lt;</span><span class="w"> </span><span class="k">typename</span><span class="w"> </span><span class="nc">S</span><span class="o">::</span><span class="n">Item</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<p>and <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> models it, since it has the type <code>Item</code>, <code>empty()</code>,
+<code>push()</code>, <code>top()</code> and a <code>pop()</code> that returns the item removed. Its
+<code>min()</code> is an addition that the concept neither requires nor forbids;
+hence the algorithms written on <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1Stack.html"><code>Stack</code></a> (e.g., those of
+<a href="03-stack.html#sec-3-7">§3.7</a>) run on a <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> unchanged. A concept is
+checked where this is cheapest, by a <code>static_assert</code> in the program of the
+tests that includes the header:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>static_assert( Stack&lt; MinStack&lt; int &gt; &gt; );
+</code></pre></div>
+<p>This line of <a href="https://github.com/dmeoli/ADS/blob/main/test/ods_lists.cpp"><code>test/ods_lists.cpp</code></a> stands next to those of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinQueue.html"><code>MinQueue</code></a> and
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RealTimeMinQueue.html"><code>RealTimeMinQueue</code></a> on <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1Queue.html"><code>Queue</code></a> and to those of the lists of Morin on
+<a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1IndexedList.html"><code>IndexedList</code></a> and <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1IndexedDeque.html"><code>IndexedDeque</code></a>. A wrong name or type makes the
+<code>static_assert</code> fail at compile time. However, it does not check the meaning of
+the operations: the axioms in the comment of each concept (for the STACK,
+<span class="arithmatex">\(\mathrm{top}( \mathrm{push}( S , v ) ) = v\)</span> and <span class="arithmatex">\(\mathrm{pop}( \mathrm{push}(
+S , v ) ) = S\)</span>) are checked by the tests
+(cf. <a href="A-writing-structure.html#sec-A-6">§A.6</a>), and the constructive part of the
+specification by the contracts.</p>
+<h2 id="sec-A-3">A.3 The contracts<a class="headerlink" href="#sec-A-3" title="Permanent link">¶</a></h2>
+<p>In ADS, the contracts of an operation are its precondition, its postcondition
+and the invariant of the structure, in the sense of <a href="Z-bibliography.html#ref-meyer1992">Meyer
+1992</a>. ADS checks them at run time by
+the four macros of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Contract.h"><code>ADS/Contract.h</code></a>, which mirror the contracts of C++26
+(<a href="Z-bibliography.html#ref-berne2025">Berne et al. 2025</a>), so that the
+compilers that support those can replace them. All four expand to the
+macro <code>ADS_CONTRACT_CHECK( level , kind , ... )</code>, each with its level and
+its kind, which tests the condition under <code>if constexpr( ADS_CONTRACTS &gt;=
+level )</code> and, when the condition is false, calls a function of
+<code>ADS::detail</code> with the kind, the text of the condition, the function, the
+file and the line. In <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Contract.h"><code>Contract.h</code></a> the macro lies between two markers
+<code>//! [check]</code>, and it reads (cf. <a href="01-introduction.html#alg-1-5">Algorithm 1.5</a>
+for its pseudocode)</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#define ADS_CONTRACT_CHECK( level, kind, ... )                                \</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="cp"> do {                                                                         \</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="cp">  if constexpr( ADS_CONTRACTS &gt;= ( level ) )                                  \</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="cp">   if( ! ( __VA_ARGS__ ) )                                                    \</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="cp">    ::ADS::detail::violated( kind, #__VA_ARGS__, __func__, __FILE__,          \</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="cp">                 __LINE__ );                                      \</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="cp"> } while( false )</span>
+</code></pre></div>
+<p>where the loop <code>do ... while( false )</code> makes the expansion one statement,
+which the semicolon after the macro ends, also in an <code>if</code> with no braces.
+<code>ADS_PRE</code> is checked from the level 1 and <code>ADS_POST</code> from the level 2,
+while <code>ADS_INVARIANT</code> and <code>ADS_AUDIT</code>
+(a precondition or a postcondition that costs more than the operation,
+e.g., that a vector is sorted before a binary search) are checked from the
+level 3. This level is the macro <code>ADS_CONTRACTS</code>, which is 1 by default and
+0 when <code>NDEBUG</code> is defined (as for <code>assert</code>); we compile the programs of
+the tests at 3 and the benchmarks at 0. A violated contract throws
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1contract__violation.html"><code>ADS::contract_violation</code></a>, a <code>std::logic_error</code> whose message names the
+kind, the condition, the function and the place. Since a condition is
+compiled at every level but evaluated only from its level up, it must remain
+correct C++ and have no side effect.</p>
+<p><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> has contracts of three kinds (it needs no audit). The
+precondition <code>! f_A.empty()</code> opens <code>top()</code>, <code>min()</code> and <code>pop()</code>, the three
+partial operations of the STACK with the minimum. Also, the postconditions
+of <code>push()</code> and <code>pop()</code> check that the size grows or shrinks by one, at a
+cost of <span class="arithmatex">\(O( 1 )\)</span>, as befits a postcondition. Finally, the invariant is
+the private member <code>ordered()</code>, which checks in <span class="arithmatex">\(O( n )\)</span> time that the
+minima do not increase from the bottom and that their top is equivalent,
+under the order, to the least item of the vector. Indeed, the tests rely on it,
+since at the level 3 each <code>push()</code> and <code>pop()</code> of the test of
+<a href="A-writing-structure.html#sec-A-6">§A.6</a> checks it; it is also the statement
+of <a href="A-writing-structure.html#lem-A-1">Lemma A.1</a>. Note that the copy of the
+size that the postconditions compare, <code>[[maybe_unused]] const std::size_t
+n = f_A.size();</code>, carries its attribute because the compiler would
+otherwise warn at the levels where no contract reads it.</p>
+<h2 id="sec-A-4">A.4 The pseudocode, the code and the references<a class="headerlink" href="#sec-A-4" title="Permanent link">¶</a></h2>
+<p>Each operation that is an algorithm (i.e., not an accessor, nor a
+constructor that only copies) carries its pseudocode in its comment,
+after the description and before <code>\pre</code> and <code>\post</code>. Its conventions are
+those of section 2 of <a href="https://github.com/dmeoli/ADS/blob/main/docs/STYLE.md"><code>docs/STYLE.md</code></a>: one display <code>\f[
+\class{pseudocode}{ ... } \f]</code>, an array with the numbers of the lines in
+its first column and its rows ended by <code>\cr</code>, the keywords in
+<code>\textbf{}</code>, the calls in <code>\mathrm{}</code> and the assignment as <code>\gets</code>.
+Also, the comment lines stay within 79 columns, and none of them may end with a
+backslash. The paragraph before the display names the source ("In
+pseudocode (Morin, exercise 3.14), <span class="arithmatex">\(A\)</span> the items and <span class="arithmatex">\(M\)</span> the minima:"),
+and for a paper already cited by a <code>\see</code> line it reads "(Kahn's
+algorithm, beyond the book)" or the like. We write all the pseudocode in
+our own words, from the description of the algorithm and from the code of
+ADS, whatever the license of the source (the book of Montresor, under CC
+BY-NC 4.0, the books of Knuth, the notes of Ferragina, the papers), and
+cite the source in place of copying it. For <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> the two displays
+read as in <a href="A-writing-structure.html#alg-A-1">Algorithm A.1</a>.</p>
+<p><span id="alg-A-1"></span><strong>Algorithm A.1.</strong> The operations of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a>
+that change it (<a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, exercise 3.14</a>);
+<span class="arithmatex">\(A\)</span> is the vector of the items and <span class="arithmatex">\(M\)</span> that of the minima.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{push}( x ) \cr
+2 &amp; \quad \mathrm{push}( A , x ) \cr
+3 &amp; \quad \textbf{if}\ M = \emptyset\ \textbf{or not}\ \mathrm{top}( M )
+    &lt; x\ \textbf{then}\ \mathrm{push}( M , x )
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{pop}() \cr
+2 &amp; \quad x \gets \mathrm{pop}( A ) \cr
+3 &amp; \quad \textbf{if not}\ \mathrm{top}( M ) &lt; x\ \textbf{then}
+    \ \mathrm{pop}( M ) \cr
+4 &amp; \quad \textbf{return}\ x
+\end{array}
+\]</div>
+<p>Both procedures test <span class="arithmatex">\(\mathbf{not}\ \mathrm{top}( M ) &lt; x\)</span>, rather than
+<span class="arithmatex">\(x \le \mathrm{top}( M )\)</span>, since the class has only <code>less</code>, which is a
+strict weak order. This test sends to <span class="arithmatex">\(M\)</span> also an item equivalent to the
+minimum, and this is why <code>pop()</code> is correct when two equal minima are on
+the stack:</p>
+<p><span id="lem-A-1"></span><strong>Lemma A.1.</strong> <em>After any sequence of
+operations of <a href="A-writing-structure.html#alg-A-1">Algorithm A.1</a> on an empty
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a>, <span class="arithmatex">\(M\)</span> does not increase from its bottom, and if the stack is not
+empty then <span class="arithmatex">\(\mathrm{top}( M )\)</span> is a least item of <span class="arithmatex">\(A\)</span>. Moreover, <span class="arithmatex">\(M\)</span> holds
+one item for each item of <span class="arithmatex">\(A\)</span> that is not larger than all those below it,
+hence at most <span class="arithmatex">\(n\)</span> items.</em></p>
+<p><em>Proof.</em> By induction on the operations, the claim being true of the empty
+stack. A <code>push()</code> of <span class="arithmatex">\(x\)</span> with <span class="arithmatex">\(\mathrm{top}( M ) &lt; x\)</span> leaves both the
+least item and <span class="arithmatex">\(M\)</span> as they were. Otherwise <span class="arithmatex">\(x\)</span> is not larger than the
+least item of <span class="arithmatex">\(A\)</span>, and it goes on top of <span class="arithmatex">\(M\)</span>, which remains not
+increasing. A <code>pop()</code> of <span class="arithmatex">\(x\)</span> finds <span class="arithmatex">\(\mathrm{top}( M ) \le x\)</span> by the
+inductive hypothesis. If <span class="arithmatex">\(\mathrm{top}( M ) &lt; x\)</span>, then <span class="arithmatex">\(x\)</span> never entered
+<span class="arithmatex">\(M\)</span> (an item enters <span class="arithmatex">\(M\)</span> only when it is not larger than its top), and <span class="arithmatex">\(M\)</span>
+stays as it is. If instead <span class="arithmatex">\(x\)</span> is equivalent to <span class="arithmatex">\(\mathrm{top}( M )\)</span>, then
+<span class="arithmatex">\(x\)</span> is the item that put it there or an equivalent one pushed later,
+which entered <span class="arithmatex">\(M\)</span> too; hence popping <span class="arithmatex">\(M\)</span> leaves on its top the least of
+the items below <span class="arithmatex">\(x\)</span>. Finally, the last claim follows, since an item enters <span class="arithmatex">\(M\)</span>
+exactly when it is a record low from the bottom of <span class="arithmatex">\(A\)</span>. <span class="arithmatex">\(\square\)</span></p>
+<p>Hence <code>min()</code> costs <span class="arithmatex">\(O( 1 )\)</span> in the worst case, and <code>push()</code> and <code>pop()</code> cost
+<span class="arithmatex">\(O( 1 )\)</span> but for the doublings of the two vectors (the header states "<span class="arithmatex">\(O( 1 )\)</span>
+amortized time"). On a decreasing input <span class="arithmatex">\(M\)</span> has <span class="arithmatex">\(n\)</span> items, while on a random
+permutation (cf. the theory page) it has <span class="arithmatex">\(H_n = O( \log n )\)</span> expected, the
+number of its records. <a href="A-writing-structure.html#fig-A-1">Figure A.1</a> shows the
+two branches of <code>push()</code> and a <code>pop()</code> that removes a minimum.</p>
+<p><span id="fig-A-1"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/stack-min.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure A.1. A klzzwxh:0265 with the items 5, 3, 7, 3 after push(9), push(2) and pop(); what each operation adds is in orange, what it reads or removes in violet, the rest in gold. The 9 does not enter \(M\), while the 2 does, and leaves it with pop()." src="../figures/stack-min.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/stack-min-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure A.1. A klzzwxh:0270 with the items 5, 3, 7, 3 after push(9), push(2) and pop(); what each operation adds is in orange, what it reads or removes in violet, the rest in gold. The 9 does not enter \(M\), while the 2 does, and leaves it with pop()." src="../figures/stack-min-dark.svg#only-dark"></a></p>
+<p>The code of the two operations is the pseudocode with the names of the
+class. We show it here, as the example of how a structure is written,
+without the contracts, which the text states (the chapters of the areas,
+instead, give only the pseudocode, the signatures and short examples of
+use, cf. <a href="A-writing-structure.html#sec-A-11">§A.11</a>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">f_A</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w"> </span><span class="k">if</span><span class="p">(</span><span class="w"> </span><span class="n">f_M</span><span class="p">.</span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="w"> </span><span class="n">f_less</span><span class="p">(</span><span class="w"> </span><span class="n">f_M</span><span class="p">.</span><span class="n">back</span><span class="p">()</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">f_A</span><span class="p">.</span><span class="n">back</span><span class="p">()</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="p">)</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="n">f_M</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="w"> </span><span class="n">f_A</span><span class="p">.</span><span class="n">back</span><span class="p">()</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="k">catch</span><span class="p">(</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">  </span><span class="c1">// the strong guarantee: x out again</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w"> </span><span class="n">f_A</span><span class="p">.</span><span class="n">pop_back</span><span class="p">();</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w"> </span><span class="k">throw</span><span class="p">;</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">least</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">!</span><span class="w"> </span><span class="n">f_less</span><span class="p">(</span><span class="w"> </span><span class="n">f_M</span><span class="p">.</span><span class="n">back</span><span class="p">()</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">f_A</span><span class="p">.</span><span class="n">back</span><span class="p">()</span><span class="w"> </span><span class="p">);</span><span class="w">  </span><span class="c1">// it leaves too</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">T</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="w"> </span><span class="n">f_A</span><span class="p">.</span><span class="n">back</span><span class="p">()</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">f_A</span><span class="p">.</span><span class="n">pop_back</span><span class="p">();</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="k">if</span><span class="p">(</span><span class="w"> </span><span class="n">least</span><span class="w"> </span><span class="p">)</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w"> </span><span class="n">f_M</span><span class="p">.</span><span class="n">pop_back</span><span class="p">();</span>
+</code></pre></div>
+<p>These listings come from the <code>.tpp</code>, where two comments that change no
+code, the markers <code>//! [push]</code> and <code>//! [pop]</code>, delimit them. Such markers
+are those of the command <code>\snippet</code> of Doxygen, and
+<a href="A-writing-structure.html#sec-A-11">§A.11</a> shows how the manual extracts
+them.</p>
+<p>Finally, each source of a header has its <code>\see</code> line, with the section,
+the exercise or the pages, and with the DOI whenever the work has one
+(e.g., <code>doi:10.1109/2.161279</code> for the paper of Meyer in <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Contract.h"><code>Contract.h</code></a>).
+A DOI is checked on <code>doi.org</code>, never guessed. Morin's book is cited by the
+URL of its C++ edition, <code>https://opendatastructures.org/ods-cpp.pdf</code>,
+which the code of ADS follows. Indeed, the DOI of the book belongs to its
+edition in pseudocode (<a href="Z-bibliography.html#ref-morin2013">Morin 2013</a>),
+whose numbering of the exercises may differ.</p>
+<h2 id="sec-A-5">A.5 The theory page<a class="headerlink" href="#sec-A-5" title="Permanent link">¶</a></h2>
+<p>An area collects its notation, the costs of its realizations and the
+properties of its algorithms in a theory page, <code>docs/theory/&lt;folder&gt;.dox</code>,
+which the API reference shows next to the headers, while the arguments
+behind them are written once, in the chapter of the area of this manual.
+Section 1 of <a href="https://github.com/dmeoli/ADS/blob/main/docs/STYLE.md"><code>docs/STYLE.md</code></a> fixes its form: one Doxygen group
+<code>theory_&lt;folder&gt;</code>, titled "Theory of" followed by the title of the area
+and placed in the group <code>area_&lt;folder&gt;</code>, with sections
+<code>theory_&lt;folder&gt;_&lt;name&gt;</code> for the definitions, the realizations and their
+costs, each family of algorithms, and the references. A new structure
+adds two things to it: (i) its row in the table of the realizations and
+their costs; (ii) a paragraph that states what its operations compute, the
+property on which their correctness rests and their bounds, with the link
+to the section or the lemma of the chapter that proves them, written by
+the alias <code>\manual{&lt;chapter&gt;,&lt;anchor&gt;,&lt;text&gt;}</code> of <a href="https://github.com/dmeoli/ADS/blob/main/docs/Doxyfile"><code>docs/Doxyfile</code></a>.</p>
+<p>For <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/docs/theory/stack.dox"><code>docs/theory/stack.dox</code></a> has the row of the table in its
+section <code>theory_stack_repr</code> (two vectors, the items and the record lows),
+and in its section <code>theory_stack_ods</code>, "The stacks of Morin's book", the
+paragraph that states the invariant of the second stack and links
+<a href="03-stack.html#lem-3-4">Lemma 3.4</a>, whose argument is that of
+<a href="A-writing-structure.html#lem-A-1">Lemma A.1</a>; also, the theory page of the
+queues refers to it for the queue with the minimum, which is made of two
+such stacks. A header refers to its theory page by <code>\ref</code>, and the build of
+the two sites finds and links a new page with no change of
+<a href="https://github.com/dmeoli/ADS/blob/main/docs/apiref.py"><code>docs/apiref.py</code></a>, and fails if an anchor of a <code>\manual</code> is not in its
+chapter.</p>
+<h2 id="sec-A-6">A.6 The tests<a class="headerlink" href="#sec-A-6" title="Permanent link">¶</a></h2>
+<p>The tests are programs of <a href="https://github.com/dmeoli/ADS/tree/main/test"><code>test/</code></a>, grouped by their source: <a href="https://github.com/dmeoli/ADS/blob/main/test/ch01.cpp"><code>ch01.cpp</code></a> to
+<a href="https://github.com/dmeoli/ADS/blob/main/test/ch19.cpp"><code>ch19.cpp</code></a> for the chapters of Montresor's book, <a href="https://github.com/dmeoli/ADS/blob/main/test/ods_ints.cpp"><code>ods_ints.cpp</code></a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/test/ods_lists.cpp"><code>ods_lists.cpp</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/test/ods_trees.cpp"><code>ods_trees.cpp</code></a> for Morin's, <a href="https://github.com/dmeoli/ADS/blob/main/test/taocp.cpp"><code>taocp.cpp</code></a> for Knuth's,
+<code>pearls_*.cpp</code> for Ferragina's and <code>exam_*.cpp</code> for the exams of the course
+(and <a href="https://github.com/dmeoli/ADS/blob/main/test/conclusion.cpp"><code>conclusion.cpp</code></a> for the conclusion of Montresor's book). Furthermore,
+<a href="https://github.com/dmeoli/ADS/blob/main/test/beyond.cpp"><code>beyond.cpp</code></a> tests what no book covers, <code>lib_*.cpp</code> the problems that the
+library adds in an area (e.g., <a href="https://github.com/dmeoli/ADS/blob/main/test/lib_graphs.cpp"><code>lib_graphs.cpp</code></a>), <code>contract_&lt;area&gt;.cpp</code> the
+contracts and the axioms of an area, <a href="https://github.com/dmeoli/ADS/blob/main/test/interop.cpp"><code>interop.cpp</code></a> the standard interface of
+the containers, and <code>engineered*.cpp</code> (with a few programs by family, e.g.,
+<code>heaps.cpp</code>, <a href="https://github.com/dmeoli/ADS/blob/main/test/hashing.cpp"><code>hashing.cpp</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/test/join_trees.cpp"><code>join_trees.cpp</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/test/ordered.cpp"><code>ordered.cpp</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/test/sorting.cpp"><code>sorting.cpp</code></a>)
+the engineered structures. A test is a function registered with a name by the
+macro <code>ADS_TEST</code> of <a href="https://github.com/dmeoli/ADS/blob/main/test/ADSTest.h"><code>test/ADSTest.h</code></a>. This header also gives <code>CHECK( c )</code>,
+whose failure names its file and line, <code>CHECK_THROWS( e , E )</code>, which checks
+that a precondition throws, and <code>scaled( n , small )</code>, the size of a case that
+is there for its scale only (the build of the coverage makes it small through
+<code>ADS_TEST_SMALL</code>). The page <a href="https://github.com/dmeoli/ADS/blob/main/test/README.md"><code>test/README.md</code></a> gives, for each section of
+Montresor's book and of the other sources, the header that realizes it and
+the tests that check it.</p>
+<p>A test is named after its source, and that of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> is
+<code>ods-ex3.14.min-stack</code>, in <a href="https://github.com/dmeoli/ADS/blob/main/test/ods_lists.cpp"><code>test/ods_lists.cpp</code></a>. It runs 4000 random
+operations, about 60% of which are pushes (all of them on an empty stack)
+of keys in <span class="arithmatex">\([ 0 , 50 )\)</span>, where equal minima occur often. A <code>std::vector</code>
+holds the same items, and the test compares with it the item that each
+<code>pop()</code> returns and, after each operation, the size, the top and <code>min()</code>
+(the latter against <code>std::min_element</code>). Then it pushes 0 to 99 in increasing
+order and checks by <code>minima()</code>, the size of <span class="arithmatex">\(M\)</span>, that a single minimum is
+kept, i.e., the bound of
+<a href="A-writing-structure.html#lem-A-1">Lemma A.1</a> at its best. Since the
+program is compiled with <code>ADS_CONTRACTS=3</code>, each operation also checks
+the invariant of <a href="A-writing-structure.html#sec-A-3">§A.3</a>.</p>
+<p>In <a href="https://github.com/dmeoli/ADS/blob/main/test/tests.txt"><code>test/tests.txt</code></a>, the registry of the tests, there is one line per test
+with its program, its name and its source, e.g.,</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>ods_lists  ods-ex3.14.min-stack         MinStack
+</code></pre></div>
+<p>Both builds read it. On one side, <a href="https://github.com/dmeoli/ADS/blob/main/test/CMakeLists.txt"><code>test/CMakeLists.txt</code></a> makes a program
+for each name of the first column and a ctest <code>&lt;program&gt;.&lt;name&gt;</code> for each
+line; on the other, the makefile builds the same programs (<code>make</code>) and
+runs the same tests (<code>make test</code>), and hence a new test, or a new program,
+takes one line of the registry and no change of either build. Note that the two
+build files are kept specular by hand only for what the registry cannot
+express, i.e., the programs of MPI (<code>engineered_mpi</code>, run on 1 to 4
+processes), the test of the order of the includes of FastFlow and the test
+of the module, which both files list. Then the ctest <code>&lt;program&gt;.registry</code> (in
+the makefile, the target <code>test-&lt;program&gt;</code>) checks that the tests of a
+program, as <code>&lt;program&gt; -l</code> lists them, are those of the registry; thus,
+no test can be written and never run.</p>
+<p>One can run the test of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> by itself with <code>ctest --test-dir build -R
+ods_lists.ods-ex3.14.min-stack</code>, or by <code>build-make/ods_lists
+ods-ex3.14.min-stack</code> after <code>make</code>. An exercise of a chapter of this
+manual names a ctest of this form, which must exist.</p>
+<h2 id="sec-A-7">A.7 The benchmark<a class="headerlink" href="#sec-A-7" title="Permanent link">¶</a></h2>
+<p>An engineered structure enters a benchmark of <a href="https://github.com/dmeoli/ADS/tree/main/bench"><code>bench/</code></a>, and so does a textbook
+one that has a counterpart in the standard library or in a well-known library.
+It goes in the program of its family, as one more structure measured on the
+same cases as the others. <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> has no benchmark, since no library that
+ADS is compared with has a stack with the minimum; however, the other stacks of
+the library show the pattern. For instance, the program <a href="https://github.com/dmeoli/ADS/blob/main/bench/queues.cpp"><code>bench/queues.cpp</code></a> has
+a function <code>stack( who , n , r , make , push , pop )</code>, which measures <span class="arithmatex">\(n\)</span>
+pushes followed by <span class="arithmatex">\(n\)</span> pops (the case <code>push-pop</code>) on the structure that <code>make</code>
+builds. Its <code>main()</code> calls it once per structure: <code>std::stack</code> on a
+<code>std::vector</code> twice, under the labels <code>std::vector</code> and <code>std::vector A/A</code>, then
+<code>std::stack</code> on a <code>std::deque</code>, <code>boost::container::devector</code> (if Boost is
+found), <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ADS::ArrayStack</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MultiStack.html"><code>ADS::MultiStack</code></a> and <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RingDeque.html"><code>ADS::RingDeque</code></a>. A new stack
+would be one more call, with its label (e.g., <code>"ADS::MinStack"</code>), its
+constructor and its two operations as lambdas.</p>
+<p>Three functions of <a href="https://github.com/dmeoli/ADS/blob/main/bench/Bench.h"><code>bench/Bench.h</code></a> do the rest. First, <code>skip( who )</code> leaves
+out the cells of any structure other than the one that <code>ADS_BENCH_WHO</code>
+names, and under <code>ADS_BENCH_LIST</code> it prints the labels instead; this
+allows <a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a> to run each structure in a separate process.
+Then, <code>median( prepare , work , r , ops )</code> times <code>work</code> <span class="arithmatex">\(r\)</span> times, on what
+the untimed <code>prepare</code> returns, and gives the median in nanoseconds per
+operation. Finally, <code>print()</code> writes the line of a cell, separated by
+tabs, as <code>( benchmark , case , n , structure , ns/op )</code>. A competitor that
+may be missing goes under a macro of the form <code>ADS_HAS_&lt;LIBRARY&gt;</code> (which
+the makefile sets from a variable naming its prefix or its sources) or
+under <code>__has_include</code>; hence the program builds wherever ADS does. All the
+benchmarks are compiled with the contracts off.</p>
+<p>A new program <code>bench/&lt;name&gt;.cpp</code> takes four more lines. It goes in the
+list <code>BENCHES</code> of the makefile and in the <code>foreach</code> of the benchmarks of
+<a href="https://github.com/dmeoli/ADS/blob/main/CMakeLists.txt"><code>CMakeLists.txt</code></a>, which are kept specular by hand. It also needs a line
+<code>run</code> in <a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a>, without which no campaign measures it, and a row in
+the list <code>PAIRS</code> of <a href="https://github.com/dmeoli/ADS/blob/main/bench/summary.py"><code>bench/summary.py</code></a> for each structure of ADS that the
+summary of <a href="https://github.com/dmeoli/ADS/blob/main/results/README.md"><code>results/README.md</code></a> compares with a library. <a href="B-benchmarks.html#app-B">Appendix
+B</a> gives the method by which these programs are
+run.</p>
+<h2 id="sec-A-8">A.8 The module<a class="headerlink" href="#sec-A-8" title="Permanent link">¶</a></h2>
+<p>The C++20 module <code>ads</code> exports all the names that the headers declare in
+the namespace <code>ADS</code> and in those nested in it, but for the namespaces
+<code>detail</code>, through the modules of the three sets of
+<a href="01-introduction.html#sec-1-9">§1.9</a>, <code>ads.core</code>, <code>ads.base</code> and
+<code>ads.advanced</code>. Their interfaces (<a href="https://github.com/dmeoli/ADS/blob/main/src/ADSCore.cppm"><code>src/ADSCore.cppm</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/src/ADSBase.cppm"><code>src/ADSBase.cppm</code></a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/src/ADSAdvanced.cppm"><code>src/ADSAdvanced.cppm</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/src/ADS.cppm"><code>src/ADS.cppm</code></a>) are not written by hand.
+Instead, the script <a href="https://github.com/dmeoli/ADS/blob/main/cmake/ads_module_exports.py"><code>cmake/ads_module_exports.py</code></a> reads the AST of all the
+headers, as <code>clang</code> dumps it, and writes in the module of the set of each
+header a block of using-declarations, e.g.,</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>// stack/MinStack.h
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>using ADS::MinStack;
+</code></pre></div>
+<p>The blocks of the core are also written in <code>ads.base</code> and <code>ads.advanced</code>,
+which do not import <code>ads.core</code>, since Clang 18 does not compile a module
+whose global fragment includes the headers of Highway and which imports
+another module that included them too (the functions of Highway are
+static, i.e., local to each translation unit).</p>
+<p>A new header is first given its set by a line of <a href="https://github.com/dmeoli/ADS/blob/main/cmake/ads_sets.txt"><code>cmake/ads_sets.txt</code></a>
+(e.g., <code>stack/MinStack.h base</code>), with a line <code>uses</code> if it is a base header
+that includes an advanced one. A header that would hold a part of each set
+is written as two, the base one including the advanced one at its end
+(e.g., <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/graph/MaxFlow.h"><code>graph/MaxFlow.h</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/graph/PushRelabel.h"><code>graph/PushRelabel.h</code></a>); a header of
+<a href="https://github.com/dmeoli/ADS/tree/main/include/ADS/interop"><code>ADS/interop/</code></a>, which includes the headers of another library, is given
+the set <code>interop</code>, which no entry point includes and no module exports,
+so that the script reads none of its names. Otherwise <a href="https://github.com/dmeoli/ADS/blob/main/cmake/ads_sets.py"><code>cmake/ads_sets.py</code></a>
+stops the configuration and the make, and the job <code>checks</code> of the continuous
+integration fails. Then a new header, or one that gains or
+loses a public name, needs the module script to be run again (<code>python3
+cmake/ads_module_exports.py</code>, with the flags of the optional executors
+when their names are to be exported); the same job runs it with the flags
+of all of them and fails if the interfaces it writes differ from those of
+<a href="https://github.com/dmeoli/ADS/tree/main/src"><code>src/</code></a>, so that a name left out of the modules shows there before any
+program imports them. We build the modules by
+<code>-DADS_BUILD_MODULE=ON</code> with CMake, or by <code>make test ADSMOD=1</code>, and the
+tests <code>module</code>, <code>module.core</code>, <code>module.base</code> and <code>module.advanced</code> import
+them in place of the headers; a
+name that the script missed shows as a program that does not compile.</p>
+<h2 id="sec-A-9">A.9 The changelog<a class="headerlink" href="#sec-A-9" title="Permanent link">¶</a></h2>
+<p><a href="https://github.com/dmeoli/ADS/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a> follows Keep a Changelog, with the changes since the last
+release under <code>## [Unreleased]</code> and its subsections <code>### Added</code>,
+<code>### Changed</code>, <code>### Removed</code> and <code>### Fixed</code>; the versions follow semantic
+versioning. Each entry of a new structure names the header and the
+classes, the source (the exercise or the paper), and the tests and the
+benchmark that come with it. <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> entered with the other structures
+of Morin's exercises, in the item that lists "MinStack, MinQueue and
+MinDeque (exercises 3.14 to 3.16)". An entry describes the library as it
+is after the change, not the steps by which the change was made.</p>
+<h2 id="sec-A-10">A.10 The checks before pushing<a class="headerlink" href="#sec-A-10" title="Permanent link">¶</a></h2>
+<p>The workflow <a href="https://github.com/dmeoli/ADS/blob/main/.github/workflows/ci.yml"><code>.github/workflows/ci.yml</code></a> builds all the programs and runs all
+the tests with g++ and clang++ on Linux, macOS and Windows (and with MSVC by
+CMake only, the versions of Visual Studio 2026 and 2022), by CMake and by the
+makefile, with and without the backends of GMP and of a CBLAS. Its job
+<code>sanitizers</code> runs all the tests under AddressSanitizer and
+UndefinedBehaviorSanitizer (<code>make test</code> with <code>-fsanitize=address,undefined</code> and
+<code>ADS_TEST_SMALL</code>). Other jobs run the concurrent structures under
+ThreadSanitizer (<code>threads</code>), measure the coverage, build the module by CMake
+and by the makefile, run the programs of MPI on 1 to 4 processes, and build the
+executors and the backends that are optional (<code>executors</code>, <code>backends</code>); on a
+pull request, the action of <code>code-style</code> also checks the formatting of the
+lines changed.</p>
+<p>A push is expected to leave the workflow green, and usually the cheapest way to
+ensure this is to run its steps first. These are <code>make -j4 test</code> with g++ and
+with clang++ (the two compilers often diagnose somewhat different errors in the
+templates), and the same with <code>CXXFLAGS="-std=c++20 -O1 -g
+-fsanitize=address,undefined -fno-omit-frame-pointer -Wall -Wextra
+-DADS_TEST_SMALL"</code>, as the job does; a concurrent structure adds a run under
+ThreadSanitizer. CMake and the makefile define <code>ADS_SANITIZE_ADDRESS</code> and
+<code>ADS_SANITIZE_THREAD</code> when the options of the compiler turn a sanitizer on (the
+headers test the macros of the build, never those of the compiler, to know
+whether a sanitizer runs), and the tests of CMake are then built with
+<code>ADS_TEST_SMALL</code>; under ThreadSanitizer, ctest passes the suppressions of
+<a href="https://github.com/dmeoli/ADS/blob/main/test/tsan.supp"><code>test/tsan.supp</code></a>, for the reports whose stacks pass through OpenMP, oneTBB,
+Kokkos, FastFlow or Taskflow, which the sanitizer does not instrument and whose
+synchronization it therefore cannot see (<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1OpenMPLock.html"><code>OpenMPLock</code></a> adds to the lock of
+OpenMP a release and an acquire that the sanitizer sees); under
+AddressSanitizer, those of <a href="https://github.com/dmeoli/ADS/blob/main/test/lsan.supp"><code>test/lsan.supp</code></a>, for the memory that Open MPI,
+hwloc under it and FastFlow keep until the process ends, and the programs of
+MPI run there without the search of leaks, since Open MPI unloads its
+components first and leaves their leaks with no frame that a suppression could
+name. ThreadSanitizer, moreover, runs only under two conditions of the
+machine, which the job <code>threads</code> meets and a shared server often does not.
+It reserves a large range of virtual addresses for its shadow memory, so
+that a limit on the address space (<code>ulimit -v</code>) makes it fail at the start,
+and the memory is better capped by the control group of the process (e.g.,
+<code>systemd-run --user --scope -p MemoryMax=16G</code>); and it fails on some layouts
+of the memory that the randomization of the addresses gives, so that the job
+reduces it (<code>sysctl vm.mmap_rnd_bits=28</code>) and, where that is not allowed,
+a program runs under <code>setarch -R</code>, which turns the randomization off for it
+alone. Finally, the job <code>genmc</code> checks with the model checker GenMC
+(<a href="Z-bibliography.html#ref-kokologiannakis2021">Kokologiannakis and Vafeiadis
+2021</a>) the harnesses of
+<a href="https://github.com/dmeoli/ADS/tree/main/test/genmc"><code>test/genmc</code></a>, small programs in C that copy the accesses of a protocol
+whose correctness rests on a fence or on the orders of its accesses (the
+scan of the hazard pointers, the seal of the epochs, the event count, the
+last item of the deque of work stealing, the idle flag of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MPSCInbox.html"><code>MPSCInbox</code></a>, and,
+since 0.2.0, the raises of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinBoard.html"><code>MinBoard</code></a>, the steals of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1StealableRanges.html"><code>StealableRanges</code></a> and
+the answers of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1StealRequests.html"><code>StealRequests</code></a>). GenMC explores all
+the executions that the models RC11 and IMM allow, which ThreadSanitizer,
+which does not model the fences, and the processors of the runners, which
+show only some of them, cannot do; each harness must verify as written, and
+each of its variants that drops the fence or weakens an order must fail,
+so that the harness
+is shown to see what it checks (<a href="https://github.com/dmeoli/ADS/blob/main/test/genmc/run.sh"><code>test/genmc/run.sh</code></a>). Also, the files must
+keep their frame: no line may exceed 79 columns, and
+the boxes must be aligned (section 3 of <a href="https://github.com/dmeoli/ADS/blob/main/docs/STYLE.md"><code>docs/STYLE.md</code></a>). The job <code>checks</code>
+verifies both, the boxes of every file by <a href="https://github.com/dmeoli/ADS/blob/main/cmake/boxscan.py"><code>cmake/boxscan.py</code></a> and the width of
+the lines that the commits add by <a href="https://github.com/dmeoli/ADS/blob/main/cmake/columns.py"><code>cmake/columns.py</code></a>, which lets pass only the
+lines that cannot be broken (a URL, a row of a table); the same job runs <code>make
+check</code> of the manual (<a href="A-writing-structure.html#sec-A-11">§A.11</a>) and <code>python3
+bench/zerocost.py --asm --strict</code>, which fails when the code of a change with
+no observer, or with a static observer that excludes its event, differs from
+that of the plain structure, by g++ or by clang++ at <code>-O2</code>
+(<a href="01-introduction.html#sec-1-13">§1.13</a>), but for the changes that pay a test
+that their semantics needs (the list <code>PAYING</code> of the script: the open batch
+of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ObservedGraph.html"><code>ObservedGraph</code></a>, <a href="14-graph.html#sec-14-13">§14.13</a>, and the count of the
+delivery of <code>now()</code>). Then the documentation must build with
+no warning by <code>bash docs/build.sh</code> (with Doxygen 1.17, after <code>pip install -r
+docs/requirements.txt</code>), which writes to <code>build-docs/html</code> the site of Sphinx,
+whose pages come from the README and the CHANGELOG and whose API reference
+Breathe builds from the comments of the headers, and the Doxygen site in its
+folder <code>doxygen</code>; the build also fails on a comment line that ends with a
+backslash. Section 3 of <a href="https://github.com/dmeoli/ADS/blob/main/docs/STYLE.md"><code>docs/STYLE.md</code></a> adds the screenshots of the pseudocode
+on both sites, in the light and in the dark theme.</p>
+<p>The code is written in the style of the repository code-style
+(<a href="https://github.com/dmeoli/code-style">https://github.com/dmeoli/code-style</a>), and so is the C++ of the blocks
+<code>\code</code> of the comments and of the theory pages. This style is the
+<code>.clang-format</code> of that repository (of which the one at the root of ADS is a
+copy, so that clang-format and the IDEs find it) together with what its
+<code>format.py</code> adds, for lack of an option of clang-format (e.g., <code>return( x );</code>
+and a space before each comma). On a pull request, the continuous integration
+checks the lines that the request changes and posts as suggestions the changes
+that put them in the style; on each push, it checks all the files in full. With
+that repository cloned in <code>~/code-style</code>, the command</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>~/code-style/code-format<span class="w"> </span>--since<span class="w"> </span>origin/main<span class="w"> </span>FILE...
+</code></pre></div>
+<p>does the same before a commit (clang-format 22 is needed, e.g., <code>pip install
+clang-format==22.1.5</code>).</p>
+<h2 id="sec-A-11">A.11 The pages of this manual<a class="headerlink" href="#sec-A-11" title="Permanent link">¶</a></h2>
+<p>A structure enters the chapter of its area (for <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a>, <a href="03-stack.html#ch-3">Chapter
+3</a>) with the parts that <a href="https://github.com/dmeoli/ADS/blob/main/manual/MAINTENANCE.md"><code>manual/MAINTENANCE.md</code></a> and the
+model chapter fix. These are the abstract data type and its axioms,
+the representation and its invariant, a figure of the state before and after
+the operation that matters, the pseudocode, the lemmas and the theorems with
+their proofs, the signatures of the operations that a user calls with short
+examples of use, the engineered variants, and the exercises, each naming
+its ctest. A chapter shows no extract of an implementation, which the
+pseudocode replaces, and it copies neither pseudocode nor code: instead,
+the script <a href="https://github.com/dmeoli/ADS/blob/main/manual/build/snarf.py"><code>manual/build/snarf.py</code></a> (run by <code>make snippets</code> in
+<a href="https://github.com/dmeoli/ADS/tree/main/manual/build"><code>manual/build</code></a>) writes into <code>manual/generated</code> two kinds of files: (i) a
+file <code>&lt;File&gt;-&lt;name&gt;.cpp</code> for each pair of markers <code>//! [name]</code> of a <code>.h</code>
+or a <code>.tpp</code>, dedented and without the contracts and the copies that only
+they read; (ii) a file <code>&lt;File&gt;-&lt;name&gt;.pseudo.md</code> for each pseudocode of
+the comments, named after its first procedure or function. A member of a
+class not named as the file takes the class in front of its name, and a
+name that occurs twice in a header takes <code>-2</code>, <code>-3</code>, and so on.</p>
+<p>The chapter includes these files with a line <code>--8&lt;-- "generated/&lt;file&gt;"</code>,
+in a separate paragraph for the pseudocode and as the only line of a
+fenced <code>cpp</code> block for the code. On the site the line is expanded by
+<code>pymdownx.snippets</code>, and in the PDF by <a href="https://github.com/dmeoli/ADS/blob/main/manual/build/snippets.lua"><code>build/snippets.lua</code></a>. For instance,
+<a href="A-writing-structure.html#sec-A-4">§A.4</a> includes in this way
+<code>MinStack-push.pseudo.md</code> and <code>MinStack-pop.pseudo.md</code>, and, as the examples
+of this appendix only, <code>MinStack-push.cpp</code> and <code>MinStack-pop.cpp</code> (and
+<a href="A-writing-structure.html#sec-A-3">§A.3</a> <code>Contract-check.cpp</code>). A
+function whose comment has no pseudocode gets one in its header (a change
+of the comments only) before a chapter describes it.</p>
+<p>A figure is a standalone TikZ file, <code>manual/figures/&lt;area&gt;-&lt;name&gt;.tex</code>
+(here <a href="https://github.com/dmeoli/ADS/blob/main/manual/figures/stack-min.tex"><code>stack-min.tex</code></a>), that loads <code>lmodern</code>, <code>amsmath</code> and <code>amssymb</code>,
+<code>tikz</code> and <code>lamalunga</code>, and then inputs <a href="https://github.com/dmeoli/ADS/blob/main/manual/figures/tikz-ads.tex"><code>tikz-ads.tex</code></a>. It draws with the
+styles of that file only: <code>touched</code> (with its variants for nodes,
+vertices and edges) for what the operation reads or follows, <code>added</code> for
+what it adds, and <code>cell</code>, <code>node</code>, <code>vertex</code>, <code>edge</code> and <code>free</code> for the
+rest, with no outline and no color outside the palette that lamalunga
+computes from the primary. Then <code>make figures</code> writes its <code>.pdf</code> and its
+<code>.svg</code>, and the chapter shows it in a separate paragraph,
+<code>&lt;span id="fig-N-M"&gt;&lt;/span&gt;![Figure N.M. caption](../figures/&lt;name&gt;.svg#only-light)![Figure N.M. caption](../figures/&lt;name&gt;-dark.svg#only-dark)</code>.</p>
+<p>A work that the chapter cites goes in <a href="https://github.com/dmeoli/ADS/blob/main/manual/chapters/Z-bibliography.md"><code>manual/chapters/Z-bibliography.md</code></a>,
+in alphabetical order, with the anchor <code>ref-&lt;surname&gt;&lt;year&gt;</code> and its DOI.
+The checks of <code>make check</code> follow: <code>build/snarf.py --check</code> verifies that
+each <code>--8&lt;--</code> of the chapters names a file that the headers write,
+<a href="https://github.com/dmeoli/ADS/blob/main/manual/build/bibcheck.py"><code>build/bibcheck.py</code></a> that the bibliography holds all the works of the
+<code>\see</code> lines of the headers, of the theory pages and of the README,
+<a href="https://github.com/dmeoli/ADS/blob/main/manual/build/structmap.py"><code>build/structmap.py</code></a> that each header and each public class appears in the
+map of the structures of <a href="01-introduction.html#sec-1-12">§1.12</a>, whose
+tables it also writes, <a href="https://github.com/dmeoli/ADS/blob/main/manual/build/numcheck.py"><code>build/numcheck.py</code></a> that the sections, the lemmas,
+the theorems, the algorithms, the tables, the figures and the equations of
+each chapter are numbered in sequence, with their anchors unique and every
+link resolved, and <a href="https://github.com/dmeoli/ADS/blob/main/manual/build/declcheck.py"><code>build/declcheck.py</code></a> that the declaration blocks are
+those of the headers and that the examples compile. Then we
+build the chapter with the others by <code>make pdf</code>, which must give no
+overfull box and no undefined reference after a second run of LaTeX, and
+by <code>make html</code>; we check its prose on the PDF against the conventions of
+the front matter.</p>
+<h2 id="sec-A-12">A.12 Checklist<a class="headerlink" href="#sec-A-12" title="Permanent link">¶</a></h2>
+<p><a href="A-writing-structure.html#tab-A-1">Table A.1</a> collects the files that a new
+structure touches, with the check by which one verifies each step;
+its last column gives what <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> has for each of them.</p>
+<p><span id="tab-A-1"></span><strong>Table A.1.</strong> The files of a new structure,
+in the order of this appendix, with the check of each step and the
+corresponding file or entry of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>File</th>
+<th>Check</th>
+<th><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>header</td>
+<td><code>include/ADS/&lt;area&gt;/&lt;Name&gt;.h</code></td>
+<td>boxes, 79 columns</td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/MinStack.h"><code>stack/MinStack.h</code></a></td>
+</tr>
+<tr>
+<td>operations</td>
+<td><code>include/ADS/&lt;area&gt;/impl/&lt;Name&gt;.tpp</code></td>
+<td>contracts at level 3</td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/impl/MinStack.tpp"><code>stack/impl/MinStack.tpp</code></a></td>
+</tr>
+<tr>
+<td>concept</td>
+<td>a test program</td>
+<td><code>static_assert</code></td>
+<td><code>Stack&lt; MinStack&lt; int &gt; &gt;</code></td>
+</tr>
+<tr>
+<td>pseudocode</td>
+<td>the comments of the header</td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/docs/build.sh"><code>docs/build.sh</code></a></td>
+<td><code>push()</code>, <code>pop()</code></td>
+</tr>
+<tr>
+<td>theory</td>
+<td><code>docs/theory/&lt;area&gt;.dox</code></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/docs/build.sh"><code>docs/build.sh</code></a></td>
+<td>Lemma 3 of <a href="https://github.com/dmeoli/ADS/blob/main/docs/theory/stack.dox"><code>stack.dox</code></a></td>
+</tr>
+<tr>
+<td>test</td>
+<td><code>test/&lt;source&gt;.cpp</code>, <a href="https://github.com/dmeoli/ADS/blob/main/test/tests.txt"><code>test/tests.txt</code></a></td>
+<td><code>&lt;program&gt;.registry</code></td>
+<td><code>ods_lists.ods-ex3.14.min-stack</code></td>
+</tr>
+<tr>
+<td>benchmark</td>
+<td><code>bench/&lt;family&gt;.cpp</code>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/bench/summary.py"><code>bench/summary.py</code></a></td>
+<td>a campaign (Appendix B)</td>
+<td>none</td>
+</tr>
+<tr>
+<td>set and module</td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/cmake/ads_sets.txt"><code>cmake/ads_sets.txt</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/src/ADSBase.cppm"><code>src/ADSBase.cppm</code></a></td>
+<td>the tests <code>sets.*</code> and <code>module.*</code></td>
+<td><code>stack/MinStack.h base</code>, <code>using ADS::MinStack;</code></td>
+</tr>
+<tr>
+<td>changelog</td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a></td>
+<td>under <code>[Unreleased]</code></td>
+<td>exercises 3.14 to 3.16</td>
+</tr>
+<tr>
+<td>manual</td>
+<td><code>manual/chapters/NN-&lt;area&gt;.md</code>, <a href="https://github.com/dmeoli/ADS/tree/main/manual/figures"><code>manual/figures</code></a></td>
+<td><code>make check</code>, <code>make pdf</code></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/manual/figures/stack-min.tex"><code>stack-min.tex</code></a>, two pseudocodes</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+      
+        <script src="../build/figcaption.js"></script>
+      
+        <script src="../build/figure-zoom.js"></script>
+      
+        <script src="../build/katex-init.js"></script>
+      
+        <script src="../build/code-break.js"></script>
+      
+        <script src="../build/text-size.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": false, "draggable": false, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>

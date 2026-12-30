@@ -1,0 +1,2670 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A user manual for ADS 0.1.0, algorithms and data structures in C++20.">
+      
+      
+        <meta name="author" content="Donato Meoli">
+      
+      
+      
+        <link rel="prev" href="25-parallel.html">
+      
+      
+        <link rel="next" href="A-writing-structure.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>26. Distributed computing - ADS — A User Manual</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    
+      <link rel="stylesheet" href="../build/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ch-26" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden="">
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="ADS — A User Manual" class="md-header__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ADS — A User Manual
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              26. Distributed computing
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="deep-purple" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="ADS — A User Manual" class="md-nav__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    ADS — A User Manual
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Front matter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2">
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part I — Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part I — Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="01-introduction.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="02-sequence.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Sequences
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="03-stack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Stacks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="04-queue.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Queues and deques
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="05-memory.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Memory management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part II — Searching and ordering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part II — Searching and ordering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="06-search.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Searching
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="07-dictionary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Hashing and dictionaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="08-tree.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Trees
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="09-priority.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Priority queues
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="10-set.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Sets and filters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="11-mfset.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Disjoint sets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="12-sort.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. Sorting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4">
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part III — Algorithms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part III — Algorithms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="13-algorithm.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13. Algorithm design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="14-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14. Graphs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="15-string.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    15. Strings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="16-geometry.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16. Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="17-numeric.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    17. Numerical algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="18-combinatorial.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    18. Combinatorial generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="19-backtrack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19. Backtracking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="20-complexity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    20. Complexity and intractable problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked="">
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part IV — Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part IV — Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="21-compression.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    21. Compression
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="22-succinct.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    22. Succinct structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="23-external.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    23. External memory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="24-concurrent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    24. Concurrency
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="25-parallel.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    25. Parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    26. Distributed computing
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="26-distributed.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    26. Distributed computing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.1 The model
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.2 Sorting by regular sampling
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.3 Processes as workers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.4 The mailbox
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.5 Termination
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.6 Discussion and references
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.7 Exercises
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6">
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendices
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendices
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="A-writing-structure.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix A Writing a new structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="B-benchmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix B The benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="C-libraries.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix C Working with other libraries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="D-installing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix D Installing ADS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="E-building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix E Customizing the build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="F-troubleshooting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix F Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7">
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back matter
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Back matter
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Y-glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Z-bibliography.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bibliography
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.1 The model
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.2 Sorting by regular sampling
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.3 Processes as workers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.4 The mailbox
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.5 Termination
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.6 Discussion and references
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-26-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        26.7 Exercises
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="ch-26">26. Distributed computing<a class="headerlink" href="#ch-26" title="Permanent link">¶</a></h1>
+<p>[Source: <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/distributed/DistributedSort.h"><code>include/ADS/distributed/DistributedSort.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/distributed/MPIExecutor.h"><code>MPIExecutor.h</code></a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/distributed/MPIMailbox.h"><code>MPIMailbox.h</code></a>, <code>BoostMPI.h</code>]</p>
+<p>We are concerned in this chapter with the computations whose data are spread
+over the processes of MPI (<a href="Z-bibliography.html#ref-mpi2023">Message Passing Interface Forum
+2023</a>), each with a separate memory, which
+exchange them only by messages. In <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS/distributed"><code>ADS/distributed</code></a>, the headers are compiled
+only with <code>ADS_WITH_MPI</code>, the option of CMake of the same name and the macro of
+the makefiles. It is off by default, as for the other runtimes, since the
+target <code>ADS::ADS</code> built with it carries MPI to each program that links it, and
+AUTO turns it on whenever an implementation of MPI such as Open MPI or MPICH is
+found. The headers give a sort of the items of all the processes
+(<a href="26-distributed.html#sec-26-2">§26.2</a>), and the runtime that lets the processes
+act as the workers of one computation: an executor and a distributed minimum
+(<a href="26-distributed.html#sec-26-3">§26.3</a>), and a mailbox
+(<a href="26-distributed.html#sec-26-4">§26.4</a>) that also detects the termination of the
+computation (<a href="26-distributed.html#sec-26-5">§26.5</a>). The threads inside a
+process, and the mailbox of the threads (of which the one of the processes is
+the counterpart), are those of <a href="25-parallel.html#ch-25">chapter 25</a>. In the sets
+of <a href="01-introduction.html#sec-1-9">§1.9</a>, the headers of this chapter are
+advanced, but for <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/distributed/BoostMPI.h"><code>BoostMPI.h</code></a>, which includes the headers of Boost.MPI and is
+of the set interop.</p>
+<h2 id="sec-26-1">26.1 The model<a class="headerlink" href="#sec-26-1" title="Permanent link">¶</a></h2>
+<p>A distributed computation runs on <span class="arithmatex">\(P\)</span> processes, numbered by their <em>ranks</em> <span class="arithmatex">\(0 ,
+\ldots , P - 1\)</span> in a communicator, each with a separate memory and a part of
+the input; a process reads the data of another only by receiving a message. A
+<em>collective</em> operation is one that all the processes of the communicator call,
+each with its part, e.g., the gathering of a value of each process in all of
+them (<code>MPI_Allgather</code>), or the exchange in which each process sends a piece of
+its data to each of the others (<code>MPI_Alltoall</code>, and <code>MPI_Alltoallv</code> for pieces
+of different sizes). We take the cost of a message of <span class="arithmatex">\(b\)</span> bytes as <span class="arithmatex">\(\alpha +
+\beta b\)</span>, where <span class="arithmatex">\(\alpha\)</span> is the latency and <span class="arithmatex">\(\beta\)</span> the time per byte. We then
+take as the cost of an algorithm its local work, its number of messages and its
+volume of communication, all per process, i.e., along its slowest process.
+Throughout the chapter <span class="arithmatex">\(n_i\)</span> is the number of the items of the process <span class="arithmatex">\(i\)</span> and
+<span class="arithmatex">\(n = \sum_i n_i\)</span>.</p>
+<p>The model leaves out the topology of the network, the contention of the
+messages on the links, and the overlap of the communication with the work
+(which the operations that do not block try to obtain, cf.
+<a href="26-distributed.html#sec-26-3">§26.3</a> to <a href="26-distributed.html#sec-26-5">§26.5</a>); it
+is nevertheless the usual one for the analysis of the collective operations,
+and the costs below are stated in it. We leave the measurements on a cluster to
+the benchmarks of <a href="B-benchmarks.html#app-B">appendix B</a>.</p>
+<h2 id="sec-26-2">26.2 Sorting by regular sampling<a class="headerlink" href="#sec-26-2" title="Permanent link">¶</a></h2>
+<p>A sort of the items spread over the processes leaves in the process of rank <span class="arithmatex">\(j\)</span>
+a sorted vector whose items are not smaller than those of the ranks before <span class="arithmatex">\(j\)</span>;
+the vectors in the order of the ranks are then the sorted items of all, and
+their sizes change. Before the sort, a process typically holds items of all the
+parts of the final order, and hence any distributed sort moves most items to
+another process: the volume of communication is at least about <span class="arithmatex">\(n / P\)</span> per
+process. Hence the aim is to send each item once, in one exchange, and to end
+with parts of about <span class="arithmatex">\(n / P\)</span> items.</p>
+<p><code>sort( comm , A , less )</code> of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/distributed/DistributedSort.h"><code>DistributedSort.h</code></a> is the parallel sort by
+regular sampling of <a href="Z-bibliography.html#ref-shi1992">Shi and Schaeffer 1992</a>,
+in one round of communication (<a href="26-distributed.html#alg-26-1">Algorithm 26.1</a>).
+Each process sorts its <span class="arithmatex">\(n_i\)</span> items and takes <span class="arithmatex">\(P - 1\)</span> samples at the ranks
+<span class="arithmatex">\(\lfloor ( j + 1 ) n_i / P \rfloor\)</span>, one every <span class="arithmatex">\(w = n_i / P\)</span> items. The
+samples, gathered in all the processes by <code>MPI_Allgather</code> and sorted into a
+vector <span class="arithmatex">\(S\)</span>, give the <span class="arithmatex">\(P - 1\)</span> splitters, the splitter <span class="arithmatex">\(j\)</span> being
+<span class="arithmatex">\(S[ \lfloor j |S| / P \rfloor ]\)</span> (every <span class="arithmatex">\(( P - 1 )\)</span>-th sample when all the
+processes have items, since then <span class="arithmatex">\(|S| = P ( P - 1 )\)</span>). Each process then cuts
+its sorted items at the splitters by binary searches, sends to the process <span class="arithmatex">\(j\)</span>
+its piece <span class="arithmatex">\(j\)</span> by one <code>MPI_Alltoallv</code> (after an <code>MPI_Alltoall</code> of the sizes of
+the pieces), and merges the <span class="arithmatex">\(P\)</span> sorted pieces that it receives by
+<code>multiwayMerge()</code> of <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS/sort"><code>ADS/sort</code></a>. Since the items travel as bytes, their type
+must be trivially copyable. <a href="26-distributed.html#fig-26-1">Figure 26.1</a> follows
+the algorithm on three processes.</p>
+<p>The sort is declared, in the namespace <code>ADS::distributed</code>, as</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// declarations of &lt;ADS/distributed/DistributedSort.h&gt;</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Executor</span><span class="w"> </span><span class="n">E</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">C</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">less</span><span class="o">&lt;&gt;</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kt">void</span><span class="w"> </span><span class="n">sort</span><span class="p">(</span><span class="w"> </span><span class="n">E</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">ex</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">MPI_Comm</span><span class="w"> </span><span class="n">comm</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">A</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">C</span><span class="w"> </span><span class="n">less</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">C</span><span class="p">()</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">C</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">less</span><span class="o">&lt;&gt;</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="kt">void</span><span class="w"> </span><span class="n">sort</span><span class="p">(</span><span class="w"> </span><span class="n">MPI_Comm</span><span class="w"> </span><span class="n">comm</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">A</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">C</span><span class="w"> </span><span class="n">less</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">C</span><span class="p">()</span><span class="w"> </span><span class="p">);</span>
+</code></pre></div>
+<p>the second running the local work on <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Sequential.html"><code>Sequential</code></a>, and each process calls
+it on its part, e.g.,</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">"ADS/parallel/ThreadPool.h"</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kt">int</span><span class="w"> </span><span class="n">rank</span><span class="p">;</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">MPI_Comm_rank</span><span class="p">(</span><span class="w"> </span><span class="n">MPI_COMM_WORLD</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">rank</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">A</span><span class="p">(</span><span class="w"> </span><span class="mi">1000</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">std</span><span class="o">::</span><span class="n">mt19937</span><span class="w"> </span><span class="nf">g</span><span class="p">(</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="o">&gt;</span><span class="p">(</span><span class="w"> </span><span class="n">rank</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="k">for</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">A</span><span class="w"> </span><span class="p">)</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">int</span><span class="p">(</span><span class="w"> </span><span class="n">g</span><span class="p">()</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">100000</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">ADS</span><span class="o">::</span><span class="n">ThreadPool</span><span class="w"> </span><span class="n">pool</span><span class="p">;</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="n">ADS</span><span class="o">::</span><span class="n">distributed</span><span class="o">::</span><span class="n">sort</span><span class="p">(</span><span class="w"> </span><span class="n">pool</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">MPI_COMM_WORLD</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">A</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="c1">// A is sorted, and no item of the rank r exceeds one of the rank r + 1</span>
+</code></pre></div>
+<p><span id="alg-26-1"></span><strong>Algorithm 26.1.</strong> Sort by regular sampling
+(<a href="Z-bibliography.html#ref-shi1992">Shi and Schaeffer 1992</a>), on an executor
+<span class="arithmatex">\(\mathit{ex}\)</span> inside each process, and without one.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{sort}( \mathit{ex} , \mathit{comm} , A )
+    \cr
+2 &amp; \quad \mathrm{sort}( \mathit{ex} , A );\ \textbf{if}\ P = 1
+    \ \textbf{then return} \cr
+3 &amp; \quad n \gets |A|;\ \textbf{for}\ j \gets 0\ \textbf{to}\ P - 2
+    \ \textbf{do}\ s[ j ] \gets A[ \lfloor ( j + 1 ) n / P \rfloor ] \cr
+4 &amp; \quad S \gets \text{the samples } s \text{ of the processes with }
+    n &gt; 0\quad \triangleright\ \mathrm{MPI\_Allgather} \cr
+5 &amp; \quad \mathrm{sort}( S );\ \mathit{cut}[ 0 ] \gets 0;\ \mathit{cut}[ P
+    ] \gets n \cr
+6 &amp; \quad \textbf{for}\ j \gets 1\ \textbf{to}\ P - 1\ \textbf{do} \cr
+7 &amp; \qquad x \gets S[ \min\{ |S| - 1 , \lfloor j |S| / P \rfloor \} ]
+    \quad \triangleright\ \text{the splitter } j \cr
+8 &amp; \qquad [ \mathit{lo} , \mathit{hi} ) \gets \text{the places of the }
+    \text{items of } A \text{ equal to } x \text{, by binary searches} \cr
+9 &amp; \qquad [ f , l ) \gets \text{the indices of the splitters equal to }
+    x \cr
+10 &amp; \qquad \mathit{cut}[ j ] \gets \mathit{lo} + \lfloor ( \mathit{hi} -
+    \mathit{lo} ) ( j - f + 1 ) / ( l - f + 1 ) \rfloor \cr
+11 &amp; \quad \textbf{for}\ j \gets 1\ \textbf{to}\ P\ \textbf{do}
+    \ \mathit{cut}[ j ] \gets \max\{ \mathit{cut}[ j ] ,
+    \mathit{cut}[ j - 1 ] \}\quad \triangleright\ \text{a safeguard} \cr
+12 &amp; \quad \text{send } A[ \mathit{cut}[ j ] .. \mathit{cut}[ j + 1 ] - 1 ]
+    \text{ to the process } j \text{, for each } j\quad \triangleright
+    \ \mathrm{MPI\_Alltoallv} \cr
+13 &amp; \quad A \gets \mathrm{multiwayMerge}( \mathit{ex} , \text{the } P
+    \text{ pieces received} )
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{sort}( \mathit{comm} , A ) \cr
+2 &amp; \quad \mathrm{sort}( \text{the executor } \mathrm{Sequential} ,
+    \mathit{comm} , A )
+\end{array}
+\]</div>
+<p><span id="fig-26-1"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/distributed-sort.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 26.1. Sort by regular sampling on \(P = 3\) processes of nine items each: the samples at the places 3 and 6 of each process (violet) give the sorted samples 8, 10, 15, 17, 19, 24, and hence the splitters 15 and 19; each process cuts its items before 15 and before 19 (thick lines), and after the exchange and the merge the processes hold 14, 4 and 9 items, fewer than \(2 n / P = 18\) each." src="../figures/distributed-sort.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/distributed-sort-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 26.1. Sort by regular sampling on \(P = 3\) processes of nine items each: the samples at the places 3 and 6 of each process (violet) give the sorted samples 8, 10, 15, 17, 19, 24, and hence the splitters 15 and 19; each process cuts its items before 15 and before 19 (thick lines), and after the exchange and the merge the processes hold 14, 4 and 9 items, fewer than \(2 n / P = 18\) each." src="../figures/distributed-sort-dark.svg#only-dark"></a></p>
+<p>Since all the processes cut at the same splitters, the items received by
+the process <span class="arithmatex">\(j\)</span> are those of all the processes in its interval, and their
+merge is sorted; hence the vectors in the order of the ranks are the sorted
+items. Regular sampling owes its name to the bound on the sizes of the parts.</p>
+<p><span id="lem-26-1"></span><strong>Lemma 26.1 (regular sampling).</strong> <em>With
+<span class="arithmatex">\(n / P\)</span> items in each process, <span class="arithmatex">\(n / P\)</span> a multiple of <span class="arithmatex">\(P\)</span>, and distinct
+keys, each process receives at most <span class="arithmatex">\(( 2 P - 1 ) n / P^2 &lt; 2 n / P\)</span>
+items.</em></p>
+<p><em>Proof.</em> With distinct keys a run of equal splitters has length 1, and
+line 10 sends the single item equal to the splitter <span class="arithmatex">\(j\)</span> (if any) to the
+piece <span class="arithmatex">\(j\)</span>; hence the process <span class="arithmatex">\(j\)</span> receives the items <span class="arithmatex">\(x\)</span> with
+<span class="arithmatex">\(s_j \le x &lt; s_{j + 1}\)</span>, where <span class="arithmatex">\(s_0 = - \infty\)</span> and <span class="arithmatex">\(s_P = + \infty\)</span>.
+Since <span class="arithmatex">\(s_j\)</span> and <span class="arithmatex">\(s_{j + 1}\)</span> are the samples of the places <span class="arithmatex">\(j ( P - 1 )\)</span>
+and <span class="arithmatex">\(( j + 1 ) ( P - 1 )\)</span> of <span class="arithmatex">\(S\)</span>, the interval holds <span class="arithmatex">\(P - 1\)</span>
+samples. Let <span class="arithmatex">\(t_i\)</span> be those of the process <span class="arithmatex">\(i\)</span>, so that
+<span class="arithmatex">\(\sum_i t_i = P - 1\)</span>. The samples of the process <span class="arithmatex">\(i\)</span> are its items of the
+places <span class="arithmatex">\(w , 2 w , \ldots , ( P - 1 ) w\)</span>, with <span class="arithmatex">\(w = n / P^2\)</span>, and the
+interval is a range of keys. Hence its items of the process <span class="arithmatex">\(i\)</span> lie
+strictly between the sample of the process <span class="arithmatex">\(i\)</span> just before its <span class="arithmatex">\(t_i\)</span>
+samples in the interval (or the place <span class="arithmatex">\(- 1\)</span>, if there is none) and the one
+just after them (or the place <span class="arithmatex">\(n / P\)</span>). These two bounds are <span class="arithmatex">\(t_i + 1\)</span>
+gaps apart, and the items strictly between them are at most
+<span class="arithmatex">\(( t_i + 1 ) w\)</span>. Hence the interval
+holds at most <span class="arithmatex">\(\sum_i ( t_i + 1 ) w = ( 2 P - 1 ) n / P^2\)</span> items.
+<span class="arithmatex">\(\square\)</span></p>
+<p>The bound is tight up to a constant, but in practice the parts are usually far
+closer to <span class="arithmatex">\(n / P\)</span> (<a href="Z-bibliography.html#ref-shi1992">Shi and Schaeffer 1992</a>).
+With repeated keys the lemma may fail, since the items of one key all fall in
+one interval; <code>sort()</code> therefore cuts the items equal to a run of <span class="arithmatex">\(k\)</span> equal
+splitters into <span class="arithmatex">\(k + 1\)</span> parts whose sizes differ by at most one, the lowest part
+being the smallest (line 10), and a key repeated many times is thus spread over
+as many processes as it fills. Also, the merge keeps the result sorted, since
+the parts of the run are of equal items.</p>
+<p>A process with no items takes no samples (as its flag, gathered first,
+records), and the splitters come from the samples of the others; when no
+process has items, all the cuts are at the end. Finally, the loop of line 11
+makes the cuts nondecreasing. It is a safeguard, which leaves them unchanged
+when <code>less</code> is a strict weak order: the cut of a splitter <span class="arithmatex">\(x\)</span> lies between the
+first item equal to <span class="arithmatex">\(x\)</span> and the place after the last one, and within a run of
+equal splitters the cuts grow with <span class="arithmatex">\(j\)</span>.</p>
+<p><span id="lem-26-2"></span><strong>Lemma 26.2.</strong> <em>Under the hypotheses of <a href="26-distributed.html#lem-26-1">Lemma
+26.1</a> and with <span class="arithmatex">\(n / P \ge P^2\)</span>, <code>sort()</code> makes <span class="arithmatex">\(O(
+( n / P ) \log n )\)</span> work per process, and its communication takes</em></p>
+<div class="arithmatex">\[
+O( \alpha P + \beta ( n / P + P^2 ) ) \tag{26.1}
+\]</div>
+<p><em>time with a direct all-to-all, i.e., <span class="arithmatex">\(O( \alpha P + \beta n / P )\)</span>.</em></p>
+<p><em>Proof.</em> The work is the local sort, <span class="arithmatex">\(O( ( n / P ) \log( n / P ) )\)</span>, the sort
+of the <span class="arithmatex">\(P ( P - 1 )\)</span> samples, <span class="arithmatex">\(O( P^2 \log P )\)</span>, the <span class="arithmatex">\(P - 1\)</span> pairs of binary
+searches, and the merge of <span class="arithmatex">\(P\)</span> pieces of <span class="arithmatex">\(O( n / P )\)</span> items in all (by <a href="26-distributed.html#lem-26-1">Lemma
+26.1</a>), <span class="arithmatex">\(O( ( n / P ) \log P )\)</span>; with <span class="arithmatex">\(n / P \ge
+P^2\)</span> the sum is <span class="arithmatex">\(O( ( n / P ) \log n )\)</span>. As for the volume of the
+communication, it is that of the samples, <span class="arithmatex">\(P^2\)</span> items to each process, of the
+sizes of the pieces, one integer for each pair of processes, and of the pieces,
+each item sent once, i.e., <span class="arithmatex">\(O( n / P )\)</span> items per process by <a href="26-distributed.html#lem-26-1">Lemma
+26.1</a>. In a direct all-to-all each process sends
+<span class="arithmatex">\(P - 1\)</span> messages, which gives (26.1). <span class="arithmatex">\(\square\)</span></p>
+<p>Besides the gathering of the samples, the exchange of the sizes and that of
+the pieces, which carry the volume, <code>sort()</code> makes two small collective
+operations: the gathering of the flags of the empty processes, and a
+reduction that checks that the bytes of each piece fit the counts of MPI
+(the <code>int</code> before MPI 4, whose <code>MPI_Alltoallv_c</code> has counts of 64 bits).
+If they do not fit in some process, all the processes throw
+<code>std::length_error</code>, instead of passing MPI a number wrapped around or
+leaving the others to wait in the exchange. An executor of threads
+(<a href="25-parallel.html#ch-25">chapter 25</a>) may also be given: the local sort and
+the merge then run on its threads, with MPI between the nodes and threads
+within each, the hybrid scheme of the clusters of today.</p>
+<p>Beyond some thousands of processes, the latency <span class="arithmatex">\(\alpha P\)</span> and the <span class="arithmatex">\(P^2\)</span>
+samples typically dominate (26.1). In this regime, the multi-level sorts of
+<a href="Z-bibliography.html#ref-axtmann2015">Axtmann et al. 2015</a> group the processes
+and exchange the items in <span class="arithmatex">\(O( \log P )\)</span> levels, each item sent once per level,
+which trades the <span class="arithmatex">\(P\)</span> messages of each process for <span class="arithmatex">\(O( P^{1 / \ell} )\)</span> messages
+per level over <span class="arithmatex">\(\ell\)</span> levels; ADS does not realize them.</p>
+<h2 id="sec-26-3">26.3 Processes as workers<a class="headerlink" href="#sec-26-3" title="Permanent link">¶</a></h2>
+<p><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MPIEnvironment.html"><code>MPIEnvironment</code></a> starts MPI for the life of the object, by <code>MPI_Init_thread()</code>
+at the funneled level unless it is already started, and ends it by
+<code>MPI_Finalize()</code> if it started it; the funneled level (only the thread that
+started MPI calls it) suffices for the mailbox, and another level may be
+requested by the third argument of the constructor, <code>level()</code> giving the one
+that MPI provides (or <code>MPI_THREAD_SINGLE</code>, if the object did not start MPI).
+The object cannot be copied, since MPI ends once. <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MPIExecutor.html"><code>MPIExecutor</code></a> holds a
+communicator (<code>MPI_COMM_WORLD</code> by default, given back by <code>comm()</code>), requires
+MPI to be initialized when it is built, and gives the rank of the process and
+the number of the processes (<code>rank()</code> and <code>size()</code>), and its <code>run( f )</code> makes
+the call <code>f( rank )</code>, i.e., the worker of the process. A program written for
+the workers of <code>run()</code> of the executors of threads thus runs with one worker
+per process, all the processes calling <code>run()</code>; we remark that <code>run()</code> returns
+when the worker of the calling process returns, and <code>barrier()</code> is the
+synchronization of all of them (cf. the exercise 3).</p>
+<p>A search in which each process improves a bound (e.g., the value of the best
+solution found so far) needs the minimum over the processes of a value of
+each. <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DistributedMin.html"><code>DistributedMin</code></a> starts a reduction of the minimum that does not block,
+<code>MPI_Iallreduce</code> (<a href="Z-bibliography.html#ref-hoefler2007">Hoefler et al. 2007</a>),
+and tests it while the process works (<a href="26-distributed.html#alg-26-2">Algorithm
+26.2</a>); <code>test()</code> gives the minimum when the
+reduction has completed, and <code>wait()</code> waits for it. Hence a process learns the
+bounds of the others at most one reduction late, with no message for each
+improvement (cf. <a href="26-distributed.html#lem-26-3">Lemma 26.3</a>). While a
+reduction is in flight (i.e., while <code>inFlight()</code> is
+true), <code>start( v )</code> starts none and returns false. Also, <code>test()</code> gives no
+value when no reduction was started, <code>wait()</code> requires one in flight, and the
+destructor waits for it. The values are of an arithmetic type, mapped to the
+type of MPI of the same size (<code>MPI_FLOAT</code>, <code>MPI_DOUBLE</code>, <code>MPI_LONG_DOUBLE</code>,
+and the integers of 8 to 64 bits). Since a reduction is a collective
+operation, all the processes must start the same number of them, and destroy
+the object after the last one has completed, which are the preconditions of
+the class (which, as MPI writes into it, cannot be copied).</p>
+<p>The three classes of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/distributed/MPIExecutor.h"><code>MPIExecutor.h</code></a> have the public members</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// declarations of &lt;ADS/distributed/MPIExecutor.h&gt;</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">MPIEnvironment</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="p">{</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w"> </span><span class="n">MPIEnvironment</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">argc</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**&amp;</span><span class="w"> </span><span class="n">argv</span><span class="w"> </span><span class="p">,</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">                 </span><span class="kt">int</span><span class="w"> </span><span class="n">level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MPI_THREAD_FUNNELED</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">level</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="k">class</span><span class="w"> </span><span class="nc">MPIExecutor</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="p">{</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w"> </span><span class="k">explicit</span><span class="w"> </span><span class="n">MPIExecutor</span><span class="p">(</span><span class="w"> </span><span class="n">MPI_Comm</span><span class="w"> </span><span class="n">comm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MPI_COMM_WORLD</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">rank</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w"> </span><span class="n">MPI_Comm</span><span class="w"> </span><span class="nf">comm</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w"> </span><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">run</span><span class="p">(</span><span class="w"> </span><span class="n">F</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">barrier</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="k">class</span><span class="w"> </span><span class="nc">DistributedMin</span>
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="p">{</span>
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a><span class="w"> </span><span class="k">explicit</span><span class="w"> </span><span class="n">DistributedMin</span><span class="p">(</span><span class="w"> </span><span class="n">MPI_Comm</span><span class="w"> </span><span class="n">comm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MPI_COMM_WORLD</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">test</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="nf">wait</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">inFlight</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<p><span id="alg-26-2"></span><strong>Algorithm 26.2.</strong> Start of a reduction of
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DistributedMin.html"><code>DistributedMin</code></a>.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{start}( v ) \cr
+2 &amp; \quad \textbf{if}\ \text{a reduction is in flight}\ \textbf{then}
+    \ \textbf{return false} \cr
+3 &amp; \quad \mathit{in} \gets v;\ \mathrm{MPI\_Iallreduce}( \mathit{in} ,
+    \mathit{out} , \min );\ \textbf{return true}
+\end{array}
+\]</div>
+<p>The minimum is correct because the reductions of the processes are matched
+in the order in which they are started, and the value of a process stays
+unchanged while its reduction is in flight.</p>
+<p><span id="lem-26-3"></span><strong>Lemma 26.3 (the minimum).</strong> <em>Let all the
+processes of the communicator start the same number of reductions of their
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DistributedMin.html"><code>DistributedMin</code></a>, and let <span class="arithmatex">\(v_i^k\)</span> be the value given to the <span class="arithmatex">\(k\)</span>-th call of
+<code>start()</code> that returned true on the process <span class="arithmatex">\(i\)</span>. Then at most one reduction
+is in flight on each process at any time, and the call of <code>test()</code> that
+gives a value, or of <code>wait()</code>, after that <span class="arithmatex">\(k\)</span>-th start gives
+<span class="arithmatex">\(\min_i v_i^k\)</span> on each process.</em></p>
+<p><em>Proof.</em> <code>start()</code> returns false while a reduction is in flight (line 2 of
+<a href="26-distributed.html#alg-26-2">Algorithm 26.2</a>), and the flag of the flight
+is cleared only by the <code>test()</code> that finds the reduction completed and by
+<code>wait()</code>; hence the reductions of a process are not overlapped, and its
+input <span class="arithmatex">\(v_i^k\)</span>, which only <code>start()</code> writes (line 3), is unchanged until the
+reduction has completed, as <code>MPI_Iallreduce</code> requires. The collective
+operations of a communicator are matched in the order in which each process
+starts them (<a href="Z-bibliography.html#ref-mpi2023">Message Passing Interface Forum
+2023</a>), and hence the <span class="arithmatex">\(k\)</span>-th reduction of
+each process is the same collective operation, whose output is the minimum
+<code>MPI_MIN</code> of the inputs <span class="arithmatex">\(v_i^k\)</span>. <span class="arithmatex">\(\square\)</span></p>
+<p>The lemma gives no bound on the delay between the start and the completion,
+which depends on the implementation of MPI and on how often the processes
+call <code>test()</code>: a reduction that does not block may progress only within the
+calls of MPI of each process.</p>
+<h2 id="sec-26-4">26.4 The mailbox<a class="headerlink" href="#sec-26-4" title="Permanent link">¶</a></h2>
+<p>In a distributed computation each process typically owns a part of the data,
+e.g., the items whose keys hash to its rank (<code>ownerOf( k , P )</code> of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/Mailbox.h"><code>Mailbox.h</code></a>
+in <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS/parallel"><code>ADS/parallel</code></a>), and it sends to the owner what concerns them, as the nodes
+of a search that the other processes generate. Such messages are many, small,
+and sent at unpredictable times, and a message of MPI for each of them would
+pay the latency <span class="arithmatex">\(\alpha\)</span> each time. The mailbox of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/distributed/MPIMailbox.h"><code>MPIMailbox.h</code></a> therefore
+gathers the messages of a process for each rank into an outbox
+<span class="arithmatex">\(O_{\mathit{to}}\)</span>, and sends it as one message of MPI when it holds <code>batch</code>
+messages (<a href="26-distributed.html#alg-26-3">Algorithm 26.3</a>): <span class="arithmatex">\(k\)</span> messages of <span class="arithmatex">\(b\)</span>
+bytes then cost <span class="arithmatex">\(\alpha + \beta k b\)</span> instead of <span class="arithmatex">\(k ( \alpha + \beta b )\)</span>. Its
+price is the latency of a single message, which grows by the time its batch
+takes to fill; <code>flush()</code> sends the outboxes that are not empty, and cuts it.</p>
+<p>The public members of <code>MPIMailbox&lt; Msg &gt;</code>, for a trivially copyable <code>Msg</code>, are</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// declarations of &lt;ADS/distributed/MPIMailbox.h&gt;</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Msg</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">is_trivially_copyable_v</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Msg</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">class</span><span class="w"> </span><span class="nc">MPIMailbox</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="p">{</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w"> </span><span class="k">explicit</span><span class="w"> </span><span class="n">MPIMailbox</span><span class="p">(</span><span class="w"> </span><span class="n">MPI_Comm</span><span class="w"> </span><span class="n">comm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MPI_COMM_WORLD</span><span class="w"> </span><span class="p">,</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">                      </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">256</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">rank</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">to</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Msg</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">flush</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w"> </span><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">poll</span><span class="p">(</span><span class="w"> </span><span class="n">F</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">quiescent</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">stop</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">stopped</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">terminated</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w"> </span><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">leftovers</span><span class="p">(</span><span class="w"> </span><span class="n">F</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">sent</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">batches</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">received</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">waves</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a><span class="w"> </span><span class="n">MPI_Comm</span><span class="w"> </span><span class="nf">comm</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<p>and a process works on it as a worker of <code>run()</code> does on <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Mailbox.html"><code>Mailbox</code></a>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">ADS</span><span class="o">::</span><span class="n">MPIMailbox</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">mb</span><span class="p">;</span><span class="w">  </span><span class="c1">// on MPI_COMM_WORLD</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">S</span><span class="p">;</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">if</span><span class="p">(</span><span class="w"> </span><span class="n">mb</span><span class="p">.</span><span class="n">rank</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">)</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w"> </span><span class="n">S</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="kt">long</span><span class="w"> </span><span class="n">nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">for</span><span class="p">(</span><span class="w"> </span><span class="p">;</span><span class="w"> </span><span class="p">;</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w"> </span><span class="n">mb</span><span class="p">.</span><span class="n">poll</span><span class="p">(</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="p">](</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">S</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w"> </span><span class="k">if</span><span class="p">(</span><span class="w"> </span><span class="n">S</span><span class="p">.</span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">  </span><span class="k">if</span><span class="p">(</span><span class="w"> </span><span class="n">mb</span><span class="p">.</span><span class="n">quiescent</span><span class="p">()</span><span class="w"> </span><span class="p">)</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">   </span><span class="k">break</span><span class="p">;</span><span class="w">  </span><span class="c1">// terminated everywhere</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">  </span><span class="k">continue</span><span class="p">;</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">S</span><span class="p">.</span><span class="n">back</span><span class="p">();</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w"> </span><span class="n">S</span><span class="p">.</span><span class="n">pop_back</span><span class="p">();</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w"> </span><span class="o">++</span><span class="n">nodes</span><span class="p">;</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w"> </span><span class="k">if</span><span class="p">(</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="p">(</span><span class="w"> </span><span class="mi">1u</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">12</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="p">)</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">  </span><span class="k">for</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">)</span>
+<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="w">   </span><span class="n">mb</span><span class="p">.</span><span class="n">send</span><span class="p">(</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">mb</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="c1">// the nodes of all the processes sum to 8191</span>
+</code></pre></div>
+<p><span id="alg-26-3"></span><strong>Algorithm 26.3.</strong> Send, post, flush and poll
+of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MPIMailbox.html"><code>MPIMailbox</code></a>; <span class="arithmatex">\(s\)</span> and <span class="arithmatex">\(r\)</span> count the messages sent and received by the
+process.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{send}( \mathit{to} , x ) \cr
+2 &amp; \quad \text{append } x \text{ to } O_{\mathit{to}} \cr
+3 &amp; \quad \textbf{if}\ |O_{\mathit{to}}| \ge \mathit{batch}
+    \ \textbf{and not stopped then}\ \mathrm{post}( \mathit{to} )
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{flush}() \cr
+2 &amp; \quad \textbf{if}\ \textbf{not}\ \text{stopped}\ \textbf{then}
+    \ \textbf{foreach}\ \mathit{to} \text{ with } O_{\mathit{to}}
+    \ne \emptyset\ \textbf{do}\ \mathrm{post}( \mathit{to} ) \cr
+3 &amp; \textbf{procedure}\ \mathrm{post}( \mathit{to} ) \cr
+4 &amp; \quad s \gets s + |O_{\mathit{to}}| \cr
+5 &amp; \quad \textbf{if}\ \mathit{to} \text{ is this process}
+    \ \textbf{then}\ \text{move } O_{\mathit{to}} \text{ to the }
+    \text{messages to itself} \cr
+6 &amp; \quad \textbf{else}\ \mathrm{MPI\_Isend}( O_{\mathit{to}} ,
+    \mathit{to} ) \text{, the buffer kept with its request until it }
+    \text{completes}
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{poll}( f ) \cr
+2 &amp; \quad \textbf{if}\ \text{stopped}\ \textbf{then return}\ 0 \cr
+3 &amp; \quad \text{free the buffers of the sends that }
+    \mathrm{MPI\_Testsome} \text{ finds completed} \cr
+4 &amp; \quad n \gets 0;\ \textbf{foreach}\ x \text{ among the messages to }
+    \text{itself}\ \textbf{do}\ f( x );\ n \gets n + 1 \cr
+5 &amp; \quad \textbf{while}\ \mathrm{MPI\_Iprobe}( \text{any source} )
+    \text{ finds a batch } b\ \textbf{do} \cr
+6 &amp; \qquad \textbf{if}\ b = \emptyset\ \textbf{then}\ \text{stopped};
+    \ \textbf{break}\quad \triangleright\ \text{the note of a stop} \cr
+7 &amp; \qquad \mathrm{MPI\_Recv}( b );\ \textbf{foreach}\ x \in b
+    \ \textbf{do}\ f( x );\ n \gets n + |b| \cr
+8 &amp; \quad r \gets r + n;\ \textbf{return}\ n
+\end{array}
+\]</div>
+<p>A batch is posted by <code>MPI_Isend</code>, which does not block: its buffer stays, with
+its request, in a list of the sends in flight until MPI has completed it,
+which <code>MPI_Testsome</code> finds at each poll (<a href="26-distributed.html#fig-26-2">Figure
+26.2</a>). Hence a process never waits for a
+receiver. The bytes of a batch must fit the <code>int</code> count of <code>MPI_Isend</code>:
+<code>post()</code> checks them before it counts the messages as sent, and throws
+<code>std::length_error</code> at every level of the contracts if they do not
+(since 0.2.0), instead of passing MPI a size wrapped around. Incoming
+batches are found by <code>MPI_Iprobe</code> from any source and received by
+<code>MPI_Recv</code>, at most 64 batches per poll, and <code>poll( f )</code> calls <code>f( x )</code> on
+each of their messages. The messages of a process to itself do not
+go through MPI: a post to itself moves the outbox to a list, which the next
+poll hands first. Each message is passed to <span class="arithmatex">\(f\)</span> as <code>const Msg &amp;</code>, read in
+place in the buffer that <code>MPI_Recv</code> filled and that the next batch reuses;
+hence <span class="arithmatex">\(f\)</span> copies what it keeps. (<code>Mailbox::poll()</code> of the threads passes
+instead <code>Msg &amp;&amp;</code>, since there a message is an object moved out of a queue.)
+Note that the mailbox duplicates the communicator, and its messages and
+reductions therefore never meet those of the program. This is the asynchronous
+mailbox of the library YGM of <a href="Z-bibliography.html#ref-priest2019">Priest et
+al. 2019</a>; the exchange NBX of <a href="Z-bibliography.html#ref-hoefler2010">Hoefler et
+al. 2010</a> solves instead a single round of
+sparse messages, by synchronous sends and a barrier that does not block.</p>
+<p><span id="fig-26-2"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/distributed-outbox.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 26.2. The outboxes of the process 1 of three, with batch = 4, before and after send(2, z), which fills the outbox of the rank 2: the batch is posted by MPI_Isend, and its buffer stays on the list of the sends in flight until MPI completes it." src="../figures/distributed-outbox.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/distributed-outbox-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 26.2. The outboxes of the process 1 of three, with batch = 4, before and after send(2, z), which fills the outbox of the rank 2: the batch is posted by MPI_Isend, and its buffer stays on the list of the sends in flight until MPI completes it." src="../figures/distributed-outbox-dark.svg#only-dark"></a></p>
+<p><strong>Forms of the messages.</strong> <code>MPIMailbox&lt; Msg &gt;</code> of a trivially copyable <code>Msg</code>
+sends its batches as arrays of messages, which MPI copies as bytes (256
+messages per batch by default); several kinds of such messages can travel as
+one <code>std::variant</code>, which is trivially copyable as well. Messages of other
+types, or of lengths that vary (e.g., the nodes of a search with a state of
+variable size), are the records of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MPIByteMailbox.html"><code>MPIByteMailbox</code></a>: each one a tag of 32 bits,
+a length of 32 bits and the bytes, padded to a multiple of 8, packed into a
+batch until it holds <code>batch</code> bytes (65536 by default), <a href="26-distributed.html#fig-26-3">Figure
+26.3</a> and <a href="26-distributed.html#alg-26-4">Algorithm
+26.4</a>. Finally, <code>MPIMailbox&lt; Msg &gt;</code> of a type that
+is not trivially copyable is an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MPIByteMailbox.html"><code>MPIByteMailbox</code></a> whose bytes are those of
+<code>MPICodec&lt; Msg &gt;</code>, the customization point that encodes a message (<code>encode( x ,
+out )</code> appends its bytes to <code>out</code>) and decodes it (<code>decode( b )</code> rebuilds it
+from those bytes), given for <code>std::string</code> and for the vectors of trivially
+copyable items. A program of Boost.MPI (<a href="Z-bibliography.html#ref-gregor-boostmpi">Gregor and
+Troyer</a>) passes its
+<code>boost::mpi::communicator</code> wherever the library takes a communicator, since it
+converts to <code>MPI_Comm</code> implicitly. For its messages,
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/distributed/BoostMPI.h"><code>ADS/distributed/BoostMPI.h</code></a> gives <code>BoostMPICodec&lt; Msg &gt;</code>, the bytes of a
+message by Boost.Serialization in the packed archives of Boost.MPI; a message
+that the program already serializes then goes through the mailbox by one
+specialization, <code>template&lt;&gt; struct MPICodec&lt; Msg &gt; : BoostMPICodec&lt; Msg &gt; {
+};</code>, as in the test <code>engineered_boost_mpi</code>. A record carries at most <span class="arithmatex">\(2^{32} -
+1\)</span> bytes. The bytes <span class="arithmatex">\(b\)</span> that <code>poll( f )</code> of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MPIByteMailbox.html"><code>MPIByteMailbox</code></a> passes to <code>f( t ,
+b )</code> are valid during the call, at an offset multiple of 8 of a buffer that
+<code>new</code> allocated (hence aligned for the types of up to 8 bytes). <code>MPIMailbox&lt;
+Msg &gt;</code> of a type that is not trivially copyable sends its records with the tag
+0, and passes to <span class="arithmatex">\(f\)</span> the message rebuilt by <code>decode()</code>, a temporary. Whatever
+their form, the messages are counted one by one, and the waves of
+<a href="26-distributed.html#sec-26-5">§26.5</a> see all of them. Each form also gives
+<code>rank()</code>, <code>size()</code>, the communicator of the mailbox (<code>comm()</code>, the duplicate),
+the alias <code>Message</code> of <code>Msg</code>, and the counters <code>sent()</code>, <code>received()</code>,
+<code>batches()</code> (those posted to other processes by MPI) and <code>waves()</code> (those
+completed). None of them can be copied, since MPI holds their buffers.</p>
+<p><span id="fig-26-3"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/distributed-records.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 26.3. Two records of a batch of klzzwxh:0337: a message of tag 7 and 5 bytes, padded to 8, and an empty message of tag 2." src="../figures/distributed-records.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/distributed-records-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 26.3. Two records of a batch of klzzwxh:0338: a message of tag 7 and 5 bytes, padded to 8, and an empty message of tag 2." src="../figures/distributed-records-dark.svg#only-dark"></a></p>
+<p>The members of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MPIByteMailbox.html"><code>MPIByteMailbox</code></a> are those of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MPIMailbox.html"><code>MPIMailbox</code></a> but for the
+send and the default batch, of 65536 bytes:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1">// declarations of &lt;ADS/distributed/MPIMailbox.h&gt;</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">MPIByteMailbox</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="p">{</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w"> </span><span class="k">explicit</span><span class="w"> </span><span class="n">MPIByteMailbox</span><span class="p">(</span><span class="w"> </span><span class="n">MPI_Comm</span><span class="w"> </span><span class="n">comm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MPI_COMM_WORLD</span><span class="w"> </span><span class="p">,</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">                          </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">65536</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">to</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="p">,</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">            </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">byte</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">flush</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w"> </span><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">poll</span><span class="p">(</span><span class="w"> </span><span class="n">F</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">quiescent</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w"> </span><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">leftovers</span><span class="p">(</span><span class="w"> </span><span class="n">F</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<p>and a codec of a type <code>Msg</code> that is not trivially copyable has the two
+static members below, which the library gives for <code>std::string</code> and for
+the vectors of trivially copyable items:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1">// declarations of &lt;ADS/distributed/MPIMailbox.h&gt;</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Msg</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="k">struct</span><span class="w"> </span><span class="nc">MPICodec</span><span class="p">;</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="k">template</span><span class="o">&lt;&gt;</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="k">struct</span><span class="w"> </span><span class="nc">MPICodec</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">{</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w"> </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">encode</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">byte</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w"> </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">decode</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">byte</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<p><span id="alg-26-4"></span><strong>Algorithm 26.4.</strong> Send and poll of
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MPIByteMailbox.html"><code>MPIByteMailbox</code></a>.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{send}( \mathit{to} , t , b ) \cr
+2 &amp; \quad \text{append to } O_{\mathit{to}} \text{ the record of } t
+    \text{, of } |b| \text{ and of } b \text{, padded to 8 bytes} \cr
+3 &amp; \quad \textbf{if}\ |O_{\mathit{to}}| \ge \mathit{batch}
+    \ \textbf{and not stopped then}\ \mathrm{post}( \mathit{to} )
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{poll}( f ) \cr
+2 &amp; \quad \textbf{if}\ \text{stopped}\ \textbf{then return}\ 0 \cr
+3 &amp; \quad \text{free the buffers of the sends that }
+    \mathrm{MPI\_Testsome} \text{ finds completed} \cr
+4 &amp; \quad n \gets 0;\ \textbf{foreach}\ \text{record } ( t , b )
+    \text{ to itself}\ \textbf{do}\ f( t , b );\ n \gets n + 1 \cr
+5 &amp; \quad \textbf{while}\ \mathrm{MPI\_Iprobe}( \text{any source} )
+    \text{ finds a batch}\ \textbf{do} \cr
+6 &amp; \qquad \textbf{if}\ \text{it is empty}\ \textbf{then}
+    \ \text{stopped};\ \textbf{break}\quad \triangleright
+    \ \text{the note of a stop} \cr
+7 &amp; \qquad \mathrm{MPI\_Recv};\ \textbf{foreach}\ \text{record }
+    ( t , b )\ \textbf{do}\ f( t , b );\ n \gets n + 1 \cr
+8 &amp; \quad r \gets r + n;\ \textbf{return}\ n
+\end{array}
+\]</div>
+<h2 id="sec-26-5">26.5 Termination<a class="headerlink" href="#sec-26-5" title="Permanent link">¶</a></h2>
+<p>A process is <em>active</em> while it has work and <em>passive</em> otherwise; it becomes
+active only by receiving, and it sends only while it is active. The computation
+has terminated when all the processes are passive and no message is on its way,
+a global condition that no single process can see. Each process counts the
+messages it has sent, <span class="arithmatex">\(s_i\)</span>, when it posts their batch (or moves it to the
+messages to itself), and those it has received, <span class="arithmatex">\(r_i\)</span>, when a poll hands them,
+both of which only grow. A <em>wave</em> reads the counters of all the processes and
+sums them, <span class="arithmatex">\(S = \sum_i s_i\)</span> and <span class="arithmatex">\(R = \sum_i r_i\)</span>; here it is a reduction that
+does not block (<code>MPI_Iallreduce</code>), to which a process contributes the pair <span class="arithmatex">\((
+s_i , r_i )\)</span> copied when it is passive, i.e., from <code>quiescent()</code>. While the
+wave is in flight the process keeps receiving and working, and it starts a wave
+only after the previous one has completed in it, which happens only after all
+the processes have contributed to it (<a href="26-distributed.html#alg-26-5">Algorithm
+26.5</a>).</p>
+<p><span id="alg-26-5"></span><strong>Algorithm 26.5.</strong> The detection of the
+termination in <code>quiescent()</code>, where <span class="arithmatex">\(R'\)</span> is the sum of the receipts of the
+previous wave and <span class="arithmatex">\(\sigma\)</span> the number of the processes stopped.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{quiescent}() \cr
+2 &amp; \quad \mathrm{flush}() \cr
+3 &amp; \quad \textbf{if}\ \text{a wave is in flight}\ \textbf{then} \cr
+4 &amp; \qquad \textbf{if}\ \text{it has not completed}\ \textbf{then}
+    \ \textbf{return false} \cr
+5 &amp; \qquad ( S , R , \sigma ) \gets \text{its sums};\ \textbf{if}
+    \ \sigma = P\ \textbf{then return true} \cr
+6 &amp; \qquad \textbf{if}\ \text{a previous wave exists }\textbf{and}
+    \ S = R'\ \textbf{then}\ \textbf{return true} \cr
+7 &amp; \qquad R' \gets R \cr
+8 &amp; \quad \mathrm{MPI\_Iallreduce}( ( s , r , \text{stopped} ) , + )
+    \quad \triangleright\ \text{the next wave, from a passive process}
+    \cr
+9 &amp; \quad \textbf{return false}
+\end{array}
+\]</div>
+<p><span id="lem-26-4"></span><strong>Lemma 26.4 (four counters).</strong> <em>Let the wave
+<span class="arithmatex">\(k - 1\)</span> read the receipts <span class="arithmatex">\(R_{k - 1}\)</span> and the next wave <span class="arithmatex">\(k\)</span> the sends
+<span class="arithmatex">\(S_k\)</span>. If</em></p>
+<div class="arithmatex">\[
+S_k = R_{k - 1} , \tag{26.2}
+\]</div>
+<p><em>the computation had terminated when the last process contributed to the
+wave <span class="arithmatex">\(k - 1\)</span>; conversely, once the computation has terminated, (26.2)
+holds at the latest at the second wave whose contributions all follow the
+termination, and all the processes stop at the same wave.</em></p>
+<p><em>Proof.</em> Let <span class="arithmatex">\(T\)</span> be the moment of the last contribution to the wave <span class="arithmatex">\(k - 1\)</span>,
+which precedes all the contributions to the wave <span class="arithmatex">\(k\)</span>, and <span class="arithmatex">\(S( T )\)</span>, <span class="arithmatex">\(R( T )\)</span>
+the messages sent and received by all at <span class="arithmatex">\(T\)</span>. The counters only grow, the
+receipts of the wave <span class="arithmatex">\(k - 1\)</span> were read at or before <span class="arithmatex">\(T\)</span> and the sends of the
+wave <span class="arithmatex">\(k\)</span> at or after it, and a message is received after it is sent; hence
+<span class="arithmatex">\(R_{k - 1} \le R( T ) \le S( T ) \le S_k\)</span>, and (26.2) makes them all equal.
+Thus at <span class="arithmatex">\(T\)</span> no message was on its way (<span class="arithmatex">\(R( T ) = S( T )\)</span>), and no process had
+received a message after it contributed to the wave <span class="arithmatex">\(k - 1\)</span> (<span class="arithmatex">\(R_{k - 1} = R( T
+)\)</span>). Each process was passive when it contributed, and a passive process
+becomes active only by receiving; hence all were passive at <span class="arithmatex">\(T\)</span>, which is the
+termination. Conversely, after the termination no process receives or sends,
+and each one, finding no work, keeps calling <code>quiescent()</code>; hence the waves
+keep completing, and the counters stay at their final values <span class="arithmatex">\(S^* = R^*\)</span> (no
+message is on its way). Let the wave <span class="arithmatex">\(j\)</span> be the first one whose contributions
+all follow the termination (the one after the wave in flight at that moment, if
+any): it reads <span class="arithmatex">\(R_j = R^*\)</span>, and the wave <span class="arithmatex">\(j + 1\)</span> reads <span class="arithmatex">\(S_{j + 1} = S^* = R_j\)</span>,
+which is (26.2). Since all the processes get the same sums, all the processes
+stop at the same wave. <span class="arithmatex">\(\square\)</span></p>
+<p>This is the method of the four counters of <a href="Z-bibliography.html#ref-mattern1987">Mattern
+1987</a>. A wave costs a reduction of a
+few integers, <span class="arithmatex">\(O( \alpha \log P )\)</span> time, and the termination is therefore
+known after at most three waves, i.e., <span class="arithmatex">\(O( \alpha \log P )\)</span> after it happens
+(the wave in flight and the two of the lemma), provided that every process
+keeps calling into MPI, within whose calls alone the reductions progress
+(<a href="26-distributed.html#sec-26-3">§26.3</a>); the method needs no message per message
+sent (the acknowledgments of <a href="Z-bibliography.html#ref-dijkstra1980">Dijkstra and Scholten
+1980</a>) and no process that coordinates
+the waves. We remark that a single wave would not do: a message sent by a
+process before its contribution and received by another after the
+contribution of the latter is counted in <span class="arithmatex">\(S\)</span> but not in <span class="arithmatex">\(R\)</span>, while one sent
+after the contribution of its sender and received before that of its
+receiver is counted in <span class="arithmatex">\(R\)</span> but not in <span class="arithmatex">\(S\)</span>, and the two errors may cancel.
+<a href="26-distributed.html#tab-26-1">Table 26.1</a> follows the waves on a small
+computation.</p>
+<p><span id="tab-26-1"></span><strong>Table 26.1.</strong> Waves on two processes: the
+process 0 sends one message to the process 1 and becomes passive, while
+the process 1, passive, contributes to the first wave before the message
+arrives; the test (26.2) fails at the second wave and holds at the third.</p>
+<table>
+<thead>
+<tr>
+<th>Wave</th>
+<th><span class="arithmatex">\(( s_0 , r_0 )\)</span></th>
+<th><span class="arithmatex">\(( s_1 , r_1 )\)</span></th>
+<th><span class="arithmatex">\(( S , R )\)</span></th>
+<th>(26.2)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><span class="arithmatex">\(( 1 , 0 )\)</span></td>
+<td><span class="arithmatex">\(( 0 , 0 )\)</span></td>
+<td><span class="arithmatex">\(( 1 , 0 )\)</span></td>
+<td>(no previous wave)</td>
+</tr>
+<tr>
+<td>2</td>
+<td><span class="arithmatex">\(( 1 , 0 )\)</span></td>
+<td><span class="arithmatex">\(( 0 , 1 )\)</span></td>
+<td><span class="arithmatex">\(( 1 , 1 )\)</span></td>
+<td><span class="arithmatex">\(S_2 = 1 \ne R_1 = 0\)</span></td>
+</tr>
+<tr>
+<td>3</td>
+<td><span class="arithmatex">\(( 1 , 0 )\)</span></td>
+<td><span class="arithmatex">\(( 0 , 1 )\)</span></td>
+<td><span class="arithmatex">\(( 1 , 1 )\)</span></td>
+<td><span class="arithmatex">\(S_3 = 1 = R_2\)</span>: end</td>
+</tr>
+</tbody>
+</table>
+<p>The test is the private function <code>wave()</code>, i.e., the lines 3 to 9 of
+<a href="26-distributed.html#alg-26-5">Algorithm 26.5</a>, which <code>quiescent()</code> calls
+after it has flushed the outboxes (line 2); once it has answered true it
+answers true at each later call, without a new wave.</p>
+<p><strong>The stop.</strong> A process may also end the whole computation before its
+termination (e.g., by a limit on the work, or by a bound that closes the
+search), by <code>stop()</code>. It sends a <em>note</em>, an empty batch, to each other
+process, and from then on it neither posts nor receives; a process whose
+poll finds a note stops in the same way, and leaves its work for
+<code>quiescent()</code>. A stopped process contributes to the waves the triple
+<span class="arithmatex">\(( s_i , r_i , 1 )\)</span>, the others <span class="arithmatex">\(( s_i , r_i , 0 )\)</span>, and the third sum
+<span class="arithmatex">\(\sigma\)</span> of a wave counts the processes stopped when they contributed to
+it. A call of <code>stop()</code> after the end, or a second one, has no effect, and
+a process should leave its work once <code>stopped()</code> is true.</p>
+<p><span id="lem-26-5"></span><strong>Lemma 26.5 (the stop).</strong> <em>If a process calls
+<code>stop()</code>, all the processes see the end at the same wave, at most two waves
+after the last one has received the note; if <span class="arithmatex">\(\sigma = P\)</span> for a wave, all
+the processes had stopped when they contributed to it.</em></p>
+<p><em>Proof.</em> The notes are messages of MPI, which delivers them; a process that has
+not stopped polls while it works, or in <code>quiescent()</code> while it waits, and stops
+when it receives its note. Once stopped, a process stays stopped, and since it
+receives no more messages its work does not grow, and it calls <code>quiescent()</code>
+until the end. Hence the first wave started by all after the last of them has
+stopped has <span class="arithmatex">\(\sigma = P\)</span>, and each process, which has the same sums, sees the
+end at that wave. The waves are started by each process only after the previous
+one has completed, and they are thus the same collective operations in the same
+order on all the processes, also when the end comes from (26.2) instead of from
+<span class="arithmatex">\(\sigma = P\)</span>. <span class="arithmatex">\(\square\)</span></p>
+<p><strong>The leftovers.</strong> After the end, <code>leftovers( f )</code> hands to <span class="arithmatex">\(f\)</span> the messages
+that no poll has handed: those still on their way to the process, those to
+itself and those of its outboxes (<a href="26-distributed.html#alg-26-6">Algorithm
+26.6</a>). Those on their way are known by counting.
+Each process keeps the messages <span class="arithmatex">\(m_{i , q}\)</span> and the notes <span class="arithmatex">\(n_{i , q}\)</span> that it
+has sent by MPI to each process <span class="arithmatex">\(q\)</span>, and one reduction that scatters its sums
+(<code>MPI_Reduce_scatter_block</code>) gives each process <span class="arithmatex">\(q\)</span> the totals</p>
+<div class="arithmatex">\[
+M_q = \sum_i m_{i , q} , \qquad N_q = \sum_i n_{i , q} \tag{26.3}
+\]</div>
+<p>of what was sent to it. Then the process receives, by blocking calls, until it
+has received <span class="arithmatex">\(M_q\)</span> messages and <span class="arithmatex">\(N_q\)</span> notes in all, and waits for the
+completion of its sends, which their receivers are receiving in the same way.</p>
+<p><span id="alg-26-6"></span><strong>Algorithm 26.6.</strong> The messages left after
+the end.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{leftovers}( f ) \cr
+2 &amp; \quad ( M , N ) \gets \mathrm{MPI\_Reduce\_scatter\_block}( ( m_{
+    i , q } , n_{ i , q } )_q , + )\quad \triangleright\ \text{those to}
+    \text{ this process} \cr
+3 &amp; \quad \textbf{while}\ \text{fewer than } M \text{ messages or } N
+    \text{ notes were received}\ \textbf{do} \cr
+4 &amp; \qquad \mathrm{MPI\_Recv}( b ) \text{ from any source};
+    \ \textbf{foreach}\ x \in b\ \textbf{do}\ f( x ) \cr
+5 &amp; \quad \text{wait for its sends};\ \textbf{foreach}\ x \text{ to }
+    \text{itself or in an outbox}\ \textbf{do}\ f( x )
+\end{array}
+\]</div>
+<p><span id="lem-26-6"></span><strong>Lemma 26.6 (each message once).</strong> <em>After
+<code>leftovers()</code> on all the processes, each message given to <code>send()</code> on any
+process has been handed to a function exactly once, by a <code>poll()</code> or by
+<code>leftovers()</code>.</em></p>
+<p><em>Proof.</em> A message given to <code>send()</code> is in an outbox until its batch is posted,
+then either among the messages of the process to itself or on its way by MPI,
+and finally it is handed by the poll that receives it. A stopped process posts
+no batch, and what it holds in its outboxes or for itself is handed by its
+<code>leftovers()</code>. Furthermore, the messages posted by MPI to <span class="arithmatex">\(q\)</span> are counted in
+<span class="arithmatex">\(M_q\)</span> of (26.3), and <span class="arithmatex">\(q\)</span> receives until it has received <span class="arithmatex">\(M_q\)</span> messages (those
+of its polls included), i.e., those of the batches posted to it, since MPI
+delivers each message once. <span class="arithmatex">\(\square\)</span></p>
+<p>The cost is one reduction of <span class="arithmatex">\(2 P\)</span> integers and the messages left, i.e.,
+<span class="arithmatex">\(O( \alpha \log P + \beta P )\)</span> time besides them, paid once at the end;
+during the computation it costs only the counters of each send. If
+<code>leftovers()</code> is not called, the destructor of a mailbox whose computation
+has terminated makes the same exchange and drops the messages, so that no
+send stays in flight when the duplicate of the communicator is freed. In
+any case, it then waits for the sends and the wave still in flight.</p>
+<h2 id="sec-26-6">26.6 Discussion and references<a class="headerlink" href="#sec-26-6" title="Permanent link">¶</a></h2>
+<p>The sort by regular sampling is that of <a href="Z-bibliography.html#ref-shi1992">Shi and Schaeffer
+1992</a>, and its multi-level successors for
+many thousands of processes are those of <a href="Z-bibliography.html#ref-axtmann2015">Axtmann et al.
+2015</a>. The detection of the termination
+by waves of counters is one of the algorithms of <a href="Z-bibliography.html#ref-mattern1987">Mattern
+1987</a>, which collects the earlier ones,
+among which that of <a href="Z-bibliography.html#ref-dijkstra1980">Dijkstra and Scholten
+1980</a> for the diffusing computations;
+here the waves are reductions that do not block (<a href="Z-bibliography.html#ref-hoefler2007">Hoefler et al.
+2007</a>), which spares the process that
+coordinates them in the original. The mailbox with batches follows that of
+YGM (<a href="Z-bibliography.html#ref-priest2019">Priest et al. 2019</a>), and the
+exchange of a single round of sparse messages, which ADS does not realize,
+is the NBX of <a href="Z-bibliography.html#ref-hoefler2010">Hoefler et al. 2010</a>.
+Our tests run each program on 1 to 4 processes, which checks the
+correctness of the protocols (including the stop and the leftovers on a
+random traffic). They do not measure the scaling, which is left to the
+benchmarks of <a href="B-benchmarks.html#app-B">appendix B</a>.</p>
+<h2 id="sec-26-7">26.7 Exercises<a class="headerlink" href="#sec-26-7" title="Permanent link">¶</a></h2>
+<p>Each exercise names the test of the library that solves it; the tests run on 1
+to 4 processes, as <code>engineered_mpi.&lt;test&gt;.np&lt; P &gt;</code>, and exist only when MPI is
+found (run them with <code>ctest -R &lt;name&gt;</code>).</p>
+<ol>
+<li>Sort the items of <span class="arithmatex">\(P\)</span> processes by regular sampling, also when some
+   processes are empty, when all the items are on one process, and when
+   the keys are repeated many times, with and without an executor of
+   threads inside each process. Test: <code>engineered_mpi.distributed-sort.np4</code>.</li>
+<li>Check that the sizes of the pieces fit the counts of MPI, and stop all
+   the processes when one of them does not. Test:
+   <code>engineered_mpi.distributed-sort-counts.np4</code>.</li>
+<li>Run one worker per process, and synchronize the processes by a barrier.
+   Test: <code>engineered_mpi.mpi-executor.np4</code>.</li>
+<li>Send messages of a fixed size in batches between random processes, and
+   detect the end of the traffic. Test: <code>engineered_mpi.mpi-mailbox.np4</code>.</li>
+<li>Visit a tree whose nodes are sent to their owners, and detect the
+   termination by the four counters. Test:
+   <code>engineered_mpi.mpi-termination.np4</code>.</li>
+<li>Send messages of variable length with a tag, and messages of a type
+   that is not trivially copyable through a codec. Tests:
+   <code>engineered_mpi.mpi-bytes.np4</code>, <code>engineered_mpi.mpi-codec.np4</code>.</li>
+<li>Stop a computation from one process, whatever the messages on their
+   way, and hand each message left exactly once. Test:
+   <code>engineered_mpi.mpi-stop.np4</code>.</li>
+<li>Keep the minimum over the processes of a bound that each improves, by
+   reductions that do not block. Test: <code>engineered_mpi.mpi-min.np4</code>.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+      
+        <script src="../build/figcaption.js"></script>
+      
+        <script src="../build/figure-zoom.js"></script>
+      
+        <script src="../build/katex-init.js"></script>
+      
+        <script src="../build/code-break.js"></script>
+      
+        <script src="../build/text-size.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": false, "draggable": false, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>

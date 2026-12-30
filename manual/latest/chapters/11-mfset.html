@@ -1,0 +1,2877 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A user manual for ADS 0.1.0, algorithms and data structures in C++20.">
+      
+      
+        <meta name="author" content="Donato Meoli">
+      
+      
+      
+        <link rel="prev" href="10-set.html">
+      
+      
+        <link rel="next" href="12-sort.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>11. Disjoint sets - ADS — A User Manual</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    
+      <link rel="stylesheet" href="../build/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ch-11" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden="">
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="ADS — A User Manual" class="md-header__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ADS — A User Manual
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              11. Disjoint sets
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="deep-purple" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="ADS — A User Manual" class="md-nav__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    ADS — A User Manual
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Front matter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2">
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part I — Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part I — Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="01-introduction.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="02-sequence.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Sequences
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="03-stack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Stacks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="04-queue.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Queues and deques
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="05-memory.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Memory management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked="">
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part II — Searching and ordering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part II — Searching and ordering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="06-search.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Searching
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="07-dictionary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Hashing and dictionaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="08-tree.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Trees
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="09-priority.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Priority queues
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="10-set.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Sets and filters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Disjoint sets
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="11-mfset.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Disjoint sets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.1 The interface
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.2 Lists
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.3 A forest of parents
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.4 Engineered forests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.5 Undo and offline connectivity
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.6 The realizations compared
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.7 Discussion and references
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.8 Exercises
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="12-sort.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. Sorting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4">
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part III — Algorithms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part III — Algorithms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="13-algorithm.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13. Algorithm design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="14-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14. Graphs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="15-string.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    15. Strings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="16-geometry.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16. Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="17-numeric.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    17. Numerical algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="18-combinatorial.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    18. Combinatorial generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="19-backtrack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19. Backtracking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="20-complexity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    20. Complexity and intractable problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5">
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part IV — Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part IV — Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="21-compression.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    21. Compression
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="22-succinct.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    22. Succinct structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="23-external.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    23. External memory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="24-concurrent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    24. Concurrency
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="25-parallel.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    25. Parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="26-distributed.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    26. Distributed computing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6">
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendices
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendices
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="A-writing-structure.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix A Writing a new structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="B-benchmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix B The benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="C-libraries.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix C Working with other libraries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="D-installing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix D Installing ADS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="E-building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix E Customizing the build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="F-troubleshooting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix F Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7">
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back matter
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Back matter
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Y-glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Z-bibliography.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bibliography
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.1 The interface
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.2 Lists
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.3 A forest of parents
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.4 Engineered forests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.5 Undo and offline connectivity
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.6 The realizations compared
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.7 Discussion and references
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-11-8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.8 Exercises
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="ch-11">11. Disjoint sets<a class="headerlink" href="#ch-11" title="Permanent link">¶</a></h1>
+<p>[Source: <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/mfset/ListMFSet.h"><code>include/ADS/mfset/ListMFSet.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/mfset/MFSet.h"><code>MFSet.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/mfset/UnionFind.h"><code>UnionFind.h</code></a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/mfset/RemUnionFind.h"><code>RemUnionFind.h</code></a>, <code>RollbackUnionFind.h</code>]</p>
+<p>We are concerned in this chapter with the MFSET (merge-find set), i.e., with a
+partition of a set of elements into disjoint components that only merge, and
+with the question of whether two elements are in the same component. It is the
+structure that follows the connected components of a graph whose edges arrive
+one at a time (the cycles that the algorithm of Kruskal must refuse, cf.
+<a href="14-graph.html#ch-14">Chapter 14</a>), and the classes of an equivalence relation
+given by its pairs. In <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS/mfset"><code>ADS/mfset</code></a> it is realized on lists
+(<a href="11-mfset.html#sec-11-2">§11.2</a>) and on a forest of parents with the heuristics
+of <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, §10.2</a>
+(<a href="11-mfset.html#sec-11-3">§11.3</a>). We then give two engineered forests
+(<a href="11-mfset.html#sec-11-4">§11.4</a>) and a forest whose merges can be undone, on
+which we answer offline the connectivity of a graph whose edges come and go
+(<a href="11-mfset.html#sec-11-5">§11.5</a>). <a href="11-mfset.html#tab-11-1">Table 11.1</a> summarizes
+the costs, and <a href="11-mfset.html#sec-11-6">§11.6</a> compares the realizations on what
+each one is meant for. In the sets of <a href="01-introduction.html#sec-1-9">§1.9</a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/mfset/ListMFSet.h"><code>ListMFSet.h</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/mfset/MFSet.h"><code>MFSet.h</code></a> are base and the other headers of this chapter are
+advanced.</p>
+<h2 id="sec-11-1">11.1 The interface<a class="headerlink" href="#sec-11-1" title="Permanent link">¶</a></h2>
+<p>An MFSET is a partition of the elements <span class="arithmatex">\(\{ 0 , \ldots , n - 1 \}\)</span> into
+disjoint <em>components</em>, which starts with the <span class="arithmatex">\(n\)</span> singletons
+<span class="arithmatex">\(\{ 0 \} , \ldots , \{ n - 1 \}\)</span> (the <code>Mfset( n )</code> of <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+§10.2</a>) and changes by two operations.
+The first, <span class="arithmatex">\(\mathrm{find}( x )\)</span>, gives the <em>representative</em> of the component
+of <span class="arithmatex">\(x\)</span>, an element of it that stays the same until the component changes;
+hence, <span class="arithmatex">\(x\)</span> and <span class="arithmatex">\(y\)</span> are in the same component if and only if</p>
+<div class="arithmatex">\[
+\mathrm{find}( x ) = \mathrm{find}( y ) . \tag{11.1}
+\]</div>
+<p>The second, <span class="arithmatex">\(\mathrm{merge}( x , y )\)</span>, replaces the components of <span class="arithmatex">\(x\)</span> and of
+<span class="arithmatex">\(y\)</span> with their union; components are never split. Some specifications require
+<span class="arithmatex">\(x\)</span> and <span class="arithmatex">\(y\)</span> to be in distinct components; we relax this precondition in all the
+realizations of the chapter, since a <code>merge()</code> of two elements already together
+returns false and leaves the partition as it was. Each realization also has
+<code>n()</code>, the number of the elements, and all of them but <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ListMFSet.html"><code>ListMFSet</code></a> have <code>same(
+x , y )</code> (cf. (11.1)), and <code>count()</code>, the number of the components. Throughout
+the chapter we write <span class="arithmatex">\(m\)</span> for the number of the operations of a sequence of
+finds and merges and <span class="arithmatex">\(p[ x ]\)</span> for the parent of <span class="arithmatex">\(x\)</span> in a forest. Also,
+<span class="arithmatex">\(\mathit{rank}[ r ]\)</span> and <span class="arithmatex">\(\mathit{size}[ r ]\)</span> are the rank and the number of
+nodes of the tree of the root <span class="arithmatex">\(r\)</span>, and <span class="arithmatex">\(\alpha( m , n )\)</span> is the inverse of the
+function of Ackermann, which is at most 4 for any <span class="arithmatex">\(m\)</span> and <span class="arithmatex">\(n\)</span> that fit in a
+computer (<a href="Z-bibliography.html#ref-tarjan1975">Tarjan 1975</a>).</p>
+<p><span id="tab-11-1"></span><strong>Table 11.1.</strong> The realizations of the MFSET
+in <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS/mfset"><code>ADS/mfset</code></a> and the cost of their operations, for <span class="arithmatex">\(m \ge n\)</span> operations.</p>
+<table>
+<thead>
+<tr>
+<th>Realization</th>
+<th>Representation</th>
+<th><code>find()</code></th>
+<th><code>merge()</code></th>
+<th><span class="arithmatex">\(m\)</span> operations</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ListMFSet.html"><code>ListMFSet</code></a></td>
+<td>a list per component, each element with its head</td>
+<td><span class="arithmatex">\(O( 1 )\)</span></td>
+<td><span class="arithmatex">\(O( n )\)</span>, the shorter list relabeled</td>
+<td><span class="arithmatex">\(O( m + n \log n )\)</span></td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MFSet.html"><code>MFSet</code></a>, no heuristic</td>
+<td>a forest of parents</td>
+<td><span class="arithmatex">\(O( n )\)</span></td>
+<td>that of two finds</td>
+<td><span class="arithmatex">\(O( m n )\)</span></td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MFSet.html"><code>MFSet</code></a>, union by rank or size</td>
+<td>as above</td>
+<td><span class="arithmatex">\(O( \log n )\)</span></td>
+<td>that of two finds</td>
+<td><span class="arithmatex">\(O( m \log n )\)</span></td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MFSet.html"><code>MFSet</code></a> by rank or size with compression, <code>UnionFind</code></td>
+<td>as above, or one vector with the sizes at the roots</td>
+<td><span class="arithmatex">\(O( \log n )\)</span></td>
+<td>that of two finds</td>
+<td><span class="arithmatex">\(O( m \, \alpha( m , n ) )\)</span></td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RemUnionFind.html"><code>RemUnionFind</code></a></td>
+<td>a forest with <span class="arithmatex">\(p[ x ] \ge x\)</span></td>
+<td><span class="arithmatex">\(O( n )\)</span></td>
+<td>one interleaved climb</td>
+<td><span class="arithmatex">\(O( m n )\)</span>; <span class="arithmatex">\(O( m \, \alpha( m , n ) )\)</span> expected on a random numbering</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RollbackUnionFind.html"><code>RollbackUnionFind</code></a></td>
+<td>a forest by rank, no compression, a stack of the merges</td>
+<td><span class="arithmatex">\(O( \log n )\)</span></td>
+<td>that of two finds; <code>undo()</code> in <span class="arithmatex">\(O( 1 )\)</span> per merge undone</td>
+<td><span class="arithmatex">\(O( m \log n )\)</span></td>
+</tr>
+</tbody>
+</table>
+<h2 id="sec-11-2">11.2 Lists<a class="headerlink" href="#sec-11-2" title="Permanent link">¶</a></h2>
+<p><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ListMFSet.html"><code>ListMFSet</code></a> keeps a list per component, whose first element (its <em>head</em>) is
+the representative. Each element keeps the head of its list in the vector
+<span class="arithmatex">\(\mathit{head}\)</span>, and hence <code>find( x )</code> reads <span class="arithmatex">\(\mathit{head}[ x ]\)</span> in <span class="arithmatex">\(O( 1 )\)</span>
+time. <code>merge( x , y )</code> appends the shorter of the two lists to the longer one
+and relabels its elements, i.e., writes the new head into their places of
+<span class="arithmatex">\(\mathit{head}\)</span> (<a href="11-mfset.html#alg-11-1">Algorithm 11.1</a> and <a href="11-mfset.html#fig-11-1">Figure
+11.1</a>). In the code the lists are vectors, and the list
+of a head is empty once the head has been merged into another list.</p>
+<p><span id="fig-11-1"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/mfset-lists.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 11.1. A klzzwxh:0073 of 6 elements with the components \(\{ 0 , 3 \}\), \(\{ 1 , 4 , 5 \}\) and \(\{ 2 \}\), before and after merge(3, 4), which appends the shorter list to the longer and relabels its elements (violet)." src="../figures/mfset-lists.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/mfset-lists-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 11.1. A klzzwxh:0075 of 6 elements with the components \(\{ 0 , 3 \}\), \(\{ 1 , 4 , 5 \}\) and \(\{ 2 \}\), before and after merge(3, 4), which appends the shorter list to the longer and relabels its elements (violet)." src="../figures/mfset-lists-dark.svg#only-dark"></a></p>
+<p><span id="alg-11-1"></span><strong>Algorithm 11.1.</strong> The merge of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ListMFSet.html"><code>ListMFSet</code></a>
+(<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, §10.2.1</a>);
+<span class="arithmatex">\(\mathit{head}[ x ]\)</span> is the head of the list of <span class="arithmatex">\(x\)</span> and <span class="arithmatex">\(L[ a ]\)</span> the list
+of the head <span class="arithmatex">\(a\)</span>.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{merge}( x , y ) \cr
+2 &amp; \quad a \gets \mathit{head}[ x ];\ b \gets \mathit{head}[ y ];
+    \ \textbf{if}\ a = b\ \textbf{then return false} \cr
+3 &amp; \quad \textbf{if}\ |L[ a ]| &lt; |L[ b ]|\ \textbf{then}\ a
+    \leftrightarrow b\quad \triangleright\ \text{the shorter list is }
+    L[ b ] \cr
+4 &amp; \quad \textbf{foreach}\ z \in L[ b ]\ \textbf{do}\ \text{append } z
+    \text{ to } L[ a ];\ \mathit{head}[ z ] \gets a \cr
+5 &amp; \quad \text{empty } L[ b ];\ \textbf{return true}
+\end{array}
+\]</div>
+<p><span id="lem-11-1"></span><strong>Lemma 11.1.</strong> <em>If <code>merge()</code> relabels the
+elements of the shorter list, an element is relabeled at most
+<span class="arithmatex">\(\lfloor \log_2 n \rfloor\)</span> times, and any sequence of <span class="arithmatex">\(m\)</span> operations costs
+<span class="arithmatex">\(O( m + n \log n )\)</span> time.</em></p>
+<p><em>Proof.</em> An element is relabeled only when its list is the shorter of the
+two, and the list in which it lands is then at least twice as long as its
+old one (<a href="Z-bibliography.html#ref-hopcroft1973">Hopcroft and Ullman 1973</a>).
+Since a list has at most <span class="arithmatex">\(n\)</span> elements, this happens at most
+<span class="arithmatex">\(\lfloor \log_2 n \rfloor\)</span> times per element. Apart from the relabeling,
+each operation costs <span class="arithmatex">\(O( 1 )\)</span> time. <span class="arithmatex">\(\square\)</span></p>
+<p>For <span class="arithmatex">\(n\)</span> a power of 2 the bound is tight, as the merges of the pairs, then of
+the quadruples, and so on, show: each round relabels <span class="arithmatex">\(n / 2\)</span> elements, and
+there are <span class="arithmatex">\(\log_2 n\)</span> rounds. With the counter <code>relabels()</code> one can check
+<a href="11-mfset.html#lem-11-1">Lemma 11.1</a> on any sequence. Also, <code>members( x )</code> gives
+the elements of the component of <span class="arithmatex">\(x\)</span>, which a forest cannot give without a
+visit of all the elements.</p>
+<p>The class is declared as follows, in the namespace <code>ADS</code> as all those of the
+chapter.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// declarations of &lt;ADS/mfset/ListMFSet.h&gt;</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">ListMFSet</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="p">{</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w"> </span><span class="k">explicit</span><span class="w"> </span><span class="n">ListMFSet</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">n</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">find</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">merge</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="nf">relabels</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">members</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<h2 id="sec-11-3">11.3 A forest of parents<a class="headerlink" href="#sec-11-3" title="Permanent link">¶</a></h2>
+<p><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MFSet.html"><code>MFSet</code></a> keeps the components as a forest, a vector <span class="arithmatex">\(p\)</span> of parents in which the
+roots, with <span class="arithmatex">\(p[ x ] = x\)</span>, are the representatives (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+§10.2.2</a>; <a href="Z-bibliography.html#ref-galler1964">Galler and Fischer
+1964</a>). Here <code>find( x )</code> climbs from <span class="arithmatex">\(x\)</span> to
+the root of its tree, and <code>merge( x , y )</code> makes one of the two roots a child
+of the other, after the two finds (<a href="11-mfset.html#alg-11-2">Algorithm 11.2</a> and
+<a href="11-mfset.html#fig-11-2">Figure 11.2</a>). Lists and forests thus trade one cost
+for the other: on lists the finds are cheap and the merges expensive, on a
+forest the converse. With no heuristic, the root of <span class="arithmatex">\(y\)</span> goes under that of
+<span class="arithmatex">\(x\)</span>, and <span class="arithmatex">\(n - 1\)</span> merges may build a path of <span class="arithmatex">\(n\)</span> nodes (e.g., the merges
+<code>merge( i , i - 1 )</code> for <span class="arithmatex">\(i = 1 , \ldots , n - 1\)</span>), whose deepest node costs
+<span class="arithmatex">\(n - 1\)</span> steps to each find. Two heuristics bound the height of the
+trees, and may be switched off to study them (the argument <code>Union</code> of the
+constructor, <code>Union::NONE</code>, <code>RANK</code> or <code>SIZE</code>, and its argument <code>compress</code>).</p>
+<ul>
+<li>The <em>union by rank</em> (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+  §10.2.3</a>) keeps for each root <span class="arithmatex">\(r\)</span> a
+  rank, 0 for a singleton. It puts the root of lower rank under the other
+  one, and the rank grows by 1 only when the two ranks are equal.</li>
+<li>The <em>union by size</em> puts the tree with fewer nodes under the other one,
+  whose size grows by that of the smaller tree (on a tie, the root of <span class="arithmatex">\(y\)</span>
+  goes under that of <span class="arithmatex">\(x\)</span>).</li>
+</ul>
+<p><span id="fig-11-2"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/mfset-forest.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 11.2. Two trees of an klzzwxh:0144 of 7 elements with the union by rank and no compression (the element 1 is a tree of its own), before and after merge(0, 4): the root 2, of rank 1, goes under the root 5, of rank 2, whose rank does not change; below, the vector of the parents after the merge, the violet place being the one written." src="../figures/mfset-forest.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/mfset-forest-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 11.2. Two trees of an klzzwxh:0146 of 7 elements with the union by rank and no compression (the element 1 is a tree of its own), before and after merge(0, 4): the root 2, of rank 1, goes under the root 5, of rank 2, whose rank does not change; below, the vector of the parents after the merge, the violet place being the one written." src="../figures/mfset-forest-dark.svg#only-dark"></a></p>
+<p><span id="alg-11-2"></span><strong>Algorithm 11.2.</strong> The operations of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MFSet.html"><code>MFSet</code></a>
+(<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, §10.2.2, §10.2.3 and
+§10.2.4</a>), <code>find()</code> in the iterative
+version of exercise 10.8, the root first and then the compression.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{find}( x ) \cr
+2 &amp; \quad r \gets \text{the root above } x \text{, by following } p
+    \text{ until } p[ r ] = r \cr
+3 &amp; \quad \textbf{if}\ \mathit{compress}\ \textbf{then}\quad
+    \triangleright\ \text{a second pass, which hangs the path on } r \cr
+4 &amp; \qquad \textbf{while}\ x \ne r\ \textbf{do}\ y \gets p[ x ];\ p[ x ]
+    \gets r;\ x \gets y \cr
+5 &amp; \quad \textbf{return}\ r
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{merge}( x , y ) \cr
+2 &amp; \quad r_x \gets \mathrm{find}( x );\ r_y \gets \mathrm{find}( y );
+    \ \textbf{if}\ r_x = r_y\ \textbf{then return false} \cr
+3 &amp; \quad \textbf{if}\ \mathit{rank}[ r_x ] &lt; \mathit{rank}[ r_y ]
+    \ \textbf{then}\ p[ r_x ] \gets r_y\quad \triangleright
+    \ \text{the lower tree goes under} \cr
+4 &amp; \quad \textbf{else if}\ \mathit{rank}[ r_y ] &lt; \mathit{rank}[ r_x ]
+    \ \textbf{then}\ p[ r_y ] \gets r_x \cr
+5 &amp; \quad \textbf{else}\ p[ r_x ] \gets r_y;\ \mathit{rank}[ r_y ] \gets
+    \mathit{rank}[ r_y ] + 1\quad \triangleright
+    \ \text{a tie: one level more} \cr
+6 &amp; \quad \textbf{return true}
+\end{array}
+\]</div>
+<p><span id="lem-11-2"></span><strong>Lemma 11.2.</strong> <em>With the union by rank, a tree
+whose root has rank <span class="arithmatex">\(r\)</span> has at least <span class="arithmatex">\(2^r\)</span> nodes and height at most <span class="arithmatex">\(r\)</span>;
+hence <span class="arithmatex">\(r \le \log_2 n\)</span>, and <code>find()</code> and <code>merge()</code> take <span class="arithmatex">\(O( \log n )\)</span>
+time (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, Theorem 10.1</a>).
+The same bound holds with the union by size, a tree of the root <span class="arithmatex">\(r\)</span> having
+height at most <span class="arithmatex">\(\log_2 \mathit{size}[ r ]\)</span>.</em></p>
+<p><em>Proof.</em> We first take no compression, and argue by induction on the
+merges. A singleton has rank 0, one node and height 0. Let a merge join
+the roots <span class="arithmatex">\(r_x\)</span> and <span class="arithmatex">\(r_y\)</span> of ranks <span class="arithmatex">\(\rho_x &gt; \rho_y\)</span>: the root <span class="arithmatex">\(r_x\)</span> keeps
+its rank <span class="arithmatex">\(\rho_x\)</span> and gains nodes, and the tree of <span class="arithmatex">\(r_y\)</span>, of height at most
+<span class="arithmatex">\(\rho_y \le \rho_x - 1\)</span> by induction, goes one level down, and the new
+height is thus at most <span class="arithmatex">\(\rho_x\)</span>. If instead <span class="arithmatex">\(\rho_x = \rho_y = \rho\)</span>, the new
+root has rank <span class="arithmatex">\(\rho + 1\)</span>, height at most <span class="arithmatex">\(\rho + 1\)</span> and at least
+<span class="arithmatex">\(2^\rho + 2^\rho = 2^{\rho + 1}\)</span> nodes. With the union by size, the depth
+of a node grows by 1 only when the root of its tree goes under a root whose
+tree is at least as large (ties included), and the tree that holds the node
+then at least doubles, as in the proof of
+<a href="11-mfset.html#lem-11-1">Lemma 11.1</a>; hence its depth is at most
+<span class="arithmatex">\(\log_2 \mathit{size}[ r ]\)</span>, <span class="arithmatex">\(r\)</span> its root. Finally, the compression of the
+paths (described below) changes no rank, no size and no root. Since it only
+gives a node a parent among its ancestors, it never raises a height, and
+the bounds hold with it as well. <span class="arithmatex">\(\square\)</span></p>
+<p>A find that has climbed from <span class="arithmatex">\(x\)</span> to its root <span class="arithmatex">\(r\)</span> may also make each node
+of the path a child of <span class="arithmatex">\(r\)</span> (the <em>compression</em> of <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+§10.2.4</a>); the next finds from
+those nodes cost one step (<a href="11-mfset.html#fig-11-3">Figure 11.3</a>). In
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MFSet.html"><code>MFSet</code></a> we write the compression as a second pass over the path, with no
+recursion and no stack (cf. lines 3 and 4 of <a href="11-mfset.html#alg-11-2">Algorithm
+11.2</a>).</p>
+<p><span id="fig-11-3"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/mfset-paths.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 11.3. A path from 0 to its root 5, and the same nodes after find(0) with the compression (each node of the path a child of the root) and with the halving of §11.4 (every other node of the way a child of its grandparent); the violet nodes are those whose parent changed." src="../figures/mfset-paths.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/mfset-paths-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 11.3. A path from 0 to its root 5, and the same nodes after find(0) with the compression (each node of the path a child of the root) and with the halving of §11.4 (every other node of the way a child of its grandparent); the violet nodes are those whose parent changed." src="../figures/mfset-paths-dark.svg#only-dark"></a></p>
+<p>With the compression a rank is no longer the height of its tree, but only
+an upper bound to it (exercise 10.7 of <a href="Z-bibliography.html#ref-montresor2025">Montresor
+2025</a>), since the compression lowers
+the trees and never changes a rank. Together, the two heuristics give an
+amortized cost per operation that is constant for any practical purpose
+(cf. <a href="11-mfset.html#thm-11-1">Theorem 11.1</a> and
+<a href="11-mfset.html#lem-11-3">Lemma 11.3</a> below).</p>
+<p><span id="thm-11-1"></span><strong>Theorem 11.1.</strong> <em>With the union by rank or by
+size, and the compression or the halving of the paths, a sequence of
+<span class="arithmatex">\(m \ge n\)</span> operations on <span class="arithmatex">\(n\)</span> elements costs</em></p>
+<div class="arithmatex">\[
+O( m \, \alpha( m , n ) ) \tag{11.2}
+\]</div>
+<p><em>time, and the bound is tight for each of these combinations (<a href="Z-bibliography.html#ref-tarjan1975">Tarjan
+1975</a>; <a href="Z-bibliography.html#ref-tarjan1984">Tarjan and van Leeuwen
+1984</a>).</em></p>
+<p>These combinations are those of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MFSet.html"><code>MFSet</code></a> with the union <code>RANK</code> or <code>SIZE</code>
+and <code>compress</code> true, and of each instance of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DisjointSets.html"><code>DisjointSets</code></a>
+(<a href="11-mfset.html#sec-11-4">§11.4</a>); in all of them a link hangs a root under
+a root of no smaller rank, or of no smaller size, and a find gives the
+nodes of its path only ancestors as parents, which are the hypotheses of
+<a href="Z-bibliography.html#ref-tarjan1984">Tarjan and van Leeuwen 1984</a>.</p>
+<p>We do not repeat the proof of (11.2), which <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+§10.2.4</a> sketches and <a href="Z-bibliography.html#ref-tarjan1984">Tarjan and van
+Leeuwen 1984</a> give in full. We prove
+instead the weaker bound of <a href="Z-bibliography.html#ref-hopcroft1973">Hopcroft and Ullman
+1973</a>, whose argument (the charge of
+each step of a find either to the operation or to the node, whose parent
+then becomes one of larger rank) is the one that the proof of (11.2)
+refines over the levels of the function of Ackermann. Let
+<span class="arithmatex">\(T( 0 ) = 1\)</span> and <span class="arithmatex">\(T( g + 1 ) = 2^{T( g )}\)</span>, so that <span class="arithmatex">\(T( 1 ) = 2\)</span>,
+<span class="arithmatex">\(T( 2 ) = 4\)</span>, <span class="arithmatex">\(T( 3 ) = 16\)</span> and <span class="arithmatex">\(T( 4 ) = 65536\)</span>, and let <span class="arithmatex">\(\log^* n\)</span> be
+the least <span class="arithmatex">\(g\)</span> with <span class="arithmatex">\(T( g ) \ge n\)</span>.</p>
+<p><span id="lem-11-3"></span><strong>Lemma 11.3.</strong> <em>With the union by rank and
+the compression of the paths, a sequence of <span class="arithmatex">\(m\)</span> finds and merges on <span class="arithmatex">\(n\)</span>
+elements costs <span class="arithmatex">\(O( ( m + n ) \log^* n )\)</span> time.</em></p>
+<p><em>Proof.</em> A merge costs two finds and <span class="arithmatex">\(O( 1 )\)</span>; hence it suffices to
+count the steps of the finds, a step going from a node <span class="arithmatex">\(x\)</span> that is not a
+root to its parent. Three facts hold throughout. (i) The rank of a node no
+longer changes once the node is not a root. (ii) The ranks increase
+strictly from a child to its parent, since a merge hangs a root under one
+of larger rank or raises the rank of the new parent, and a compression
+gives a node a parent among its ancestors. (iii) At most <span class="arithmatex">\(n / 2^r\)</span> nodes
+have rank <span class="arithmatex">\(r\)</span>. Indeed, the ranks are those of the same sequence with no
+compression, which finds the same roots and hence makes the same links. In
+its forest a node of rank <span class="arithmatex">\(r\)</span> has at least <span class="arithmatex">\(2^r\)</span> descendants, by
+<a href="11-mfset.html#lem-11-2">Lemma 11.2</a> at the time it stopped being a root and
+since, with no compression, a node never loses a descendant. Moreover, two
+nodes of equal rank have disjoint descendants, since a common one would
+make one of them an ancestor of the other, of larger rank by (ii).</p>
+<p>We put the rank <span class="arithmatex">\(r\)</span> in the <em>group</em> 0 if <span class="arithmatex">\(r \le 1\)</span>, and in the group
+<span class="arithmatex">\(g \ge 1\)</span> if <span class="arithmatex">\(T( g - 1 ) &lt; r \le T( g )\)</span>; since <span class="arithmatex">\(r \le \log_2 n\)</span>, there are
+at most <span class="arithmatex">\(\log^* n + 1\)</span> groups. We charge a step from <span class="arithmatex">\(x\)</span> to the find if
+<span class="arithmatex">\(x\)</span> is a child of the root, or if the parent of <span class="arithmatex">\(x\)</span> has a rank of a higher
+group than that of <span class="arithmatex">\(x\)</span>. By (ii), the second case happens at most
+<span class="arithmatex">\(\log^* n\)</span> times along a path, and a find thus takes at most
+<span class="arithmatex">\(\log^* n + 1\)</span> such charges. Any other step is charged to <span class="arithmatex">\(x\)</span>, whose
+parent <span class="arithmatex">\(p\)</span> is then not the root; the compression gives <span class="arithmatex">\(x\)</span> the root as its
+parent, of rank larger than that of <span class="arithmatex">\(p\)</span> by (ii). Hence each charge to <span class="arithmatex">\(x\)</span>
+raises the rank of its parent by at least 1, while that of <span class="arithmatex">\(x\)</span> stays the
+same by (i), and once the rank of the parent is in a higher group, <span class="arithmatex">\(x\)</span> is
+never charged again. A node whose rank is in the group <span class="arithmatex">\(g \ge 1\)</span> is thus
+charged fewer than <span class="arithmatex">\(T( g )\)</span> times, and one of the group 0 at most once
+(its rank is 0, and its parent has rank 1 until the first charge). By
+(iii) the group <span class="arithmatex">\(g \ge 1\)</span> has at most
+<span class="arithmatex">\(\sum_{r &gt; T( g - 1 )} n / 2^r \le n / 2^{T( g - 1 )} = n / T( g )\)</span> nodes,
+which take fewer than <span class="arithmatex">\(n\)</span> charges in all, and the group 0 takes at most
+<span class="arithmatex">\(n\)</span>. Summing over the at most <span class="arithmatex">\(\log^* n + 1\)</span> groups, the charges to the
+nodes are <span class="arithmatex">\(O( n \log^* n )\)</span>, and those to the finds <span class="arithmatex">\(O( m \log^* n )\)</span>.
+<span class="arithmatex">\(\square\)</span></p>
+<p>The same proof holds with the union by size, once the rank of a node is taken
+as <span class="arithmatex">\(\lfloor \log_2 s \rfloor\)</span>, <span class="arithmatex">\(s\)</span> the size of its tree when it was hung (the
+current size for a root): a node is hung only under a root whose tree, after
+the link, has at least twice its size, which gives (ii), and a node of rank <span class="arithmatex">\(r\)</span>
+has at least <span class="arithmatex">\(2^r\)</span> descendants, which gives (iii). Since <span class="arithmatex">\(\log^* n \le 5\)</span> for
+<span class="arithmatex">\(n \le 2^{65536}\)</span>, <a href="11-mfset.html#lem-11-3">Lemma 11.3</a> already makes the
+amortized cost constant for any practical purpose, and (11.2) improves it only
+in theory. We remark that both bounds are amortized: a single find may still
+cost <span class="arithmatex">\(\Theta( \log n )\)</span> time.</p>
+<p>Finally, <code>components( G )</code> builds the MFSET of the connected components of an
+unoriented graph by merging the ends of each edge (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+§10.2.5</a>), after which it can follow new
+edges by more merges (<a href="11-mfset.html#alg-11-3">Algorithm 11.3</a>). Its elements
+are the names <span class="arithmatex">\([ 0 , \mathrm{bound}() )\)</span> of the graph; hence a name that is
+not a node (e.g., a deleted one) is a component of its own, counted by
+<code>count()</code>.</p>
+<p><span id="alg-11-3"></span><strong>Algorithm 11.3.</strong> The connected components of
+an unoriented graph <span class="arithmatex">\(G\)</span> by an MFSET (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+§10.2.5</a>).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{components}( G ) \cr
+2 &amp; \quad M \gets \mathrm{Mfset}( G.\mathrm{bound}() )\quad
+    \triangleright\ \text{each node alone} \cr
+3 &amp; \quad \textbf{foreach}\ \text{edge } ( u , v ) \text{ of } G
+    \ \textbf{do}\ M.\mathrm{merge}( u , v ) \cr
+4 &amp; \quad \textbf{return}\ M
+\end{array}
+\]</div>
+<p>The contracts of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MFSet.html"><code>MFSet</code></a> check that the parents form a forest of <code>count()</code>
+trees, that the ranks grow strictly toward the roots with the union by rank,
+and that the sizes count the nodes of their trees with the union by size. Its
+accessors <code>parent( x )</code>, <code>rank( x )</code> and <code>size( x )</code> read the three vectors (a
+size is meaningful only at a root, and with the union by size), and its
+counter <code>steps()</code> gives the steps of the climbs, on which the bounds above can
+be measured. With the compression and no union by rank or by size, a sequence
+of <span class="arithmatex">\(m \ge n\)</span> operations costs <span class="arithmatex">\(\Theta( m \log_{1 + m / n} n )\)</span> time in the
+worst case (<a href="Z-bibliography.html#ref-tarjan1984">Tarjan and van Leeuwen 1984</a>),
+between the two bounds of <a href="11-mfset.html#tab-11-1">Table 11.1</a>.</p>
+<p>We declare <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MFSet.html"><code>MFSet</code></a> and <code>components()</code> as follows; the example also uses the
+<code>UnionFind</code> of <a href="11-mfset.html#sec-11-4">§11.4</a>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// declarations of &lt;ADS/mfset/MFSet.h&gt;</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">MFSet</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="p">{</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Union</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">NONE</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">RANK</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">SIZE</span><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w"> </span><span class="k">explicit</span><span class="w"> </span><span class="n">MFSet</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">Union</span><span class="w"> </span><span class="n">u</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Union</span><span class="o">::</span><span class="n">RANK</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">compress</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">n</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">count</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">find</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">merge</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">same</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">parent</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">rank</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="nf">steps</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Graph</span><span class="w"> </span><span class="n">G</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="n">MFSet</span><span class="w"> </span><span class="n">components</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">G</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="p">);</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">ADS</span><span class="o">::</span><span class="n">MFSet</span><span class="w"> </span><span class="nf">M</span><span class="p">(</span><span class="w"> </span><span class="mi">6</span><span class="w"> </span><span class="p">);</span><span class="w">  </span><span class="c1">// by rank, compressing</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">M</span><span class="p">.</span><span class="n">merge</span><span class="p">(</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">M</span><span class="p">.</span><span class="n">merge</span><span class="p">(</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">M</span><span class="p">.</span><span class="n">merge</span><span class="p">(</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">together</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">M</span><span class="p">.</span><span class="n">same</span><span class="p">(</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">);</span><span class="w">  </span><span class="c1">// true</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">M</span><span class="p">.</span><span class="n">count</span><span class="p">();</span><span class="w">               </span><span class="c1">// 3 components</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="n">ADS</span><span class="o">::</span><span class="n">UnionFind</span><span class="w"> </span><span class="nf">U</span><span class="p">(</span><span class="w"> </span><span class="mi">6</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="n">U</span><span class="p">.</span><span class="n">merge</span><span class="p">(</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">U</span><span class="p">.</span><span class="n">size</span><span class="p">(</span><span class="w"> </span><span class="mi">5</span><span class="w"> </span><span class="p">);</span><span class="w">  </span><span class="c1">// 2</span>
+</code></pre></div>
+<h2 id="sec-11-4">11.4 Engineered forests<a class="headerlink" href="#sec-11-4" title="Permanent link">¶</a></h2>
+<p><code>DisjointSets&lt; L , C &gt;</code> (and its instance <code>UnionFind</code>, i.e., <code>DisjointSets&lt;&gt;</code>,
+with the union by size and the halving) keeps the forest in one vector of
+integers. A root <span class="arithmatex">\(r\)</span> holds <span class="arithmatex">\(-\mathit{size}[ r ]\)</span> (or
+<span class="arithmatex">\(-1 - \mathit{rank}[ r ]\)</span>, with <code>L</code> equal to <code>Union::RANK</code>) in place of a
+parent; hence the union needs no second vector, and a find touches one array
+only, of <span class="arithmatex">\(4 n\)</span> bytes. In either encoding the more negative root is the larger
+tree, which takes the other one under it; on a tie the root of <span class="arithmatex">\(x\)</span> goes under
+that of <span class="arithmatex">\(y\)</span> (the converse of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MFSet.html"><code>MFSet</code></a>). Its <code>find()</code> shortens the path by
+<em>halving</em> it: every other node on the way is made a child of its grandparent,
+in the pass that climbs (<a href="Z-bibliography.html#ref-tarjan1984">Tarjan and van Leeuwen
+1984</a>; <a href="11-mfset.html#fig-11-3">Figure 11.3</a>).
+This shortening keeps the bound (11.2) of the compression, and a find still
+costs <span class="arithmatex">\(O( \log n )\)</span> in the worst case, by <a href="11-mfset.html#lem-11-2">Lemma 11.2</a>,
+since a tree of height <span class="arithmatex">\(h\)</span> has at least <span class="arithmatex">\(2^h\)</span> nodes (<a href="11-mfset.html#alg-11-4">Algorithm
+11.4</a>). The full compression, in two passes, is the
+alternative <code>C</code> equal to <code>Compression::FULL</code> (the two enumerations <code>Union</code> and
+<code>Compression</code> of the namespace are distinct from the <code>MFSet::Union</code> of
+<a href="11-mfset.html#sec-11-3">§11.3</a>). Besides <code>find()</code>, <code>merge()</code> and <code>same()</code>, the
+class has <code>reset( n )</code>, which returns to the <span class="arithmatex">\(n\)</span> singletons in <span class="arithmatex">\(O( n )\)</span> time,
+and <code>add()</code> and <code>grow( k )</code> (since 0.2.0), which append one singleton or <span class="arithmatex">\(k\)</span>
+of them and return the first new element, in <span class="arithmatex">\(O( 1 )\)</span> amortized time per
+element, as an online Kruskal over a growing graph or the closed set of a
+search needs. The constructor, <code>reset()</code> and <code>grow()</code> take a size of any
+integer type and throw <code>std::length_error</code> beyond <span class="arithmatex">\(2^{31} - 1\)</span> elements,
+the elements being of type <code>int</code>, with the forest left as it was. It also
+has <code>n()</code>, <code>count()</code> and, with the union by size only (a constraint
+<code>requires</code> of the member), <code>size( x )</code>, the number of the elements of the
+component of <span class="arithmatex">\(x\)</span>. At the highest level, its contracts check that the parents
+make a forest of <code>count()</code> trees whose roots hold their sizes, or ranks that
+bound their heights.</p>
+<p>Its declarations are the following.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// declarations of &lt;ADS/mfset/UnionFind.h&gt;</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Union</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">SIZE</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">RANK</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">REM</span><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Compression</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">HALVING</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">FULL</span><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Union</span><span class="w"> </span><span class="n">L</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Union</span><span class="o">::</span><span class="n">SIZE</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">Compression</span><span class="w"> </span><span class="n">C</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Compression</span><span class="o">::</span><span class="n">HALVING</span><span class="w"> </span><span class="p">,</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">          </span><span class="k">class</span><span class="w"> </span><span class="nc">Policy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">NoObservers</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="k">class</span><span class="w"> </span><span class="nc">DisjointSets</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="p">{</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w"> </span><span class="n">DisjointSets</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w"> </span><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w"> </span><span class="k">explicit</span><span class="w"> </span><span class="n">DisjointSets</span><span class="p">(</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w"> </span><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">reset</span><span class="p">(</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w"> </span><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">grow</span><span class="p">(</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">n</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">count</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">find</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">merge</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">same</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">)</span>
+<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="w">  </span><span class="k">requires</span><span class="p">(</span><span class="w"> </span><span class="n">L</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">Union</span><span class="o">::</span><span class="n">SIZE</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="k">using</span><span class="w"> </span><span class="n">UnionFind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DisjointSets</span><span class="o">&lt;&gt;</span><span class="p">;</span>
+</code></pre></div>
+<p><span id="alg-11-4"></span><strong>Algorithm 11.4.</strong> The operations of
+<code>UnionFind</code> (the halving of <a href="Z-bibliography.html#ref-tarjan1984">Tarjan and van Leeuwen
+1984</a> and the union by size); a root <span class="arithmatex">\(r\)</span>
+holds <span class="arithmatex">\(p[ r ] = -\mathit{size}[ r ]\)</span>.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{find}( x ) \cr
+2 &amp; \quad \textbf{while}\ p[ x ] \ge 0\ \textbf{do} \cr
+3 &amp; \qquad y \gets p[ x ];\ \textbf{if}\ p[ y ] &lt; 0\ \textbf{then
+    return}\ y \cr
+4 &amp; \qquad p[ x ] \gets p[ y ];\ x \gets p[ y ]\quad \triangleright
+    \ x \text{ under its grandparent} \cr
+5 &amp; \quad \textbf{return}\ x
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{merge}( x , y ) \cr
+2 &amp; \quad x \gets \mathrm{find}( x );\ y \gets \mathrm{find}( y );
+    \ \textbf{if}\ x = y\ \textbf{then return false} \cr
+3 &amp; \quad \textbf{if}\ p[ y ] &gt; p[ x ]\ \textbf{then}\ x \leftrightarrow
+    y\quad \triangleright\ \text{now } y \text{ is the larger tree} \cr
+4 &amp; \quad p[ y ] \gets p[ y ] + p[ x ];\ p[ x ] \gets y;
+    \ \textbf{return true}
+\end{array}
+\]</div>
+<p>The two shortenings of the path are chosen at compile time (an
+<code>if constexpr</code> on <code>C</code>), and the loop of a find carries no test of the
+variant.</p>
+<p><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RemUnionFind.html"><code>RemUnionFind</code></a> is the algorithm of Rem with <em>splicing</em> (<a href="Z-bibliography.html#ref-dijkstra1976">Dijkstra
+1976</a>), which the experiments of
+<a href="Z-bibliography.html#ref-patwary2010">Patwary et al. 2010</a> found among the
+fastest sequential algorithms of union and find. Its parents are 32-bit
+integers, and a parent is never smaller than its child,</p>
+<div class="arithmatex">\[
+p[ x ] \ge x \quad \text{for each } x , \tag{11.3}
+\]</div>
+<p>the roots having <span class="arithmatex">\(p[ x ] = x\)</span>; hence, a path increases strictly to its root.
+This <em>link by index</em> takes the place of the union by rank, with no array of
+ranks and no sizes. <code>merge( x , y )</code> climbs the two paths from <span class="arithmatex">\(x\)</span> and <span class="arithmatex">\(y\)</span>
+together, always from the node <span class="arithmatex">\(a\)</span> whose parent is smaller. If <span class="arithmatex">\(a\)</span> is a root,
+it is linked under the parent of the other node <span class="arithmatex">\(b\)</span>, and the two sets are one.
+Otherwise, the parent of <span class="arithmatex">\(a\)</span> is replaced by the larger parent of <span class="arithmatex">\(b\)</span> (the
+splicing), and the climb goes on from the old parent of <span class="arithmatex">\(a\)</span>. When the two
+climbs reach the same parent, <span class="arithmatex">\(x\)</span> and <span class="arithmatex">\(y\)</span> were already in the same set
+(<a href="11-mfset.html#alg-11-5">Algorithm 11.5</a> and <a href="11-mfset.html#tab-11-2">Table
+11.2</a>). Its <code>find()</code> halves the path, and the class also
+has <code>same()</code>, <code>n()</code>, <code>count()</code>, <code>parent( x )</code>, and <code>add()</code> and <code>grow( k )</code>
+(since 0.2.0), which append one singleton or <span class="arithmatex">\(k\)</span> of them as roots of the
+largest indices, and hence keep (11.3); the elements are of type
+<code>std::uint32_t</code>, and the constructor and <code>grow()</code> require <span class="arithmatex">\(n &lt; 2^{32}\)</span>. The
+same splicing is the policy <code>Union::REM</code> of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DisjointSets.html"><code>DisjointSets</code></a> (since 0.2.0), on
+the <code>int</code> elements of the other forests and with <code>add()</code> and <code>grow()</code>: a root
+then holds itself, as in <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RemUnionFind.html"><code>RemUnionFind</code></a>, the shortening <code>C</code> applies to
+<code>find()</code>, and the policy takes no observers, since a merge moves many parents
+of both trees before the last link; <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RemUnionFind.html"><code>RemUnionFind</code></a> stays for the sets of more
+than <span class="arithmatex">\(2^{31} - 1\)</span> elements.</p>
+<p>Its declarations are the following.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// declarations of &lt;ADS/mfset/RemUnionFind.h&gt;</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">RemUnionFind</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="p">{</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w"> </span><span class="k">explicit</span><span class="w"> </span><span class="n">RemUnionFind</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="nf">grow</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">n</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">count</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="nf">find</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">merge</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">same</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="nf">parent</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<p><span id="alg-11-5"></span><strong>Algorithm 11.5.</strong> The operations of
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RemUnionFind.html"><code>RemUnionFind</code></a> (the algorithm of Rem with splicing as <a href="Z-bibliography.html#ref-dijkstra1976">Dijkstra
+1976</a> and <a href="Z-bibliography.html#ref-patwary2010">Patwary et al.
+2010</a> describe it).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{find}( x ) \cr
+2 &amp; \quad \textbf{while}\ p[ x ] \ne x\ \textbf{do}\ p[ x ] \gets p[ p[ x
+    ] ];\ x \gets p[ x ] \cr
+3 &amp; \quad \textbf{return}\ x
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{merge}( x , y ) \cr
+2 &amp; \quad a \gets x;\ b \gets y \cr
+3 &amp; \quad \textbf{while}\ p[ a ] \ne p[ b ]\ \textbf{do} \cr
+4 &amp; \qquad \textbf{if}\ p[ a ] &gt; p[ b ]\ \textbf{then}\ \text{swap } a
+    \text{ and } b \cr
+5 &amp; \qquad \textbf{if}\ p[ a ] = a\ \textbf{then}\ p[ a ] \gets p[ b
+    ];\ \textbf{return true}\quad \triangleright\ \text{a root, linked}
+    \cr
+6 &amp; \qquad z \gets p[ a ];\ p[ a ] \gets p[ b ];\ a \gets z\quad
+    \triangleright\ \text{the splicing} \cr
+7 &amp; \quad \textbf{return false}
+\end{array}
+\]</div>
+<p><span id="tab-11-2"></span><strong>Table 11.2.</strong> The algorithm of Rem on the parents
+<span class="arithmatex">\(p = ( 3 , 4 , 3 , 3 , 5 , 5 )\)</span>, i.e., the sets <span class="arithmatex">\(\{ 0 , 2 , 3 \}\)</span> (root 3) and
+<span class="arithmatex">\(\{ 1 , 4 , 5 \}\)</span> (root 5): <code>merge( 0 , 1 )</code> joins them after one splicing,
+and <code>merge( 2 , 0 )</code> then finds them together after one more.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th><span class="arithmatex">\(a\)</span>, <span class="arithmatex">\(b\)</span></th>
+<th><span class="arithmatex">\(p[ a ]\)</span>, <span class="arithmatex">\(p[ b ]\)</span></th>
+<th>Action</th>
+<th><span class="arithmatex">\(p\)</span> after</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>merge(0, 1)</code></td>
+<td>0, 1</td>
+<td>3, 4</td>
+<td>splice: <span class="arithmatex">\(p[ 0 ] \gets 4\)</span>, <span class="arithmatex">\(a \gets 3\)</span></td>
+<td><span class="arithmatex">\(( 4 , 4 , 3 , 3 , 5 , 5 )\)</span></td>
+</tr>
+<tr>
+<td></td>
+<td>3, 1</td>
+<td>3, 4</td>
+<td><span class="arithmatex">\(a\)</span> is a root: <span class="arithmatex">\(p[ 3 ] \gets 4\)</span>, true</td>
+<td><span class="arithmatex">\(( 4 , 4 , 3 , 4 , 5 , 5 )\)</span></td>
+</tr>
+<tr>
+<td><code>merge(2, 0)</code></td>
+<td>2, 0</td>
+<td>3, 4</td>
+<td>splice: <span class="arithmatex">\(p[ 2 ] \gets 4\)</span>, <span class="arithmatex">\(a \gets 3\)</span></td>
+<td><span class="arithmatex">\(( 4 , 4 , 4 , 4 , 5 , 5 )\)</span></td>
+</tr>
+<tr>
+<td></td>
+<td>3, 0</td>
+<td>4, 4</td>
+<td>the same parent: false</td>
+<td><span class="arithmatex">\(( 4 , 4 , 4 , 4 , 5 , 5 )\)</span></td>
+</tr>
+</tbody>
+</table>
+<p><span id="lem-11-4"></span><strong>Lemma 11.4.</strong> <em>Each operation of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RemUnionFind.html"><code>RemUnionFind</code></a>
+keeps (11.3), and <code>merge( x , y )</code> joins the sets of <span class="arithmatex">\(x\)</span> and <span class="arithmatex">\(y\)</span> and returns
+true if they were distinct, and returns false otherwise, after at most <span class="arithmatex">\(2 n\)</span>
+steps.</em></p>
+<p><em>Proof.</em> At each step, after the swap, <span class="arithmatex">\(p[ a ] &lt; p[ b ]\)</span>. A root <span class="arithmatex">\(a\)</span> has
+<span class="arithmatex">\(p[ a ] = a\)</span>, and its new parent <span class="arithmatex">\(p[ b ]\)</span> is thus larger than <span class="arithmatex">\(a\)</span>; a
+splicing replaces <span class="arithmatex">\(p[ a ]\)</span> with the larger <span class="arithmatex">\(p[ b ]\)</span>. Both keep (11.3).
+The halving of <code>find()</code> replaces a parent with a grandparent, which is
+larger by (11.3). Let the sets of <span class="arithmatex">\(x\)</span> and <span class="arithmatex">\(y\)</span> be <span class="arithmatex">\(X\)</span> and <span class="arithmatex">\(Y\)</span>, and let
+<span class="arithmatex">\(X \ne Y\)</span>. While the loop runs, <span class="arithmatex">\(a\)</span> and <span class="arithmatex">\(b\)</span> stay in two different trees,
+one holding the current part of <span class="arithmatex">\(X\)</span> and the other that of <span class="arithmatex">\(Y\)</span>: a splicing
+moves the subtree of <span class="arithmatex">\(a\)</span> (which contains <span class="arithmatex">\(a\)</span>) into the tree of <span class="arithmatex">\(b\)</span>, but
+<span class="arithmatex">\(a\)</span> then moves to its old parent, which stays in the tree that <span class="arithmatex">\(a\)</span> left.
+Their parents are thus never equal, and the loop ends only by the link of
+a root, which joins the two trees. Since the splicings only move elements
+of <span class="arithmatex">\(X \cup Y\)</span> from one of the two trees to the other, and change no parent
+in any other tree, the joined tree holds <span class="arithmatex">\(X \cup Y\)</span>, and the other sets are
+unchanged. If <span class="arithmatex">\(X = Y\)</span>, no root is ever linked. In fact,
+the root <span class="arithmatex">\(r\)</span> of the tree is its largest element by (11.3); if the node <span class="arithmatex">\(a\)</span>
+of smaller parent were a root, then <span class="arithmatex">\(a = r\)</span>, and <span class="arithmatex">\(p[ b ] \ge p[ a ] = r\)</span>
+would force <span class="arithmatex">\(p[ b ] = r = p[ a ]\)</span>, which ends the loop. The splicings then
+only shorten the paths of the tree, and the loop ends with false. As for
+the steps, each one replaces <span class="arithmatex">\(a\)</span> with its old parent, which is larger than
+<span class="arithmatex">\(a\)</span> by (11.3), while <span class="arithmatex">\(b\)</span> stays; hence <span class="arithmatex">\(a + b\)</span> grows by at least 1 per step,
+and since <span class="arithmatex">\(a + b \le 2 ( n - 1 )\)</span>, there are fewer than <span class="arithmatex">\(2 n\)</span> steps.
+<span class="arithmatex">\(\square\)</span></p>
+<p>The climb stops as soon as the sets are joined, often well below the
+roots, and each step both compresses and moves on; the two finds and the
+link of the union by rank thus become a single interleaved walk (cf. lines
+3 to 6 of <a href="11-mfset.html#alg-11-5">Algorithm 11.5</a>).</p>
+<p>Yet, the link by index does not give the bound (11.2) in the worst case:
+with the halving it gives <span class="arithmatex">\(O( m \log_{1 + m / n} n )\)</span> time for <span class="arithmatex">\(m\)</span>
+operations (<a href="Z-bibliography.html#ref-tarjan1984">Tarjan and van Leeuwen 1984</a>),
+whose analysis links roots to roots, while the splicing of Rem hangs a root
+under a node that may not be one (and we know of no worst-case bound proved
+for it). When the elements are numbered
+in a random order, however, the expected time is <span class="arithmatex">\(O( m \, \alpha( m , n ) )\)</span>,
+the bound of the union by rank (<a href="Z-bibliography.html#ref-goel2014">Goel et al.
+2014</a>). After a merge, the contracts check
+that <span class="arithmatex">\(x\)</span> and <span class="arithmatex">\(y\)</span> have the same root, by climbs that change no parent (a
+<code>find()</code> would halve the paths, and thus change the forest under check).
+At their highest level, and on the sets of up to 4096 elements, they also
+check (11.3) and the number of the roots after each merge.</p>
+<h2 id="sec-11-5">11.5 Undo and offline connectivity<a class="headerlink" href="#sec-11-5" title="Permanent link">¶</a></h2>
+<p><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RollbackUnionFind.html"><code>RollbackUnionFind</code></a> undoes its merges in the reverse of their order (<a href="Z-bibliography.html#ref-mannila1986">Mannila
+and Ukkonen 1986</a>). Each <code>merge()</code> changes
+at most three words, i.e., the parent of the root that it hangs and the size
+and the rank of the other root. It pushes on a stack <span class="arithmatex">\(R\)</span> a record with the
+root hung, the other root and whether the rank grew. <code>undo()</code> pops a record
+and puts the words back, in <span class="arithmatex">\(O( 1 )\)</span> time (and <code>undo( k )</code> pops <span class="arithmatex">\(k\)</span> of
+them in <span class="arithmatex">\(O( k )\)</span>), and <code>rollback( t )</code> undoes the merges back to the
+checkpoint <span class="arithmatex">\(t\)</span>, in <span class="arithmatex">\(O( \mathrm{checkpoint}() - t )\)</span>, the number of merges done
+when <code>checkpoint()</code> gave it (<a href="11-mfset.html#alg-11-6">Algorithm 11.6</a> and <a href="11-mfset.html#fig-11-4">Figure
+11.4</a>). A merge of two elements already together pushes
+an empty record, and the checkpoints thus count the calls. Its space is <span class="arithmatex">\(12 n\)</span>
+bytes (the parents, the ranks and the sizes), plus 12 bytes per record. The
+class also has <code>same()</code>, <code>size( x )</code> (the number of the elements of the
+component of <span class="arithmatex">\(x\)</span>), <code>n()</code>, <code>count()</code> and <code>reset( n )</code>, which returns to the <span class="arithmatex">\(n\)</span>
+singletons and empties the stack; <code>undo( k )</code> undoes the last <span class="arithmatex">\(k\)</span> merges, one
+by default. As in <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DisjointSets.html"><code>DisjointSets</code></a>, <code>add()</code> and <code>grow( k )</code> (since 0.2.0) append
+one singleton or <span class="arithmatex">\(k\)</span> of them and return the first new element, in <span class="arithmatex">\(O( 1 )\)</span>
+amortized time per element; the merges done stay on the stack, and an undo
+keeps the new elements. The constructor, <code>reset()</code> and <code>grow()</code> take a size of
+any integer type (since 0.2.0, an <code>int</code> before) and throw <code>std::length_error</code>
+beyond <span class="arithmatex">\(2^{31} - 1\)</span> elements, with the structure left as it was.</p>
+<p>The class, the operations of the offline connectivity and their function are
+declared as follows.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1">// declarations of &lt;ADS/mfset/RollbackUnionFind.h&gt;</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">RollbackUnionFind</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="p">{</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w"> </span><span class="n">RollbackUnionFind</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w"> </span><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w"> </span><span class="k">explicit</span><span class="w"> </span><span class="n">RollbackUnionFind</span><span class="p">(</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w"> </span><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">reset</span><span class="p">(</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w"> </span><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">grow</span><span class="p">(</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">n</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">count</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">find</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">merge</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">same</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">checkpoint</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">undo</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">rollback</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a><span class="k">struct</span><span class="w"> </span><span class="nc">ConnectivityOp</span>
+<a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a><span class="p">{</span>
+<a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">Kind</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">INSERT</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">DELETE</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">CONNECTED</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">COMPONENTS</span><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a><span class="w"> </span><span class="n">Kind</span><span class="w"> </span><span class="n">kind</span><span class="p">;</span>
+<a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">u</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<a id="__codelineno-5-29" name="__codelineno-5-29" href="#__codelineno-5-29"></a><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-5-30" name="__codelineno-5-30" href="#__codelineno-5-30"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-5-31" name="__codelineno-5-31" href="#__codelineno-5-31"></a><span class="n">offlineConnectivity</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">ConnectivityOp</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">ops</span><span class="w"> </span><span class="p">);</span>
+</code></pre></div>
+<p><span id="fig-11-4"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/mfset-rollback.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 11.4. A klzzwxh:0532 with two roots of rank 0 and the stack \(R\) of the records, before merge(0, 1), after it (0 under 1, whose rank grew, and the record pushed) and after undo(), which pops the record and restores the forest." src="../figures/mfset-rollback.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/mfset-rollback-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 11.4. A klzzwxh:0535 with two roots of rank 0 and the stack \(R\) of the records, before merge(0, 1), after it (0 under 1, whose rank grew, and the record pushed) and after undo(), which pops the record and restores the forest." src="../figures/mfset-rollback-dark.svg#only-dark"></a></p>
+<p><span id="alg-11-6"></span><strong>Algorithm 11.6.</strong> The operations of
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RollbackUnionFind.html"><code>RollbackUnionFind</code></a> (the union by rank with no compression, and the stack
+<span class="arithmatex">\(R\)</span> of the merges).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{find}( x ) \cr
+2 &amp; \quad \textbf{while}\ p[ x ] \ne x\ \textbf{do}\ x \gets p[ x ] \cr
+3 &amp; \quad \textbf{return}\ x
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{merge}( x , y ) \cr
+2 &amp; \quad x \gets \mathrm{find}( x );\ y \gets \mathrm{find}( y ) \cr
+3 &amp; \quad \textbf{if}\ x = y\ \textbf{then}\ \mathrm{push}( R ,
+    ( \textbf{nil} , \textbf{nil} , \textbf{false} ) );
+    \ \textbf{return}\ \textbf{false} \cr
+4 &amp; \quad \textbf{if}\ \mathit{rank}[ x ] &gt; \mathit{rank}[ y ]
+    \ \textbf{then}\ \text{swap } x \text{ and } y \cr
+5 &amp; \quad p[ x ] \gets y;\ \mathit{size}[ y ] \gets \mathit{size}[ y ]
+    + \mathit{size}[ x ] \cr
+6 &amp; \quad g \gets \mathit{rank}[ x ] = \mathit{rank}[ y ];
+    \ \textbf{if}\ g\ \textbf{then}\ \mathit{rank}[ y ] \gets
+    \mathit{rank}[ y ] + 1 \cr
+7 &amp; \quad \mathrm{push}( R , ( x , y , g ) );\ \textbf{return}
+    \ \textbf{true}
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{undo}( k ) \cr
+2 &amp; \quad \textbf{for}\ i \gets 1\ \textbf{to}\ k\ \textbf{do} \cr
+3 &amp; \qquad ( x , y , g ) \gets \mathrm{pop}( R ) \cr
+4 &amp; \qquad \textbf{if}\ x \ne \textbf{nil}\ \textbf{then}
+    \ p[ x ] \gets x;\ \mathit{size}[ y ] \gets \mathit{size}[ y ] -
+    \mathit{size}[ x ] \cr
+5 &amp; \qquad \quad \textbf{if}\ g\ \textbf{then}
+    \ \mathit{rank}[ y ] \gets \mathit{rank}[ y ] - 1
+\end{array}
+\]</div>
+<p>In this forest we keep the union by rank and give up any change of the
+paths: a compression may change <span class="arithmatex">\(\Theta( \log n )\)</span> parents per find, all to
+be recorded, and its amortized bound (11.2) does not survive the undo: a
+sequence that rolls back the merges and does them again can make the same
+long find pay each time.</p>
+<p><span id="lem-11-5"></span><strong>Lemma 11.5.</strong> <em>In <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RollbackUnionFind.html"><code>RollbackUnionFind</code></a>,
+<code>undo()</code> restores the forest, the ranks and the sizes as they were before
+the merge that it undoes, and each <code>find()</code> costs <span class="arithmatex">\(O( \log n )\)</span> time in
+the worst case.</em></p>
+<p><em>Proof.</em> With no compression, a merge that joins the roots <span class="arithmatex">\(x\)</span> and <span class="arithmatex">\(y\)</span>,
+<span class="arithmatex">\(x\)</span> hung under <span class="arithmatex">\(y\)</span>, writes only <span class="arithmatex">\(p[ x ] \gets y\)</span>,
+<span class="arithmatex">\(\mathit{size}[ y ] \gets \mathit{size}[ y ] + \mathit{size}[ x ]\)</span>, possibly
+<span class="arithmatex">\(\mathit{rank}[ y ] \gets \mathit{rank}[ y ] + 1\)</span>, and the counter of the
+components; a merge that joins nothing writes none of them. We show by
+induction on the number of the operations that each <code>undo()</code> restores the
+state before the merge whose record it pops. Since the records are popped
+in the reverse of their order, every merge done after that one has already
+been undone, and by induction the state is the one just after it. In that
+state <span class="arithmatex">\(x\)</span> is not a root, and no later merge has changed
+<span class="arithmatex">\(\mathit{size}[ x ]\)</span>, since a merge writes the size of a root only. Hence
+<span class="arithmatex">\(p[ x ] \gets x\)</span> (the parent of a root being the root itself),
+<span class="arithmatex">\(\mathit{size}[ y ] \gets \mathit{size}[ y ] - \mathit{size}[ x ]\)</span>, the
+decrement of <span class="arithmatex">\(\mathit{rank}[ y ]\)</span> when the record marks it as grown, and the
+increment of the counter give back the state before the merge, and an empty
+record changes nothing, as its merge did not. The forest is thus always
+the one that the union by rank builds, with no undo, from the merges not
+undone. By <a href="11-mfset.html#lem-11-2">Lemma 11.2</a> its trees have height at most
+<span class="arithmatex">\(\log_2 n\)</span>, and a find climbs at most that many steps. <span class="arithmatex">\(\square\)</span></p>
+<p>It is fair to remark that this is not the best amortized bound with
+backtracking: <a href="Z-bibliography.html#ref-westbrook1989">Westbrook and Tarjan
+1989</a> show that some forms of
+compression, adapted to the undo, give <span class="arithmatex">\(O( \log n / \log \log n )\)</span>
+amortized time per operation, and that no separable algorithm on pointers
+does better. We keep the simpler forest, whose bound
+<span class="arithmatex">\(O( \log n )\)</span> holds for each single operation.</p>
+<p>With the undo, <code>offlineConnectivity( n , ops )</code> answers the questions of
+connectivity on a graph whose edges come and go, when the sequence of <span class="arithmatex">\(k\)</span>
+insertions, deletions and questions (whether two nodes are connected, or how
+many components there are) is known in advance. Each operation is a
+<a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1ConnectivityOp.html"><code>ConnectivityOp</code></a>, whose <code>kind</code> is <code>INSERT</code>, <code>DELETE</code>, <code>CONNECTED</code> or
+<code>COMPONENTS</code> and whose <code>u</code> and <code>v</code> are the two nodes, in <span class="arithmatex">\([ 0 , n )\)</span> (0 by
+default), which a <code>COMPONENTS</code> does not use. The edges are unoriented, i.e.,
+<span class="arithmatex">\([ v , u ]\)</span> deletes the edge inserted as <span class="arithmatex">\([ u , v ]\)</span>. The result holds the
+answers in the order of the questions, 1 or 0 for <code>CONNECTED</code> and the number
+of the components for <code>COMPONENTS</code>, as in the following use on 3 nodes:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">using</span><span class="w"> </span><span class="n">Op</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ADS</span><span class="o">::</span><span class="n">ConnectivityOp</span><span class="p">;</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Op</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">ops</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Op</span><span class="o">::</span><span class="n">INSERT</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">,</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">                                </span><span class="p">{</span><span class="w"> </span><span class="n">Op</span><span class="o">::</span><span class="n">CONNECTED</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">,</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">                                </span><span class="p">{</span><span class="w"> </span><span class="n">Op</span><span class="o">::</span><span class="n">DELETE</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">,</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">                                </span><span class="p">{</span><span class="w"> </span><span class="n">Op</span><span class="o">::</span><span class="n">CONNECTED</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">,</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">                                </span><span class="p">{</span><span class="w"> </span><span class="n">Op</span><span class="o">::</span><span class="n">COMPONENTS</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ADS</span><span class="o">::</span><span class="n">offlineConnectivity</span><span class="p">(</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">ops</span><span class="w"> </span><span class="p">);</span><span class="w">  </span><span class="c1">// a = { 1 , 0 , 3 }</span>
+</code></pre></div>
+<p>Each edge lives on an interval of times <span class="arithmatex">\([ s , e )\)</span>, from its insertion to
+its deletion (or to the end), and we count the times in questions; an
+edge inserted and deleted with no question in between thus lives on an
+empty interval, and is dropped. The <span class="arithmatex">\(q\)</span> questions are the leaves of a
+segment tree, and its node of the range <span class="arithmatex">\([ a , b )\)</span> holds the list <span class="arithmatex">\(L\)</span> of the
+edges that live on all of <span class="arithmatex">\([ a , b )\)</span> but not on all of the range of its
+parent (<a href="11-mfset.html#fig-11-5">Figure 11.5</a>). A visit in depth of the
+segment tree merges the edges of <span class="arithmatex">\(L\)</span> when it enters a node, answers the
+question when it is at a leaf, and rolls back to its checkpoint when it
+leaves the node (<a href="11-mfset.html#alg-11-7">Algorithm 11.7</a>). Of parallel
+edges, the last one inserted dies first, and a loop <span class="arithmatex">\([ u , u ]\)</span> is
+allowed and joins no component.</p>
+<p><span id="fig-11-5"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/mfset-segtree.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 11.5. The segment tree over \(q = 4\) questions, and the nodes (violet) whose list \(L\) holds an edge \(e\) alive from the question 1 to the end, i.e., on the range \(\lbrack 1 , 4 )\) of the questions 1, 2 and 3." src="../figures/mfset-segtree.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/mfset-segtree-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 11.5. The segment tree over \(q = 4\) questions, and the nodes (violet) whose list \(L\) holds an edge \(e\) alive from the question 1 to the end, i.e., on the range \(\lbrack 1 , 4 )\) of the questions 1, 2 and 3." src="../figures/mfset-segtree-dark.svg#only-dark"></a></p>
+<p><span id="alg-11-7"></span><strong>Algorithm 11.7.</strong> The offline connectivity
+by the divide and conquer of <a href="Z-bibliography.html#ref-eppstein1994">Eppstein
+1994</a> on the times; <span class="arithmatex">\(q( t )\)</span> is the
+number of the questions before the time <span class="arithmatex">\(t\)</span> and <span class="arithmatex">\(L( x )\)</span> the list of the
+edges of the node <span class="arithmatex">\(x\)</span> of the segment tree.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{offlineConnectivity}( n , \mathit{ops} )
+    \cr
+2 &amp; \quad \textbf{foreach}\ \text{edge } e \text{ alive on } [ s , t )
+    \ \textbf{do}\ \mathrm{add}( 1 , [ 0 , q ) , [ q( s ) , q( t ) ) ,
+    e ) \cr
+3 &amp; \quad \mathrm{visit}( 1 , [ 0 , q ) );\ \textbf{return}
+    \ \text{the answers} \cr
+4 &amp; \textbf{procedure}\ \mathrm{add}( x , [ a , b ) , [ s , t ) , e )
+    \cr
+5 &amp; \quad \textbf{if}\ [ s , t ) \cap [ a , b ) = \emptyset
+    \ \textbf{then}\ \textbf{return} \cr
+6 &amp; \quad \textbf{if}\ [ a , b ) \subseteq [ s , t )\ \textbf{then}
+    \ L( x ) \gets L( x ) \cup \{ e \};\ \textbf{return} \cr
+7 &amp; \quad c \gets \lfloor ( a + b ) / 2 \rfloor;\ \mathrm{add}( 2 x ,
+    [ a , c ) , [ s , t ) , e );\ \mathrm{add}( 2 x + 1 , [ c , b ) ,
+    [ s , t ) , e ) \cr
+8 &amp; \textbf{procedure}\ \mathrm{visit}( x , [ a , b ) ) \cr
+9 &amp; \quad c_0 \gets \mathrm{checkpoint}() \cr
+10 &amp; \quad \textbf{foreach}\ [ u , v ] \in L( x )\ \textbf{do}
+    \ \mathrm{merge}( u , v ) \cr
+11 &amp; \quad \textbf{if}\ b - a = 1\ \textbf{then}\ \text{answer the}
+    \text{ question } a \text{ by } \mathrm{find}() \cr
+12 &amp; \quad \textbf{else}\ c \gets \lfloor ( a + b ) / 2 \rfloor;
+    \ \mathrm{visit}( 2 x , [ a , c ) );\ \mathrm{visit}( 2 x + 1 ,
+    [ c , b ) ) \cr
+13 &amp; \quad \mathrm{rollback}( c_0 )
+\end{array}
+\]</div>
+<p><span id="lem-11-6"></span><strong>Lemma 11.6.</strong> <em>An interval of times is held
+by at most <span class="arithmatex">\(\max( 1 , 2 \lceil \log_2 q \rceil )\)</span> nodes of the segment
+tree, and when the visit reaches the leaf of a question, the forest holds
+exactly the edges alive at its time. Hence the answers are those of a
+union-find built again at each question, and the expected time (over the
+hash table that pairs each deletion with its insertion) is</em></p>
+<div class="arithmatex">\[
+O( k \log q \log n ) = O( k \log k \log n ) . \tag{11.4}
+\]</div>
+<p><em>Proof.</em> Since the middle <span class="arithmatex">\(c\)</span> of a range <span class="arithmatex">\([ a , b )\)</span> halves it rounding up, the
+segment tree has depth at most <span class="arithmatex">\(\lceil \log_2 q \rceil\)</span>, and the ranges of the
+nodes of one depth are disjoint. Let <span class="arithmatex">\([ s , e )\)</span> be the interval; a node that
+<code>add()</code> reaches and that neither holds its range in <span class="arithmatex">\([ s , e )\)</span> nor is disjoint
+from it (a <em>partial</em> node) has <span class="arithmatex">\(s\)</span> or <span class="arithmatex">\(e\)</span> strictly inside its range, and hence
+there are at most two partial nodes per depth, one for <span class="arithmatex">\(s\)</span> and one for <span class="arithmatex">\(e\)</span>. A
+node that takes the interval is a child of a partial node, and a partial node
+has at most one such child: if both its children were inside <span class="arithmatex">\([ s , e )\)</span>, so
+would be its range. If the root takes the interval, that is the only node;
+otherwise the nodes taken lie at the depths 1 to <span class="arithmatex">\(\lceil \log_2 q \rceil\)</span>, at
+most two per depth, since each is the child of one of the at most two partial
+nodes of the depth above. As for the leaves, the ranges of the nodes taken
+partition <span class="arithmatex">\([ s , e )\)</span>. Hence exactly one of the ancestors of the leaf <span class="arithmatex">\(a\)</span> (the
+leaf included) holds the edge if <span class="arithmatex">\(a \in [ s , e )\)</span>, and none otherwise. An edge
+is alive at the question <span class="arithmatex">\(a\)</span> exactly when <span class="arithmatex">\(s \le a &lt; e\)</span>. Indeed, let the
+question <span class="arithmatex">\(a\)</span> come at the time <span class="arithmatex">\(t_a\)</span>, so that <span class="arithmatex">\(q( t_a ) = a\)</span>. Since <span class="arithmatex">\(q\)</span> does not
+decrease and grows by 1 just after <span class="arithmatex">\(t_a\)</span>, an insertion at the time <span class="arithmatex">\(t \ne t_a\)</span>
+comes before <span class="arithmatex">\(t_a\)</span> if and only if <span class="arithmatex">\(s = q( t ) \le a\)</span>, and a deletion comes
+after <span class="arithmatex">\(t_a\)</span> if and only if <span class="arithmatex">\(e = q( t ) \ge a + 1\)</span> (and <span class="arithmatex">\(e = q\)</span> for an edge
+never deleted). The visit merges at a node the edges of its list and rolls back
+to its checkpoint when it leaves it, which by <a href="11-mfset.html#lem-11-5">Lemma
+11.5</a> restores the forest of the parent; hence at the
+leaf <span class="arithmatex">\(a\)</span> the forest holds the edges of the lists of its ancestors, i.e., those
+alive at <span class="arithmatex">\(a\)</span>, each merged once. Each edge is thus merged and undone at most
+<span class="arithmatex">\(\max( 1 , 2 \lceil \log_2 q \rceil )\)</span> times, in <span class="arithmatex">\(O( \log n )\)</span> and <span class="arithmatex">\(O( 1 )\)</span>
+time respectively (by <a href="11-mfset.html#lem-11-5">Lemma 11.5</a> for the merge). The
+calls of <code>add()</code> for one edge reach at most four nodes per depth (the two
+partial nodes and their children), i.e., <span class="arithmatex">\(O( \log q )\)</span> in all. The visit enters
+<span class="arithmatex">\(2 q - 1\)</span> nodes, and the <span class="arithmatex">\(q\)</span> answers cost <span class="arithmatex">\(O( \log n )\)</span> each, which gives
+(11.4) with <span class="arithmatex">\(q \le k\)</span>. Finally, the pairing of each deletion with its
+insertion, through a hash table on the unordered pairs of nodes, adds <span class="arithmatex">\(O( k )\)</span>
+expected time, and the lists take <span class="arithmatex">\(O( k \log k )\)</span> space. <span class="arithmatex">\(\square\)</span></p>
+<p>With the contraction of the graph at each level of the divide and conquer
+(<a href="Z-bibliography.html#ref-eppstein1994">Eppstein 1994</a>; <a href="Z-bibliography.html#ref-peng2019">Peng et al.
+2019</a>) the bound falls to <span class="arithmatex">\(O( k \log n )\)</span>,
+at the price of a (much) longer code, which we avoid by the rollback.</p>
+<h2 id="sec-11-6">11.6 The realizations compared<a class="headerlink" href="#sec-11-6" title="Permanent link">¶</a></h2>
+<p><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ListMFSet.html"><code>ListMFSet</code></a> and <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MFSet.html"><code>MFSet</code></a> are the realizations of the textbook, with the
+heuristics that can be switched off, and we meant them for the study of the
+bounds of <a href="11-mfset.html#lem-11-1">Lemma 11.1</a>,
+<a href="11-mfset.html#lem-11-2">Lemma 11.2</a> and
+<a href="11-mfset.html#thm-11-1">Theorem 11.1</a> on the counters <code>relabels()</code> and
+<code>steps()</code>; <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ListMFSet.html"><code>ListMFSet</code></a> is also the one that lists the members of a
+component. Among the engineered forests, <code>UnionFind</code> keeps the bound
+(11.2) on every sequence in the least memory (<span class="arithmatex">\(4 n\)</span> bytes); it is, e.g., the
+union-find of the observer of the spanning forests of
+<a href="14-graph.html#sec-14-13">§14.13</a>, while <code>kruskal()</code> takes any MFSET with
+<code>merge()</code> (the concept <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1Mergeable.html"><code>Mergeable</code></a>) and an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MFSet.html"><code>MFSet</code></a> by default.
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RemUnionFind.html"><code>RemUnionFind</code></a> has no worst-case guarantee of the same strength; however,
+it stops its merges early and takes no sizes. <a href="Z-bibliography.html#ref-patwary2010">Patwary et al.
+2010</a> found the two rather close to
+each other, and the ranking may well depend on the order of the merges and on
+the size of the sets; the comparison on the workloads of the library
+belongs to the benchmarks <code>sets</code> and <code>graphs</code> of
+<a href="B-benchmarks.html#app-B">Appendix B</a>, which also run <code>boost::disjoint_sets</code>.
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RollbackUnionFind.html"><code>RollbackUnionFind</code></a> is usually slower per operation, since it gives up
+the compression, and we use it only when the merges must be undone.</p>
+<h2 id="sec-11-7">11.7 Discussion and references<a class="headerlink" href="#sec-11-7" title="Permanent link">¶</a></h2>
+<p>The forest of parents is that of <a href="Z-bibliography.html#ref-galler1964">Galler and Fischer
+1964</a>, the relabeling of the shorter
+list that of <a href="Z-bibliography.html#ref-hopcroft1973">Hopcroft and Ullman 1973</a>,
+and the bound (11.2), with its lower bound on the forests of pointers, is
+in <a href="Z-bibliography.html#ref-tarjan1975">Tarjan 1975</a>; <a href="Z-bibliography.html#ref-tarjan1984">Tarjan and van
+Leeuwen 1984</a> analyze all the
+combinations of linking and of shortening of the paths, the halving and
+the splitting included. The algorithm of Rem is in <a href="Z-bibliography.html#ref-dijkstra1976">Dijkstra
+1976</a>, its experimental comparison
+with the other variants in <a href="Z-bibliography.html#ref-patwary2010">Patwary et al.
+2010</a>, and the analysis of the
+randomized linking by index in <a href="Z-bibliography.html#ref-goel2014">Goel et al.
+2014</a>. The set union with backtracking is
+due to <a href="Z-bibliography.html#ref-mannila1986">Mannila and Ukkonen 1986</a>, with
+the analysis of <a href="Z-bibliography.html#ref-westbrook1989">Westbrook and Tarjan
+1989</a> and the unlimited backtracking
+of <a href="Z-bibliography.html#ref-apostolico1994">Apostolico et al. 1994</a>; the
+offline dynamic connectivity is the divide and conquer of <a href="Z-bibliography.html#ref-eppstein1994">Eppstein
+1994</a>. A union-find in which several
+threads merge at once, by compare-and-swap on the parents, is in
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/ConcurrentUnionFind.h"><code>ADS/concurrent/ConcurrentUnionFind.h</code></a> and is treated with the concurrent
+structures (<a href="24-concurrent.html#ch-24">Chapter 24</a>).</p>
+<h2 id="sec-11-8">11.8 Exercises<a class="headerlink" href="#sec-11-8" title="Permanent link">¶</a></h2>
+<p>Each exercise names the test of the library that solves it (run it with
+<code>ctest -R &lt;name&gt;</code>).</p>
+<ol>
+<li>Realize the MFSET on lists, with <code>find()</code> in <span class="arithmatex">\(O( 1 )\)</span> time and the
+   relabeling of the shorter list, and check that an element is relabeled
+   at most <span class="arithmatex">\(\log_2 n\)</span> times (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+   §10.2.1</a>). Test:
+   <code>ch10.sec10.2.1.lists</code>.</li>
+<li>Realize the MFSET on a forest of parents, and build the forest of
+   Figure 10.5 of <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025</a>.
+   Test: <code>ch10.sec10.2.2.forest</code>.</li>
+<li>Add the union by rank, and check that a tree of rank <span class="arithmatex">\(r\)</span> has at least
+   <span class="arithmatex">\(2^r\)</span> nodes (Theorem 10.1); add the union by size, and check the same
+   bound on the heights. Test: <code>ch10.sec10.2.3.rank</code>.</li>
+<li>Add the compression of the paths, and check on Figure 10.6 that a find
+   flattens its path. Test: <code>ch10.sec10.2.4.compression</code>.</li>
+<li>Show that with the compression the rank of a root is only an upper
+   bound to the height of its tree (exercise 10.7), and write the
+   compression with no recursion and no stack (exercise 10.8). Tests:
+   <code>ch10.ex10.7</code>, <code>ch10.ex10.8</code>.</li>
+<li>Follow the connected components of a graph whose edges arrive one at a
+   time, and find the edge of least weight of each component (exercise
+   10.9). Tests: <code>ch10.sec10.2.5.incremental</code>, <code>ch10.ex10.9</code>.</li>
+<li>Check the contracts of the MFSET: the elements out of range, the
+   forest of <code>count()</code> trees, the merge of two elements already together.
+   Test: <code>contract_mfset.mfset</code>.</li>
+<li>Keep the forest in one vector of integers, with the sizes (or the
+   ranks) at the roots and the halving of the paths. Test:
+   <code>engineered_graph.union-find</code>.</li>
+<li>Realize the algorithm of Rem with splicing, and check it against
+   <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MFSet.html"><code>MFSet</code></a> on random sequences of merges and questions. Test:
+   <code>ordered.rem-union-find</code>.</li>
+<li>Realize a union-find whose merges can be undone back to a checkpoint
+    in <span class="arithmatex">\(O( 1 )\)</span> time each, and use it to answer offline the questions of
+    connectivity of a graph whose edges come and go. Tests:
+    <code>engineered_dynamic.rollback-union-find</code>,
+    <code>engineered_dynamic.offline-connectivity</code>.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+      
+        <script src="../build/figcaption.js"></script>
+      
+        <script src="../build/figure-zoom.js"></script>
+      
+        <script src="../build/katex-init.js"></script>
+      
+        <script src="../build/code-break.js"></script>
+      
+        <script src="../build/text-size.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": false, "draggable": false, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>

@@ -1,0 +1,2145 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A user manual for ADS 0.1.0, algorithms and data structures in C++20.">
+      
+      
+        <meta name="author" content="Donato Meoli">
+      
+      
+      
+        <link rel="prev" href="D-installing.html">
+      
+      
+        <link rel="next" href="F-troubleshooting.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Appendix E Customizing the build - ADS — A User Manual</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    
+      <link rel="stylesheet" href="../build/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#app-E" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden="">
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="ADS — A User Manual" class="md-header__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ADS — A User Manual
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Appendix E Customizing the build
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="deep-purple" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="ADS — A User Manual" class="md-nav__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    ADS — A User Manual
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Front matter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2">
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part I — Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part I — Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="01-introduction.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="02-sequence.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Sequences
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="03-stack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Stacks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="04-queue.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Queues and deques
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="05-memory.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Memory management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part II — Searching and ordering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part II — Searching and ordering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="06-search.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Searching
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="07-dictionary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Hashing and dictionaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="08-tree.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Trees
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="09-priority.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Priority queues
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="10-set.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Sets and filters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="11-mfset.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Disjoint sets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="12-sort.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. Sorting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4">
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part III — Algorithms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part III — Algorithms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="13-algorithm.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13. Algorithm design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="14-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14. Graphs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="15-string.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    15. Strings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="16-geometry.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16. Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="17-numeric.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    17. Numerical algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="18-combinatorial.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    18. Combinatorial generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="19-backtrack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19. Backtracking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="20-complexity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    20. Complexity and intractable problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5">
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part IV — Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part IV — Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="21-compression.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    21. Compression
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="22-succinct.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    22. Succinct structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="23-external.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    23. External memory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="24-concurrent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    24. Concurrency
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="25-parallel.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    25. Parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="26-distributed.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    26. Distributed computing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked="">
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendices
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendices
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="A-writing-structure.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix A Writing a new structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="B-benchmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix B The benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="C-libraries.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix C Working with other libraries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="D-installing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix D Installing ADS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix E Customizing the build
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="E-building.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix E Customizing the build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-E-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E.1 The options of CMake
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-E-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E.2 The level of the contracts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-E-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E.3 The C++20 module
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-E-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E.4 The tests and the benchmarks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-E-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E.5 The makefile of a program
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-E-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E.6 Libraries in places of one's own
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="F-troubleshooting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix F Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7">
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back matter
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Back matter
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Y-glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Z-bibliography.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bibliography
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-E-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E.1 The options of CMake
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-E-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E.2 The level of the contracts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-E-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E.3 The C++20 module
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-E-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E.4 The tests and the benchmarks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-E-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E.5 The makefile of a program
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-E-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E.6 Libraries in places of one's own
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="app-E">Appendix E. Customizing the build<a class="headerlink" href="#app-E" title="Permanent link">¶</a></h1>
+<p>[Source: <a href="https://github.com/dmeoli/ADS/blob/main/manual/guide/building.md"><code>manual/guide/building.md</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/CMakeLists.txt"><code>CMakeLists.txt</code></a>, <a href="https://github.com/dmeoli/ADS/tree/main/cmake"><code>cmake/</code></a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/lib/makefile-c"><code>lib/makefile-c</code></a>, <code>extlib/</code>]</p>
+<!--
+  The guide to the options of the build of ADS, written once and included
+  as appendix E of the manual (chapters/E-building.md), and hence published
+  with the PDF and with the site of each version, beside the guide to the
+  installation (guide/installing.md, appendix D) and the troubleshooting
+  (guide/troubleshooting.md, appendix F).
+-->
+
+<p>This appendix collects the switches of the build of ADS in the order in which
+one needs them: the options of CMake, the level of the contracts, the C++20
+module, the tests and the benchmarks, the makefile of a program that does not
+use CMake, and the ways to point the build to libraries that are not where
+the compiler looks. The reasons behind each option are in
+<a href="01-introduction.html#sec-1-10-2">§1.10.2</a> to
+<a href="01-introduction.html#sec-1-10-5">§1.10.5</a>; here we give the switch, its
+default and the command that sets it. Since ADS is header-only, these options
+matter for the build of the tests, of the benchmarks and of the module, and,
+through the package of CMake and <code>ads.pc</code>, for the programs that take an ADS
+installed with a backend on.</p>
+<h2 id="sec-E-1">E.1 The options of CMake<a class="headerlink" href="#sec-E-1" title="Permanent link">¶</a></h2>
+<p>An option is given at configure time, e.g., <code>cmake -S . -B build
+-DADS_WITH_GMP=OFF</code>, and kept in the cache of the build folder until it is
+given again; <code>cmake -LH build</code> lists the options with their current values
+and their descriptions. The options of the optional libraries take three
+values: <code>AUTO</code> turns the library on where it is found, <code>ON</code> requires it (and
+stops the configuration when it is missing, with the message of
+<a href="F-troubleshooting.html#sec-F-1">§F.1</a>), and <code>OFF</code> leaves it out.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>What it turns on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADS_WITH_GMP</code></td>
+<td><code>AUTO</code></td>
+<td><code>BigInteger</code> and <code>Rational</code> on GMP</td>
+</tr>
+<tr>
+<td><code>ADS_WITH_BLAS</code></td>
+<td><code>AUTO</code></td>
+<td><code>gemm()</code> on a CBLAS</td>
+</tr>
+<tr>
+<td><code>ADS_WITH_BOOST</code></td>
+<td><code>AUTO</code></td>
+<td>the delegations to the headers of Boost (1.83 or later)</td>
+</tr>
+<tr>
+<td><code>ADS_WITH_HWLOC</code></td>
+<td><code>AUTO</code></td>
+<td>the placement of the threads of the pool on hwloc 2</td>
+</tr>
+<tr>
+<td><code>ADS_WITH_HIGHWAY</code></td>
+<td><code>AUTO</code></td>
+<td>the vector kernels on Google Highway</td>
+</tr>
+<tr>
+<td><code>ADS_WITH_LEMON</code></td>
+<td><code>AUTO</code></td>
+<td>the target <code>ADS::LEMON</code> of LEMON (or abLEMON)</td>
+</tr>
+<tr>
+<td><code>ADS_WITH_HURCHALLA</code></td>
+<td><code>OFF</code></td>
+<td><code>powMod()</code>, <code>isPrime()</code> and <code>factorize()</code> on Hurchalla</td>
+</tr>
+<tr>
+<td><code>ADS_WITH_LIBSAIS</code></td>
+<td><code>OFF</code></td>
+<td>the transform of Burrows and Wheeler of libsais</td>
+</tr>
+<tr>
+<td><code>ADS_WITH_OPENMP</code></td>
+<td><code>OFF</code></td>
+<td>the executor of OpenMP</td>
+</tr>
+<tr>
+<td><code>ADS_WITH_TBB</code></td>
+<td><code>OFF</code></td>
+<td>the executor of oneTBB</td>
+</tr>
+<tr>
+<td><code>ADS_WITH_FASTFLOW</code></td>
+<td><code>OFF</code></td>
+<td>the executor of FastFlow (<code>FASTFLOW_DIR</code> its sources)</td>
+</tr>
+<tr>
+<td><code>ADS_WITH_MPI</code></td>
+<td><code>OFF</code></td>
+<td>the distributed sort and runtime on MPI</td>
+</tr>
+<tr>
+<td><code>ADS_WITH_&lt;R&gt;</code></td>
+<td><code>AUTO</code></td>
+<td>the target <code>ADS::&lt;r&gt;</code> of a runtime or a library of appendix C</td>
+</tr>
+<tr>
+<td><code>ADS_WITH_PYTHON</code></td>
+<td><code>AUTO</code></td>
+<td>the package <code>ads-python</code>, on nanobind</td>
+</tr>
+<tr>
+<td><code>ADS_SHARED_RUNTIME</code></td>
+<td><code>OFF</code></td>
+<td>the state of the threads in the shared library <code>ADS::runtime</code> (<a href="01-introduction.html#sec-1-10-3">§1.10.3</a>)</td>
+</tr>
+<tr>
+<td><code>ADS_BUILD_MODULE</code></td>
+<td><code>OFF</code></td>
+<td>the C++20 module <code>ads</code> (<a href="#sec-E-3">§E.3</a>)</td>
+</tr>
+<tr>
+<td><code>ADS_BUILD_TESTS</code></td>
+<td><code>ON</code> as the main project</td>
+<td>the tests (<a href="#sec-E-4">§E.4</a>)</td>
+</tr>
+<tr>
+<td><code>ADS_TEST_CONTRACTS</code></td>
+<td><code>3</code></td>
+<td>the level of the contracts of the tests</td>
+</tr>
+<tr>
+<td><code>ADS_BENCHMARKS</code></td>
+<td><code>OFF</code></td>
+<td>the benchmarks of <code>bench/</code> (<a href="#sec-E-4">§E.4</a>)</td>
+</tr>
+<tr>
+<td><code>ADS_INSTALL_CMAKEDIR</code></td>
+<td><code>share/cmake/ADS</code></td>
+<td>where the package of CMake is installed</td>
+</tr>
+<tr>
+<td><code>ADS_INSTALL_PKGCONFIGDIR</code></td>
+<td><code>share/pkgconfig</code></td>
+<td>where <code>ads.pc</code> is installed</td>
+</tr>
+</tbody>
+</table>
+<p>In the row <code>ADS_WITH_&lt;R&gt;</code>, <code>&lt;R&gt;</code> is one of <code>STDPAR</code>, <code>STDEXEC</code>, <code>TASKFLOW</code>,
+<code>KOKKOS</code>, <code>BOOST_MPI</code>, <code>CEREAL</code>, <code>EIGEN</code>, <code>METIS</code>, <code>KAHIP</code>, <code>GRAPHBLAS</code>,
+<code>NETWORKIT</code>, <code>CROARING</code> and <code>SDSL</code>, and the target that each one makes is
+linked by a program that wants it, never carried by <code>ADS::ADS</code>
+(<a href="C-libraries.html#sec-C-1">§C.1</a> onwards). The configuration prints the
+backends that it has turned on, in its lines that start with <code>ADS:</code> (e.g.,
+<code>ADS: GMP ON, CBLAS OFF</code>, <code>ADS: hwloc ON</code>, and <code>ADS: runtimes of the program
+found:</code> followed by the targets made), so that the result of each <code>AUTO</code> can
+be read in its output. The build type is <code>Release</code> when
+none is given (<code>-DCMAKE_BUILD_TYPE=Debug</code> for a debugger), and a
+sanitizer is turned on by the flags of the compiler, e.g.,
+<code>-DCMAKE_CXX_FLAGS=-fsanitize=address</code>, which the build reads to tell the
+headers and the tests (<a href="01-introduction.html#sec-1-10-2">§1.10.2</a>).</p>
+<p>The makefile has the same options with the same names, given on its command
+line with <code>auto</code>, <code>1</code> and <code>0</code> for <code>AUTO</code>, <code>ON</code> and <code>OFF</code> (e.g., <code>make test
+ADS_WITH_GMP=0 ADS_WITH_BLAS=0</code>), and <code>make backends</code> prints what it has
+found; Kokkos and the package of Python are built only by CMake.</p>
+<h2 id="sec-E-2">E.2 The level of the contracts<a class="headerlink" href="#sec-E-2" title="Permanent link">¶</a></h2>
+<p>The preconditions, the postconditions, the invariants and the audits of the
+operations (<a href="01-introduction.html#sec-1-7-1">§1.7.1</a>) are checked at the level of
+the macro <code>ADS_CONTRACTS</code>: <code>0</code> none, <code>1</code> the preconditions, <code>2</code> also the
+postconditions, <code>3</code> also the invariants and the audits, whose checks may
+cost more than the operations they guard. When a program does not define
+it, the level is <code>1</code>, or <code>0</code> where <code>NDEBUG</code> is defined (as in the build type
+<code>Release</code> of CMake); a program sets it for its own translation units, e.g.,</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">target_compile_definitions</span><span class="p">(</span><span class="s">prog</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">ADS_CONTRACTS=3</span><span class="p">)</span>
+</code></pre></div>
+<p>or <code>-DADS_CONTRACTS=3</code> on the line of the compiler, and the same level must
+be given to every translation unit of the program, since the headers are
+compiled in each of them. A violated contract throws
+<code>ADS::contract_violation</code> with the message of
+<a href="F-troubleshooting.html#sec-F-5">§F.5</a>. The tests are built at the level
+<code>ADS_TEST_CONTRACTS</code>, 3 by default (<code>-DADS_TEST_CONTRACTS=1</code> for tests
+closer to a program built in <code>Debug</code>), and the benchmarks at the level 0.</p>
+<h2 id="sec-E-3">E.3 The C++20 module<a class="headerlink" href="#sec-E-3" title="Permanent link">¶</a></h2>
+<p>The module <code>ads</code> is built from the sources, since its interface is compiled
+by the compiler of the program, by</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>cmake<span class="w"> </span>-S<span class="w"> </span>ADS<span class="w"> </span>-B<span class="w"> </span>ADS/build<span class="w"> </span>-G<span class="w"> </span>Ninja<span class="w"> </span>-DADS_BUILD_MODULE<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">      </span>-DCMAKE_CXX_COMPILER<span class="o">=</span>clang++
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>cmake<span class="w"> </span>--build<span class="w"> </span>ADS/build
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>cmake<span class="w"> </span>--install<span class="w"> </span>ADS/build<span class="w"> </span>--prefix<span class="w"> </span>&lt;prefix&gt;
+</code></pre></div>
+<p>with CMake 3.28 or later, Ninja 1.11 or later (or the generator of Visual
+Studio) and Clang 16 (with <code>clang-scan-deps</code>) or GCC 15 or later; where one
+of them is missing, the configuration turns the option off with the warning
+of <a href="F-troubleshooting.html#sec-F-1">§F.1</a>. A project then links
+<code>ADS::ADS_module</code> (or <code>ADS::ADS_module_core</code>, <code>ADS::ADS_module_base</code>,
+<code>ADS::ADS_module_advanced</code> for a single set) in place of <code>ADS::ADS</code>, and
+writes <code>import ads;</code>. Without CMake, <code>make test ADSMOD=1 CXX=clang++</code> builds
+the module and the test that imports it. What the module exports, and what
+it cannot carry (the macros, the backends not compiled into it), is in
+<a href="01-introduction.html#sec-1-10-5">§1.10.5</a>.</p>
+<h2 id="sec-E-4">E.4 The tests and the benchmarks<a class="headerlink" href="#sec-E-4" title="Permanent link">¶</a></h2>
+<p>The tests are built when ADS is the main project, and run by <code>ctest</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>cmake<span class="w"> </span>--build<span class="w"> </span>build<span class="w"> </span>-j<span class="w"> </span><span class="m">8</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>ctest<span class="w"> </span>--test-dir<span class="w"> </span>build<span class="w"> </span>-j<span class="w"> </span><span class="m">8</span><span class="w"> </span>--output-on-failure
+</code></pre></div>
+<p>where <code>ctest -R &lt;regex&gt;</code> runs the tests whose name matches, e.g., <code>ctest
+--test-dir build -R ch04.ex4.4</code>, and each program of <code>test/</code> also runs one
+of its tests by name (<code>build/test/ch04 ex4.4</code>) and lists them (<code>-l</code>); the
+list of the tests is <code>test/tests.txt</code>
+(<a href="01-introduction.html#sec-1-10-2">§1.10.2</a>). <code>-DADS_BUILD_TESTS=OFF</code> leaves
+them out, as the packages do. With the makefile, <code>make -j4 test</code> builds and
+runs the same tests in <code>build-make</code>, and <code>make test-&lt;program&gt;</code> those of one
+program.</p>
+<p>The benchmarks are built by <code>-DADS_BENCHMARKS=ON</code> (or by <code>make bench</code>), in
+<code>Release</code>, at the level 0 of the contracts, against the other libraries that
+the configuration finds; the libraries of the comparisons that are not
+packaged are given by the folders of their sources (e.g.,
+<code>-DADS_PARLAY=&lt;dir&gt;</code>, <code>-DADS_TLX=&lt;dir&gt;</code>; <code>cmake -LH build | grep '^// the
+sources'</code> lists them). How they are run and measured is in <a href="B-benchmarks.html#app-B">appendix
+B</a>.</p>
+<h2 id="sec-E-5">E.5 The makefile of a program<a class="headerlink" href="#sec-E-5" title="Permanent link">¶</a></h2>
+<p>A program built by make takes ADS from its sources through
+<code>lib/makefile-c</code>, which defines the headers (<code>ADSH</code>), the flags of the
+compiler with the backends turned on (<code>ADSINC</code>), the libraries
+(<code>ADSLIB</code>) and the object of the module when it is built (<code>ADSOBJ</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nv">ADSSDR</span><span class="w"> </span><span class="o">=</span><span class="w"> </span>&lt;the<span class="w"> </span>directory<span class="w"> </span>of<span class="w"> </span>ADS&gt;
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nv">ADSODR</span><span class="w"> </span><span class="o">=</span><span class="w"> </span>&lt;the<span class="w"> </span>directory<span class="w"> </span>of<span class="w"> </span>the<span class="w"> </span>objects&gt;
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="cp">include $(ADSSDR)/lib/makefile-c</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="nf">prog</span><span class="o">:</span><span class="w"> </span><span class="n">prog</span>.<span class="n">cpp</span> <span class="k">$(</span><span class="nv">ADSH</span><span class="k">)</span> <span class="k">$(</span><span class="nv">ADSOBJ</span><span class="k">)</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="k">$(</span>CXX<span class="k">)</span><span class="w"> </span><span class="k">$(</span>CXXFLAGS<span class="k">)</span><span class="w"> </span><span class="k">$(</span>ADSINC<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span><span class="nv">$@</span><span class="w"> </span>prog.cpp<span class="w"> </span><span class="k">$(</span>ADSOBJ<span class="k">)</span><span class="w"> </span><span class="k">$(</span>ADSLIB<span class="k">)</span>
+</code></pre></div>
+<p>The backends are chosen on its command line as in <a href="#sec-E-1">§E.1</a>; the
+runtimes of a program, cereal, CRoaring, sdsl-lite and the libraries of
+graphs have variables of their own (<code>ADSINTEROPINC</code> and <code>ADSINTEROPLIB</code>,
+<code>ADSCEREALINC</code>, <code>ADSCOLUMNARINC</code> and <code>ADSCOLUMNARLIB</code>, <code>ADSGRAPHSINC</code> and
+<code>ADSGRAPHSLIB</code>), which a program adds when it uses them; the head of
+<code>lib/makefile-c</code> lists them all. With <code>ADS_SHARED_RUNTIME=1</code> (since 0.2.0)
+<code>lib/makefile-runtime</code> builds the shared library of the state of the threads
+in <code>$(ADSODR)/runtime</code>, adds its define to <code>ADSINC</code> and the library, with its
+directory searched when the program runs, to <code>ADSLIB</code>, and gives it in
+<code>ADSRTDEP</code>, on which a program depends; a shared library of the program that
+includes ADS links it as well (<a href="01-introduction.html#sec-1-10-3">§1.10.3</a>).
+A program with neither CMake nor make needs only the path of the headers and
+C++20, e.g., <code>g++ -std=c++20 -I&lt;prefix&gt;/include prog.cpp -pthread</code>, or
+<code>$(pkg-config --cflags ads)</code> for an installed ADS.</p>
+<h2 id="sec-E-6">E.6 Libraries in places of one's own<a class="headerlink" href="#sec-E-6" title="Permanent link">¶</a></h2>
+<p>CMake looks for a library in the prefixes of <code>CMAKE_PREFIX_PATH</code> and in the
+folder of the variable <code>&lt;Package&gt;_ROOT</code>, e.g.,</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span>-DCMAKE_PREFIX_PATH<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/opt/gmp;</span><span class="nv">$HOME</span><span class="s2">/opt/hwloc"</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span>-DBoost_ROOT<span class="o">=</span>/opt/boost_1_87_0
+</code></pre></div>
+<p>and where a library has no package of CMake, by the variables that name its
+headers and its library, which are those that the message of a missing
+library gives (<a href="F-troubleshooting.html#sec-F-1">§F.1</a>): <code>GMP_INCLUDE_DIR</code> and
+<code>GMP_LIBRARY</code>, <code>CBLAS_INCLUDE_DIR</code> and <code>CBLAS_LIBRARY</code>, <code>HWLOC_INCLUDE_DIR</code>
+and <code>HWLOC_LIBRARY</code>, <code>HWY_INCLUDE_DIR</code> and <code>HWY_LIBRARY</code>, <code>LEMON_INCLUDE_DIR</code>,
+<code>HURCHALLA_ROOT</code>, <code>MPI_HOME</code>, and for the libraries of appendix C those
+listed at the head of <code>cmake/ADSInterop.cmake</code> (e.g., <code>Kokkos_DIR</code>,
+<code>EIGEN3_INCLUDE_DIR</code>, <code>METIS_INCLUDE_DIR</code> and <code>METIS_LIBRARY</code>). A program
+that finds an installed ADS with a backend on finds that backend in the same
+way, since the package of ADS looks for it again.</p>
+<p>The makefile looks for each library where
+<code>extlib/makefile-default-paths-&lt;os&gt;</code> says (an empty <code>&lt;Library&gt;_ROOT</code>
+meaning where the compiler looks, e.g., <code>FastFlow_ROOT = /opt/fastflow</code>). A
+copy of that file as <code>extlib/makefile-paths</code>, which git ignores, sets the
+folders of a machine once, and a single build takes them on its command line,
+e.g., <code>make test GMP=$HOME/opt/gmp</code>, where <code>GMP=</code>, <code>BLAS=</code> and <code>BOOST=</code> stand
+for <code>GMP_ROOT=</code>, <code>BLAS_ROOT=</code> and <code>Boost_ROOT=</code>, and <code>BLAS_LIB</code> names the
+CBLAS to link.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+      
+        <script src="../build/figcaption.js"></script>
+      
+        <script src="../build/figure-zoom.js"></script>
+      
+        <script src="../build/katex-init.js"></script>
+      
+        <script src="../build/code-break.js"></script>
+      
+        <script src="../build/text-size.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": false, "draggable": false, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>

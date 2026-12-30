@@ -1,0 +1,3181 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A user manual for ADS 0.1.0, algorithms and data structures in C++20.">
+      
+      
+        <meta name="author" content="Donato Meoli">
+      
+      
+      
+        <link rel="prev" href="02-sequence.html">
+      
+      
+        <link rel="next" href="04-queue.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>3. Stacks - ADS — A User Manual</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    
+      <link rel="stylesheet" href="../build/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ch-3" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden="">
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="ADS — A User Manual" class="md-header__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ADS — A User Manual
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              3. Stacks
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="deep-purple" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="ADS — A User Manual" class="md-nav__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    ADS — A User Manual
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Front matter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked="">
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part I — Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part I — Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="01-introduction.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="02-sequence.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Sequences
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Stacks
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="03-stack.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Stacks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 The interface
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 A stack on a vector
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 A stack on a sequence
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.4 Several stacks in one vector
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.5 A stack with the minimum
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.6 Arithmetic expressions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.7 Algorithms on a stack
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.8 Dyck words and matched brackets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.9 Discussion and references
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.10 Exercises
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="04-queue.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Queues and deques
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="05-memory.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Memory management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part II — Searching and ordering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part II — Searching and ordering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="06-search.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Searching
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="07-dictionary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Hashing and dictionaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="08-tree.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Trees
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="09-priority.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Priority queues
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="10-set.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Sets and filters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="11-mfset.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Disjoint sets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="12-sort.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. Sorting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4">
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part III — Algorithms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part III — Algorithms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="13-algorithm.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13. Algorithm design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="14-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14. Graphs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="15-string.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    15. Strings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="16-geometry.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16. Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="17-numeric.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    17. Numerical algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="18-combinatorial.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    18. Combinatorial generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="19-backtrack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19. Backtracking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="20-complexity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    20. Complexity and intractable problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5">
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part IV — Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part IV — Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="21-compression.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    21. Compression
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="22-succinct.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    22. Succinct structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="23-external.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    23. External memory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="24-concurrent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    24. Concurrency
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="25-parallel.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    25. Parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="26-distributed.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    26. Distributed computing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6">
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendices
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendices
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="A-writing-structure.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix A Writing a new structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="B-benchmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix B The benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="C-libraries.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix C Working with other libraries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="D-installing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix D Installing ADS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="E-building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix E Customizing the build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="F-troubleshooting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix F Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7">
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back matter
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Back matter
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Y-glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Z-bibliography.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bibliography
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 The interface
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 A stack on a vector
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 A stack on a sequence
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.4 Several stacks in one vector
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.5 A stack with the minimum
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.6 Arithmetic expressions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.7 Algorithms on a stack
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.8 Dyck words and matched brackets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.9 Discussion and references
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-3-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.10 Exercises
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="ch-3">3. Stacks<a class="headerlink" href="#ch-3" title="Permanent link">¶</a></h1>
+<p>[Source: <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/ArrayStack.h"><code>include/ADS/stack/ArrayStack.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/SequenceStack.h"><code>SequenceStack.h</code></a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/MultiStack.h"><code>MultiStack.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/MinStack.h"><code>MinStack.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/Expressions.h"><code>Expressions.h</code></a>, <code>StackAlgorithms.h</code>]</p>
+<p>We are concerned in this chapter with the <em>stack</em>, i.e., a sequence to
+which items are added, and from which they are removed, at one end only
+(its <em>top</em>): the last item added is the first one removed (LIFO, for "last
+in, first out"). A computation typically needs a stack when it has to come
+back to the points it left in the reverse order in which it left them, as
+with the calls of a program, the open parentheses of an expression or the
+choices of a backtracking search. The headers of <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS/stack"><code>ADS/stack</code></a> realize it on
+a vector of fixed capacity (<a href="03-stack.html#sec-3-2">§3.2</a>), on a sequence
+with an efficient head (<a href="03-stack.html#sec-3-3">§3.3</a>), as several stacks
+sharing one vector (<a href="03-stack.html#sec-3-4">§3.4</a>) and as a stack that also
+gives its least item (<a href="03-stack.html#sec-3-5">§3.5</a>). We then use a stack
+to evaluate and translate arithmetic expressions
+(<a href="03-stack.html#sec-3-6">§3.6</a>), collect the algorithms that reach a stack
+through its operations only, and hence run on any realization
+(<a href="03-stack.html#sec-3-7">§3.7</a>), and relate the stack to the balanced
+sequences, i.e., the Dyck words and the matched strings of brackets
+(<a href="03-stack.html#sec-3-8">§3.8</a>). <a href="03-stack.html#tab-3-1">Table 3.1</a>
+summarizes the costs. In the sets of <a href="01-introduction.html#sec-1-9">§1.9</a>,
+the headers of this chapter are all base.</p>
+<h2 id="sec-3-1">3.1 The interface<a class="headerlink" href="#sec-3-1" title="Permanent link">¶</a></h2>
+<p>The STACK of <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, §4.3.1</a> has
+four operations: <code>push( v )</code> adds the item <span class="arithmatex">\(v\)</span> on top, <code>pop()</code> removes the
+item on top and returns it, <code>top()</code> reads it, and <code>empty()</code> is true when there
+is no item. Their meaning is fixed by the two axioms</p>
+<div class="arithmatex">\[
+\mathrm{top}( \mathrm{push}( S , v ) ) = v , \qquad
+\mathrm{pop}( \mathrm{push}( S , v ) ) = S , \tag{3.1}
+\]</div>
+<p>where <code>top()</code> and <code>pop()</code> are undefined on the empty stack, which is the
+precondition that the realizations check in their contracts (cf. the
+concept <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1Stack.html"><code>Stack</code></a> of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/ADT.h"><code>ADS/ADT.h</code></a>, which requires the type <code>Item</code> and the four
+operations, but no other). Throughout the chapter <span class="arithmatex">\(n\)</span> is the number of
+items of a stack, <span class="arithmatex">\(c\)</span> the capacity of a stack on a vector, and <span class="arithmatex">\(k\)</span> the
+number of stacks that share one vector. All the realizations of
+<a href="03-stack.html#tab-3-1">Table 3.1</a> model the concept, but for <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MultiStack.html"><code>MultiStack</code></a>,
+whose operations take the index of a stack as their first argument, and the
+algorithms of <a href="03-stack.html#sec-3-7">§3.7</a> therefore run on the other
+three.</p>
+<p><span id="tab-3-1"></span><strong>Table 3.1.</strong> The realizations of the STACK in
+<a href="https://github.com/dmeoli/ADS/tree/main/include/ADS/stack"><code>ADS/stack</code></a> and the cost of their operations; <span class="arithmatex">\(n\)</span> is the number of items,
+<span class="arithmatex">\(c\)</span> the capacity, <span class="arithmatex">\(k\)</span> the number of stacks, and <span class="arithmatex">\(N \ge n\)</span> the largest
+number of items held at once since the stack was built (its vectors never
+shrink).</p>
+<table>
+<thead>
+<tr>
+<th>Realization</th>
+<th>Representation</th>
+<th>Space</th>
+<th><code>push</code>, <code>pop</code>, <code>top</code></th>
+<th>Capacity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a></td>
+<td>a vector, the top in the place <span class="arithmatex">\(n - 1\)</span></td>
+<td><span class="arithmatex">\(\Theta( c )\)</span></td>
+<td><span class="arithmatex">\(O( 1 )\)</span></td>
+<td><span class="arithmatex">\(c\)</span>, fixed</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SequenceStack.html"><code>SequenceStack</code></a></td>
+<td>a sequence, the top its first item</td>
+<td>that of the sequence</td>
+<td><span class="arithmatex">\(O( 1 )\)</span> on a list</td>
+<td>none</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MultiStack.html"><code>MultiStack</code></a></td>
+<td><span class="arithmatex">\(k\)</span> linked stacks in one vector</td>
+<td><span class="arithmatex">\(\Theta( N + k )\)</span></td>
+<td><span class="arithmatex">\(O( 1 )\)</span> amortized</td>
+<td>none</td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a></td>
+<td>two vectors, the items and the minima</td>
+<td><span class="arithmatex">\(\Theta( N )\)</span></td>
+<td><span class="arithmatex">\(O( 1 )\)</span> amortized, <code>min()</code> too</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>All four give the strong guarantee on <code>push()</code> when a copy, an assignment,
+a comparison or an allocation throws (since 0.2.0): <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a> counts the
+item only after it is stored, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> finds whether the item is a new
+minimum before it stores anything and takes the item back if the minimum
+cannot be stored, and <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MultiStack.html"><code>MultiStack</code></a> builds the item in its cell. The free
+cells of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MultiStack.html"><code>MultiStack</code></a> hold no item, so that, as for the sequence stack on a
+list, its items need no default constructor.</p>
+<h2 id="sec-3-2">3.2 A stack on a vector<a class="headerlink" href="#sec-3-2" title="Permanent link">¶</a></h2>
+<p><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a> keeps the <span class="arithmatex">\(n\)</span> items in the places <span class="arithmatex">\(0 , \ldots , n - 1\)</span> of a
+vector <span class="arithmatex">\(A\)</span> of <span class="arithmatex">\(c\)</span> places, with the item at the bottom in <span class="arithmatex">\(A[ 0 ]\)</span> and the top
+in <span class="arithmatex">\(A[ n - 1 ]\)</span>. Hence <code>push( v )</code> writes the place <span class="arithmatex">\(n\)</span> and increments <span class="arithmatex">\(n\)</span>,
+while <code>pop()</code> decrements <span class="arithmatex">\(n\)</span> and returns the item of the place <span class="arithmatex">\(n\)</span> (<a href="03-stack.html#alg-3-1">Algorithm
+3.1</a>), each in constant time. Its vector is allocated
+once, when the stack is built (its <span class="arithmatex">\(c\)</span> places are then default-constructed,
+which costs <span class="arithmatex">\(O( c )\)</span> time and requires items with a default constructor), and
+the only precondition besides those of (3.1) is that <code>push()</code> finds the stack
+not full, i.e., <span class="arithmatex">\(n &lt; c\)</span>. <a href="03-stack.html#fig-3-1">Figure 3.1</a> shows the vector
+before and after the two operations. We remark that <code>pop()</code> does not clear the
+place it frees: the item is moved out of it, and the place is simply no longer
+counted.</p>
+<p><span id="fig-3-1"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/stack-array.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 3.1. An klzzwxh:0083 of capacity \(c = 8\) with the items a, b, c, d, after push(e) and after pop(); the place that push(e) fills is in orange, the one that pop() reads in violet, and the free places outlined." src="../figures/stack-array.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/stack-array-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 3.1. An klzzwxh:0092 of capacity \(c = 8\) with the items a, b, c, d, after push(e) and after pop(); the place that push(e) fills is in orange, the one that pop() reads in violet, and the free places outlined." src="../figures/stack-array-dark.svg#only-dark"></a></p>
+<p><span id="alg-3-1"></span><strong>Algorithm 3.1.</strong> The operations of
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a> (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, §4.3.2</a>);
+<span class="arithmatex">\(A[ 0 .. c - 1 ]\)</span> is the vector.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{push}( v ) \cr
+2 &amp; \quad A[ n ] \gets v;\ n \gets n + 1
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{pop}() \cr
+2 &amp; \quad n \gets n - 1 \cr
+3 &amp; \quad \textbf{return}\ A[ n ]
+\end{array}
+\]</div>
+<p><span id="lem-3-1"></span><strong>Lemma 3.1.</strong> <em>Let an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a> of
+capacity <span class="arithmatex">\(c\)</span> undergo any sequence of operations whose preconditions hold.
+Then its items are those of <span class="arithmatex">\(A[ 0 .. n - 1 ]\)</span>, from the bottom to the top,
+with <span class="arithmatex">\(0 \le n \le c\)</span>, and its operations satisfy the axioms (3.1). Each of
+<code>push()</code>, <code>pop()</code>, <code>top()</code> and <code>empty()</code> takes <span class="arithmatex">\(O( 1 )\)</span> time, while the
+construction takes <span class="arithmatex">\(O( c )\)</span> time and <span class="arithmatex">\(\Theta( c )\)</span> space.</em></p>
+<p><em>Proof.</em> By induction on the operations, the new stack having <span class="arithmatex">\(n = 0\)</span>. A
+<code>push( v )</code> with <span class="arithmatex">\(n &lt; c\)</span> writes <span class="arithmatex">\(v\)</span> in <span class="arithmatex">\(A[ n ]\)</span> and increments <span class="arithmatex">\(n\)</span>, which
+stays at most <span class="arithmatex">\(c\)</span>, so that <span class="arithmatex">\(v\)</span> is the new top and the places below it are
+untouched; hence <code>top()</code>, which reads <span class="arithmatex">\(A[ n - 1 ]\)</span>, gives <span class="arithmatex">\(v\)</span> right after it.
+A <code>pop()</code> with <span class="arithmatex">\(n &gt; 0\)</span> decrements <span class="arithmatex">\(n\)</span> and returns <span class="arithmatex">\(A[ n ]\)</span>, the old top, and
+leaves <span class="arithmatex">\(A[ 0 .. n - 1 ]\)</span>, which right after a <code>push()</code> is the stack before it,
+i.e., <span class="arithmatex">\(\mathrm{pop}( \mathrm{push}( S , v ) ) = S\)</span>. Each operation makes a
+constant number of steps, and the constructor allocates and default-constructs
+the <span class="arithmatex">\(c\)</span> places (<a href="01-introduction.html#sec-1-6">§1.6</a>). <span class="arithmatex">\(\square\)</span></p>
+<p>The code follows the pseudocode line by line, and its contracts check the
+preconditions above, the number of items after each operation, and, after a
+<code>push( v )</code>, that <span class="arithmatex">\(n \le c\)</span> and that <span class="arithmatex">\(v\)</span> is on top. For instance, with the
+header <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/ArrayStack.h"><code>ADS/stack/ArrayStack.h</code></a>,</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">ADS</span><span class="o">::</span><span class="n">ArrayStack</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">S</span><span class="p">(</span><span class="w"> </span><span class="mi">8</span><span class="w"> </span><span class="p">);</span><span class="w">  </span><span class="c1">// c = 8, n = 0</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">S</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="w"> </span><span class="s">"a"</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">S</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="w"> </span><span class="s">"b"</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">S</span><span class="p">.</span><span class="n">pop</span><span class="p">();</span><span class="w">  </span><span class="c1">// t is "b", and n = 1</span>
+</code></pre></div>
+<p>where <code>pop()</code> moves the item out of the place <span class="arithmatex">\(n\)</span> (line 3 of <code>pop()</code>)
+instead of copying it. This matters when the items own memory (say,
+strings or vectors), since the place left behind is
+not read again before a <code>push()</code> overwrites it. Beside the four operations,
+<code>size()</code> and <code>capacity()</code> give <span class="arithmatex">\(n\)</span> and <span class="arithmatex">\(c\)</span>. A stack is copied item by item
+into a vector of the same capacity and moved in <span class="arithmatex">\(O( 1 )\)</span> time (the stack
+moved from is left empty, with no capacity), while <code>swap()</code> exchanges the items
+and the capacities of two stacks in <span class="arithmatex">\(O( 1 )\)</span> time, and the assignment
+copies and swaps. Two stacks are equal
+when they hold the same items in the same order, whatever their
+capacities. Also, the class gives a read-only, contiguous view of its items
+from the bottom to the top, through <code>begin()</code> and <code>end()</code> (or <code>cbegin()</code>
+and <code>cend()</code>), whose iterators are plain pointers. With the aliases
+<code>value_type</code>, <code>size_type</code>, <code>difference_type</code>, <code>reference</code>,
+<code>const_reference</code>, <code>iterator</code> and <code>const_iterator</code> of a container of the
+standard library, the algorithms of the standard library run on this view
+unchanged, while the operations of the STACK remain the only way to modify
+it.</p>
+<p><span id="rem-3-1"></span><strong>Remark 3.1.</strong> We keep the capacity of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a>
+fixed, since this is the realization of <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+§4.3.2</a>. In <a href="Z-bibliography.html#ref-morin-cpp">Morin 2013,
+§2.1</a>, instead, the realization resizes the
+vector to <span class="arithmatex">\(2 n\)</span> places when it is full and when <span class="arithmatex">\(3 n\)</span> does not exceed its
+capacity, which costs <span class="arithmatex">\(O( 1 )\)</span> amortized time per operation by an argument like
+that of <a href="03-stack.html#lem-3-3">Lemma 3.3</a>, and <code>std::vector</code> with <code>push_back</code>
+and <code>pop_back</code> behaves in the same way, but it never shrinks. Both the stacks
+of <a href="03-stack.html#sec-3-4">§3.4</a> and <a href="03-stack.html#sec-3-5">§3.5</a> rest on
+<code>std::vector</code>, and have no capacity for this reason.</p>
+<p>In <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/ArrayStack.h"><code>ADS/stack/ArrayStack.h</code></a>, the declarations of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a> that a user
+calls are</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// declarations of &lt;ADS/stack/ArrayStack.h&gt;</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">class</span><span class="w"> </span><span class="nc">ArrayStack</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="p">{</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w"> </span><span class="k">using</span><span class="w"> </span><span class="n">Item</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">T</span><span class="p">;</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w"> </span><span class="k">explicit</span><span class="w"> </span><span class="n">ArrayStack</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">dim</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">empty</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="nf">top</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="nf">pop</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">push</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">capacity</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="k">operator</span><span class="o">==</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">ArrayStack</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<h2 id="sec-3-3">3.3 A stack on a sequence<a class="headerlink" href="#sec-3-3" title="Permanent link">¶</a></h2>
+<p>Any SEQUENCE realizes a stack if its first item is taken as the top:</p>
+<div class="arithmatex">\[
+\mathrm{top}() = \mathrm{read}( \mathrm{head}() ) , \quad
+\mathrm{pop}() = \mathrm{remove}( \mathrm{head}() ) , \quad
+\mathrm{push}( v ) = \mathrm{insert}( \mathrm{head}() , v ) , \tag{3.2}
+\]</div>
+<p>which is the definition of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SequenceStack.html"><code>SequenceStack</code></a> (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+§4.3.1</a>), written in
+<a href="03-stack.html#alg-3-2">Algorithm 3.2</a> on the sequence <span class="arithmatex">\(S\)</span> that the class
+holds.</p>
+<p><span id="alg-3-2"></span><strong>Algorithm 3.2.</strong> The operations of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SequenceStack.html"><code>SequenceStack</code></a>
+(<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, §4.3.1</a>).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{top}() \cr
+2 &amp; \quad \textbf{return}\ S.\mathrm{read}( S.\mathrm{head}() )
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{pop}() \cr
+2 &amp; \quad v \gets S.\mathrm{read}( S.\mathrm{head}() ) \cr
+3 &amp; \quad S.\mathrm{remove}( S.\mathrm{head}() ) \cr
+4 &amp; \quad \textbf{return}\ v
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{push}( v ) \cr
+2 &amp; \quad S.\mathrm{insert}( S.\mathrm{head}() , v )
+\end{array}
+\]</div>
+<p><span id="lem-3-2"></span><strong>Lemma 3.2.</strong> <em>On any realization of the
+SEQUENCE that satisfies the axioms (1.4), the operations (3.2) satisfy the
+axioms (3.1), and <code>empty()</code> is that of the sequence. On <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1List.html"><code>List</code></a> and on
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SinglyList.html"><code>SinglyList</code></a> each of them takes <span class="arithmatex">\(O( 1 )\)</span> time, with no capacity.</em></p>
+<p><em>Proof.</em> By (1.4) with <span class="arithmatex">\(p = \mathrm{head}()\)</span>, i.e., <span class="arithmatex">\(\mathit{pos}_0\)</span>, the
+insertion puts <span class="arithmatex">\(v\)</span> at the index 0 and returns its position, which is then
+the head, and reading it gives <span class="arithmatex">\(v\)</span>; hence
+<span class="arithmatex">\(\mathrm{top}( \mathrm{push}( S , v ) ) = v\)</span>. Removing the head right after
+the insertion gives back the sequence before it, by the second axiom of
+(1.4), and the item that <code>pop()</code> returns is the one it reads before the
+removal; hence <span class="arithmatex">\(\mathrm{pop}( \mathrm{push}( S , v ) ) = S\)</span>. As for the
+cost, on the two lists <code>head()</code>, <code>read()</code>, <code>insert()</code> and <code>remove()</code> at a
+position take <span class="arithmatex">\(O( 1 )\)</span> time (<a href="02-sequence.html#tab-2-1">Table 2.1</a>), and
+each operation of (3.2) calls a constant number of them. <span class="arithmatex">\(\square\)</span></p>
+<p>The price of the list is one node (an item and at least one pointer) per item.
+On a vector, however, an insertion at the head moves all the items, and there
+the top had better be the last item, as in <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a>. Since the class is
+parametrized on the sequence, the same code gives a stack on <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1List.html"><code>List</code></a>, on
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SinglyList.html"><code>SinglyList</code></a> and on any other model of the concept <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1Sequence.html"><code>Sequence</code></a> of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/ADT.h"><code>ADS/ADT.h</code></a>
+(cf. <a href="01-introduction.html#sec-1-3-2">§1.3.2</a>). Its <code>pop()</code> reads the head and
+then removes it, and thus copies the item instead of moving it, since a
+SEQUENCE has no operation that hands out the item it removes. Two stacks are
+equal when their sequences are, and the contracts check that <code>top()</code> and
+<code>pop()</code> find the stack not empty and that <code>push( v )</code> leaves <span class="arithmatex">\(v\)</span> on top. When
+the sequence is a range of the standard library, <code>begin()</code> and <code>end()</code> give its
+constant iterators, i.e., a view of the items from the top to the bottom.</p>
+<p>In <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/SequenceStack.h"><code>ADS/stack/SequenceStack.h</code></a>, the declarations of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SequenceStack.html"><code>SequenceStack</code></a> that a
+user calls are</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// declarations of &lt;ADS/stack/SequenceStack.h&gt;</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Sequence</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">class</span><span class="w"> </span><span class="nc">SequenceStack</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="p">{</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w"> </span><span class="k">using</span><span class="w"> </span><span class="n">Item</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">typename</span><span class="w"> </span><span class="nc">S</span><span class="o">::</span><span class="n">Item</span><span class="p">;</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">empty</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Item</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="nf">top</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w"> </span><span class="n">Item</span><span class="w"> </span><span class="nf">pop</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">push</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Item</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="k">operator</span><span class="o">==</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">SequenceStack</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<h2 id="sec-3-4">3.4 Several stacks in one vector<a class="headerlink" href="#sec-3-4" title="Permanent link">¶</a></h2>
+<p>Two stacks can share one vector of <span class="arithmatex">\(c\)</span> places by growing from its two ends
+toward each other (<a href="Z-bibliography.html#ref-knuth1997">Knuth 1997, §2.2.2</a>).
+Neither of them is full while the vector has a free place, whereas two vectors
+of <span class="arithmatex">\(c / 2\)</span> places each would refuse a <code>push()</code> as soon as one of the two
+stacks reached <span class="arithmatex">\(c / 2\)</span> items. <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MultiStack.html"><code>MultiStack</code></a> extends the idea to <span class="arithmatex">\(k\)</span> stacks,
+numbered from 0, without fixing a capacity in advance. Each item is a cell of
+a single vector <span class="arithmatex">\(C\)</span>, which holds the item and the index of the cell below it
+in its stack; <span class="arithmatex">\(\mathit{top}[ i ]\)</span> is the index of the top of the stack <span class="arithmatex">\(i\)</span> (or
+<span class="arithmatex">\(-1\)</span> when the stack is empty), and the free cells form one more list, whose
+head is <span class="arithmatex">\(\mathit{free}\)</span> (<a href="03-stack.html#fig-3-2">Figure 3.2</a>). A <code>push( i , v )</code>
+takes the first free cell, or a new cell at the end of <span class="arithmatex">\(C\)</span> when there is none,
+and links it on top of the stack <span class="arithmatex">\(i\)</span>, while a <code>pop( i )</code> unlinks the top of the
+stack <span class="arithmatex">\(i\)</span> and puts its cell back at the head of the free list (<a href="03-stack.html#alg-3-3">Algorithm
+3.3</a>). Both cost <span class="arithmatex">\(O( 1 )\)</span>, except when <span class="arithmatex">\(C\)</span> has to grow.</p>
+<p><span id="fig-3-2"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/stack-multi.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 3.2. A klzzwxh:0282 with two stacks, x1 x2 x3 (the top x3, in the cell 6) and y1 y2 (the top y2, in the cell 4), and the free list 2, 5, 7 (outlined), the top of the stack 0 in violet; the lower row of a cell in use is the index of the cell below it in its stack, that of a free cell the index of the next free one, and \(-1\) ends a list." src="../figures/stack-multi.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/stack-multi-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 3.2. A klzzwxh:0287 with two stacks, x1 x2 x3 (the top x3, in the cell 6) and y1 y2 (the top y2, in the cell 4), and the free list 2, 5, 7 (outlined), the top of the stack 0 in violet; the lower row of a cell in use is the index of the cell below it in its stack, that of a free cell the index of the next free one, and \(-1\) ends a list." src="../figures/stack-multi-dark.svg#only-dark"></a></p>
+<p><span id="alg-3-3"></span><strong>Algorithm 3.3.</strong> The operations of
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MultiStack.html"><code>MultiStack</code></a>: the free list of <a href="Z-bibliography.html#ref-knuth1997">Knuth 1997,
+§2.2.3</a> on the idea of <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+exercise 4.7</a>.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{push}( i , v ) \cr
+2 &amp; \quad \textbf{if}\ \mathit{free} = -1\ \textbf{then}\ c \gets
+    \text{a new cell at the end of } C\quad \triangleright
+    \ \text{enlarging } C \text{ if full} \cr
+3 &amp; \quad \textbf{else}\ c \gets \mathit{free};\ \mathit{free} \gets
+    C[ c ].\mathit{below} \cr
+4 &amp; \quad C[ c ] \gets ( v , \mathit{top}[ i ] );\ \mathit{top}[ i ]
+    \gets c
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{pop}( i ) \cr
+2 &amp; \quad c \gets \mathit{top}[ i ];\ v \gets C[ c ].\mathit{value};
+    \ \mathit{top}[ i ] \gets C[ c ].\mathit{below} \cr
+3 &amp; \quad C[ c ].\mathit{below} \gets \mathit{free};\ \mathit{free}
+    \gets c\quad \triangleright\ c \text{ back on the free list} \cr
+4 &amp; \quad \textbf{return}\ v
+\end{array}
+\]</div>
+<p>Here <span class="arithmatex">\(C\)</span> is a <code>std::vector</code>. When it is full, it is replaced by a vector
+<span class="arithmatex">\(\gamma\)</span> times as large, into which the cells are moved, for a constant
+<span class="arithmatex">\(\gamma &gt; 1\)</span> fixed by the standard library. This is <span class="arithmatex">\(\gamma = 2\)</span> in the
+libraries of GCC and LLVM; that of Microsoft adds half the capacity rounded
+down, a factor between <span class="arithmatex">\(4 / 3\)</span> and <span class="arithmatex">\(3 / 2\)</span>, and the lemma below holds there
+with <span class="arithmatex">\(\gamma = 4 / 3\)</span>. The indices of the links do not change in the move,
+and this is the reason why the cells are linked by indices instead of
+pointers. An enlargement costs time linear in
+the size of <span class="arithmatex">\(C\)</span>; yet, it happens rarely enough that its cost, spread over
+the operations that came before it, is constant per operation (<a href="Z-bibliography.html#ref-tarjan1985">Tarjan
+1985</a>).</p>
+<p><span id="lem-3-3"></span><strong>Lemma 3.3.</strong> <em>After any sequence of
+operations on a <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MultiStack.html"><code>MultiStack</code></a>, each cell of <span class="arithmatex">\(C\)</span> is either in the list that
+starts at <span class="arithmatex">\(\mathit{top}[ i ]\)</span> for exactly one <span class="arithmatex">\(i\)</span>, which holds the items of
+the stack <span class="arithmatex">\(i\)</span> from its top down, or in the list that starts at
+<span class="arithmatex">\(\mathit{free}\)</span>. Moreover, let <span class="arithmatex">\(C\)</span> grow by the factor <span class="arithmatex">\(\gamma &gt; 1\)</span>.
+Starting from an empty <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MultiStack.html"><code>MultiStack</code></a>, any sequence of <span class="arithmatex">\(m\)</span> operations moves
+fewer than <span class="arithmatex">\(\gamma m / ( \gamma - 1 )\)</span> cells in all the enlargements of
+<span class="arithmatex">\(C\)</span> (i.e., <span class="arithmatex">\(2 m\)</span> for <span class="arithmatex">\(\gamma = 2\)</span>); hence each operation costs <span class="arithmatex">\(O( 1 )\)</span>
+amortized time. Finally, <span class="arithmatex">\(C\)</span> has <span class="arithmatex">\(N\)</span> cells, where <span class="arithmatex">\(N\)</span> is the largest number
+of items held at once by all the stacks, and if an enlargement multiplies
+the capacity of <span class="arithmatex">\(C\)</span> by at most <span class="arithmatex">\(\gamma'\)</span>, then that capacity is less than
+<span class="arithmatex">\(\gamma' N\)</span>; the space is thus <span class="arithmatex">\(\Theta( N + k )\)</span> words.</em></p>
+<p><em>Proof.</em> The first claim holds for the empty <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MultiStack.html"><code>MultiStack</code></a>, whose lists are all
+empty. A <code>push( i , v )</code> takes the cell <span class="arithmatex">\(c\)</span> at the head of the free list (line
+3), which it removes from that list, or a new cell (line 2), which is in no
+list. Then line 4 makes <span class="arithmatex">\(c\)</span> the head of the list of the stack <span class="arithmatex">\(i\)</span>, with the old
+top below it, and the list then holds <span class="arithmatex">\(v\)</span> and then the old items from the top
+down. A <code>pop( i )</code> removes the head <span class="arithmatex">\(c\)</span> of the list of the stack <span class="arithmatex">\(i\)</span>, whose
+item is the top, and makes it the head of the free list (line 3). No other cell
+changes list in either operation. As for the cost, an enlargement happens only
+when all the cells of <span class="arithmatex">\(C\)</span> are in use, and it moves them all. Only a <code>push()</code>
+adds a cell to <span class="arithmatex">\(C\)</span>, and therefore the last enlargement of the sequence moves <span class="arithmatex">\(s
+\le m\)</span> cells. The sizes at which <span class="arithmatex">\(C\)</span> is enlarged grow at least by the factor
+<span class="arithmatex">\(\gamma\)</span> from one enlargement to the next, and hence the cells moved in all are
+at most <span class="arithmatex">\(s ( 1 + \gamma^{-1} + \gamma^{-2} + \cdots ) &lt; \gamma s / ( \gamma - 1
+) \le \gamma m / ( \gamma - 1 )\)</span>. As for the space, a <code>push()</code> appends a cell
+to <span class="arithmatex">\(C\)</span> only when the free list is empty, i.e., when all the cells of <span class="arithmatex">\(C\)</span> hold
+items, and the number of cells thus grows by one exactly when the number of
+items exceeds its largest value so far; hence <span class="arithmatex">\(C\)</span> has <span class="arithmatex">\(N\)</span> cells. The last
+enlargement found <span class="arithmatex">\(s \le N - 1\)</span> cells in use, all of them, and made the
+capacity at most <span class="arithmatex">\(\gamma' s &lt; \gamma' N\)</span> (or 1, for the first cell). Besides
+<span class="arithmatex">\(C\)</span>, the stacks take the <span class="arithmatex">\(k\)</span> tops and the <span class="arithmatex">\(k\)</span> counters. <span class="arithmatex">\(\square\)</span></p>
+<p>Since <span class="arithmatex">\(C\)</span> may move during a <code>push()</code>, an item of the stacks passed to it by
+reference (e.g., in <code>push( i , top( j ) )</code>) would be read, after the move, from
+a place that is no longer valid, and the code therefore builds the new cell,
+copying <span class="arithmatex">\(v\)</span>, before <span class="arithmatex">\(C\)</span> grows. Also, <code>stacks()</code> gives <span class="arithmatex">\(k\)</span>, <code>size( i )</code> the
+number of items of the stack <span class="arithmatex">\(i\)</span> (kept in a counter per stack, and hence in <span class="arithmatex">\(O(
+1 )\)</span> time), and <code>stack( i )</code> a view of the stack <span class="arithmatex">\(i\)</span> from the top to the
+bottom, whose forward iterator <code>const_iterator</code> (an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1IndexIterator.html"><code>IndexIterator</code></a>, cf.
+<a href="01-introduction.html#sec-1-8">§1.8</a>) follows the links. Its contracts check that
+<span class="arithmatex">\(k &gt; 0\)</span>, that the index of a stack is in <span class="arithmatex">\([ 0 , k )\)</span> and that <code>top()</code> and
+<code>pop()</code> find the stack not empty. The invariant is that each cell is in one
+stack or in the free list, and that the counters are the lengths of the stacks.
+It is checked after each <code>push()</code> and <code>pop()</code>, at the corresponding level of
+the contracts, in <span class="arithmatex">\(O( | C | + k )\)</span> time, where <span class="arithmatex">\(| C |\)</span> is the largest number of
+items reached so far (since <span class="arithmatex">\(C\)</span> grows only when no cell is free).</p>
+<p>In the libraries of GCC, LLVM and Microsoft one has <span class="arithmatex">\(\gamma' = 2\)</span> in
+<a href="03-stack.html#lem-3-3">Lemma 3.3</a> (the last one enlarges a vector of <span class="arithmatex">\(s\)</span>
+places to <span class="arithmatex">\(\max\{ \lfloor 3 s / 2 \rfloor , s + 1 \}\)</span> places). By contrast,
+<span class="arithmatex">\(k\)</span> vectors, each one large enough for the largest stack, would take <span class="arithmatex">\(k\)</span>
+times the largest size. It is fair to remark,
+however, that the links cost one index per item. Also, the items of a
+stack are scattered over <span class="arithmatex">\(C\)</span> in the order in which the free cells were
+reused. A scan of one stack is thus usually not a scan of contiguous
+memory, as it is in <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a>, and it may well be slower for this
+reason.</p>
+<p>In <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/MultiStack.h"><code>ADS/stack/MultiStack.h</code></a>, the declarations of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MultiStack.html"><code>MultiStack</code></a> that a user
+calls are</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// declarations of &lt;ADS/stack/MultiStack.h&gt;</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">class</span><span class="w"> </span><span class="nc">MultiStack</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="p">{</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w"> </span><span class="k">using</span><span class="w"> </span><span class="n">Item</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">T</span><span class="p">;</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w"> </span><span class="k">explicit</span><span class="w"> </span><span class="n">MultiStack</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">stacks</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">empty</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="nf">top</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">push</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="nf">pop</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">subrange</span><span class="o">&lt;</span><span class="w"> </span><span class="n">const_iterator</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">stack</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<h2 id="sec-3-5">3.5 A stack with the minimum<a class="headerlink" href="#sec-3-5" title="Permanent link">¶</a></h2>
+<p><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> (<a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, exercise 3.14</a>)
+is a stack that also gives its least item by <code>min()</code>, under an order <code>C</code>
+(a strict weak order, <code>std::less&lt;&gt;</code> by default), with all its operations in
+<span class="arithmatex">\(O( 1 )\)</span> amortized time. In an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a> the least item takes a scan of
+the <span class="arithmatex">\(n\)</span> items, and a single variable holding the minimum does not suffice
+either, since after a <code>pop()</code> of the least item only a scan would find the
+next one. <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> keeps instead, beside the vector <span class="arithmatex">\(A\)</span> of its items, a
+second vector <span class="arithmatex">\(M\)</span> of <em>minima</em>. An item is pushed on <span class="arithmatex">\(M\)</span> too when <span class="arithmatex">\(M\)</span> is
+empty or the item is not larger than the top of <span class="arithmatex">\(M\)</span>, and it leaves <span class="arithmatex">\(M\)</span> when
+it is popped from <span class="arithmatex">\(A\)</span> while being the top of <span class="arithmatex">\(M\)</span> (<a href="03-stack.html#alg-3-4">Algorithm
+3.4</a> and <a href="03-stack.html#fig-3-3">Figure 3.3</a>). Both
+vectors are <code>std::vector</code>s with the top at the back.</p>
+<p><span id="fig-3-3"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/stack-min.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 3.3. A klzzwxh:0437 with the items 5, 3, 7, 3 after push(9), push(2) and pop(); what each operation adds is in orange, what it reads or removes in violet, the rest in gold. The 9 does not enter \(M\), while the 2 does, and leaves it with pop()." src="../figures/stack-min.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/stack-min-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 3.3. A klzzwxh:0442 with the items 5, 3, 7, 3 after push(9), push(2) and pop(); what each operation adds is in orange, what it reads or removes in violet, the rest in gold. The 9 does not enter \(M\), while the 2 does, and leaves it with pop()." src="../figures/stack-min-dark.svg#only-dark"></a></p>
+<p><span id="alg-3-4"></span><strong>Algorithm 3.4.</strong> The operations of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a>
+(<a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, exercise 3.14</a>); <span class="arithmatex">\(A\)</span> is the
+stack of the items and <span class="arithmatex">\(M\)</span> that of the minima.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{push}( x ) \cr
+2 &amp; \quad \mathrm{push}( A , x ) \cr
+3 &amp; \quad \textbf{if}\ M = \emptyset\ \textbf{or not}\ \mathrm{top}( M )
+    &lt; x\ \textbf{then}\ \mathrm{push}( M , x )
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{pop}() \cr
+2 &amp; \quad x \gets \mathrm{pop}( A ) \cr
+3 &amp; \quad \textbf{if not}\ \mathrm{top}( M ) &lt; x\ \textbf{then}
+    \ \mathrm{pop}( M ) \cr
+4 &amp; \quad \textbf{return}\ x
+\end{array}
+\]</div>
+<p>Let us call an item of <span class="arithmatex">\(A\)</span> a <em>record low</em> if it is not larger than any
+item below it in <span class="arithmatex">\(A\)</span> (the item at the bottom is one). Both the correctness of
+<code>min()</code> and the space taken by <span class="arithmatex">\(M\)</span> rest on the following invariant.</p>
+<p><span id="lem-3-4"></span><strong>Lemma 3.4.</strong> <em>After any sequence of
+operations, <span class="arithmatex">\(M\)</span> holds the record lows of <span class="arithmatex">\(A\)</span>, from the bottom up; hence <span class="arithmatex">\(M\)</span>
+does not increase from its bottom, its top is the least item of the stack,
+and its size <span class="arithmatex">\(m\)</span> is at most <span class="arithmatex">\(n\)</span>. If the <span class="arithmatex">\(n\)</span> items are distinct and pushed
+in a uniformly random order, then the expected value of <span class="arithmatex">\(m\)</span> is the
+harmonic number <span class="arithmatex">\(H_n = \sum_{i = 1}^{n} 1 / i \le 1 + \ln n\)</span> (with no
+<code>pop()</code>). Each operation takes <span class="arithmatex">\(O( 1 )\)</span> amortized time, and the space is
+<span class="arithmatex">\(\Theta( N )\)</span>, with <span class="arithmatex">\(N\)</span> the largest number of items held at once.</em></p>
+<p><em>Proof.</em> By induction on the operations, the empty stack being trivial. Note
+that the record lows of <span class="arithmatex">\(A\)</span> do not increase from the bottom up, by their
+definition. Also, the highest of them is a least item of <span class="arithmatex">\(A\)</span>, since the
+highest least item is a record low, and the highest record low (that item or
+one above it) is not larger than it. A <code>push( x )</code> makes <span class="arithmatex">\(x\)</span> a record low if
+and only if <span class="arithmatex">\(x\)</span> is not larger than any item of <span class="arithmatex">\(A\)</span>, i.e., if <span class="arithmatex">\(A\)</span> is empty or
+<span class="arithmatex">\(x \le \min A = \mathrm{top}( M )\)</span>, and it does not change the status of the
+items below <span class="arithmatex">\(x\)</span>; this is the test of line 3 of <code>push()</code>. A <code>pop()</code> removes the
+top <span class="arithmatex">\(x\)</span> of <span class="arithmatex">\(A\)</span>, which is the top of <span class="arithmatex">\(M\)</span> if <span class="arithmatex">\(x\)</span> is a record low, and then
+<span class="arithmatex">\(x \le \mathrm{top}( M )\)</span>; otherwise some item below <span class="arithmatex">\(x\)</span> is smaller than <span class="arithmatex">\(x\)</span>,
+so that <span class="arithmatex">\(\mathrm{top}( M ) &lt; x\)</span>. This is the test of line 3 of <code>pop()</code>, and
+the items below <span class="arithmatex">\(x\)</span> keep their status. As for the expectation, the <span class="arithmatex">\(i\)</span>-th item
+pushed is a record low with probability <span class="arithmatex">\(1 / i\)</span> (i.e., when it is the least of
+the first <span class="arithmatex">\(i\)</span> items, whose order is uniformly random). The sum over <span class="arithmatex">\(i\)</span> gives
+<span class="arithmatex">\(H_n\)</span>, and <span class="arithmatex">\(H_n \le 1 + \ln n\)</span> follows by comparing the sum with
+<span class="arithmatex">\(\int_1^n d x / x\)</span> (<a href="01-introduction.html#lem-1-7">Lemma 1.7</a>, where the same
+count is that of the changes of a running minimum). Finally, each operation
+makes at most one comparison and one <code>push_back</code> or <code>pop_back</code> on each of <span class="arithmatex">\(A\)</span>
+and <span class="arithmatex">\(M\)</span>. Neither vector shrinks, and only a <code>push()</code> makes them grow. Hence
+the argument of the second part of <a href="03-stack.html#lem-3-3">Lemma 3.3</a> bounds the
+items moved by their enlargements in <span class="arithmatex">\(m'\)</span> operations by
+<span class="arithmatex">\(2 \gamma m' / ( \gamma - 1 )\)</span>; their capacities are less than <span class="arithmatex">\(\gamma' N\)</span>,
+since <span class="arithmatex">\(M\)</span> never holds more items than <span class="arithmatex">\(A\)</span>. <span class="arithmatex">\(\square\)</span></p>
+<p>An item equal to the least goes to <span class="arithmatex">\(M\)</span> too, for the reason given by the
+proof: removing it then leaves on top of <span class="arithmatex">\(M\)</span> the copy pushed by the equal
+item below it, i.e., the least item of the others. Pairing each item with
+the minimum of the items below it would also give <code>min()</code> in <span class="arithmatex">\(O( 1 )\)</span>
+time, but it would store <span class="arithmatex">\(2 n\)</span> items, whereas <span class="arithmatex">\(M\)</span> holds <span class="arithmatex">\(n\)</span> items only on
+an input that never increases, and <span class="arithmatex">\(O( \log n )\)</span> items in expectation on a
+random one. The code follows <a href="03-stack.html#alg-3-4">Algorithm 3.4</a>, with
+the order reached through <code>C</code> only: the tests <span class="arithmatex">\(\mathrm{top}( M ) &lt; x\)</span> of
+line 3 of <code>push()</code> and <code>pop()</code> are calls of the comparison, and two items
+are equal when neither is less than the other. With the header
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/MinStack.h"><code>ADS/stack/MinStack.h</code></a>,</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">ADS</span><span class="o">::</span><span class="n">MinStack</span><span class="o">&lt;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">S</span><span class="p">;</span><span class="w">  </span><span class="c1">// the order std::less&lt;&gt;</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">for</span><span class="p">(</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mi">5</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">)</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w"> </span><span class="n">S</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">S</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="w"> </span><span class="mi">9</span><span class="w"> </span><span class="p">);</span><span class="w">      </span><span class="c1">// M stays 5 3 3</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">S</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">);</span><span class="w">      </span><span class="c1">// M becomes 5 3 3 2</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">S</span><span class="p">.</span><span class="n">pop</span><span class="p">();</span><span class="w">          </span><span class="c1">// removes 2 from A and M</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="kt">int</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">S</span><span class="p">.</span><span class="n">min</span><span class="p">();</span><span class="w">  </span><span class="c1">// m is 3</span>
+</code></pre></div>
+<p>is the run of <a href="03-stack.html#fig-3-3">Figure 3.3</a>. Besides these, the class has
+<code>size()</code>, <code>clear()</code>, <code>items()</code> (the vector <span class="arithmatex">\(A\)</span>, from the bottom to the top) and
+<code>minima()</code> (the size <span class="arithmatex">\(m\)</span> of <span class="arithmatex">\(M\)</span>). Its contracts check that <code>top()</code>, <code>pop()</code> and
+<code>min()</code> find the stack not empty, and the invariant of <a href="03-stack.html#lem-3-4">Lemma
+3.4</a> in the form that <span class="arithmatex">\(M\)</span> does not increase and that its
+top is equivalent to the least item of <span class="arithmatex">\(A\)</span> (an <span class="arithmatex">\(O( n )\)</span> check). Two <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a>s
+back to back give the queue and the deque with the minimum of
+<a href="04-queue.html#sec-4-8">§4.8</a>. Also, <a href="A-writing-structure.html#fig-A-1">Appendix A</a>
+follows this class through the files of the library that a new structure
+typically touches.</p>
+<p>In <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/MinStack.h"><code>ADS/stack/MinStack.h</code></a>, the declarations of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinStack.html"><code>MinStack</code></a> that a user calls
+are</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1">// declarations of &lt;ADS/stack/MinStack.h&gt;</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">C</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">less</span><span class="o">&lt;&gt;</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="k">class</span><span class="w"> </span><span class="nc">MinStack</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">{</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w"> </span><span class="k">using</span><span class="w"> </span><span class="n">Item</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">T</span><span class="p">;</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w"> </span><span class="k">explicit</span><span class="w"> </span><span class="n">MinStack</span><span class="p">(</span><span class="w"> </span><span class="n">C</span><span class="w"> </span><span class="n">less</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">C</span><span class="p">()</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">empty</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="nf">top</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="nf">min</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">push</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="nf">pop</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">clear</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">items</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">minima</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<h2 id="sec-3-6">3.6 Arithmetic expressions<a class="headerlink" href="#sec-3-6" title="Permanent link">¶</a></h2>
+<p>The functions of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/Expressions.h"><code>ADS/stack/Expressions.h</code></a> take expressions whose operands
+are nonnegative integers and whose operators are the binary <code>+</code>, <code>-</code>, <code>*</code>
+and <code>/</code> (the division truncated toward zero), with tokens possibly
+separated by spaces. An expression in <em>postfix</em> notation (the reverse
+Polish notation of <a href="Z-bibliography.html#ref-lukasiewicz1929">Łukasiewicz
+1929</a>) writes each operator after
+its two operands, e.g., <code>5 9 8 + 4 6 * * 7 + *</code> for
+<span class="arithmatex">\(5 \cdot ( ( 9 + 8 ) \cdot ( 4 \cdot 6 ) + 7 )\)</span>. It needs neither
+parentheses nor precedences, since the order of the tokens is the order of
+the evaluation. Formally, an operand is a postfix expression, and so is
+<span class="arithmatex">\(E_1 \, E_2 \, \mathrm{op}\)</span> when <span class="arithmatex">\(E_1\)</span> and <span class="arithmatex">\(E_2\)</span> are. Then <code>evalPostfix()</code>
+scans the tokens and pushes each operand, while for each operator it pops the
+right operand <span class="arithmatex">\(t\)</span>, then the left one <span class="arithmatex">\(s\)</span>, and pushes
+<span class="arithmatex">\(s \mathbin{\mathrm{op}} t\)</span> (<a href="03-stack.html#alg-3-5">Algorithm 3.5</a>).</p>
+<p><span id="alg-3-5"></span><strong>Algorithm 3.5.</strong> The evaluation of a postfix
+expression.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{evalPostfix}( e ) \cr
+2 &amp; \quad S \gets \text{an empty stack} \cr
+3 &amp; \quad \textbf{foreach}\ \text{token } x \text{ of } e\ \textbf{do} \cr
+4 &amp; \qquad \textbf{if}\ x \text{ is an operand}\ \textbf{then}
+    \ \mathrm{push}( S , x ) \cr
+5 &amp; \qquad \textbf{else}\ t \gets \mathrm{pop}( S );\ s \gets \mathrm{pop}(
+    S );\ \mathrm{push}( S , s \mathbin{x} t ) \cr
+6 &amp; \quad \textbf{return}\ \mathrm{pop}( S )
+\end{array}
+\]</div>
+<p><span id="lem-3-5"></span><strong>Lemma 3.5.</strong> <em>The scan of a postfix
+expression <span class="arithmatex">\(E\)</span> that starts with a stack <span class="arithmatex">\(S\)</span> ends with <span class="arithmatex">\(S\)</span> and the value of
+<span class="arithmatex">\(E\)</span> on top of it; hence <code>evalPostfix()</code> computes the value of an expression
+of <span class="arithmatex">\(n\)</span> tokens, written in <span class="arithmatex">\(L \ge n\)</span> characters, in <span class="arithmatex">\(O( L )\)</span> time and
+<span class="arithmatex">\(O( L )\)</span> space (i.e., <span class="arithmatex">\(O( n )\)</span> when the operands have a bounded number of
+digits and the tokens are separated by a bounded number of spaces).</em></p>
+<p><em>Proof.</em> By induction on the structure of <span class="arithmatex">\(E\)</span>: an operand is pushed; for
+<span class="arithmatex">\(E = E_1 \, E_2 \, \mathrm{op}\)</span>, the scan of <span class="arithmatex">\(E_1\)</span> leaves its value <span class="arithmatex">\(s\)</span> on
+<span class="arithmatex">\(S\)</span>, that of <span class="arithmatex">\(E_2\)</span> leaves its value <span class="arithmatex">\(t\)</span> on <span class="arithmatex">\(S\)</span> and <span class="arithmatex">\(s\)</span>, and the operator
+replaces the two with <span class="arithmatex">\(s \mathbin{\mathrm{op}} t\)</span>. Each token costs one or
+three operations of the stack, while the split into tokens reads each
+character once and copies each operand, whose conversion by <code>std::stol</code>
+reads each of its digits. <span class="arithmatex">\(\square\)</span></p>
+<p>A sequence of tokens that is not a postfix expression shows up as an
+operator that finds fewer than two items, or as a number of items other
+than one left at the end (none for the empty expression). These are the
+preconditions that <code>evalPostfix()</code> checks. It also refuses a parenthesis
+(which a postfix expression never has), a character other than the
+digits, the four operators, the parentheses and the space (when the
+expression is split into tokens), a division by 0, and an operation
+whose result does not fit a <code>long</code>
+(an operand that does not fit one is rejected by <code>std::stol</code>, which throws
+<code>std::out_of_range</code>). Its stack is an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a> of capacity <span class="arithmatex">\(n + 1\)</span>,
+which cannot overflow since each token pushes at most one item.</p>
+<p>Translating an infix expression into a postfix one is the complementary
+use of a stack, which now holds the operators. If the infix expression is
+fully parenthesized, e.g., <code>( 5 * ( ( ( 9 + 8 ) * ( 4 * 6 ) ) + 7 ) )</code>,
+one can write the operands as they come, skip the open parentheses, push
+the operators, and pop one operator at each closed parenthesis
+(<code>toPostfixParenthesized()</code>, after <a href="Z-bibliography.html#ref-sedgewick1998">Sedgewick 1998,
+§4.3</a>). Indeed, the pair of
+parentheses that a closed parenthesis closes is the last one opened, and
+its operator is the last one pushed and not yet popped. With the usual
+precedences (<span class="arithmatex">\(\cdot\)</span> and <span class="arithmatex">\(/\)</span> before <span class="arithmatex">\(+\)</span> and <span class="arithmatex">\(-\)</span>) and the associativity to
+the left, the shunting-yard algorithm of <a href="Z-bibliography.html#ref-dijkstra1961">Dijkstra
+1961</a> keeps on the stack the operators
+whose right operand is not complete yet (<code>toPostfix()</code>,
+<a href="03-stack.html#alg-3-6">Algorithm 3.6</a>). An operator <span class="arithmatex">\(x\)</span> first pops to the
+output, down to the nearest open parenthesis, each operator whose
+precedence <span class="arithmatex">\(\pi\)</span> is not lower than that of <span class="arithmatex">\(x\)</span> (the right operand of each
+of them ends where <span class="arithmatex">\(x\)</span> begins). A closed parenthesis pops the operators
+down to its open one. <a href="03-stack.html#tab-3-2">Table 3.2</a> follows the
+algorithm on an expression with both precedences and a pair of
+parentheses (its open parentheses are skipped by
+<code>toPostfixParenthesized()</code>, which has no line for them).</p>
+<p><span id="alg-3-6"></span><strong>Algorithm 3.6.</strong> The translation of a fully
+parenthesized expression (<a href="Z-bibliography.html#ref-sedgewick1998">Sedgewick 1998,
+§4.3</a>) and the shunting-yard algorithm
+(<a href="Z-bibliography.html#ref-dijkstra1961">Dijkstra 1961</a>); <span class="arithmatex">\(\pi( x )\)</span> is the
+precedence of the operator <span class="arithmatex">\(x\)</span>, 2 for <span class="arithmatex">\(\cdot\)</span> and <span class="arithmatex">\(/\)</span> and 1 for <span class="arithmatex">\(+\)</span> and
+<span class="arithmatex">\(-\)</span>.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{toPostfixParenthesized}( e ) \cr
+2 &amp; \quad S \gets \text{an empty stack};\ \mathit{out} \gets
+    \text{the empty sequence} \cr
+3 &amp; \quad \textbf{foreach}\ \text{token } x \text{ of } e\ \textbf{do} \cr
+4 &amp; \qquad \textbf{if}\ x \text{ is an operand}\ \textbf{then}
+    \ \text{append } x \text{ to } \mathit{out} \cr
+5 &amp; \qquad \textbf{else if}\ x \text{ is an operator}\ \textbf{then}
+    \ \mathrm{push}( S , x ) \cr
+6 &amp; \qquad \textbf{else if}\ x \text{ is a closed parenthesis}
+    \ \textbf{then}\ \text{append } \mathrm{pop}( S ) \text{ to }
+    \mathit{out} \cr
+7 &amp; \quad \textbf{return}\ \mathit{out}
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{toPostfix}( e ) \cr
+2 &amp; \quad S \gets \text{an empty stack};\ \mathit{out} \gets
+    \text{the empty sequence} \cr
+3 &amp; \quad \textbf{foreach}\ \text{token } x \text{ of } e\ \textbf{do} \cr
+4 &amp; \qquad \textbf{if}\ x \text{ is an operand}\ \textbf{then}
+    \ \text{append } x \text{ to } \mathit{out} \cr
+5 &amp; \qquad \textbf{else if}\ x \text{ is an open parenthesis}
+    \ \textbf{then}\ \mathrm{push}( S , x ) \cr
+6 &amp; \qquad \textbf{else if}\ x \text{ is a closed parenthesis}
+    \ \textbf{then} \cr
+7 &amp; \qquad\quad \textbf{while}\ \mathrm{top}( S ) \text{ is not an open }
+    \text{parenthesis}\ \textbf{do}\ \text{append } \mathrm{pop}( S )
+    \text{ to } \mathit{out} \cr
+8 &amp; \qquad\quad \mathrm{pop}( S )\quad \triangleright\ \text{the open }
+    \text{parenthesis} \cr
+9 &amp; \qquad \textbf{else} \cr
+10 &amp; \qquad\quad \textbf{while}\ S \ne \emptyset\ \textbf{and}
+    \ \mathrm{top}( S ) \text{ is an operator}\ \textbf{and}\ \pi( x )
+    \le \pi( \mathrm{top}( S ) )\ \textbf{do} \cr
+11 &amp; \qquad\qquad \text{append } \mathrm{pop}( S ) \text{ to }
+    \mathit{out} \cr
+12 &amp; \qquad\quad \mathrm{push}( S , x ) \cr
+13 &amp; \quad \textbf{while}\ S \ne \emptyset\ \textbf{do}
+    \ \text{append } \mathrm{pop}( S ) \text{ to } \mathit{out} \cr
+14 &amp; \quad \textbf{return}\ \mathit{out}
+\end{array}
+\]</div>
+<p><span id="tab-3-2"></span><strong>Table 3.2.</strong> The shunting-yard algorithm on
+<code>35 + 17 * ( 40 - 9 ) - 7</code>: the stack after each token (its top on the
+right) and the output so far.</p>
+<table>
+<thead>
+<tr>
+<th>Token</th>
+<th>Stack</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>35</code></td>
+<td></td>
+<td><code>35</code></td>
+</tr>
+<tr>
+<td><code>+</code></td>
+<td><code>+</code></td>
+<td><code>35</code></td>
+</tr>
+<tr>
+<td><code>17</code></td>
+<td><code>+</code></td>
+<td><code>35 17</code></td>
+</tr>
+<tr>
+<td><code>*</code></td>
+<td><code>+ *</code></td>
+<td><code>35 17</code></td>
+</tr>
+<tr>
+<td><code>(</code></td>
+<td><code>+ * (</code></td>
+<td><code>35 17</code></td>
+</tr>
+<tr>
+<td><code>40</code></td>
+<td><code>+ * (</code></td>
+<td><code>35 17 40</code></td>
+</tr>
+<tr>
+<td><code>-</code></td>
+<td><code>+ * ( -</code></td>
+<td><code>35 17 40</code></td>
+</tr>
+<tr>
+<td><code>9</code></td>
+<td><code>+ * ( -</code></td>
+<td><code>35 17 40 9</code></td>
+</tr>
+<tr>
+<td><code>)</code></td>
+<td><code>+ *</code></td>
+<td><code>35 17 40 9 -</code></td>
+</tr>
+<tr>
+<td><code>-</code></td>
+<td><code>-</code></td>
+<td><code>35 17 40 9 - * +</code></td>
+</tr>
+<tr>
+<td><code>7</code></td>
+<td><code>-</code></td>
+<td><code>35 17 40 9 - * + 7</code></td>
+</tr>
+<tr>
+<td>end</td>
+<td></td>
+<td><code>35 17 40 9 - * + 7 -</code></td>
+</tr>
+</tbody>
+</table>
+<p>In line 10 of <code>toPostfix()</code> in <a href="03-stack.html#alg-3-6">Algorithm 3.6</a>, the test
+<span class="arithmatex">\(\pi( x ) \le \pi( \mathrm{top}( S ) )\)</span>, with <span class="arithmatex">\(\le\)</span> in place of <span class="arithmatex">\(&lt;\)</span>, makes the
+operators of equal precedence associate to the left (e.g., <code>8 - 3 - 2</code> becomes
+<code>8 3 - 2 -</code>, whose value is 3). To state what the two functions compute, we let
+the postfix form <span class="arithmatex">\(P\)</span> of an expression be defined by <span class="arithmatex">\(P( a ) = a\)</span> for an operand
+<span class="arithmatex">\(a\)</span>, <span class="arithmatex">\(P( ( E ) ) = P( E )\)</span> and <span class="arithmatex">\(P( E_1 \mathbin{\mathrm{op}} E_2 ) = P( E_1 )
+\, P( E_2 ) \, \mathrm{op}\)</span>. The infix expressions with the usual precedences
+are those of the grammar</p>
+<div class="arithmatex">\[
+E \to T \mid E + T \mid E - T , \qquad
+T \to F \mid T \cdot F \mid T / F , \qquad
+F \to a \mid ( E ) , \tag{3.3}
+\]</div>
+<p>whose left recursion is the associativity to the left, and in which we
+give the level <span class="arithmatex">\(\ell = 1\)</span> to the phrases derived from <span class="arithmatex">\(E\)</span>, <span class="arithmatex">\(\ell = 2\)</span> to
+those derived from <span class="arithmatex">\(T\)</span> and <span class="arithmatex">\(\ell = 3\)</span> to those derived from <span class="arithmatex">\(F\)</span>. The fully
+parenthesized expressions are those of the grammar <span class="arithmatex">\(F \to a \mid ( F
+\mathbin{\mathrm{op}} F )\)</span>.</p>
+<p><span id="lem-3-6"></span><strong>Lemma 3.6.</strong> <em>On a fully parenthesized
+expression <span class="arithmatex">\(e\)</span>, <code>toPostfixParenthesized( e )</code> returns <span class="arithmatex">\(P( e )\)</span>; on an
+expression <span class="arithmatex">\(e\)</span> of the grammar (3.3), <code>toPostfix( e )</code> returns <span class="arithmatex">\(P( e )\)</span>
+with the operators of equal precedence associated to the left. Both take
+<span class="arithmatex">\(O( L )\)</span> time and space on <span class="arithmatex">\(n\)</span> tokens written in <span class="arithmatex">\(L \ge n\)</span> characters,
+hence <span class="arithmatex">\(O( n )\)</span> under the condition of <a href="03-stack.html#lem-3-5">Lemma 3.5</a>
+(<a href="Z-bibliography.html#ref-samelson1960">Samelson and Bauer 1960</a>; <a href="Z-bibliography.html#ref-dijkstra1961">Dijkstra
+1961</a>). Moreover, in <code>toPostfix()</code> the
+operators on the stack above its topmost open parenthesis (or above its
+bottom, when there is none) have strictly increasing precedences from the
+bottom up, on any sequence of tokens.</em></p>
+<p><em>Proof.</em> For <code>toPostfixParenthesized()</code> we show, by induction on the
+structure of a fully parenthesized phrase <span class="arithmatex">\(X\)</span>, that its scan appends
+<span class="arithmatex">\(P( X )\)</span> to the output and ends with the stack it started with. This is
+line 4 for an operand; for <span class="arithmatex">\(X = ( A \mathbin{\mathrm{op}} B )\)</span>, the open
+parenthesis is skipped, the scan of <span class="arithmatex">\(A\)</span> appends <span class="arithmatex">\(P( A )\)</span>, <span class="arithmatex">\(\mathrm{op}\)</span> is
+pushed (line 5), the scan of <span class="arithmatex">\(B\)</span> appends <span class="arithmatex">\(P( B )\)</span> and leaves
+<span class="arithmatex">\(\mathrm{op}\)</span> on top, and the closed parenthesis pops it to the output
+(line 6); hence <span class="arithmatex">\(P( A ) \, P( B ) \, \mathrm{op} = P( X )\)</span> is appended.</p>
+<p>For <code>toPostfix()</code>, let a stack <span class="arithmatex">\(S\)</span> <em>admit</em> the level <span class="arithmatex">\(\ell\)</span> if its top is not
+an operator of precedence at least <span class="arithmatex">\(\ell\)</span> (an empty stack and an open
+parenthesis on top admit every level). We show, by induction on the derivation
+of a phrase <span class="arithmatex">\(X\)</span> of level <span class="arithmatex">\(\ell\)</span>, that the scan of <span class="arithmatex">\(X\)</span> from a stack <span class="arithmatex">\(S\)</span> that
+admits <span class="arithmatex">\(\ell\)</span> appends to the output a string <span class="arithmatex">\(Q\)</span> and pushes on <span class="arithmatex">\(S\)</span>, which it
+leaves untouched below, a sequence <span class="arithmatex">\(R\)</span> of operators of precedence at least
+<span class="arithmatex">\(\ell\)</span>, such that <span class="arithmatex">\(Q\)</span> followed by the items of <span class="arithmatex">\(R\)</span> from the top down is <span class="arithmatex">\(P( X
+)\)</span>. For an operand, <span class="arithmatex">\(Q = a\)</span> and <span class="arithmatex">\(R\)</span> is empty. For <span class="arithmatex">\(X = ( E )\)</span>, the open
+parenthesis is pushed (line 5), the stack then admits the level 1 of <span class="arithmatex">\(E\)</span>, and
+by induction the scan of <span class="arithmatex">\(E\)</span> appends <span class="arithmatex">\(Q_E\)</span> and pushes <span class="arithmatex">\(R_E\)</span>; the closed
+parenthesis pops <span class="arithmatex">\(R_E\)</span> to the output down to the open parenthesis, which <span class="arithmatex">\(R_E\)</span>
+does not contain, and pops it (lines 7 and 8). Thus <span class="arithmatex">\(Q\)</span> is <span class="arithmatex">\(Q_E\)</span> followed by
+<span class="arithmatex">\(R_E\)</span> from the top down, i.e., <span class="arithmatex">\(P( E ) = P( X )\)</span>, and <span class="arithmatex">\(R\)</span> is empty. For <span class="arithmatex">\(X =
+E_1 + T\)</span> (and in the same way for <span class="arithmatex">\(-\)</span>), <span class="arithmatex">\(S\)</span> admits the level 1 of <span class="arithmatex">\(E_1\)</span>, whose
+scan appends <span class="arithmatex">\(Q_1\)</span> and pushes <span class="arithmatex">\(R_1\)</span>; in line 10 the operator then pops every
+item of <span class="arithmatex">\(R_1\)</span>, since their precedences are at least 1, and stops at the top of
+<span class="arithmatex">\(S\)</span>, which is not an operator since <span class="arithmatex">\(S\)</span> admits the level 1. After the push of
+line 12, the stack has <span class="arithmatex">\(+\)</span> on top, of precedence <span class="arithmatex">\(1 &lt; 2\)</span>, and admits the level
+2 of <span class="arithmatex">\(T\)</span>, whose scan appends <span class="arithmatex">\(Q_2\)</span> and pushes <span class="arithmatex">\(R_2\)</span>. Hence <span class="arithmatex">\(Q\)</span> is <span class="arithmatex">\(Q_1\)</span>, <span class="arithmatex">\(R_1\)</span>
+from the top down and <span class="arithmatex">\(Q_2\)</span>, while <span class="arithmatex">\(R\)</span> is <span class="arithmatex">\(+\)</span> under <span class="arithmatex">\(R_2\)</span>, and <span class="arithmatex">\(Q\)</span> followed by
+<span class="arithmatex">\(R\)</span> from the top down is <span class="arithmatex">\(P( E_1 ) \, P( T ) \, + = P( X )\)</span>, with precedences
+at least 1 in <span class="arithmatex">\(R\)</span>. For <span class="arithmatex">\(X = T_1 \cdot F\)</span> (and for <span class="arithmatex">\(/\)</span>) the argument is the same
+with the level 2: the operator pops <span class="arithmatex">\(R_1\)</span>, whose precedences are at least 2,
+stops at the top of <span class="arithmatex">\(S\)</span>, which is not an operator of precedence 2. After its
+push the stack admits the level 3 of <span class="arithmatex">\(F\)</span>, whose scan pushes no operator; hence
+<span class="arithmatex">\(R\)</span> is the operator only, of precedence 2. Finally, a phrase <span class="arithmatex">\(E\)</span> derived as
+<span class="arithmatex">\(T\)</span>, or <span class="arithmatex">\(T\)</span> derived as <span class="arithmatex">\(F\)</span>, is scanned from a stack that admits the lower level
+and hence the higher one, and pushes operators of precedence at least the
+higher level, hence at least the lower one. The whole <span class="arithmatex">\(e\)</span> is scanned from the
+empty stack, and line 13 appends <span class="arithmatex">\(R\)</span> from the top down, which gives <span class="arithmatex">\(P( e )\)</span>;
+the associativity to the left is that of the derivation of <span class="arithmatex">\(E_1 + T\)</span> in (3.3).
+As for the cost, each token is pushed at most once and popped at most once,
+each iteration of the loops of lines 7, 10 and 13 pops an item, and the stack
+and the output hold at most <span class="arithmatex">\(n\)</span> tokens, whose split from <span class="arithmatex">\(e\)</span> and whose
+join into the output read and write <span class="arithmatex">\(O( L )\)</span> characters. The last claim
+holds on the empty
+stack. Line 5 pushes an open parenthesis, above which no operator lies, and
+line 12 pushes an operator <span class="arithmatex">\(x\)</span> when the loop of line 10 has stopped, i.e., on
+the empty stack, on an open parenthesis or on an operator of precedence lower
+than <span class="arithmatex">\(\pi( x )\)</span>, while a pop keeps the claim on what remains. <span class="arithmatex">\(\square\)</span></p>
+<p>The induction shows why line 10 tests <span class="arithmatex">\(\le\)</span>: the operator <span class="arithmatex">\(+\)</span> that
+follows <span class="arithmatex">\(E_1\)</span> must pop the <span class="arithmatex">\(+\)</span> and the <span class="arithmatex">\(-\)</span> of <span class="arithmatex">\(E_1\)</span> still on the stack, so
+that they precede it in the output. Both translations require
+balanced parentheses and no tokens but those above, and
+<code>toPostfixParenthesized()</code> also requires an operator in each pair of
+parentheses. Their contracts refuse a character outside the tokens and a
+closed parenthesis that finds the stack empty, and an open parenthesis
+(in <code>toPostfix()</code>) or an operator (in <code>toPostfixParenthesized()</code>) left on
+the stack at the end. An expression that is not well formed in other ways
+is translated without complaint (e.g., <code>1 2 +</code> stays as it is), and the
+output separates the tokens by one space.</p>
+<p>In <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/Expressions.h"><code>ADS/stack/Expressions.h</code></a>, the functions are declared as</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1">// declarations of &lt;ADS/stack/Expressions.h&gt;</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="kt">long</span><span class="w"> </span><span class="nf">evalPostfix</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">toPostfixParenthesized</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">toPostfix</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="p">);</span>
+</code></pre></div>
+<h2 id="sec-3-7">3.7 Algorithms on a stack<a class="headerlink" href="#sec-3-7" title="Permanent link">¶</a></h2>
+<p>The functions of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/StackAlgorithms.h"><code>ADS/stack/StackAlgorithms.h</code></a> act on a stack through
+<code>push()</code>, <code>pop()</code>, <code>top()</code> and <code>empty()</code> only, and are therefore written
+once for all the models of the concept <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1Stack.html"><code>Stack</code></a>. A first group rests on
+the reversal of the order of the items that go through a stack. A string
+is a palindrome if and only if its characters, pushed in order and then
+popped, come out as the string read from its start; hence <code>isPalindrome()</code>,
+on a <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SequenceStack.html"><code>SequenceStack</code></a> of a <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1List.html"><code>List</code></a>, takes <span class="arithmatex">\(O( n )\)</span> time and space. Removing
+the items larger than a key while keeping the order of the others
+(<code>removeGreater()</code>) takes an auxiliary stack, which reverses the items kept
+when they are moved there and once more when they come back, in <span class="arithmatex">\(O( n )\)</span>
+time and space (<a href="03-stack.html#alg-3-7">Algorithm 3.7</a>).</p>
+<p><span id="alg-3-7"></span><strong>Algorithm 3.7.</strong> Two uses of the reversal
+(<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, §4.3.1</a>).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{isPalindrome}( s ) \cr
+2 &amp; \quad S \gets \text{an empty stack};\ \textbf{foreach}
+    \ \text{character } c \text{ of } s\ \textbf{do}\ \mathrm{push}( S ,
+    c ) \cr
+3 &amp; \quad \textbf{foreach}\ \text{character } c \text{ of } s
+    \ \textbf{do}\quad \triangleright\ S \text{ gives } s
+    \text{ backwards} \cr
+4 &amp; \qquad \textbf{if}\ c \ne \mathrm{pop}( S )
+    \ \textbf{then return false} \cr
+5 &amp; \quad \textbf{return true}
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{removeGreater}( s , k ) \cr
+2 &amp; \quad A \gets \text{an empty stack}\quad \triangleright
+    \ \text{the kept items, reversed} \cr
+3 &amp; \quad \textbf{while not}\ \mathrm{empty}( s )\ \textbf{do} \cr
+4 &amp; \qquad x \gets \mathrm{pop}( s );\ \textbf{if}\ \textbf{not}\ x &gt; k
+    \ \textbf{then}\ \mathrm{push}( A , x ) \cr
+5 &amp; \quad \textbf{while not}\ \mathrm{empty}( A )\ \textbf{do}
+    \ \mathrm{push}( s , \mathrm{pop}( A ) )\quad \triangleright
+    \ \text{the order restored}
+\end{array}
+\]</div>
+<p>A queue, by contrast, keeps the order of the items that go through it, and
+a stack with no operation but <code>push()</code> and <code>pop()</code> is thus reversed by a
+queue alone (<a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, exercise 1.4</a>).
+Here <code>reverseWithQueue()</code> pops all the items into the queue, which then holds
+them from the old top down, and pushes them back in the order in which
+they leave it, so that the old top, pushed first, ends at the bottom
+(<a href="03-stack.html#alg-3-8">Algorithm 3.8</a>). Each item is popped, enqueued,
+dequeued and pushed once, in <span class="arithmatex">\(O( n )\)</span> time, and the queue takes <span class="arithmatex">\(O( n )\)</span>
+space (a <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1LinkedQueue.html"><code>LinkedQueue</code></a> of <a href="04-queue.html#sec-4-3">§4.3</a>, unless another
+model of the concept <a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1Queue.html"><code>Queue</code></a> is given as the second parameter of the
+template). Its code is the pseudocode, line by line, and an audit checks
+that the stack holds its old items in the reverse order.</p>
+<p><span id="alg-3-8"></span><strong>Algorithm 3.8.</strong> The order of a stack reversed
+by a queue (<a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, exercise 1.4</a>).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{reverseWithQueue}( s ) \cr
+2 &amp; \quad Q \gets \text{an empty queue} \cr
+3 &amp; \quad \textbf{while not}\ \mathrm{empty}( s )\ \textbf{do}
+    \ \mathrm{enqueue}( Q , \mathrm{pop}( s ) ) \cr
+4 &amp; \quad \textbf{while not}\ \mathrm{empty}( Q )\ \textbf{do}
+    \ \mathrm{push}( s , \mathrm{dequeue}( Q ) )
+\end{array}
+\]</div>
+<p>Recursion supplies a second stack (that of the calls), and two of the
+functions use no other structure. To visit the items from the bottom to the
+top and leave the stack as it was, <code>forEachBottomUp()</code> pops the top, visits
+the rest by a recursive call, visits the top and pushes it back
+(<a href="03-stack.html#alg-3-9">Algorithm 3.9</a>). The stack of the calls holds the
+items popped, and the visit takes <span class="arithmatex">\(2 n\)</span> operations of the stack and a
+recursion of depth <span class="arithmatex">\(n\)</span>. In a similar way, <code>sortStack()</code> sorts a stack by
+passes, after counting its items by the same recursion. A pass pops two
+items, pushes back the larger, makes a recursive pass on the rest, and
+pushes the smaller on top (<a href="03-stack.html#alg-3-10">Algorithm 3.10</a>).</p>
+<p><span id="alg-3-9"></span><strong>Algorithm 3.9.</strong> The visit of a stack from the
+bottom up, with the stack of the calls.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{forEachBottomUp}( s , f ) \cr
+2 &amp; \quad \textbf{if}\ \textbf{not}\ \mathrm{empty}( s )\ \textbf{then}
+    \cr
+3 &amp; \qquad x \gets \mathrm{pop}( s );\ \mathrm{forEachBottomUp}( s , f
+    )\quad \triangleright\ \text{the items below } x \text{ first} \cr
+4 &amp; \qquad f( x );\ \mathrm{push}( s , x )
+\end{array}
+\]</div>
+<p><span id="lem-3-7"></span><strong>Lemma 3.7.</strong> <em>Let <span class="arithmatex">\(x_1 , \ldots , x_n\)</span> be
+the items of a stack from the top down. Then (i) <code>isPalindrome( s )</code> is
+true if and only if <span class="arithmatex">\(s\)</span> is a palindrome, (ii) <code>removeGreater( s , k )</code>
+leaves the items <span class="arithmatex">\(x_i \le k\)</span> in their order, (iii) <code>reverseWithQueue( s )</code>
+leaves <span class="arithmatex">\(x_n , \ldots , x_1\)</span> from the top down, and (iv)
+<code>forEachBottomUp( s , f )</code> calls <span class="arithmatex">\(f\)</span> on <span class="arithmatex">\(x_n , \ldots , x_1\)</span>, in this
+order, and leaves the stack as it was. Each one
+makes <span class="arithmatex">\(O( n )\)</span> operations on its structures (with <span class="arithmatex">\(n\)</span> the length of <span class="arithmatex">\(s\)</span>
+for <code>isPalindrome()</code>), and takes <span class="arithmatex">\(O( n )\)</span> space besides the stack.</em></p>
+<p><em>Proof.</em> A sequence pushed on an empty stack and then popped comes out
+reversed, by <span class="arithmatex">\(n\)</span> applications of (3.1); the same holds for a queue, by the
+axiom FIFO of <a href="04-queue.html#sec-4-1">§4.1</a>, with the order kept instead of
+reversed. In <code>isPalindrome()</code>, the pops of line 4 thus give <span class="arithmatex">\(s\)</span> from its last
+character to its first, and they all match the characters of <span class="arithmatex">\(s\)</span> from its first
+if and only if <span class="arithmatex">\(s\)</span> reads the same in the two directions. In <code>removeGreater()</code>,
+line 4 pushes on <span class="arithmatex">\(A\)</span> the items <span class="arithmatex">\(x_i \le k\)</span> in the order of <span class="arithmatex">\(i\)</span>, and line 5 pops
+them from <span class="arithmatex">\(A\)</span> in the reverse order and pushes them back on <span class="arithmatex">\(s\)</span>, where the last
+one pushed, the <span class="arithmatex">\(x_i \le k\)</span> of least <span class="arithmatex">\(i\)</span>, is the top. In <code>reverseWithQueue()</code>,
+line 3 enqueues <span class="arithmatex">\(x_1 , \ldots , x_n\)</span>, and line 4 pushes them in the same order;
+<span class="arithmatex">\(x_n\)</span>, pushed last, is the top. For <code>forEachBottomUp()</code>, by induction on <span class="arithmatex">\(n\)</span>:
+the empty stack is left alone by the test of line 2, and otherwise <span class="arithmatex">\(x_1\)</span> is
+popped, the recursive call visits <span class="arithmatex">\(x_n , \ldots , x_2\)</span> and leaves <span class="arithmatex">\(x_2 , \ldots
+, x_n\)</span> as they were, and line 4 visits <span class="arithmatex">\(x_1\)</span> and pushes it back on top. Each
+item is pushed and popped (or enqueued and dequeued) a constant number of times
+in each function, and the auxiliary structure, or the stack of the calls in
+<code>forEachBottomUp()</code>, holds at most <span class="arithmatex">\(n\)</span> items. <span class="arithmatex">\(\square\)</span></p>
+<p><span id="alg-3-10"></span><strong>Algorithm 3.10.</strong> The sort of a stack by
+passes, i.e., the bubble sort on a stack.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{pass}( s )\quad \triangleright
+    \ \text{the largest item to the bottom} \cr
+2 &amp; \quad \textbf{if}\ \mathrm{empty}( s )\ \textbf{then return} \cr
+3 &amp; \quad a \gets \mathrm{pop}( s ) \cr
+4 &amp; \quad \textbf{if}\ \textbf{not}\ \mathrm{empty}( s )\ \textbf{then}
+    \cr
+5 &amp; \qquad b \gets \mathrm{pop}( s );\ \mathrm{push}( s , \max( a , b )
+    );\ \mathrm{pass}( s );\ a \gets \min( a , b ) \cr
+6 &amp; \quad \mathrm{push}( s , a ) \cr
+7 &amp; \textbf{procedure}\ \mathrm{sortStack}( s ) \cr
+8 &amp; \quad \mathrm{pass}( s ) \text{, } n - 1 \text{ times}
+\end{array}
+\]</div>
+<p><span id="lem-3-8"></span><strong>Lemma 3.8.</strong> <em>A pass carries a largest item
+of the stack to its bottom; hence after <span class="arithmatex">\(i\)</span> passes the <span class="arithmatex">\(i\)</span> largest items
+are at the bottom, in order, and <span class="arithmatex">\(n - 1\)</span> passes sort the stack (the least
+item on top); a pass moves no item up by more than one place, and hence
+<span class="arithmatex">\(n - 1\)</span> passes are needed when <span class="arithmatex">\(n \ge 2\)</span> and the only least item is at the
+bottom. The <span class="arithmatex">\(n - 1\)</span> passes of <code>sortStack()</code> take <span class="arithmatex">\(\Theta( n^2 )\)</span>
+operations of the stack on every input, with a stack of the calls of depth
+<span class="arithmatex">\(n\)</span>.</em></p>
+<p><em>Proof.</em> Let <span class="arithmatex">\(x_1 , \ldots , x_k\)</span> be the items from the top, and <span class="arithmatex">\(c_j =
+\max\{ x_1 , \ldots , x_j \}\)</span>. A pass leaves <span class="arithmatex">\(\min( c_j , x_{j+1} )\)</span> at
+the place <span class="arithmatex">\(j\)</span> from the top, for <span class="arithmatex">\(j &lt; k\)</span>, and <span class="arithmatex">\(c_k\)</span> at the bottom. Indeed,
+by induction on the levels of the recursion, the level <span class="arithmatex">\(j\)</span> finds <span class="arithmatex">\(c_j\)</span> on
+top, pushes back <span class="arithmatex">\(\max( c_j , x_{j+1} ) = c_{j+1}\)</span> for the level below,
+and pushes <span class="arithmatex">\(\min( c_j , x_{j+1} )\)</span> when that level returns. Now let <span class="arithmatex">\(x_{p+1}
+\le \cdots \le x_k\)</span> be the <span class="arithmatex">\(k - p\)</span> largest items, in order. Then <span class="arithmatex">\(c_j =
+x_j\)</span> for <span class="arithmatex">\(j &gt; p\)</span>, so that the pass leaves them in their places and puts
+<span class="arithmatex">\(c_p\)</span>, a largest item among the others, at the place <span class="arithmatex">\(p\)</span>. The claim on <span class="arithmatex">\(i\)</span>
+passes follows by induction on <span class="arithmatex">\(i\)</span>, and after <span class="arithmatex">\(n - 1\)</span> passes the least
+item is on top of the others, which are sorted. By the same formula, the
+item at the place <span class="arithmatex">\(j &lt; k\)</span> after a pass is either <span class="arithmatex">\(x_{j+1}\)</span> or <span class="arithmatex">\(c_j\)</span>, an
+item of the places <span class="arithmatex">\(1 , \ldots , j\)</span>; the item at the bottom is <span class="arithmatex">\(c_k\)</span>, and
+no item thus rises by more than one place. Each level of a pass makes at
+most two pops and two pushes, on a recursion of at most <span class="arithmatex">\(k = n\)</span>
+levels. The count of the items takes <span class="arithmatex">\(2 n\)</span> more, and each of the <span class="arithmatex">\(n - 1\)</span>
+passes thus costs
+<span class="arithmatex">\(\Theta( n )\)</span> operations, whatever the order of the items. <span class="arithmatex">\(\square\)</span></p>
+<p>As in the bubble sort, a small item rises slowly, and the <span class="arithmatex">\(n - 1\)</span> passes
+that the code makes whatever the input are as many as the worst input
+needs, and each pass also goes down to the bottom of the stack, even when the
+stack is already sorted. Finally, the contracts of
+<code>sortStack()</code>, <code>removeGreater()</code>, <code>reverseWithQueue()</code> and
+<code>forEachBottomUp()</code> are audits, which read the stack by popping it and
+pushing it back. They check, respectively, a sorted stack with the same
+number of items, no item larger than the key, the old items in the reverse
+order, and the stack as it was.</p>
+<p>In <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/stack/StackAlgorithms.h"><code>ADS/stack/StackAlgorithms.h</code></a>, the functions are declared as</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1">// declarations of &lt;ADS/stack/StackAlgorithms.h&gt;</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">isPalindrome</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Stack</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="kt">void</span><span class="w"> </span><span class="n">sortStack</span><span class="p">(</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Stack</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="kt">void</span><span class="w"> </span><span class="n">removeGreater</span><span class="p">(</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">typename</span><span class="w"> </span><span class="nc">S</span><span class="o">::</span><span class="n">Item</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Stack</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="kt">void</span><span class="w"> </span><span class="n">forEachBottomUp</span><span class="p">(</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">F</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">isDyckWord</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">isMatched</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Stack</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">Queue</span><span class="w"> </span><span class="n">Q</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LinkedQueue</span><span class="o">&lt;</span><span class="w"> </span><span class="k">typename</span><span class="w"> </span><span class="nc">S</span><span class="o">::</span><span class="n">Item</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="kt">void</span><span class="w"> </span><span class="n">reverseWithQueue</span><span class="p">(</span><span class="w"> </span><span class="n">S</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="p">);</span>
+</code></pre></div>
+<h2 id="sec-3-8">3.8 Dyck words and matched brackets<a class="headerlink" href="#sec-3-8" title="Permanent link">¶</a></h2>
+<p>A <em>Dyck word</em> is a sequence <span class="arithmatex">\(w_1 , \ldots , w_n\)</span> of <span class="arithmatex">\(+1\)</span> and <span class="arithmatex">\(-1\)</span> whose
+prefix sums <span class="arithmatex">\(s_j = w_1 + \cdots + w_j\)</span> are never negative (<a href="Z-bibliography.html#ref-morin-cpp">Morin 2013,
+exercise 1.2</a>). Read with <span class="arithmatex">\(+1\)</span> as a
+<code>push()</code> and <span class="arithmatex">\(-1\)</span> as a <code>pop()</code>, a word is a sequence of operations on a
+stack, after <span class="arithmatex">\(j\)</span> of which the stack holds <span class="arithmatex">\(s_j\)</span> items as long as no <code>pop()</code>
+finds it empty. Hence <span class="arithmatex">\(w\)</span> is a Dyck word if and only if its operations, run
+on an empty stack, never pop the empty stack, and the stack is empty at
+the end if and only if, in addition, <span class="arithmatex">\(s_n = 0\)</span> (<a href="01-introduction.html#lem-1-2">Lemma
+1.2</a>, where the argument is given in full,
+with the pseudocode in <a href="01-introduction.html#alg-1-1">Algorithm 1.1</a>). A
+stack whose items are all alike is described by its size, and
+<code>isDyckWord()</code> keeps the stack as a counter <span class="arithmatex">\(h\)</span>, in <span class="arithmatex">\(O( n )\)</span> time and
+<span class="arithmatex">\(O( 1 )\)</span> space (line 5 of its pseudocode, in
+<a href="01-introduction.html#alg-1-1">Algorithm 1.1</a>, is the <code>pop()</code> of the empty
+stack), and its precondition is that each item of <span class="arithmatex">\(w\)</span> is <span class="arithmatex">\(+1\)</span> or <span class="arithmatex">\(-1\)</span>. We
+remark that it returns true also when <span class="arithmatex">\(s_n &gt; 0\)</span>, since it decides the
+condition on the prefix sums only.</p>
+<p>Brackets, instead, need the items themselves. Let the <em>matched</em> strings of the
+brackets <code>()</code>, <code>[]</code> and <code>{}</code> be defined by a grammar: the empty string is
+matched, and if <span class="arithmatex">\(u\)</span> and <span class="arithmatex">\(v\)</span> are matched, then so are <code>(</code><span class="arithmatex">\(u\)</span><code>)</code>, <code>[</code><span class="arithmatex">\(u\)</span><code>]</code>,
+<code>{</code><span class="arithmatex">\(u\)</span><code>}</code> and <span class="arithmatex">\(u v\)</span> (<a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, exercise
+1.3</a>). For instance, <code>{{()[]}}</code> is matched,
+while <code>{{()]}</code> is not, since its second <code>{</code> faces a <code>]</code>. In its scan,
+<code>isMatched()</code> pushes each open bracket, and at each closed bracket pops the
+top, which must be the open bracket of the same kind, and the string is matched
+if no <code>pop()</code> fails or mismatches and the stack is empty at the end (<a href="01-introduction.html#alg-1-1">Algorithm
+1.1</a> and <a href="03-stack.html#tab-3-3">Table 3.3</a>). Its
+stack is an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a> of capacity <span class="arithmatex">\(n\)</span>, which cannot overflow since there are
+at most <span class="arithmatex">\(n\)</span> open brackets; a character other than the six brackets violates its
+precondition.</p>
+<p><span id="tab-3-3"></span><strong>Table 3.3.</strong> <code>isMatched()</code> on <code>{{()[]}}</code> and
+on <code>{{()]}</code> (the columns 2 and 3, and 4 and 5): the stack after each
+bracket, its top on the right; on the second string, the <code>]</code> pops a <code>{</code>
+and the answer is false.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Bracket</th>
+<th>Stack</th>
+<th>Bracket</th>
+<th>Stack</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>{</code></td>
+<td><code>{</code></td>
+<td><code>{</code></td>
+<td><code>{</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>{</code></td>
+<td><code>{{</code></td>
+<td><code>{</code></td>
+<td><code>{{</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>(</code></td>
+<td><code>{{(</code></td>
+<td><code>(</code></td>
+<td><code>{{(</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>)</code></td>
+<td><code>{{</code></td>
+<td><code>)</code></td>
+<td><code>{{</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>[</code></td>
+<td><code>{{[</code></td>
+<td><code>]</code></td>
+<td><code>{</code>, false</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>]</code></td>
+<td><code>{{</code></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>}</code></td>
+<td><code>{</code></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>}</code></td>
+<td>empty, true</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><span id="lem-3-9"></span><strong>Lemma 3.9.</strong> <em><code>isMatched( s )</code> is true if and
+only if <span class="arithmatex">\(s\)</span> is matched, and it takes <span class="arithmatex">\(O( n )\)</span> time and <span class="arithmatex">\(O( n )\)</span> space.
+Moreover, if <span class="arithmatex">\(s\)</span> has two adjacent brackets <code>()</code>, <code>[]</code> or <code>{}</code>, then <span class="arithmatex">\(s\)</span> is
+matched if and only if the string left by their removal is; hence the
+removal of such pairs, in any order until none is left, empties <span class="arithmatex">\(s\)</span> if and
+only if <span class="arithmatex">\(s\)</span> is matched, in <span class="arithmatex">\(O( n^2 )\)</span> time.</em></p>
+<p><em>Proof.</em> We first show, by induction on the grammar, that the scan of a
+matched <span class="arithmatex">\(u\)</span> that starts with a stack <span class="arithmatex">\(S\)</span> never pops an item of <span class="arithmatex">\(S\)</span> and ends
+with <span class="arithmatex">\(S\)</span> again. This is trivial for the empty string and follows at once
+for <span class="arithmatex">\(u v\)</span>; for <code>(</code><span class="arithmatex">\(u\)</span><code>)</code>, the <code>(</code> is pushed, the scan of <span class="arithmatex">\(u\)</span> leaves it on
+top, and the <code>)</code> pops it and finds its kind (and the same holds for the
+other two kinds). Hence the scan of a matched <span class="arithmatex">\(s\)</span> from the empty stack
+ends with the empty stack and no failure. Conversely, let the scan of <span class="arithmatex">\(s\)</span>
+succeed and end with the empty stack, and let us argue by induction on
+<span class="arithmatex">\(n\)</span>, the empty string being matched. The first bracket of <span class="arithmatex">\(s\)</span> is an open
+one, say <code>(</code>, since a closed one would pop the empty stack; let the <code>)</code> at
+the place <span class="arithmatex">\(j\)</span> be the bracket that pops it (a bracket pops it, since the
+stack is empty at the end, and it is a <code>)</code>, since the scan succeeds).
+Between the two, the scan
+pushes and pops items above the <code>(</code> only, and hence it succeeds on the
+substring <span class="arithmatex">\(u\)</span> strictly between them, started from the empty stack, and
+ends with it empty; by induction, <span class="arithmatex">\(u\)</span> is matched. After the place <span class="arithmatex">\(j\)</span> the
+stack is empty again, so that the rest <span class="arithmatex">\(v\)</span> of <span class="arithmatex">\(s\)</span> is also scanned with
+success from the empty stack, and it is matched by induction; thus <span class="arithmatex">\(s =\)</span>
+<code>(</code><span class="arithmatex">\(u\)</span><code>)</code><span class="arithmatex">\(v\)</span> is matched. Each bracket costs <span class="arithmatex">\(O( 1 )\)</span> time, and the stack
+holds at most <span class="arithmatex">\(n\)</span> items. As for the pairs, the scan pushes the open
+bracket of an adjacent pair and pops it at once, finding its kind, and it
+thus reaches the rest of <span class="arithmatex">\(s\)</span> with the stack it had before the pair. Hence
+it succeeds on <span class="arithmatex">\(s\)</span> if and only if it succeeds on <span class="arithmatex">\(s\)</span> without the pair, and the
+first part gives the claim. If <span class="arithmatex">\(s\)</span> is matched, so is every string reached by
+removals, and a nonempty matched string has an adjacent pair (in
+<code>(</code><span class="arithmatex">\(u\)</span><code>)</code><span class="arithmatex">\(v\)</span>, either <span class="arithmatex">\(u\)</span> is empty or <span class="arithmatex">\(u\)</span> has one, by induction), so that the
+removals end with the empty string; if <span class="arithmatex">\(s\)</span> is not matched, no string
+reached is, and the empty string is matched. Each removal is found by a
+scan of <span class="arithmatex">\(O( n )\)</span> characters, and there are at most <span class="arithmatex">\(n / 2\)</span> of them.
+<span class="arithmatex">\(\square\)</span></p>
+<p>With <span class="arithmatex">\(+1\)</span> for an open bracket and <span class="arithmatex">\(-1\)</span> for a closed one, a matched string
+is a Dyck word with <span class="arithmatex">\(s_n = 0\)</span>; the converse holds when there is a single
+kind of brackets, and the items of the stack are needed only to tell the
+kinds apart. In the library, the test compares <code>isMatched()</code> with the
+removal of the adjacent pairs <code>()</code>, <code>[]</code> and <code>{}</code> until none is left,
+which is correct by <a href="03-stack.html#lem-3-9">Lemma 3.9</a>. It takes, however,
+<span class="arithmatex">\(O( n^2 )\)</span> time.</p>
+<h2 id="sec-3-9">3.9 Discussion and references<a class="headerlink" href="#sec-3-9" title="Permanent link">¶</a></h2>
+<p>The stack on a vector and on a list, and the two stacks in one vector, are
+in most textbooks on data structures (see, e.g., <a href="Z-bibliography.html#ref-knuth1997">Knuth 1997, §2.2.1 and
+§2.2.2</a>). There one also finds <span class="arithmatex">\(k\)</span> stacks
+of variable size in one area, each kept contiguous by repacking the area
+when a stack overflows, at the price of a cost per overflow that is not
+constant. As for <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MultiStack.html"><code>MultiStack</code></a>, its
+free list is that of the dynamic storage allocation of <a href="Z-bibliography.html#ref-knuth1997">Knuth 1997,
+§2.2.3</a>. Also, the amortized analysis of
+the enlargements is that of <a href="Z-bibliography.html#ref-tarjan1985">Tarjan 1985</a>,
+and it returns with the sequences that grow and shrink (<a href="Z-bibliography.html#ref-morin-cpp">Morin 2013,
+§2.1</a>). Our stack with the minimum is
+<a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, exercise 3.14</a>, the building
+block of the queues with the minimum of his exercises 3.15 and 3.16
+(<a href="04-queue.html#sec-4-8">§4.8</a>), and keeping the record lows only, instead of a
+minimum per item, is a common refinement of it. The evaluation of the
+postfix expressions with a stack goes back to the compilers of the late
+fifties (<a href="Z-bibliography.html#ref-samelson1960">Samelson and Bauer 1960</a>),
+and the shunting-yard algorithm to the first Algol 60 compiler (<a href="Z-bibliography.html#ref-dijkstra1961">Dijkstra
+1961</a>); <a href="Z-bibliography.html#ref-sedgewick1998">Sedgewick 1998,
+§4.3</a> has both, together with the
+translation of the fully parenthesized expressions. The Dyck words, the
+matched brackets and the reversal of a stack by a queue are the exercises
+of <a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, chapter 1</a> on the stack;
+the balanced parentheses return in <a href="22-succinct.html#sec-22-8">§22.8</a>, as
+the succinct representation of an ordered tree.</p>
+<h2 id="sec-3-10">3.10 Exercises<a class="headerlink" href="#sec-3-10" title="Permanent link">¶</a></h2>
+<p>Each exercise names the test of the library that solves it (run it with
+<code>ctest -R &lt;name&gt;</code>).</p>
+<ol>
+<li>Realize two stacks in one vector of <span class="arithmatex">\(c\)</span> places, so that a <code>push()</code> on
+   either of them succeeds while the vector has a free place (<a href="Z-bibliography.html#ref-montresor2025">Montresor
+   2025, exercise 4.7</a>). Test:
+   <code>ch04.ex4.7</code>.</li>
+<li>Realize the STACK on a singly linked list, with each operation in
+   <span class="arithmatex">\(O( 1 )\)</span> time, and explain why the top must be the head of the list
+   instead of its tail. Test: <code>ch04.sec4.3.1.stack-on-list</code>.</li>
+<li>Check the axioms (3.1) on <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a> and on <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SequenceStack.html"><code>SequenceStack</code></a> (on a list
+   and on a vector), and the contracts of the realizations of the STACK.
+   Tests: <code>contract_stack.stack-axioms</code>, <code>contract_stack.array-stack</code>,
+   <code>contract_stack.sequence-stack</code>, <code>contract_stack.multistack</code>.</li>
+<li>Realize <span class="arithmatex">\(k\)</span> stacks in one vector with no capacity fixed in advance, in
+   space <span class="arithmatex">\(O( N + k )\)</span>, <span class="arithmatex">\(N\)</span> the most items held at once, and with each
+   operation in <span class="arithmatex">\(O( 1 )\)</span> amortized time.
+   Test: <code>beyond.multistack</code>.</li>
+<li>Design a stack that supports <code>push()</code>, <code>pop()</code>, <code>top()</code>, <code>size()</code> and
+   <code>min()</code>, the least item, each in <span class="arithmatex">\(O( 1 )\)</span> amortized time (<a href="Z-bibliography.html#ref-morin-cpp">Morin 2013,
+   exercise 3.14</a>), and bound the space
+   that it adds to that of the items. Test:
+   <code>ods_lists.ods-ex3.14.min-stack</code>.</li>
+<li>Evaluate an expression in postfix notation, rejecting the sequences of
+   tokens that are not postfix expressions and the results that overflow,
+   and translate an infix expression with the usual precedences into
+   postfix notation in <span class="arithmatex">\(O( n )\)</span> time on <span class="arithmatex">\(n\)</span> tokens of bounded length.
+   Tests: <code>beyond.postfix</code>,
+   <code>contract_stack.expressions</code>.</li>
+<li>Give the output of the sequence <code>LA*STI*N*FIR*ST**OU*T*******</code> on a
+   stack, a letter meaning <code>push()</code> and an asterisk <code>pop()</code>, and the least
+   capacity of an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ArrayStack.html"><code>ArrayStack</code></a> that runs it. Test:
+   <code>beyond.lifo-fifo-traces</code>.</li>
+<li>Using only the operations of the STACK and recursion, decide whether a
+   string is a palindrome, remove the items larger than a key keeping the
+   order of the others, and sort a stack. Tests:
+   <code>beyond.stack-algorithms</code>, <code>contract_stack.stack-algorithms</code>.</li>
+<li>Visit the items of a stack from the bottom to the top and leave it as
+   it was, using no structure other than the stack of the calls. Test:
+   <code>beyond.stack-bottom-up</code>.</li>
+<li>Reverse the order of the items of a stack that has only <code>push()</code> and
+    <code>pop()</code>, using a queue and nothing else (<a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, exercise
+    1.4</a>). Test:
+    <code>ods_lists.ods-ex1.4.reverse-stack</code>.</li>
+<li>Show that a sequence of <span class="arithmatex">\(+1\)</span> and <span class="arithmatex">\(-1\)</span> is a Dyck word if and only if
+    the pushes for <span class="arithmatex">\(+1\)</span> and the pops for <span class="arithmatex">\(-1\)</span>, run on an empty stack, never
+    pop the empty stack (<a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, exercise
+    1.2</a>). Test:
+    <code>ods_lists.ods-ex1.2.dyck</code>.</li>
+<li>Decide with a stack whether a string of <span class="arithmatex">\(n\)</span> brackets <code>()</code>, <code>[]</code> and
+    <code>{}</code> is matched, in <span class="arithmatex">\(O( n )\)</span> time (<a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, exercise
+    1.3</a>). Test:
+    <code>ods_lists.ods-ex1.3.matched</code>.</li>
+<li>Solve the problems 1 and 2 of <a href="Z-bibliography.html#ref-morin-cpp">Morin 2013, exercise
+    1.1</a> with a stack: write the lines of
+    a text in the reverse order, and write them in blocks of 50, each
+    block reversed, keeping at most 50 lines in memory. Test:
+    <code>ods_lists.ods-ex1.1.lines</code>.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+      
+        <script src="../build/figcaption.js"></script>
+      
+        <script src="../build/figure-zoom.js"></script>
+      
+        <script src="../build/katex-init.js"></script>
+      
+        <script src="../build/code-break.js"></script>
+      
+        <script src="../build/text-size.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": false, "draggable": false, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>

@@ -1,0 +1,3179 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A user manual for ADS 0.1.0, algorithms and data structures in C++20.">
+      
+      
+        <meta name="author" content="Donato Meoli">
+      
+      
+      
+        <link rel="prev" href="15-string.html">
+      
+      
+        <link rel="next" href="17-numeric.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>16. Geometry - ADS — A User Manual</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    
+      <link rel="stylesheet" href="../build/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ch-16" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden="">
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="ADS — A User Manual" class="md-header__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ADS — A User Manual
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              16. Geometry
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="deep-purple" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="deep-purple" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="ADS — A User Manual" class="md-nav__button md-logo" aria-label="ADS — A User Manual" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    ADS — A User Manual
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Front matter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2">
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part I — Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part I — Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="01-introduction.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="02-sequence.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Sequences
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="03-stack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Stacks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="04-queue.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Queues and deques
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="05-memory.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Memory management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part II — Searching and ordering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part II — Searching and ordering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="06-search.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Searching
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="07-dictionary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Hashing and dictionaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="08-tree.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Trees
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="09-priority.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Priority queues
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="10-set.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Sets and filters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="11-mfset.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Disjoint sets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="12-sort.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. Sorting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked="">
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part III — Algorithms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part III — Algorithms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="13-algorithm.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13. Algorithm design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="14-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14. Graphs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="15-string.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    15. Strings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16. Geometry
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="16-geometry.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16. Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-16-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.1 Points and orientation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-16-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.2 The convex hull
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="16.2 The convex hull">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sec-16-2-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.2.1 The scan of Graham
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-16-2-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.2.2 The engineered hull
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-16-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.3 The closest pair
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="16.3 The closest pair">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sec-16-3-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.3.1 Divide and conquer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-16-3-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.3.2 The sweep and the randomized grid
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-16-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.4 Stabbing and range counting
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="16.4 Stabbing and range counting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sec-16-4-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.4.1 The interval tree
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-16-4-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.4.2 The range tree
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-16-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.5 Discussion and references
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-16-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.6 Exercises
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="17-numeric.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    17. Numerical algorithms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="18-combinatorial.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    18. Combinatorial generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="19-backtrack.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19. Backtracking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="20-complexity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    20. Complexity and intractable problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5">
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part IV — Engineering
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part IV — Engineering
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="21-compression.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    21. Compression
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="22-succinct.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    22. Succinct structures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="23-external.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    23. External memory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="24-concurrent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    24. Concurrency
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="25-parallel.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    25. Parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="26-distributed.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    26. Distributed computing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6">
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendices
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendices
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="A-writing-structure.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix A Writing a new structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="B-benchmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix B The benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="C-libraries.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix C Working with other libraries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="D-installing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix D Installing ADS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="E-building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix E Customizing the build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="F-troubleshooting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix F Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7">
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back matter
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Back matter
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Y-glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="Z-bibliography.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bibliography
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#sec-16-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.1 Points and orientation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-16-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.2 The convex hull
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="16.2 The convex hull">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sec-16-2-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.2.1 The scan of Graham
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-16-2-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.2.2 The engineered hull
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-16-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.3 The closest pair
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="16.3 The closest pair">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sec-16-3-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.3.1 Divide and conquer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-16-3-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.3.2 The sweep and the randomized grid
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-16-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.4 Stabbing and range counting
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="16.4 Stabbing and range counting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sec-16-4-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.4.1 The interval tree
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sec-16-4-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.4.2 The range tree
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-16-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.5 Discussion and references
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sec-16-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        16.6 Exercises
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="ch-16">16. Geometry<a class="headerlink" href="#ch-16" title="Permanent link">¶</a></h1>
+<p>[Source: <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/geometry/ConvexHull.h"><code>include/ADS/geometry/ConvexHull.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/geometry/ClosestPair.h"><code>ClosestPair.h</code></a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/geometry/IntervalTree.h"><code>IntervalTree.h</code></a>, <code>RangeTree.h</code>]</p>
+<p>We are concerned in this chapter with two problems on a finite set of
+points of the plane, the convex hull and the closest pair, and with two
+queries on sets that change: which intervals contain a point, and how many
+points lie in a rectangle. Both problems rest on one predicate, the
+orientation of three points, which is exact on integer coordinates
+(<a href="16-geometry.html#sec-16-1">§16.1</a>). In <a href="16-geometry.html#sec-16-2">§16.2</a>
+we compute the convex hull by checking every segment, by the scan of
+Graham (a backtracking on a stack), and by an engineered variant that drops
+most of the points before sorting them. In
+<a href="16-geometry.html#sec-16-3">§16.3</a> the closest pair is found by comparing all
+the pairs, by divide and conquer, by a sweep of the plane and by a
+randomized grid. Finally, <a href="16-geometry.html#sec-16-4">§16.4</a> answers the two
+queries by maps whose nodes keep a summary of their subtree (the augmented
+maps of <a href="08-tree.html#sec-8-12-6">§8.12.6</a>), i.e., the largest right end of the
+intervals and the sorted ordinates of the points, respectively. Throughout the
+chapter <span class="arithmatex">\(n\)</span> is the number of points or intervals of the input, <span class="arithmatex">\(h\)</span> the number
+of vertices of a hull, <span class="arithmatex">\(k\)</span> the number of points that survive a filter (or of
+intervals that a query reports), and <span class="arithmatex">\(\delta\)</span> the least distance of two
+points found so far. In the sets of <a href="01-introduction.html#sec-1-9">§1.9</a>,
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/geometry/IntervalTree.h"><code>IntervalTree.h</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/geometry/RangeTree.h"><code>RangeTree.h</code></a> are advanced and the other headers of
+this chapter are base.</p>
+<h2 id="sec-16-1">16.1 Points and orientation<a class="headerlink" href="#sec-16-1" title="Permanent link">¶</a></h2>
+<p>A point <span class="arithmatex">\(p = ( x_p , y_p )\)</span> has integer coordinates (<a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1Point.html"><code>Point</code></a> of
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/geometry/ConvexHull.h"><code>ConvexHull.h</code></a>, two <code>long</code>), and the input is a set <span class="arithmatex">\(P\)</span> of <span class="arithmatex">\(n\)</span> points,
+possibly with repetitions. We call <em>orientation</em> of three points <span class="arithmatex">\(a\)</span>, <span class="arithmatex">\(b\)</span>,
+<span class="arithmatex">\(c\)</span> the sign of the cross product</p>
+<div class="arithmatex">\[
+\mathrm{cross}( a , b , c ) = ( x_b - x_a ) ( y_c - y_a )
+                            - ( y_b - y_a ) ( x_c - x_a ) , \tag{16.1}
+\]</div>
+<p>i.e., of twice the signed area of the triangle <span class="arithmatex">\(a b c\)</span>. It is positive
+when <span class="arithmatex">\(c\)</span> lies to the left of the line from <span class="arithmatex">\(a\)</span> to <span class="arithmatex">\(b\)</span> (the turn from <span class="arithmatex">\(a\)</span>
+through <span class="arithmatex">\(b\)</span> to <span class="arithmatex">\(c\)</span> is counterclockwise), negative when <span class="arithmatex">\(c\)</span> lies to the
+right, and 0 when the three points are collinear. Each decision of the
+algorithms of <a href="16-geometry.html#sec-16-2">§16.2</a> is a sign of (16.1), and
+each decision of those of <a href="16-geometry.html#sec-16-3">§16.3</a> a comparison
+of squared distances; hence, all of them are exact as long as the
+arithmetic does not overflow, which the preconditions of the functions
+ensure.</p>
+<p><span id="lem-16-1"></span><strong>Lemma 16.1.</strong> <em>If <span class="arithmatex">\(| x | \le 10^9\)</span> and
+<span class="arithmatex">\(| y | \le 10^9\)</span> for all the points, then (16.1) and the square
+<span class="arithmatex">\(d^2( p , q ) = ( x_p - x_q )^2 + ( y_p - y_q )^2\)</span> of the distance of two
+points are computed exactly in signed integers of 64 bits.</em></p>
+<p><em>Proof.</em> A difference of two coordinates is at most <span class="arithmatex">\(2 \cdot 10^9 &lt;
+2^{31}\)</span> in absolute value. Each of the two products of (16.1) is thus
+below <span class="arithmatex">\(4 \cdot 10^{18}\)</span>, and their difference below <span class="arithmatex">\(8 \cdot 10^{18}\)</span>, in
+absolute value; the same bound holds for the sum of two squares. Since
+<span class="arithmatex">\(2^{63} &gt; 9.2 \cdot 10^{18}\)</span>, no intermediate result overflows. <span class="arithmatex">\(\square\)</span></p>
+<p>The functions convert the coordinates to <code>long long</code> before computing
+(16.1), since <code>long</code> has 32 bits on some platforms (Windows among them);
+the predicates of this section are declared as</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// declarations of &lt;ADS/geometry/ConvexHull.h&gt;</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Point</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="p">{</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">;</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="nf">cross</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">sameSide</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">p1</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">p2</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="p">,</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">               </span><span class="k">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">q</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="kt">double</span><span class="w"> </span><span class="nf">pseudoAngle</span><span class="p">(</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">dx</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">dy</span><span class="w"> </span><span class="p">);</span>
+</code></pre></div>
+<p>Two points <span class="arithmatex">\(p\)</span> and <span class="arithmatex">\(q\)</span> lie on the same side of the line through <span class="arithmatex">\(p_1\)</span> and
+<span class="arithmatex">\(p_2\)</span> when the two orientations agree in sign, a point on the line counting
+on both sides (<code>sameSide()</code>, the procedure of <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+§16.1</a>):</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{sameSide}( p_1 , p_2 , p , q )\quad
+    \triangleright\ \text{the line through } p_1 , p_2 \text{ included}
+    \cr
+2 &amp; \quad \textbf{return}\ \mathrm{cross}( p_1 , p_2 , p ) \cdot
+    \mathrm{cross}( p_1 , p_2 , q ) \ge 0
+    \text{, by the signs, with no product}
+\end{array}
+\]</div>
+<p>An algorithm that sorts points by angle around a center has to compare the
+angles of two vectors, and one can do so without trigonometry, either by the
+sign of (16.1) when the two vectors lie in the same half-plane, or by a
+value that grows with the angle. <code>pseudoAngle()</code> gives such a value for the
+vector <span class="arithmatex">\(( \mathit{dx} , \mathit{dy} ) \ne ( 0 , 0 )\)</span>: with
+<span class="arithmatex">\(t = \mathit{dy} / ( | \mathit{dx} | + | \mathit{dy} | )\)</span>, it is</p>
+<div class="arithmatex">\[
+\mathrm{pseudoAngle}( \mathit{dx} , \mathit{dy} ) =
+\begin{cases}
+t &amp; \text{if } \mathit{dx} \ge 0 \text{ and } \mathit{dy} \ge 0 , \\
+2 - t &amp; \text{if } \mathit{dx} &lt; 0 , \\
+4 + t &amp; \text{if } \mathit{dx} \ge 0 \text{ and } \mathit{dy} &lt; 0 ,
+\end{cases} \tag{16.2}
+\]</div>
+<p>and 0 for the null vector, so that the four semi-axes from the positive
+<span class="arithmatex">\(x\)</span> one have the values 0, 1, 2 and 3 (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, exercise
+16.1</a>).</p>
+<p><span id="lem-16-2"></span><strong>Lemma 16.2.</strong> <em>The value (16.2) lies in
+<span class="arithmatex">\([ 0 , 4 )\)</span> and is a strictly increasing function of the angle
+<span class="arithmatex">\(\theta \in [ 0 , 2 \pi )\)</span> of the vector, measured counterclockwise from
+the positive <span class="arithmatex">\(x\)</span> axis.</em></p>
+<p><em>Proof.</em> In each quadrant <span class="arithmatex">\(| \mathit{dy} | / ( | \mathit{dx} | +
+| \mathit{dy} | ) = 1 / ( 1 + | \cot \theta | )\)</span>, which grows with
+<span class="arithmatex">\(\theta\)</span> in the first and in the third quadrant and decreases in the
+second and in the fourth. Thus <span class="arithmatex">\(t\)</span> grows from 0 to 1 in the first
+quadrant, <span class="arithmatex">\(2 - t\)</span> grows from 1 to 2 in the second (where <span class="arithmatex">\(t\)</span> goes from 1 to
+0) and from 2 to 3 in the third (where <span class="arithmatex">\(t\)</span> goes from 0 to <span class="arithmatex">\(-1\)</span>), and
+<span class="arithmatex">\(4 + t\)</span> grows from 3 toward 4 in the fourth, without reaching it. At the
+semi-axes the values agree with the limits from both sides, and therefore
+the function increases on the whole circle. <span class="arithmatex">\(\square\)</span></p>
+<p>The function is computed in <code>double</code>, since <span class="arithmatex">\(| \mathit{dx} | +
+| \mathit{dy} |\)</span> may overflow a <code>long</code>. In floating point, a direction just
+below the positive <span class="arithmatex">\(x\)</span> axis gives a value <span class="arithmatex">\(4 + t\)</span> that would round to 4;
+the code returns instead the largest <code>double</code> below 4, which keeps the
+value in <span class="arithmatex">\([ 0 , 4 )\)</span> at the price of a tie with the directions next to it.
+Of course, rounding may tie two directions that differ by less than the
+precision of a <code>double</code> in any quadrant, whereas (16.1) is exact; for this
+reason the hulls of <a href="16-geometry.html#sec-16-2">§16.2</a> sort by (16.1), and
+<code>pseudoAngle()</code> serves the algorithms that need a key of the angle.</p>
+<h2 id="sec-16-2">16.2 The convex hull<a class="headerlink" href="#sec-16-2" title="Permanent link">¶</a></h2>
+<p>A set of the plane is <em>convex</em> if it contains the segment between any two
+of its points, and the <em>convex hull</em> of <span class="arithmatex">\(P\)</span> is the smallest convex set that
+contains <span class="arithmatex">\(P\)</span> (the intersection of all the convex sets that contain it). For
+a finite <span class="arithmatex">\(P\)</span> it is a convex polygon whose vertices are points of <span class="arithmatex">\(P\)</span>, and
+an algorithm of the hull returns these vertices. In <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/geometry/ConvexHull.h"><code>ConvexHull.h</code></a> the
+output is unique: a repeated point counts once, a point strictly inside an
+edge of the polygon is no vertex, and the vertices come in counterclockwise
+order from the lowest one (the rightmost of the lowest ones, on a tie).
+With fewer than three distinct points, the output is those points sorted by
+<span class="arithmatex">\(x\)</span> and then <span class="arithmatex">\(y\)</span>; when all the points are collinear, it is the two ends of
+their segment. All the algorithms below rest on the following
+characterization of the edges.</p>
+<p><span id="lem-16-3"></span><strong>Lemma 16.3.</strong> <em>Two distinct points
+<span class="arithmatex">\(p , q \in P\)</span> are consecutive vertices of the hull of <span class="arithmatex">\(P\)</span>, in
+counterclockwise order, if and only if</em></p>
+<div class="arithmatex">\[
+\mathrm{cross}( p , q , r ) \ge 0 \quad \text{for all } r \in P \tag{16.3}
+\]</div>
+<p><em>and no point of <span class="arithmatex">\(P\)</span> lies on the line through <span class="arithmatex">\(p\)</span> and <span class="arithmatex">\(q\)</span> outside the
+segment <span class="arithmatex">\(p q\)</span>.</em></p>
+<p><em>Proof.</em> By (16.3) the closed half-plane on the left of
+the line from <span class="arithmatex">\(p\)</span> to <span class="arithmatex">\(q\)</span> contains <span class="arithmatex">\(P\)</span>, and hence its hull; the segment
+<span class="arithmatex">\(p q\)</span> is then on the boundary of the hull, which is traversed
+counterclockwise from <span class="arithmatex">\(p\)</span> to <span class="arithmatex">\(q\)</span>. On the line, the hull is a segment whose
+ends are the two points of <span class="arithmatex">\(P\)</span> on the line that are farthest apart (the
+two vertices of the edge), and by the second condition these are <span class="arithmatex">\(p\)</span>
+and <span class="arithmatex">\(q\)</span>. Conversely, the line through two consecutive vertices supports
+the hull, with the hull on its left, and no point of <span class="arithmatex">\(P\)</span> on it lies beyond
+the two ends of the edge. <span class="arithmatex">\(\square\)</span></p>
+<p><code>convexHullBrute()</code> checks the two conditions of
+<a href="16-geometry.html#lem-16-3">Lemma 16.3</a> on each of the <span class="arithmatex">\(n ( n - 1 )\)</span> ordered
+pairs of distinct points, with at most <span class="arithmatex">\(n\)</span> evaluations of (16.1) per pair, and
+sorts by angle the vertices that it finds
+(<a href="16-geometry.html#alg-16-1">Algorithm 16.1</a>). It costs <span class="arithmatex">\(O( n^3 )\)</span> time, and
+the tests use it as the reference for the other algorithms. In the code,
+the second condition of line 5 is the sign of the scalar product
+<span class="arithmatex">\(( r - p ) \cdot ( r - q )\)</span>, which is positive exactly when a point <span class="arithmatex">\(r\)</span> of
+the line lies outside the segment.</p>
+<p><span id="alg-16-1"></span><strong>Algorithm 16.1.</strong> Hull by checking every
+segment (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, §16.1</a>).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{convexHullBrute}( P )\quad \triangleright
+    \ O( n^3 ) \cr
+2 &amp; \quad \text{drop the copies of the points of } P;\ \textbf{if}\ |P| &lt;
+    3\ \textbf{then return}\ P \cr
+3 &amp; \quad H \gets \emptyset \cr
+4 &amp; \quad \textbf{foreach}\ \text{ordered pair } p_i \ne p_j \text{ of }
+    P\ \textbf{do}\quad \triangleright
+    \ \text{an edge: all the points on its left or on it} \cr
+5 &amp; \qquad \textbf{if}\ \text{every } p_k \text{ has } \mathrm{cross}(
+    p_i , p_j , p_k ) \ge 0 \text{, and those with } 0
+    \text{ lie on the segment } p_i p_j\ \textbf{then} \cr
+6 &amp; \qquad\quad H \gets H \cup \{ p_i , p_j \} \cr
+7 &amp; \quad \textbf{return}\ H \text{ by angle around its lowest point}
+\end{array}
+\]</div>
+<h3 id="sec-16-2-1">16.2.1 The scan of Graham<a class="headerlink" href="#sec-16-2-1" title="Permanent link">¶</a></h3>
+<p>The scan of <a href="Z-bibliography.html#ref-graham1972">Graham 1972</a> avoids the
+pairs that cannot be edges. Its center is the lowest point <span class="arithmatex">\(o\)</span> (the
+rightmost of the lowest ones), which is a vertex; the other points lie
+above it or on its left on the same row, at an angle in <span class="arithmatex">\(( 0 , \pi ]\)</span>
+around <span class="arithmatex">\(o\)</span>, so that the sign of (16.1) orders any two of them. Let
+<span class="arithmatex">\(p_1 , \ldots , p_m\)</span> be the other points sorted by increasing angle around
+<span class="arithmatex">\(o\)</span> (the angles compared by the sign of (16.1), the nearer point first on
+a tie), where of the points collinear with <span class="arithmatex">\(o\)</span> only the farthest one is
+kept. In this order the scan pushes them on a stack <span class="arithmatex">\(S\)</span>, with the
+invariant that after the scan of <span class="arithmatex">\(p_i\)</span></p>
+<div class="arithmatex">\[
+S \text{ holds, from its bottom, the vertices of the hull of }
+\{ o , p_1 , \ldots , p_i \} \text{ in counterclockwise order.} \tag{16.4}
+\]</div>
+<p>A new point <span class="arithmatex">\(p_{i+1}\)</span> is a vertex of the next hull, since it has the
+largest angle. Instead, the vertex <span class="arithmatex">\(t\)</span> on top of <span class="arithmatex">\(S\)</span>, with <span class="arithmatex">\(s\)</span> below it,
+remains a vertex if and only if the turn from <span class="arithmatex">\(s\)</span> through <span class="arithmatex">\(t\)</span> to <span class="arithmatex">\(p_{i+1}\)</span>
+is to the left; otherwise <span class="arithmatex">\(t\)</span> lies in the triangle <span class="arithmatex">\(o \, s \, p_{i+1}\)</span> (or
+on its side <span class="arithmatex">\(s \, p_{i+1}\)</span>). Hence, before pushing <span class="arithmatex">\(p_{i+1}\)</span>, the scan pops
+the vertices that make a turn not to the left
+(<a href="16-geometry.html#alg-16-2">Algorithm 16.2</a>), which <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+§16.1</a> presents as a backtrack on the
+choices made so far. <a href="16-geometry.html#fig-16-1">Figure 16.1</a> shows the scan
+of a point that pops two vertices.</p>
+<p><span id="fig-16-1"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/geometry-graham.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 16.1. The scan of Graham on seven points sorted by angle around \(o\): before the scan of \(p_4\), the stack holds \(o\), \(p_1\), \(p_2\), \(p_3\) (violet, joined by the chain), and the other points are small; \(p_4\) makes a right turn with \(p_2\) and \(p_3\), and then with \(p_1\) and \(p_2\), so that \(p_3\) and \(p_2\) are popped before \(p_4\) is pushed (orange)." src="../figures/geometry-graham.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/geometry-graham-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 16.1. The scan of Graham on seven points sorted by angle around \(o\): before the scan of \(p_4\), the stack holds \(o\), \(p_1\), \(p_2\), \(p_3\) (violet, joined by the chain), and the other points are small; \(p_4\) makes a right turn with \(p_2\) and \(p_3\), and then with \(p_1\) and \(p_2\), so that \(p_3\) and \(p_2\) are popped before \(p_4\) is pushed (orange)." src="../figures/geometry-graham-dark.svg#only-dark"></a></p>
+<p><span id="alg-16-2"></span><strong>Algorithm 16.2.</strong> Scan of Graham
+(<a href="Z-bibliography.html#ref-graham1972">Graham 1972</a>; <a href="Z-bibliography.html#ref-montresor2025">Montresor 2025,
+§16.1</a>).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{graham}( P ) \cr
+2 &amp; \quad \text{drop the copies of the points of } P;\ \textbf{if}\ |P| &lt;
+    3\ \textbf{then return}\ P \cr
+3 &amp; \quad o \gets \text{the lowest point, the rightmost among the lowest}
+    \cr
+4 &amp; \quad Q \gets \text{the other points by increasing angle around } o
+    \text{, the nearest first on a tie} \cr
+5 &amp; \quad \text{keep in } Q
+    \text{ only the farthest of the points on one ray from } o \cr
+6 &amp; \quad S \gets \text{a stack holding } o \cr
+7 &amp; \quad \textbf{foreach}\ p \in Q \text{, in order}\ \textbf{do}\quad
+    \triangleright\ S \text{ turns left at each point} \cr
+8 &amp; \qquad \textbf{while}\ |S| \ge 2\ \textbf{and}
+    \ \text{the point under the top, the top and } p
+    \text{ make no left turn}\ \textbf{do}\ \mathrm{pop}( S ) \cr
+9 &amp; \qquad \mathrm{push}( S , p ) \cr
+10 &amp; \quad \textbf{return}\ \text{the points of } S
+    \text{ from the bottom}
+\end{array}
+\]</div>
+<p><span id="lem-16-4"></span><strong>Lemma 16.4.</strong> <em>The scan of Graham returns the
+vertices of the hull of <span class="arithmatex">\(P\)</span> in counterclockwise order from <span class="arithmatex">\(o\)</span>, in
+<span class="arithmatex">\(O( n \log n )\)</span> time and <span class="arithmatex">\(O( n )\)</span> space.</em></p>
+<p><em>Proof.</em> Clearly, (16.4) holds after the scan of <span class="arithmatex">\(p_1\)</span>, when <span class="arithmatex">\(S\)</span>
+holds <span class="arithmatex">\(o\)</span> and <span class="arithmatex">\(p_1\)</span>. Suppose that it holds after the scan of <span class="arithmatex">\(p_i\)</span>. A
+vertex <span class="arithmatex">\(t\)</span> popped at line 8 lies in the triangle <span class="arithmatex">\(o \, s \, p_{i+1}\)</span>, or
+on its side <span class="arithmatex">\(s \, p_{i+1}\)</span>, and it is therefore no vertex of the hull of
+<span class="arithmatex">\(\{ o , p_1 , \ldots , p_{i+1} \}\)</span>. When the loop stops, the turn from the
+second vertex of <span class="arithmatex">\(S\)</span> through its top to <span class="arithmatex">\(p_{i+1}\)</span> is to the left; the
+vertices left on <span class="arithmatex">\(S\)</span>, followed by <span class="arithmatex">\(p_{i+1}\)</span>, form a convex polygon that
+contains all the points scanned (cf. the triangles above), which is (16.4)
+after the scan of <span class="arithmatex">\(p_{i+1}\)</span>. After the last point this is the claim, since
+the points dropped at line 5 lie inside a segment from <span class="arithmatex">\(o\)</span> to a point kept.
+As for the time, each point is pushed once and popped at most once, and
+hence lines 7 to 9 cost <span class="arithmatex">\(O( n )\)</span>; the sort costs <span class="arithmatex">\(O( n \log n )\)</span> and
+dominates. <span class="arithmatex">\(\square\)</span></p>
+<p>In the code, the stack is a <code>std::vector</code>. Note that the test <span class="arithmatex">\(\le 0\)</span> (instead
+of <span class="arithmatex">\(&lt; 0\)</span>) also pops a vertex collinear with its neighbors. Together
+with the order of the ties and with the points collinear with <span class="arithmatex">\(o\)</span> dropped at
+line 5, it keeps out of the output the points strictly inside the edges, and
+the output is thus the one fixed above.</p>
+<p>No algorithm that decides by comparisons and arithmetic can improve on the
+bound of <a href="16-geometry.html#lem-16-4">Lemma 16.4</a>, as the next theorem shows
+by reducing sorting to the hull (<a href="Z-bibliography.html#ref-preparata1985">Preparata and Shamos
+1985</a>).</p>
+<p><span id="thm-16-1"></span><strong>Theorem 16.1.</strong> <em>Any algorithm that computes
+the vertices of the convex hull of <span class="arithmatex">\(n\)</span> points in their order on the hull
+takes <span class="arithmatex">\(\Omega( n \log n )\)</span> time in the worst case in the model of the
+algebraic decision trees.</em></p>
+<p><em>Proof.</em> Given <span class="arithmatex">\(n\)</span> distinct numbers <span class="arithmatex">\(a_1 , \ldots , a_n\)</span>, the points
+<span class="arithmatex">\(( a_i , a_i^2 )\)</span> lie on the parabola <span class="arithmatex">\(y = x^2\)</span>, which is convex. Each one
+is thus a vertex of their hull, and the hull visits them by increasing
+<span class="arithmatex">\(a_i\)</span> from the leftmost one. Building the points and reading the order from
+the hull costs <span class="arithmatex">\(O( n )\)</span>; therefore, a hull in <span class="arithmatex">\(o( n \log n )\)</span> would sort
+<span class="arithmatex">\(n\)</span> numbers in <span class="arithmatex">\(o( n \log n )\)</span>, against the lower bound
+<span class="arithmatex">\(\Omega( n \log n )\)</span> of sorting in that model (<a href="Z-bibliography.html#ref-benor1983">Ben-Or
+1983</a>). <span class="arithmatex">\(\square\)</span></p>
+<p><a href="Z-bibliography.html#ref-yao1981">Yao 1981</a> proves the same bound for the
+weaker problem of identifying the vertices without their order, in the
+model of the quadratic decision trees. It is worth noting, however, that
+<a href="16-geometry.html#thm-16-1">Theorem 16.1</a> concerns the worst case: on the
+inputs met in practice the hull usually has far fewer vertices than there
+are points, and an algorithm may exploit this, as the next one does (at least
+on points spread in a square or in a disk).</p>
+<h3 id="sec-16-2-2">16.2.2 The engineered hull<a class="headerlink" href="#sec-16-2-2" title="Permanent link">¶</a></h3>
+<p><code>convexHull()</code> returns the same polygon as <code>graham()</code>, and it is meant to
+be faster on the inputs met in practice by two devices, the first of which is
+the filter of <a href="Z-bibliography.html#ref-akl1978">Akl and Toussaint 1978</a>. Consider
+the points of <span class="arithmatex">\(P\)</span> that are extreme in the eight directions of the axes and of
+the diagonals, i.e., those of largest <span class="arithmatex">\(-y\)</span>, <span class="arithmatex">\(x - y\)</span>, <span class="arithmatex">\(x\)</span>, <span class="arithmatex">\(x + y\)</span>, <span class="arithmatex">\(y\)</span>,
+<span class="arithmatex">\(y - x\)</span>, <span class="arithmatex">\(-x\)</span> and <span class="arithmatex">\(-x - y\)</span> (the first one met, on a tie). They lie on the
+boundary of the hull, in this order counterclockwise. Indeed, the points
+extreme in a direction form a vertex or an edge of the hull, and these
+faces follow one another counterclockwise as the direction turns (a point
+extreme in two directions is then extreme in all those between them, which is
+why a point repeats only in consecutive places, but for all the points on one
+line). Each of them is a vertex unless a tie leaves it inside an edge, as
+the first one met may be. Their polygon (the <em>octagon</em>, with fewer than
+eight distinct vertices when some of them coincide) is therefore inside the
+hull, and a point strictly inside it is no vertex of the hull. One pass over
+<span class="arithmatex">\(P\)</span> finds the extreme points, and a second one drops each point that lies
+strictly to the left of all the edges of the octagon, with at most 8
+evaluations of (16.1) per point. When the octagon has fewer than three
+distinct vertices the filter drops nothing, and so it does when all of them
+lie on one line, since no point is then strictly to the left of an edge
+(lines 2 and 3 of <a href="16-geometry.html#alg-16-3">Algorithm 16.3</a>).</p>
+<p><a href="16-geometry.html#fig-16-2">Figure 16.2</a> shows the filter on random points.
+On points uniform in a square the extreme points in the diagonal directions
+tend to the corners and the others to the sides. Hence the octagon covers
+all the points but a fraction that vanishes as <span class="arithmatex">\(n\)</span> grows, and the number <span class="arithmatex">\(k\)</span>
+of the points left is <span class="arithmatex">\(o( n )\)</span> in expectation. <a href="Z-bibliography.html#ref-devroye1981">Devroye and Toussaint
+1981</a> show that such a filter followed
+by any hull in <span class="arithmatex">\(O( n \log n )\)</span> takes <span class="arithmatex">\(O( n )\)</span> expected time when the density
+of the points is bounded away from 0 and from <span class="arithmatex">\(\infty\)</span> on a rectangle. On
+points uniform in a disk of radius <span class="arithmatex">\(r\)</span>, instead, the eight extreme points
+tend to the points of the circle in the eight directions, and the octagon
+to the regular octagon inscribed in it, of area <span class="arithmatex">\(2 \sqrt{2} \, r^2\)</span>; a
+fraction near <span class="arithmatex">\(1 - 2 \sqrt{2} / \pi \approx 0.1\)</span> of the points survives,
+and <span class="arithmatex">\(k = \Theta( n )\)</span>. On points near a circle almost all of them survive,
+and the filter costs one pass over <span class="arithmatex">\(P\)</span> with little or no benefit.</p>
+<p><span id="fig-16-2"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/geometry-octagon.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 16.2. The filter of convexHull() on 58 random points: the extreme points in the eight directions (squares, here 7 distinct ones) span the octagon (the outlined golden region), whose inner points are dropped; of the 11 points left (violet), the monotone chain keeps the 9 vertices of the hull (dashed)." src="../figures/geometry-octagon.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/geometry-octagon-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 16.2. The filter of convexHull() on 58 random points: the extreme points in the eight directions (squares, here 7 distinct ones) span the octagon (the outlined golden region), whose inner points are dropped; of the 11 points left (violet), the monotone chain keeps the 9 vertices of the hull (dashed)." src="../figures/geometry-octagon-dark.svg#only-dark"></a></p>
+<p>Second, sorting the points left by <span class="arithmatex">\(x\)</span> and then <span class="arithmatex">\(y\)</span>,
+instead of by angle, allows a sort of integer keys. With
+<span class="arithmatex">\(| x | , | y | &lt; 2^{31}\)</span>, the key</p>
+<div class="arithmatex">\[
+\kappa( p ) = ( x_p + 2^{31} ) \, 2^{32} + ( y_p + 2^{31} ) \tag{16.5}
+\]</div>
+<p>is an unsigned integer of 64 bits whose order is the lexicographic order of
+<span class="arithmatex">\(( x_p , y_p )\)</span>, and <code>convexHull()</code> sorts the <span class="arithmatex">\(k\)</span> keys by <code>sort()</code>, the sort
+of ADS that chooses its algorithm (<a href="12-sort.html#sec-12-14">§12.14</a>). On a
+vector of at least 512 keys with more than 16 runs and without the vector
+registers, <code>sort()</code> takes the radix sort of
+<a href="12-sort.html#sec-12-10">§12.10</a>, <span class="arithmatex">\(O( k )\)</span> time with at most 8 passes over
+bytes. It does not when a sample of 64 keys has at most 16
+distinct ones differing in 4 bytes or more; with the registers, it takes
+the radix sort only when the keys of the sample differ in one byte.
+Otherwise it takes a
+quicksort (pattern-defeating, or vectorized when the registers are there)
+or the merge of the runs, in <span class="arithmatex">\(O( k \log k )\)</span> time in the worst case. On the
+sorted points, the monotone chain of <a href="Z-bibliography.html#ref-andrew1979">Andrew
+1979</a> builds the lower chain of the hull by
+the scan of Graham from the leftmost point to the rightmost one, and the upper
+chain by the same scan back from the rightmost point to the leftmost, with the
+invariant (16.4) on each chain (<a href="16-geometry.html#alg-16-3">Algorithm 16.3</a>).
+Both scans run on one vector <span class="arithmatex">\(H\)</span> of <span class="arithmatex">\(2 k\)</span> places. Then the upper chain starts
+from the rightmost point, the last one that the lower chain pushed. It never
+pops that point, since the test of line 8 looks only at the points of the chain
+at hand (in the code, <span class="arithmatex">\(H\)</span> keeps the <span class="arithmatex">\(t - 1\)</span> points of the lower chain, the
+rightmost one included, while the upper one is scanned).</p>
+<p><span id="alg-16-3"></span><strong>Algorithm 16.3.</strong> Engineered hull: the
+filter of <a href="Z-bibliography.html#ref-akl1978">Akl and Toussaint 1978</a>, the sort
+of the integer keys, and the monotone chain of <a href="Z-bibliography.html#ref-andrew1979">Andrew
+1979</a>.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{convexHull}( P ) \cr
+2 &amp; \quad O \gets \text{the distinct points of } P \text{ of largest }
+    ( -y , x - y , x , x + y , y , y - x , -x , -x - y ) \cr
+3 &amp; \quad K \gets \text{the keys } ( x , y ) \text{ of the points of } P
+    \text{ not strictly inside } O \cr
+4 &amp; \quad \text{sort } K \text{ by radix and remove its repetitions} \cr
+5 &amp; \quad \textbf{if}\ |K| &lt; 3\ \textbf{then return}\ K \cr
+6 &amp; \quad H \gets \text{an empty stack} \cr
+7 &amp; \quad \textbf{foreach}\ p \in K \text{ forward (the lower chain), }
+    \text{then backward (the upper one)}\ \textbf{do} \cr
+8 &amp; \qquad \textbf{while}\ H \text{ has two points of this chain}
+    \ \textbf{and}\ \mathrm{cross}( \text{the second of } H , \mathrm{top}(
+    H ) , p ) \le 0\ \textbf{do} \cr
+9 &amp; \qquad\quad \mathrm{pop}( H ) \cr
+10 &amp; \qquad \mathrm{push}( H , p ) \cr
+11 &amp; \quad \text{drop the last point of } H \text{, the first one come }
+    \text{back} \cr
+12 &amp; \quad \textbf{return}\ H \text{ rotated to start from its lowest }
+    \text{point, the rightmost of the lowest ones}
+\end{array}
+\]</div>
+<p><span id="lem-16-5"></span><strong>Lemma 16.5.</strong> <em><code>convexHull()</code> returns the
+output of <code>graham()</code> in <span class="arithmatex">\(O( n + k \log k )\)</span> time, where <span class="arithmatex">\(k \le n\)</span> is the
+number of points that are not strictly inside the octagon, and in
+<span class="arithmatex">\(O( n + k )\)</span> time, hence <span class="arithmatex">\(O( n )\)</span>, when <code>sort()</code> takes the radix sort.</em></p>
+<p><em>Proof.</em> By the remark above, the filter drops no vertex of the hull, and
+the hull of the points left is thus the hull of <span class="arithmatex">\(P\)</span>. By the argument of
+<a href="16-geometry.html#lem-16-4">Lemma 16.4</a>, with the abscissa in place of the
+angle, the lower chain is the lower boundary of the hull, and similarly for
+the upper chain. Note that the two chains share their ends; line 11 drops the
+copy of the leftmost point, and the rotation of line 12 starts the output where
+<code>graham()</code> starts it. As for the time, the two passes of the filter cost
+<span class="arithmatex">\(O( n )\)</span>, and the sort <span class="arithmatex">\(O( k \log k )\)</span> in the worst case and <span class="arithmatex">\(O( k )\)</span> when
+it is the radix sort. Removing the repetitions costs <span class="arithmatex">\(O( k )\)</span>, and so
+do the two scans, since each point is pushed at most twice and popped at
+most as many times. <span class="arithmatex">\(\square\)</span></p>
+<p>On points uniform in a square, <span class="arithmatex">\(k = o( n )\)</span> in expectation, and the bound of
+<a href="Z-bibliography.html#ref-devroye1981">Devroye and Toussaint 1981</a> gives
+<span class="arithmatex">\(O( n )\)</span> expected time whichever algorithm <code>sort()</code> takes. We remark that
+the bound <span class="arithmatex">\(O( n )\)</span> of the radix sort does not contradict
+<a href="16-geometry.html#thm-16-1">Theorem 16.1</a>, since the radix sort reads the
+bytes of the coordinates, an operation that the algebraic decision trees do
+not have. <a href="16-geometry.html#tab-16-1">Table 16.1</a> summarizes the three
+algorithms.</p>
+<p><span id="tab-16-1"></span><strong>Table 16.1.</strong> Algorithms of the convex
+hull in <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/geometry/ConvexHull.h"><code>ConvexHull.h</code></a>; <span class="arithmatex">\(k\)</span> is the number of points that survive the
+filter of the octagon.</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Algorithm</th>
+<th>Time</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>convexHullBrute()</code></td>
+<td>every segment checked by (16.3)</td>
+<td><span class="arithmatex">\(O( n^3 )\)</span></td>
+<td><a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, §16.1</a></td>
+</tr>
+<tr>
+<td><code>graham()</code></td>
+<td>sort by angle, scan with a stack</td>
+<td><span class="arithmatex">\(O( n \log n )\)</span></td>
+<td><a href="Z-bibliography.html#ref-graham1972">Graham 1972</a></td>
+</tr>
+<tr>
+<td><code>convexHull()</code></td>
+<td>octagon, sort of the keys, monotone chain</td>
+<td><span class="arithmatex">\(O( n + k \log k )\)</span>, <span class="arithmatex">\(O( n + k )\)</span> by the radix sort; <span class="arithmatex">\(O( n )\)</span> expected on points uniform in a square</td>
+<td><a href="Z-bibliography.html#ref-akl1978">Akl and Toussaint 1978</a>, <a href="Z-bibliography.html#ref-andrew1979">Andrew 1979</a></td>
+</tr>
+</tbody>
+</table>
+<p>The three functions take the points by value (or by reference, when they
+do not sort them in place) and return the vertices in the order fixed at
+the start of this section, e.g., the 9 vertices of
+<a href="16-geometry.html#fig-16-2">Figure 16.2</a> from <span class="arithmatex">\(( 27 , 1 )\)</span>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// declarations of &lt;ADS/geometry/ConvexHull.h&gt;</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">convexHullBrute</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">P</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">graham</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">P</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">convexHull</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">P</span><span class="w"> </span><span class="p">);</span>
+</code></pre></div>
+<h2 id="sec-16-3">16.3 The closest pair<a class="headerlink" href="#sec-16-3" title="Permanent link">¶</a></h2>
+<p>A <em>closest pair</em> of <span class="arithmatex">\(P\)</span>, <span class="arithmatex">\(n \ge 2\)</span>, is a pair of points at the least
+Euclidean distance <span class="arithmatex">\(d( p , q )\)</span>, the two points being at distinct places of
+the input (two repeated points are thus a pair at distance 0). In
+<a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/geometry/ClosestPair.h"><code>ClosestPair.h</code></a>, the functions return the two places <span class="arithmatex">\(i &lt; j\)</span> and the square
+<span class="arithmatex">\(d^2\)</span> of the distance (<code>squaredDistance()</code>), an exact integer by
+<a href="16-geometry.html#lem-16-1">Lemma 16.1</a>. No square root is ever taken,
+since <span class="arithmatex">\(d( p , q ) &lt; \delta\)</span> if and only if <span class="arithmatex">\(d^2( p , q ) &lt; \delta^2\)</span>.
+Comparing all the pairs costs <span class="arithmatex">\(\Theta( n^2 )\)</span> (<code>closestPairBrute()</code>, which
+returns the first pair of the least distance in the order of its loops;
+when several pairs tie, it is not always the pair of <code>closestPair()</code>):</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{closestPairBrute}( P ) \cr
+2 &amp; \quad \delta^2 \gets \infty \cr
+3 &amp; \quad \textbf{for}\ i \gets 1\ \textbf{to}\ n\ \textbf{do} \cr
+4 &amp; \qquad \textbf{for}\ j \gets i + 1\ \textbf{to}\ n\ \textbf{do} \cr
+5 &amp; \qquad\quad e \gets \mathrm{squaredDistance}( P[ i ] , P[ j ] ) \cr
+6 &amp; \qquad\quad \textbf{if}\ e &lt; \delta^2\ \textbf{then}\ \delta^2 \gets
+    e;\ ( a , b ) \gets ( i , j ) \cr
+7 &amp; \quad \textbf{return}\ ( ( a , b ) , \delta^2 )
+\end{array}
+\]</div>
+<h3 id="sec-16-3-1">16.3.1 Divide and conquer<a class="headerlink" href="#sec-16-3-1" title="Permanent link">¶</a></h3>
+<p>The algorithm of <a href="Z-bibliography.html#ref-shamos1975">Shamos and Hoey 1975</a>
+sorts the points by <span class="arithmatex">\(x\)</span> once and splits them at the median abscissa <span class="arithmatex">\(x_m\)</span>
+into two halves, of <span class="arithmatex">\(\lfloor n / 2 \rfloor\)</span> and <span class="arithmatex">\(\lceil n / 2 \rceil\)</span>
+points. It solves the two halves recursively, and then looks for a closer
+pair with one point in each half; this search is linear by the following
+property (<a href="16-geometry.html#fig-16-3">Figure 16.3</a>).</p>
+<p><span id="lem-16-6"></span><strong>Lemma 16.6.</strong> <em>Let the points of each half be
+at mutual distance at least <span class="arithmatex">\(\delta &gt; 0\)</span>. Then a pair closer than
+<span class="arithmatex">\(\delta\)</span> with one point in each half has both points in the strip
+<span class="arithmatex">\(| x - x_m | &lt; \delta\)</span>. Furthermore, if the points of the strip are sorted
+by <span class="arithmatex">\(y\)</span>, each one has at most 7 others of the strip after it whose ordinate
+exceeds its own by less than <span class="arithmatex">\(\delta\)</span>.</em></p>
+<p><em>Proof.</em> A point farther than <span class="arithmatex">\(\delta\)</span> from the line <span class="arithmatex">\(x = x_m\)</span> is farther
+than <span class="arithmatex">\(\delta\)</span> from all the points on the other side. Now let <span class="arithmatex">\(p\)</span> be a point of
+the strip; any point of the strip that follows <span class="arithmatex">\(p\)</span> by less than <span class="arithmatex">\(\delta\)</span>
+in ordinate lies in the rectangle <span class="arithmatex">\([ x_m - \delta , x_m + \delta ] \times
+[ y_p , y_p + \delta ]\)</span>. Cut it into 8 squares of side <span class="arithmatex">\(\delta / 2\)</span>, four
+on each side of the line, whose diameter is <span class="arithmatex">\(\delta / \sqrt{2} &lt; \delta\)</span>.
+Now the points of the left half have <span class="arithmatex">\(x \le x_m\)</span>, and those of the right half
+<span class="arithmatex">\(x \ge x_m\)</span>; hence, a square on the left of the line holds at most one
+point of the left half, and similarly on the right. Thus the rectangle
+holds at most 8 points, <span class="arithmatex">\(p\)</span> included. <span class="arithmatex">\(\square\)</span></p>
+<p><span id="fig-16-3"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/geometry-strip.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 16.3. The strip of width \(2 \delta\) about the split \(x = x_m\) (between the dashed lines), with the points of each half at least \(\delta\) apart; the points that follow \(p\) in the strip by less than \(\delta\) in ordinate lie in the rectangle above it (in gold), whose 8 squares of side \(\delta / 2\) hold at most one point each." src="../figures/geometry-strip.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/geometry-strip-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 16.3. The strip of width \(2 \delta\) about the split \(x = x_m\) (between the dashed lines), with the points of each half at least \(\delta\) apart; the points that follow \(p\) in the strip by less than \(\delta\) in ordinate lie in the rectangle above it (in gold), whose 8 squares of side \(\delta / 2\) hold at most one point each." src="../figures/geometry-strip-dark.svg#only-dark"></a></p>
+<p>The recursion returns each range sorted by <span class="arithmatex">\(y\)</span>, merging the two halves as
+mergesort does, so that the strip comes out in order of <span class="arithmatex">\(y\)</span> in linear time;
+a range of at most 3 points is solved by comparing its pairs
+(<a href="16-geometry.html#alg-16-4">Algorithm 16.4</a>). In the code, a range is a
+range of a vector <span class="arithmatex">\(I\)</span> of the places of the points, sorted by <span class="arithmatex">\(x\)</span> at the
+start, and the merge goes through a buffer <span class="arithmatex">\(B\)</span> of <span class="arithmatex">\(n\)</span> places, which also
+holds the strip. Each point of the strip is then compared with the next
+ones, until their difference in <span class="arithmatex">\(y\)</span> reaches the current <span class="arithmatex">\(\delta\)</span> (lines 7
+to 11).</p>
+<p><span id="alg-16-4"></span><strong>Algorithm 16.4.</strong> Closest pair by divide
+and conquer (<a href="Z-bibliography.html#ref-shamos1975">Shamos and Hoey 1975</a>).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{closestRec}( I , \mathit{lo} ,
+    \mathit{hi} )\quad \triangleright\ \text{sorts } I[ \mathit{lo} ..
+    \mathit{hi} - 1 ] \text{ by } y \cr
+2 &amp; \quad \textbf{if}\ \mathit{hi} - \mathit{lo} \le 3\ \textbf{then} \cr
+3 &amp; \qquad \text{offer all the pairs};\ \text{sort the range by } y;
+    \ \textbf{return} \cr
+4 &amp; \quad \mathit{mid} \gets \lfloor ( \mathit{lo} + \mathit{hi} ) / 2
+    \rfloor;\ x_m \gets x( I[ \mathit{mid} ] ) \cr
+5 &amp; \quad \mathrm{closestRec}( I , \mathit{lo} , \mathit{mid} );
+    \ \mathrm{closestRec}( I , \mathit{mid} , \mathit{hi} ) \cr
+6 &amp; \quad \text{merge the two halves by } y \cr
+7 &amp; \quad B \gets \text{the points } p \text{ of the range with }
+    ( x( p ) - x_m )^2 &lt; \delta^2 \text{, in order of } y \cr
+8 &amp; \quad \textbf{for}\ u \gets 1\ \textbf{to}\ |B|\ \textbf{do} \cr
+9 &amp; \qquad \textbf{for}\ v \gets u + 1\ \textbf{to}\ |B|\ \textbf{do} \cr
+10 &amp; \qquad\quad \textbf{if}\ ( y( B[ v ] ) - y( B[ u ] ) )^2 \ge
+    \delta^2\ \textbf{then}\ \textbf{break} \cr
+11 &amp; \qquad\quad \mathrm{offer}( B[ u ] , B[ v ] ) \cr
+12 &amp; \textbf{function}\ \mathrm{closestPair}( P ) \cr
+13 &amp; \quad \delta^2 \gets \infty;\ I \gets \text{the places of } P
+    \text{ sorted by } x \cr
+14 &amp; \quad \mathrm{closestRec}( I , 0 , n ) \cr
+15 &amp; \quad \textbf{return}\ \text{the pair offered at } \delta^2
+    \text{, and } \delta^2
+\end{array}
+\]</div>
+<p><span id="thm-16-2"></span><strong>Theorem 16.2.</strong> <em><code>closestPair()</code> returns a
+closest pair of <span class="arithmatex">\(P\)</span> in <span class="arithmatex">\(O( n \log n )\)</span> time and <span class="arithmatex">\(O( n )\)</span> space.</em></p>
+<p><em>Proof.</em> We show, by induction on the size of the range, that <span class="arithmatex">\(\delta^2\)</span>
+is at most the least squared distance of two points of the range when the
+call ends. This is clear in the base case, which compares all the pairs.
+Otherwise, the two calls on the halves make <span class="arithmatex">\(\delta\)</span> at most the least distance
+within each half, and by <a href="16-geometry.html#lem-16-6">Lemma 16.6</a> a crossing pair
+closer than <span class="arithmatex">\(\delta\)</span> has both points in the strip, at most 7 places apart in
+its order by <span class="arithmatex">\(y\)</span>. There the loop of lines 8 to 11 compares it, since the loop
+stops only at a pair whose difference in <span class="arithmatex">\(y\)</span> is not below <span class="arithmatex">\(\delta\)</span> (and the
+later pairs are farther still). As for the time, the strip costs <span class="arithmatex">\(O( n )\)</span>,
+with at most 7 comparisons per point, and so does the merge; hence</p>
+<div class="arithmatex">\[
+T( n ) = 2 \, T( n / 2 ) + O( n ) = O( n \log n ) , \tag{16.6}
+\]</div>
+<p>to which the initial sort by <span class="arithmatex">\(x\)</span> adds <span class="arithmatex">\(O( n \log n )\)</span>. <span class="arithmatex">\(\square\)</span></p>
+<p>The bound (16.6) is optimal in the model of the algebraic decision trees.
+Indeed, <span class="arithmatex">\(n\)</span> numbers <span class="arithmatex">\(a_1 , \ldots , a_n\)</span> are distinct if and only if the
+closest pair of the points <span class="arithmatex">\(( a_i , 0 )\)</span> is at a positive distance, and
+deciding the distinctness of <span class="arithmatex">\(n\)</span> numbers takes <span class="arithmatex">\(\Omega( n \log n )\)</span> time
+in that model (<a href="Z-bibliography.html#ref-benor1983">Ben-Or 1983</a>). Randomized
+algorithms escape the bound by the floor function, which the model does not
+have. <a href="Z-bibliography.html#ref-rabin1976">Rabin 1976</a> first solved the
+problem in <span class="arithmatex">\(O( n )\)</span> expected time, with a grid whose side is estimated on a
+sample. Also, the sieve of <a href="Z-bibliography.html#ref-khuller1995">Khuller and Matias
+1995</a> and the incremental grid of
+<a href="Z-bibliography.html#ref-golin1995">Golin et al. 1995</a> reach the same bound
+with simpler arguments.</p>
+<h3 id="sec-16-3-2">16.3.2 The sweep and the randomized grid<a class="headerlink" href="#sec-16-3-2" title="Permanent link">¶</a></h3>
+<p><code>closestPairSweep()</code> returns a pair at the least distance (not necessarily
+the one of <code>closestPair()</code>, when several pairs tie), and it is designed for
+the usual inputs. It is the sweep of the plane of <a href="Z-bibliography.html#ref-hinrichs1988">Hinrichs, Nievergelt and
+Schorn 1988</a>, without their balanced
+tree. Made keys (16.5), the points are sorted by <code>sort()</code>, in <span class="arithmatex">\(O( n )\)</span> time
+when it takes the radix sort and in <span class="arithmatex">\(O( n \log n )\)</span> otherwise (cf.
+<a href="16-geometry.html#sec-16-2-2">§16.2.2</a>); then each one is compared with the
+points before it in the order, from the nearest one backwards, until their
+difference in <span class="arithmatex">\(x\)</span> reaches the current <span class="arithmatex">\(\delta\)</span> (<a href="16-geometry.html#alg-16-5">Algorithm
+16.5</a>). Since the points of one abscissa (a <em>column</em>)
+are sorted by <span class="arithmatex">\(y\)</span>, a point of the same column that is not closer than <span class="arithmatex">\(\delta\)</span>
+in <span class="arithmatex">\(y\)</span> ends the scan of the column. Then the scan
+jumps to the column before
+(line 8).</p>
+<p><span id="lem-16-7"></span><strong>Lemma 16.7.</strong> <em>If the budget does not run
+out, <span class="arithmatex">\(\mathrm{sweep}()\)</span> of <a href="16-geometry.html#alg-16-5">Algorithm 16.5</a>
+returns a closest pair of <span class="arithmatex">\(P\)</span>.</em></p>
+<p><em>Proof.</em> Let <span class="arithmatex">\(( v^* , u^* )\)</span>, <span class="arithmatex">\(v^* &lt; u^*\)</span> in the order of <span class="arithmatex">\(K\)</span>, be a closest
+pair, at the squared distance <span class="arithmatex">\(d^2\)</span>; we show that the scan of <span class="arithmatex">\(u^*\)</span> meets
+<span class="arithmatex">\(v^*\)</span> while <span class="arithmatex">\(\delta^2 &gt; d^2\)</span> (if not before, <span class="arithmatex">\(\delta^2 = d^2\)</span> already, and
+the claim holds since <span class="arithmatex">\(\delta^2\)</span> never grows and is always the squared
+distance of a pair). Since the abscissae are nondecreasing in the order of <span class="arithmatex">\(K\)</span>,
+for <span class="arithmatex">\(v^* \le w &lt; u^*\)</span> the difference in <span class="arithmatex">\(x\)</span> of <span class="arithmatex">\(K[ w ]\)</span> and
+<span class="arithmatex">\(K[ u^* ]\)</span> is at most that of <span class="arithmatex">\(K[ v^* ]\)</span>, whose square is at most <span class="arithmatex">\(d^2 &lt;
+\delta^2\)</span>, and line 6 does not stop the scan before <span class="arithmatex">\(v^*\)</span>. A jump of line 8
+at some <span class="arithmatex">\(w\)</span> in the column of <span class="arithmatex">\(u^*\)</span> skips the points of the column below
+<span class="arithmatex">\(w\)</span>, whose ordinates are at most that of <span class="arithmatex">\(K[ w ]\)</span>; their squared distance
+from <span class="arithmatex">\(K[ u^* ]\)</span> is thus at least <span class="arithmatex">\(\mathit{dy}^2 \ge \delta^2 &gt; d^2\)</span>, and
+<span class="arithmatex">\(v^*\)</span> is not among them. Therefore line 7 compares <span class="arithmatex">\(K[ v^* ]\)</span> and
+<span class="arithmatex">\(K[ u^* ]\)</span>, and sets <span class="arithmatex">\(\delta^2 = d^2\)</span>. Finally, the code stops the loop on
+<span class="arithmatex">\(u\)</span> when <span class="arithmatex">\(\delta^2 = 0\)</span>, a closest pair. <span class="arithmatex">\(\square\)</span></p>
+<p>On points spread in the plane, a point typically meets <span class="arithmatex">\(O( 1 )\)</span> points in
+the strip of width <span class="arithmatex">\(\delta\)</span> before it, and the sweep is then linear after
+the sort. Some inputs, however, fill the strips with points far apart in
+<span class="arithmatex">\(y\)</span>, and on them the sweep takes <span class="arithmatex">\(\Theta( n^2 )\)</span> time. For instance, take
+two columns of <span class="arithmatex">\(n / 2\)</span> points each, at distance 1 in <span class="arithmatex">\(x\)</span>, with the points of
+a column <span class="arithmatex">\(n\)</span> apart in <span class="arithmatex">\(y\)</span> and those of the second column shifted by
+<span class="arithmatex">\(n / 2\)</span>. Then <span class="arithmatex">\(\delta^2 = n^2 / 4 + 1\)</span> after the first point of the second
+column, and each later point of that column jumps over its own column but meets
+all the <span class="arithmatex">\(n / 2\)</span> points of the first one, which are 1 apart from it in
+<span class="arithmatex">\(x\)</span> (along <span class="arithmatex">\(y\)</span>, instead, the same points are scanned in linear time). Each
+sweep has therefore a budget of <span class="arithmatex">\(16 n\)</span> comparisons, a comparison being a
+pair that passes the test of line 6 of
+<a href="16-geometry.html#alg-16-5">Algorithm 16.5</a>, counted at line 9. If it runs
+out, the sweep starts again along <span class="arithmatex">\(y\)</span> (with the roles of the coordinates
+exchanged); if that runs out too, the problem goes to the randomized grid
+of <a href="Z-bibliography.html#ref-golin1995">Golin et al. 1995</a>, whose expected bound
+holds on any input (here, under the assumptions of <a href="16-geometry.html#lem-16-8">Lemma
+16.8</a> on the order and on the hashing).</p>
+<p>The grid takes the points in a random order, a shuffle by <code>shuffleFast()</code>
+with the generator <code>Xoshiro256</code> of <a href="17-numeric.html#sec-17-9">§17.9</a> seeded
+by the last argument <code>seed</code> of <code>closestPairSweep()</code> (since 0.2.0), by
+default one of its own for each call drawn by <code>instanceSeed()</code> from the
+seed of the process (<a href="01-introduction.html#sec-1-5-4">§1.5.4</a>). An input built
+against the order would need that seed, which is random unless the user
+fixes it (by <code>ADS_SEED</code> or <code>setProcessSeed()</code>, so that a run is
+reproduced); the order is random only as far as the generator is. Then the
+grid keeps the points
+seen so far, <span class="arithmatex">\(P[ 1 .. i - 1 ]\)</span>, in the cells of side
+<span class="arithmatex">\(s = \lfloor \sqrt{ \delta^2 } \rfloor + 1\)</span>, where <span class="arithmatex">\(\delta\)</span> is their
+least distance and the root is taken in <code>double</code>. A cell is the pair of
+integer indices <span class="arithmatex">\(\bigl( \lfloor ( x + 10^9 ) / s \rfloor + 1 ,
+\lfloor ( y + 10^9 ) / s \rfloor + 1 \bigr)\)</span>, never negative even for the
+cells around it, packed in a key of 64 bits. Its cells in use are kept in a
+hash table of <span class="arithmatex">\(2^q\)</span> places with linear probing, whose hash is the
+multiplicative one of Fibonacci (the top <span class="arithmatex">\(q\)</span> bits of the product, modulo
+<span class="arithmatex">\(2^{64}\)</span>, of the key and of the odd constant <code>0x9e3779b97f4a7c15</code>, the
+nearest to <span class="arithmatex">\(2^{64} / \varphi\)</span>). A place of the table holds
+the last point of a cell, and the other points of the cell are linked
+through a vector <span class="arithmatex">\(\mathit{next}\)</span>. The <span class="arithmatex">\(i\)</span>-th point is compared with the
+points of the 9 cells around its cell (that cell included), which contain any
+point closer than <span class="arithmatex">\(\delta &lt; s\)</span>. If the least distance falls, the grid is
+rebuilt on the first <span class="arithmatex">\(i\)</span> points with the side that the new <span class="arithmatex">\(\delta\)</span> gives;
+otherwise the point is added to its cell. Also, the table is rebuilt, twice
+as large, when its points would exceed half of its places, which keeps the
+expected number of probes <span class="arithmatex">\(O( 1 )\)</span>.</p>
+<p><span id="alg-16-5"></span><strong>Algorithm 16.5.</strong> Sweep of <a href="Z-bibliography.html#ref-hinrichs1988">Hinrichs,
+Nievergelt and Schorn 1988</a> and the
+randomized grid of <a href="Z-bibliography.html#ref-golin1995">Golin et al. 1995</a>.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{sweep}( P , \mathit{axis} , \mathit{budget}
+    ) \cr
+2 &amp; \quad K \gets \text{the points sorted by radix along } \mathit{axis}
+    \text{, then along the other axis} \cr
+3 &amp; \quad \delta^2 \gets \infty \cr
+4 &amp; \quad \textbf{for}\ u \gets 2\ \textbf{to}\ n\ \textbf{do} \cr
+5 &amp; \qquad \textbf{for}\ v \gets u - 1\ \textbf{downto}\ 1\ \textbf{do}
+    \cr
+6 &amp; \qquad\quad \textbf{if}\ \mathit{dx}^2 \ge \delta^2\ \textbf{then}
+    \ \textbf{break}\quad \triangleright\ \mathit{dx} , \mathit{dy}
+    \text{ the differences of } K[ u ] \text{ and } K[ v ] \cr
+7 &amp; \qquad\quad \textbf{if}\ \mathit{dx}^2 + \mathit{dy}^2 &lt; \delta^2
+    \ \textbf{then}\ \delta^2 \gets \mathit{dx}^2 + \mathit{dy}^2 \cr
+8 &amp; \qquad\quad \textbf{else if}\ \mathit{dy}^2 \ge \delta^2 \text{ and }
+    \mathit{dx} = 0\ \textbf{then}\ v \gets \text{the first of the }
+    \text{column of } u \cr
+9 &amp; \qquad\quad \mathit{budget} \gets \mathit{budget} - 1;
+    \ \textbf{if}\ \mathit{budget} = 0\ \textbf{then return nil} \cr
+10 &amp; \quad \textbf{return}\ \delta^2 \text{ and its pair} \cr
+11 &amp; \textbf{function}\ \mathrm{closestPairSweep}( P ) \cr
+12 &amp; \quad r \gets \mathrm{sweep}( P , x , 16 n ) \cr
+13 &amp; \quad \textbf{if}\ r = \textbf{nil}\ \textbf{then}\ r \gets
+    \mathrm{sweep}( P , y , 16 n ) \cr
+14 &amp; \quad \textbf{if}\ r = \textbf{nil}\ \textbf{then return}
+    \ \mathrm{closestGrid}( P ) \cr
+15 &amp; \quad \textbf{return}\ r \cr
+16 &amp; \textbf{function}\ \mathrm{closestGrid}( P ) \cr
+17 &amp; \quad \text{shuffle } P;\ \delta^2 \gets \text{the square }
+    \text{distance of } P[ 1 ] \text{ and } P[ 2 ] \cr
+18 &amp; \quad G \gets \text{a grid of side } \lfloor \delta \rfloor + 1
+    \text{ hashed by the cells, with } P[ 1 ] \text{ and } P[ 2 ] \cr
+19 &amp; \quad \textbf{for}\ i \gets 3\ \textbf{to}\ n\ \textbf{do} \cr
+20 &amp; \qquad \text{offer the pairs of } P[ i ] \text{ with the points of }
+    \text{the 9 cells around its own} \cr
+21 &amp; \qquad \textbf{if}\ \delta^2 = 0\ \textbf{then}\ \textbf{break} \cr
+22 &amp; \qquad \textbf{if}\ \delta \text{ fell}\ \textbf{then}\ G \gets
+    \text{a grid of side } \lfloor \delta \rfloor + 1 \text{ with }
+    P[ 1 .. i ] \cr
+23 &amp; \qquad \textbf{else}\ \text{add } P[ i ] \text{ to } G \cr
+24 &amp; \quad \textbf{return}\ \text{the pair offered at } \delta^2
+    \text{, and } \delta^2
+\end{array}
+\]</div>
+<p><span id="lem-16-8"></span><strong>Lemma 16.8.</strong> <em><code>closestGrid()</code> returns a
+closest pair of <span class="arithmatex">\(P\)</span>, a cell of the grid holds at most 9 of the points of
+the grid, and <code>closestGrid()</code> takes <span class="arithmatex">\(O( n )\)</span>
+expected time on any input chosen without knowing the seed, the expectation
+being over the random order (which we assume to be uniform) and over the
+hashing of the cells (which we assume to behave as a random function).</em></p>
+<p><em>Proof.</em> Let <span class="arithmatex">\(\delta \ge 1\)</span> be the least distance of the points of the
+grid (the loop stops at <span class="arithmatex">\(\delta = 0\)</span>, and integer points at a positive
+distance are at least 1 apart), and <span class="arithmatex">\(s\)</span> the side. In exact arithmetic
+<span class="arithmatex">\(\delta &lt; s \le \delta + 1\)</span>. The root in <code>double</code> is exact up to rounding:
+below <span class="arithmatex">\(\delta^2 = 2^{52}\)</span> the square is exact in <code>double</code> and its root is
+correctly rounded, so that <span class="arithmatex">\(s\)</span> is right; above, <span class="arithmatex">\(s\)</span> may be off by one, and
+<span class="arithmatex">\(\delta \le s &lt; \delta + 2\)</span> with <span class="arithmatex">\(\delta &gt; 2^{26}\)</span>. In both cases
+<span class="arithmatex">\(\delta \le s &lt; 3 \delta / \sqrt{2}\)</span>. Thus a point at a distance below
+<span class="arithmatex">\(\delta\)</span> from the <span class="arithmatex">\(i\)</span>-th one differs from it by less than <span class="arithmatex">\(s\)</span> in each
+coordinate, and lies in one of the 9 cells around its cell. By induction
+on <span class="arithmatex">\(i\)</span>, <span class="arithmatex">\(\delta\)</span> is therefore the least distance of <span class="arithmatex">\(P[ 1 .. i ]\)</span> after the
+<span class="arithmatex">\(i\)</span>-th point, which gives the first claim at <span class="arithmatex">\(i = n\)</span> (or at the stop with
+<span class="arithmatex">\(\delta = 0\)</span>). Cut a cell into
+9 squares of side <span class="arithmatex">\(s / 3\)</span>; their diameter <span class="arithmatex">\(\sqrt{2} \, s / 3\)</span> is below
+<span class="arithmatex">\(\delta\)</span>, and each holds at most one point. Besides the rebuilds, the
+<span class="arithmatex">\(i\)</span>-th point therefore costs <span class="arithmatex">\(O( 1 )\)</span> comparisons and probes. One can then
+bound the rebuilds. A rebuild because <span class="arithmatex">\(\delta\)</span> falls costs <span class="arithmatex">\(O( i )\)</span>, and it
+happens only when the <span class="arithmatex">\(i\)</span>-th point belongs to the closest pair of the first <span class="arithmatex">\(i\)</span>
+points. In a random order each of the first <span class="arithmatex">\(i\)</span> points is the <span class="arithmatex">\(i\)</span>-th one with
+the same probability, and the closest pair has two points; hence the
+probability is at most <span class="arithmatex">\(2 / i\)</span> (the backward analysis of <a href="Z-bibliography.html#ref-golin1995">Golin et al.
+1995</a>). The rebuilds that double the
+table cost <span class="arithmatex">\(O( n )\)</span> in all, since the sizes grow geometrically, and the
+expected time is</p>
+<div class="arithmatex">\[
+\sum_{i=3}^{n} \Bigl( O( 1 ) + \frac{2}{i} \, O( i ) \Bigr) = O( n ) .
+\tag{16.7}
+\]</div>
+<p><span class="arithmatex">\(\square\)</span></p>
+<p>Hence <code>closestPairSweep()</code> takes the time of its sorts plus <span class="arithmatex">\(O( n )\)</span> when
+one of the two sweeps succeeds, and plus <span class="arithmatex">\(O( n )\)</span> expected time always under
+the assumptions of <a href="16-geometry.html#lem-16-8">Lemma 16.8</a> (at most <span class="arithmatex">\(32 n\)</span>
+comparisons being lost on the failed sweeps); with the radix
+sort, this is <span class="arithmatex">\(O( n )\)</span> and <span class="arithmatex">\(O( n )\)</span> expected, respectively; <a href="16-geometry.html#tab-16-2">Table
+16.2</a> compares it with the other two algorithms. We
+remark that the sweep is deterministic and reads the points in the order of the
+sort, whereas the grid probes a hash table in a random order (typically, one
+cache miss per point); only the grid, however, has a bound on all the inputs
+(an expected one, as far as its fixed order of each <span class="arithmatex">\(n\)</span> behaves as a random
+one).
+The budget of <span class="arithmatex">\(16 n\)</span> is a choice of the implementation, meant to be large
+enough that the sweeps rarely (if ever) give up on points spread in the plane,
+and a somewhat smaller one might do as well.</p>
+<p><span id="tab-16-2"></span><strong>Table 16.2.</strong> Algorithms of the closest
+pair in <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/geometry/ClosestPair.h"><code>ClosestPair.h</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Algorithm</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>closestPairBrute()</code></td>
+<td>all the pairs</td>
+<td><span class="arithmatex">\(\Theta( n^2 )\)</span></td>
+</tr>
+<tr>
+<td><code>closestPair()</code></td>
+<td>divide and conquer</td>
+<td><span class="arithmatex">\(O( n \log n )\)</span></td>
+</tr>
+<tr>
+<td><code>closestPairSweep()</code></td>
+<td>sweep on the sort of the keys, then the randomized grid</td>
+<td>the sort (<span class="arithmatex">\(O( n )\)</span> by radix, <span class="arithmatex">\(O( n \log n )\)</span> otherwise), plus <span class="arithmatex">\(O( n )\)</span> when a sweep succeeds and <span class="arithmatex">\(O( n )\)</span> expected always (with the order and the hashing of <a href="16-geometry.html#lem-16-8">Lemma 16.8</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>All three return the two places <span class="arithmatex">\(i &lt; j\)</span> of the pair and its squared
+distance, and require <span class="arithmatex">\(n \ge 2\)</span> and the bounds of
+<a href="16-geometry.html#lem-16-1">Lemma 16.1</a>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// declarations of &lt;ADS/geometry/ClosestPair.h&gt;</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">std</span><span class="o">::</span><span class="kt">int64_t</span><span class="w"> </span><span class="nf">squaredDistance</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">q</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">int64_t</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">closestPair</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">P</span><span class="w"> </span><span class="p">);</span><span class="w">  </span><span class="c1">// and the other two</span>
+</code></pre></div>
+<h2 id="sec-16-4">16.4 Stabbing and range counting<a class="headerlink" href="#sec-16-4" title="Permanent link">¶</a></h2>
+<p>We now turn to the two queries. Both structures are maps (the <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1JoinTree.html"><code>JoinTree</code></a>
+of <a href="08-tree.html#sec-8-12-6">§8.12.6</a>, balanced by weight) whose nodes keep,
+besides a key and its multiplicity, the value over their subtree of a monoid
+<span class="arithmatex">\(( \mathcal{A} , \oplus , \mathbf{0} )\)</span>,</p>
+<div class="arithmatex">\[
+\mathit{aug}( u ) = \mathit{aug}( u.\mathit{left} ) \oplus
+g( \mathit{key}( u ) ) \oplus \mathit{aug}( u.\mathit{right} ) ,
+\tag{16.8}
+\]</div>
+<p>where <span class="arithmatex">\(g\)</span> is the summary of one key and <span class="arithmatex">\(\mathit{aug} = \mathbf{0}\)</span> on the
+empty tree (the augmented maps of <a href="Z-bibliography.html#ref-sun2018">Sun, Ferizovic and Blelloch
+2018</a>, on the joinable trees of <a href="Z-bibliography.html#ref-blelloch2022">Blelloch,
+Ferizovic and Sun 2022</a>). Any change
+of the tree goes through its join, which recomputes (16.8) on the nodes
+that it creates or rebalances. Hence the augmentation costs one evaluation
+of <span class="arithmatex">\(\oplus\)</span> per node touched, i.e., a constant factor on the bounds of the
+map when <span class="arithmatex">\(\oplus\)</span> costs <span class="arithmatex">\(O( 1 )\)</span>, and the cost of <span class="arithmatex">\(\oplus\)</span> times the nodes
+touched otherwise. Also, a range of keys is the disjoint union of
+<span class="arithmatex">\(O( \log n )\)</span> pieces, whole subtrees and single nodes that hang from the
+two paths to its ends (<code>JoinTree::augVisit()</code>), and one reads the sum of
+the augmentation over the range in <span class="arithmatex">\(O( \log n )\)</span> evaluations of <span class="arithmatex">\(\oplus\)</span>.</p>
+<p>Since the multiplicity of a key counts its copies, both structures are
+multisets: a repeated interval or point is one node, whose count
+<code>insert()</code> and <code>remove()</code> change (the node goes when its count reaches 0).
+We give the two operations of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1IntervalTree.html"><code>IntervalTree</code></a>; those of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RangeTree.html"><code>RangeTree</code></a> are the
+same.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{insert}( a , b ) \cr
+2 &amp; \quad c \gets \text{the copies of } ( a , b ) \text{ in } T
+    \text{, 0 if none} \cr
+3 &amp; \quad \mathrm{insert}( T , ( a , b ) , c + 1 );\ n \gets n + 1
+\end{array}
+\]</div>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{remove}( a , b ) \cr
+2 &amp; \quad c \gets \text{the copies of } ( a , b ) \text{ in } T \cr
+3 &amp; \quad \textbf{if}\ c = \textbf{nil}\ \textbf{then return} \cr
+4 &amp; \quad \textbf{if}\ c = 1\ \textbf{then}\ \mathrm{remove}( T , ( a , b
+    ) )\ \textbf{else}\ \mathrm{insert}( T , ( a , b ) , c - 1 ) \cr
+5 &amp; \quad n \gets n - 1
+\end{array}
+\]</div>
+<p>The augmentation is a class with the type <code>Value</code> of <span class="arithmatex">\(\mathcal{A}\)</span> and
+three static functions: <code>identity()</code>, which returns <span class="arithmatex">\(\mathbf{0}\)</span>;
+<code>from( key , c )</code>, which returns <span class="arithmatex">\(g\)</span> of a key of multiplicity <span class="arithmatex">\(c\)</span>; and
+<code>combine( u , v )</code>, which returns <span class="arithmatex">\(u \oplus v\)</span> (the interface that
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1JoinTree.html"><code>JoinTree</code></a> asks of its augmentation, <a href="08-tree.html#sec-8-12-6">§8.12.6</a>).
+The public members of the two classes are then</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// declarations of &lt;ADS/geometry/IntervalTree.h&gt;</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">totally_ordered</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">class</span><span class="w"> </span><span class="nc">IntervalTree</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="p">{</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w"> </span><span class="k">public</span><span class="o">:</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w"> </span><span class="k">using</span><span class="w"> </span><span class="n">Interval</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span><span class="w">  </span><span class="c1">// [ a , b ]</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">MaxEnd</span><span class="p">;</span><span class="w">                       </span><span class="c1">// the augmentation</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w"> </span><span class="n">IntervalTree</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w"> </span><span class="k">explicit</span><span class="w"> </span><span class="n">IntervalTree</span><span class="p">(</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Interval</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w"> </span><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Executor</span><span class="w"> </span><span class="n">E</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w"> </span><span class="n">IntervalTree</span><span class="p">(</span><span class="w"> </span><span class="n">E</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">ex</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">Interval</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">insert</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">remove</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">);</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">stabbed</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w"> </span><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="w"> </span><span class="o">&gt;</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">stab</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">F</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">count</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<p>and, for <code>RangeTree&lt; T &gt;</code>, the type <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1Point.html"><code>Point</code></a> of the pairs <span class="arithmatex">\(( x , y )\)</span>, the
+augmentation <code>Ordinates</code>, the same constructors, <code>insert( x , y )</code>,
+<code>remove( x , y )</code> and <code>size()</code>, and the query <code>count( x1 , x2 , y1 , y2 )</code>.</p>
+<p>After sorting the input and counting the copies, the constructors give the
+distinct keys with their counts to <code>multiInsert()</code>
+(<a href="08-tree.html#sec-8-12-4">§8.12.4</a>), which builds the tree by joins of
+balanced halves, possibly on the threads of an executor given to the second
+constructor (<a href="25-parallel.html#sec-25-2">§25.2</a>). Finally, <code>size()</code> is the number
+of the elements with their copies.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{IntervalTree}( I ) \cr
+2 &amp; \quad \text{sort } I \text{ by } ( a , b ) \cr
+3 &amp; \quad B \gets \text{the distinct intervals of } I \text{, each with }
+    \text{its copies} \cr
+4 &amp; \quad \mathrm{multiInsert}( T , B )\quad \triangleright\ \text{joins }
+    \text{of balanced halves, } \mathit{aug} \text{ kept by the join} \cr
+5 &amp; \quad n \gets |I|
+\end{array}
+\]</div>
+<h3 id="sec-16-4-1">16.4.1 The interval tree<a class="headerlink" href="#sec-16-4-1" title="Permanent link">¶</a></h3>
+<p><code>IntervalTree&lt; T &gt;</code> keeps a multiset of closed intervals <span class="arithmatex">\([ a , b ]\)</span>,
+<span class="arithmatex">\(a \le b\)</span> (a precondition), of a type <code>T</code> that is <code>std::totally_ordered</code>, with
+the keys <span class="arithmatex">\(( a , b )\)</span> (the type <code>Interval</code>, a <code>std::pair</code>) in lexicographic
+order, <span class="arithmatex">\(g( a , b ) = b\)</span> and <span class="arithmatex">\(\oplus = \max\)</span> (the augmentation <code>MaxEnd</code>). Its
+identity is no interval, an empty <code>std::optional</code>, which is below any end; a
+sentinel such as the least value of the type would not do for the floating
+types, whose intervals may end at <span class="arithmatex">\(-\infty\)</span> (cf. exercise 11). Hence the
+augmentation of a node is the largest right end of its subtree (<a href="16-geometry.html#fig-16-4">Figure
+16.4</a>). A <em>stabbing query</em> looks for the intervals
+that contain a point <span class="arithmatex">\(x\)</span>.</p>
+<p><span id="lem-16-9"></span><strong>Lemma 16.9.</strong> <em>An interval of the tree <span class="arithmatex">\(T\)</span>
+contains <span class="arithmatex">\(x\)</span> if and only if</em></p>
+<div class="arithmatex">\[
+\max \{ b : [ a , b ] \in T , \ a \le x \} \ge x . \tag{16.9}
+\]</div>
+<p><em>Proof.</em> <span class="arithmatex">\([ a , b ]\)</span> contains <span class="arithmatex">\(x\)</span> if and only if <span class="arithmatex">\(a \le x\)</span> and <span class="arithmatex">\(b \ge x\)</span>;
+hence one of the intervals with <span class="arithmatex">\(a \le x\)</span> contains <span class="arithmatex">\(x\)</span> if and only if the
+largest of their right ends is at least <span class="arithmatex">\(x\)</span>. <span class="arithmatex">\(\square\)</span></p>
+<p>The intervals with <span class="arithmatex">\(a \le x\)</span> form a prefix of the order of the keys, the
+keys up to <span class="arithmatex">\(( x , +\infty )\)</span>. This prefix is the union of the nodes at
+which the search for <span class="arithmatex">\(( x , +\infty )\)</span> goes right and of their left
+subtrees, and <code>stabbed()</code> reads the maximum of (16.9) along that path in
+<span class="arithmatex">\(O( \log n )\)</span> time (<a href="16-geometry.html#alg-16-6">Algorithm 16.6</a>).</p>
+<p><span id="alg-16-6"></span><strong>Algorithm 16.6.</strong> Stabbing query of an
+interval tree on an augmented map (<a href="Z-bibliography.html#ref-sun2019">Sun and Blelloch
+2019</a>); <span class="arithmatex">\(m\)</span> is the largest right end of the
+intervals with <span class="arithmatex">\(a \le x\)</span> met so far.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{stabbed}( x ) \cr
+2 &amp; \quad m \gets \textbf{nil};\ u \gets \text{the root of } T \cr
+3 &amp; \quad \textbf{while}\ u \ne \textbf{nil}\ \textbf{do} \cr
+4 &amp; \qquad \textbf{if}\ x &lt; a( u )\ \textbf{then}\ u \gets u.\mathit{left}
+    \cr
+5 &amp; \qquad \textbf{else} \cr
+6 &amp; \qquad\quad m \gets \max( m , \mathit{aug}( u.\mathit{left} ) , b( u )
+    );\ u \gets u.\mathit{right} \cr
+7 &amp; \quad \textbf{return}\ m \ne \textbf{nil}\ \textbf{and}\ m \ge x
+\end{array}
+\]</div>
+<p><span id="fig-16-4"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/geometry-interval.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 16.4. An klzzwxh:0703 of seven intervals, each node with its interval \(( a , b )\) (left) and the largest right end of its subtree (right). Above, the nodes on the path of stabbed(7) (violet): it goes right at \([ 5 , 11 ]\) with \(m = \max( 8 , 11 ) = 11 \ge 7\), then left at \([ 9 , 10 ]\) and right at \([ 6 , 7 ]\). Below, the tree after insert(3,13): the new leaf, and the augmented values that change on its path (orange)." src="../figures/geometry-interval.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/geometry-interval-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 16.4. An klzzwxh:0706 of seven intervals, each node with its interval \(( a , b )\) (left) and the largest right end of its subtree (right). Above, the nodes on the path of stabbed(7) (violet): it goes right at \([ 5 , 11 ]\) with \(m = \max( 8 , 11 ) = 11 \ge 7\), then left at \([ 9 , 10 ]\) and right at \([ 6 , 7 ]\). Below, the tree after insert(3,13): the new leaf, and the augmented values that change on its path (orange)." src="../figures/geometry-interval-dark.svg#only-dark"></a></p>
+<p>To report the intervals, <code>stab()</code> visits the tree in symmetric order, and
+it reports them by increasing <span class="arithmatex">\(( a , b )\)</span>. However, it enters a subtree
+only if its augmented value is at least <span class="arithmatex">\(x\)</span>, and it does not go right of a
+node with <span class="arithmatex">\(a &gt; x\)</span> (<a href="16-geometry.html#alg-16-7">Algorithm 16.7</a>); <code>count()</code>
+counts the calls that <code>stab()</code> makes.</p>
+<p><span id="alg-16-7"></span><strong>Algorithm 16.7.</strong> Report of the intervals
+that contain <span class="arithmatex">\(x\)</span> (<a href="Z-bibliography.html#ref-sun2019">Sun and Blelloch 2019</a>).</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{visit}( u , x , f ) \cr
+2 &amp; \quad \textbf{if}\ u = \textbf{nil}\ \textbf{or}\ \mathit{aug}( u ) &lt;
+    x\ \textbf{then return} \cr
+3 &amp; \quad \mathrm{visit}( u.\mathit{left} , x , f ) \cr
+4 &amp; \quad \textbf{if}\ x &lt; a( u )\ \textbf{then return}\quad
+    \triangleright\ \text{no } a \le x \text{ to the right} \cr
+5 &amp; \quad \textbf{if}\ b( u ) \ge x\ \textbf{then}\ \text{call }
+    f( a( u ) , b( u ) ) \text{ once per copy} \cr
+6 &amp; \quad \mathrm{visit}( u.\mathit{right} , x , f ) \cr
+7 &amp; \textbf{procedure}\ \mathrm{stab}( x , f ) \cr
+8 &amp; \quad \mathrm{visit}( \text{the root of } T , x , f )
+\end{array}
+\]</div>
+<p><span id="lem-16-10"></span><strong>Lemma 16.10.</strong> <em><code>stab( x , f )</code> calls <span class="arithmatex">\(f\)</span> once
+per copy of each interval that contains <span class="arithmatex">\(x\)</span>, by increasing <span class="arithmatex">\(( a , b )\)</span>, in
+<span class="arithmatex">\(O( \min( n , ( k + 1 ) \log n ) )\)</span> time plus the calls, <span class="arithmatex">\(k\)</span> being the number
+of distinct intervals reported.</em></p>
+<p><em>Proof.</em> A subtree whose augmented value is below <span class="arithmatex">\(x\)</span> holds no interval
+with <span class="arithmatex">\(b \ge x\)</span>, and the nodes right of a node with <span class="arithmatex">\(a &gt; x\)</span> have <span class="arithmatex">\(a &gt; x\)</span>
+too; hence the visit skips no interval that contains <span class="arithmatex">\(x\)</span>, and line 5
+reports exactly those. As for the time, a node visited is either on the
+search path of <span class="arithmatex">\(( x , +\infty )\)</span>, of length <span class="arithmatex">\(O( \log n )\)</span>, or in a left
+subtree hanging from that path. In the second case all the keys of the
+subtree have <span class="arithmatex">\(a \le x\)</span>, and the node, since it is entered, has in its
+subtree an interval with <span class="arithmatex">\(b \ge x\)</span>, which is reported. Each node visited
+is thus on the search path or on the path from the root to a reported
+interval: there are at most <span class="arithmatex">\(( k + 1 ) \, O( \log n )\)</span> of them, and at
+most <span class="arithmatex">\(n\)</span>. <span class="arithmatex">\(\square\)</span></p>
+<p>This bound is worse than the <span class="arithmatex">\(O( \log n + k )\)</span> of the interval tree of
+<a href="Z-bibliography.html#ref-edelsbrunner1980">Edelsbrunner 1980</a> and of the
+priority search tree of <a href="Z-bibliography.html#ref-mccreight1985">McCreight
+1985</a>, which are structures built for
+this query. On the other hand, the augmented map is an ordered map with
+its own updates in <span class="arithmatex">\(O( \log n )\)</span>, and the same code serves the range tree
+below. <a href="Z-bibliography.html#ref-cormen2009">Cormen et al. 2009, §14.3</a> build
+the interval tree on a red-black tree in the same way, and use it to find
+one interval that contains <span class="arithmatex">\(x\)</span> in <span class="arithmatex">\(O( \log n )\)</span> time.</p>
+<h3 id="sec-16-4-2">16.4.2 The range tree<a class="headerlink" href="#sec-16-4-2" title="Permanent link">¶</a></h3>
+<p><code>RangeTree&lt; T &gt;</code> keeps a multiset of points <span class="arithmatex">\(( x , y )\)</span> of a type <code>T</code> that is
+totally ordered and has <code>std::numeric_limits</code> (the points are the type <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1Point.html"><code>Point</code></a>
+of the class, a <code>std::pair</code>, not the <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1Point.html"><code>Point</code></a> of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/geometry/ConvexHull.h"><code>ConvexHull.h</code></a>). The keys are
+in lexicographic order, and <span class="arithmatex">\(g( x , y )\)</span> is the sequence <span class="arithmatex">\(( y )\)</span>, with <span class="arithmatex">\(c\)</span>
+copies of <span class="arithmatex">\(y\)</span> for a point of multiplicity <span class="arithmatex">\(c\)</span> (the augmentation <code>Ordinates</code>);
+<span class="arithmatex">\(\oplus\)</span> is the merge of two sorted sequences, whose identity is the empty
+one. The augmentation of a node is then the sorted sequence of the ordinates
+of its subtree, as in the range tree of <a href="Z-bibliography.html#ref-bentley1980dc">Bentley
+1980</a>, while the map orders the points by
+<span class="arithmatex">\(x\)</span> (<a href="16-geometry.html#fig-16-5">Figure 16.5</a>).</p>
+<p><span id="lem-16-11"></span><strong>Lemma 16.11.</strong> <em>A <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RangeTree.html"><code>RangeTree</code></a> of <span class="arithmatex">\(n\)</span> points
+takes <span class="arithmatex">\(O( n \log n )\)</span> space, <span class="arithmatex">\(\Theta( n \log n )\)</span> when the points are
+distinct, and its construction <span class="arithmatex">\(O( n \log n )\)</span> time.</em></p>
+<p><em>Proof.</em> The ordinate of a point is in the sequence of each of its
+ancestors and of its own node, which are <span class="arithmatex">\(O( \log n )\)</span> in a tree balanced
+by weight. Summing over the points gives <span class="arithmatex">\(O( n \log n )\)</span>. For distinct
+points the sum is the sum of the depths plus <span class="arithmatex">\(n\)</span>, and in any binary tree at
+most <span class="arithmatex">\(2^d\)</span> nodes have depth <span class="arithmatex">\(d\)</span>, so that the sum is at least
+<span class="arithmatex">\(\sum_{i=1}^{n} \lfloor \log_2 i \rfloor = \Omega( n \log n )\)</span> (with
+repetitions it may be smaller, e.g., <span class="arithmatex">\(n\)</span> for <span class="arithmatex">\(n\)</span> copies of one point). The
+construction by joins of balanced halves merges each sequence once per
+level of the recursion, i.e., <span class="arithmatex">\(O( n )\)</span> work per level on <span class="arithmatex">\(O( \log n )\)</span>
+levels. <span class="arithmatex">\(\square\)</span></p>
+<p>In pseudocode, the construction is that of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1IntervalTree.html"><code>IntervalTree</code></a>, the merges
+being done by the join that rebuilds the augmentation:</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{procedure}\ \mathrm{RangeTree}( P ) \cr
+2 &amp; \quad \text{sort } P \text{ by } ( x , y ) \cr
+3 &amp; \quad B \gets \text{the distinct points of } P \text{, each with its }
+    \text{copies} \cr
+4 &amp; \quad \mathrm{multiInsert}( T , B )\quad \triangleright\ \text{each }
+    \text{join merges the ordinates of its sides} \cr
+5 &amp; \quad n \gets |P|
+\end{array}
+\]</div>
+<p>The points of <span class="arithmatex">\([ x_1 , x_2 ] \times [ y_1 , y_2 ]\)</span> are those whose keys lie
+between <span class="arithmatex">\(( x_1 , -\infty )\)</span> and <span class="arithmatex">\(( x_2 , +\infty )\)</span> and whose ordinate lies
+in <span class="arithmatex">\([ y_1 , y_2 ]\)</span>. <code>count()</code> returns 0 on an empty rectangle (<span class="arithmatex">\(x_2 &lt; x_1\)</span> or
+<span class="arithmatex">\(y_2 &lt; y_1\)</span>); otherwise it covers the range of the keys by the
+<span class="arithmatex">\(O( \log n )\)</span> pieces of <code>augVisit()</code>, and in each piece it counts the
+ordinates in <span class="arithmatex">\([ y_1 , y_2 ]\)</span> by two binary searches on the sorted sequence
+(<a href="16-geometry.html#alg-16-8">Algorithm 16.8</a>). For the infinities it uses
+<code>-infinity()</code> and <code>infinity()</code> in the types that have them, so that a
+point with <span class="arithmatex">\(y = \pm \infty\)</span> at the abscissa <span class="arithmatex">\(x_1\)</span> or <span class="arithmatex">\(x_2\)</span> is counted too,
+and <code>lowest()</code> and <code>max()</code> in the others.</p>
+<p><span id="alg-16-8"></span><strong>Algorithm 16.8.</strong> Count of the points in
+a rectangle, on the range tree of <a href="Z-bibliography.html#ref-bentley1980dc">Bentley
+1980</a> built as an augmented map.</p>
+<div class="arithmatex">\[
+\begin{array}{rl}
+1 &amp; \textbf{function}\ \mathrm{count}( x_1 , x_2 , y_1 , y_2 ) \cr
+2 &amp; \quad \textbf{if}\ x_2 &lt; x_1\ \textbf{or}\ y_2 &lt; y_1\ \textbf{then
+    return}\ 0 \cr
+3 &amp; \quad c \gets 0 \cr
+4 &amp; \quad \textbf{foreach}\ \text{piece of the keys from } ( x_1 ,
+    -\infty ) \text{ to } ( x_2 , +\infty )\ \textbf{do} \cr
+5 &amp; \qquad c \gets c + \mathrm{upperBound}( Y , y_2 ) -
+    \mathrm{lowerBound}( Y , y_1 ) \cr
+6 &amp; \quad \textbf{return}\ c
+\end{array}
+\]</div>
+<p><span id="fig-16-5"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/geometry-range.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 16.5. A klzzwxh:0834 of seven points, each node with its point (above) and the sorted ordinates of its subtree (below). Above, the pieces of count(2,5,2,5), i.e., of the keys from \(( 2 , -\infty )\) to \(( 5 , +\infty )\): the single points \(( 2 , 2 )\), \(( 4 , 4 )\), \(( 5 , 1 )\) and the subtree of \(( 3 , 7 )\) (violet); the ordinates in \([ 2 , 5 ]\) of the four pieces are 2 and 4, and the count is 2. Below, the tree after insert(5,6): the new leaf and the sequences of all its ancestors, merged again (orange)." src="../figures/geometry-range.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/geometry-range-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 16.5. A klzzwxh:0837 of seven points, each node with its point (above) and the sorted ordinates of its subtree (below). Above, the pieces of count(2,5,2,5), i.e., of the keys from \(( 2 , -\infty )\) to \(( 5 , +\infty )\): the single points \(( 2 , 2 )\), \(( 4 , 4 )\), \(( 5 , 1 )\) and the subtree of \(( 3 , 7 )\) (violet); the ordinates in \([ 2 , 5 ]\) of the four pieces are 2 and 4, and the count is 2. Below, the tree after insert(5,6): the new leaf and the sequences of all its ancestors, merged again (orange)." src="../figures/geometry-range-dark.svg#only-dark"></a></p>
+<p><span id="lem-16-12"></span><strong>Lemma 16.12.</strong> <em><code>count()</code> returns the number
+of points of the rectangle, with their copies, in <span class="arithmatex">\(O( \log^2 n + c )\)</span> time,
+<span class="arithmatex">\(c\)</span> being the copies of the single points among its pieces, i.e., in
+<span class="arithmatex">\(O( \log^2 n )\)</span> time for points without repetitions; an insertion or a
+removal takes <span class="arithmatex">\(O( n )\)</span> time.</em></p>
+<p><em>Proof.</em> By construction, the pieces are disjoint and cover the keys of
+the range. In the
+sorted sequence <span class="arithmatex">\(Y\)</span> of a piece, the ordinates in <span class="arithmatex">\([ y_1 , y_2 ]\)</span> are those
+between the first one not below <span class="arithmatex">\(y_1\)</span> and the first one above <span class="arithmatex">\(y_2\)</span>, which
+two binary searches find in <span class="arithmatex">\(O( \log n )\)</span> time. A whole subtree passes its
+sequence by reference, whereas a single node builds a sequence of its <span class="arithmatex">\(c\)</span>
+copies, at a cost <span class="arithmatex">\(O( c )\)</span> (i.e., <span class="arithmatex">\(O( 1 )\)</span> for points without
+repetitions). An insertion or a removal changes the sequences of all the
+ancestors of its point, and the root's has <span class="arithmatex">\(n\)</span> ordinates. <span class="arithmatex">\(\square\)</span></p>
+<p>The fractional cascading of <a href="Z-bibliography.html#ref-lueker1978">Lueker 1978</a>
+and <a href="Z-bibliography.html#ref-willard1985">Willard 1985</a> (in general,
+<a href="Z-bibliography.html#ref-chazelle1986">Chazelle and Guibas 1986</a>) would
+remove one factor <span class="arithmatex">\(\log n\)</span> from <a href="16-geometry.html#lem-16-12">Lemma 16.12</a>,
+by pointers from each sequence into those of the two children; yet, each
+merge would have to rebuild them. Also, the dynamic range tree of <a href="Z-bibliography.html#ref-sun2019">Sun and
+Blelloch 2019</a> keeps the updates in
+<span class="arithmatex">\(O( \log^2 n )\)</span> by sharing the inner trees between persistent versions,
+which the maps of ADS, being destructive, do not.
+<a href="16-geometry.html#tab-16-3">Table 16.3</a> summarizes the two structures.</p>
+<p><span id="tab-16-3"></span><strong>Table 16.3.</strong> Augmented maps of
+<a href="https://github.com/dmeoli/ADS/tree/main/include/ADS/geometry"><code>ADS/geometry</code></a>; <span class="arithmatex">\(n\)</span> is the number of distinct intervals or points held
+(the copies of one share its node, while <code>size()</code> counts them), and <span class="arithmatex">\(k\)</span> the
+number of distinct intervals reported.</p>
+<table>
+<thead>
+<tr>
+<th>Structure</th>
+<th>Augmentation</th>
+<th>Query</th>
+<th>Update</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1IntervalTree.html"><code>IntervalTree</code></a></td>
+<td>the largest right end</td>
+<td><code>stabbed()</code> <span class="arithmatex">\(O( \log n )\)</span>, <code>stab()</code> <span class="arithmatex">\(O( \min( n , ( k + 1 ) \log n ) )\)</span> plus the calls of <span class="arithmatex">\(f\)</span></td>
+<td><span class="arithmatex">\(O( \log n )\)</span></td>
+<td><span class="arithmatex">\(\Theta( n )\)</span></td>
+</tr>
+<tr>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RangeTree.html"><code>RangeTree</code></a></td>
+<td>the sorted ordinates</td>
+<td><code>count()</code> <span class="arithmatex">\(O( \log^2 n )\)</span></td>
+<td><span class="arithmatex">\(O( n )\)</span>; <span class="arithmatex">\(O( n \log n )\)</span> to build</td>
+<td><span class="arithmatex">\(\Theta( n \log n )\)</span></td>
+</tr>
+</tbody>
+</table>
+<h2 id="sec-16-5">16.5 Discussion and references<a class="headerlink" href="#sec-16-5" title="Permanent link">¶</a></h2>
+<p>The convex hull and the closest pair are the problems with which the
+textbooks of computational geometry usually begin; <a href="Z-bibliography.html#ref-preparata1985">Preparata and Shamos
+1985</a> treat both, with the lower
+bounds of <a href="16-geometry.html#thm-16-1">Theorem 16.1</a> and of (16.6). The hull
+by checking every segment and the scan of Graham are those of <a href="Z-bibliography.html#ref-montresor2025">Montresor
+2025, §16.1</a>, where the scan is an
+example of backtracking. As for the sources, the scan is from <a href="Z-bibliography.html#ref-graham1972">Graham
+1972</a>, the monotone chain from <a href="Z-bibliography.html#ref-andrew1979">Andrew
+1979</a>, and the filter of the extreme
+points from <a href="Z-bibliography.html#ref-akl1978">Akl and Toussaint 1978</a>, with
+the expected analysis of <a href="Z-bibliography.html#ref-devroye1981">Devroye and Toussaint
+1981</a>. There is no algorithm
+whose time depends on the size <span class="arithmatex">\(h\)</span> of the output (say, the gift wrapping in
+<span class="arithmatex">\(O( n h )\)</span>) in the library, and no hull in three or more dimensions.</p>
+<p><a href="Z-bibliography.html#ref-montresor2025">Montresor 2025</a> does not treat the
+closest pair, but its divide and conquer of chapter 12 is the scheme used
+here. Of the closest pairs, the algorithm in <span class="arithmatex">\(O( n \log n )\)</span> is from <a href="Z-bibliography.html#ref-shamos1975">Shamos
+and Hoey 1975</a>, the sweep from <a href="Z-bibliography.html#ref-hinrichs1988">Hinrichs,
+Nievergelt and Schorn 1988</a>, and the
+randomized algorithms in <span class="arithmatex">\(O( n )\)</span> expected time from <a href="Z-bibliography.html#ref-rabin1976">Rabin
+1976</a>, <a href="Z-bibliography.html#ref-khuller1995">Khuller and Matias
+1995</a> and <a href="Z-bibliography.html#ref-golin1995">Golin et al.
+1995</a>. All the algorithms of the chapter
+work on integer coordinates bounded by <span class="arithmatex">\(10^9\)</span>, which makes them exact by
+<a href="16-geometry.html#lem-16-1">Lemma 16.1</a>; points with floating coordinates
+would need the adaptive predicates of the robust geometric libraries, which
+ADS does not have.</p>
+<p>The range tree is from <a href="Z-bibliography.html#ref-bentley1979">Bentley 1979</a>
+and <a href="Z-bibliography.html#ref-bentley1980dc">Bentley 1980</a>, the interval tree
+from <a href="Z-bibliography.html#ref-edelsbrunner1980">Edelsbrunner 1980</a>, and the
+priority search tree from <a href="Z-bibliography.html#ref-mccreight1985">McCreight
+1985</a>. Writing both structures as
+augmented maps follows <a href="Z-bibliography.html#ref-sun2019">Sun and Blelloch 2019</a>,
+who also give the segment and the rectangle queries; the parallel
+construction of <code>multiInsert()</code> is from <a href="Z-bibliography.html#ref-sun2018">Sun, Ferizovic and Blelloch
+2018</a>. The comparison of the hulls and of
+the closest pairs with those of other libraries (e.g., Boost.Geometry and
+CGAL), and of the two maps with structures built for their queries, belongs
+to the campaign of benchmarks of <a href="B-benchmarks.html#app-B">appendix B</a>, and
+it is not reported here.</p>
+<h2 id="sec-16-6">16.6 Exercises<a class="headerlink" href="#sec-16-6" title="Permanent link">¶</a></h2>
+<p>Each exercise names the test of the library that solves it (run it with
+<code>ctest -R &lt;name&gt;</code>).</p>
+<ol>
+<li>Decide whether two points lie on the same side of the line through two
+   others, the points on the line counting on both sides, also when the
+   two points of the line coincide and with coordinates of <span class="arithmatex">\(10^9\)</span>
+   (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, §16.1</a>). Test:
+   <code>ch16.sec16.1.same-side</code>.</li>
+<li>Give an increasing function of the angle of a vector that uses no
+   trigonometric function, and check that its values stay in <span class="arithmatex">\([ 0 , 4 )\)</span>
+   for the extreme components of a <code>long</code> (<a href="Z-bibliography.html#ref-montresor2025">Montresor 2025, exercise
+   16.1</a>). Test: <code>ch16.ex16.1</code>.</li>
+<li>Compute the convex hull by the scan of Graham and check it against the
+   hull by checking every segment, on random points with many collinear
+   ones, on points that are all collinear and on points on the sides of a
+   triangle. Test: <code>ch16.sec16.1.hull</code>.</li>
+<li>Check that a polygon is the convex hull of a set of points (convex,
+   counterclockwise, made of points of the set, containing all of them),
+   and refuse the coordinates beyond <span class="arithmatex">\(10^9\)</span> in absolute value. Test:
+   <code>contract_geometry.hull</code>.</li>
+<li>Reduce the sort of <span class="arithmatex">\(n\)</span> numbers to the convex hull of <span class="arithmatex">\(n\)</span> points in
+   <span class="arithmatex">\(O( n )\)</span> time, and conclude <a href="16-geometry.html#thm-16-1">Theorem 16.1</a>.
+   Test: <code>ch18.sec18.5.hull-sort</code>.</li>
+<li>Compute the hull with the filter of the octagon, a radix sort and the
+   monotone chain, and check that it equals the output of the scan of
+   Graham on points uniform in a square and in a disk, near a circle and on
+   small grids with many ties. Test: <code>engineered_numeric.convex-hull</code>.</li>
+<li>Find the closest pair of <span class="arithmatex">\(n\)</span> points in <span class="arithmatex">\(O( n \log n )\)</span> time by divide
+   and conquer, with repeated points, collinear points and coordinates of
+   <span class="arithmatex">\(10^9\)</span>. Tests: <code>lib_search.closest-pair</code>,
+   <code>contract_geometry.closest-pair</code>.</li>
+<li>Find the closest pair by a sweep on the points sorted by radix, falling
+   back on the randomized grid on the inputs on which the sweep takes too
+   long, such as points on a column or on a row with growing gaps. Test:
+   <code>engineered_numeric.closest-pair-sweep</code>.</li>
+<li>Keep a multiset of intervals under insertions and removals, answer in
+   <span class="arithmatex">\(O( \log n )\)</span> whether an interval contains a point, and report the
+   intervals that contain it by increasing left end. Test:
+   <code>join_trees.interval-tree</code>.</li>
+<li>Keep a multiset of points and count those in a rectangle in
+    <span class="arithmatex">\(O( \log^2 n )\)</span> time. Test: <code>join_trees.range-tree</code>.</li>
+<li>Make both structures correct when the coordinates and the ends are
+    the infinities of a floating type. Test: <code>join_trees.infinite-bounds</code>.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+      
+        <script src="../build/figcaption.js"></script>
+      
+        <script src="../build/figure-zoom.js"></script>
+      
+        <script src="../build/katex-init.js"></script>
+      
+        <script src="../build/code-break.js"></script>
+      
+        <script src="../build/text-size.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": false, "draggable": false, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>
