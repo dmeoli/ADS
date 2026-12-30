@@ -3365,6 +3365,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the kernels at run time had chosen there; elsewhere the same store
   takes 2% to 40% fewer instructions than the compressed store (a store
   per lane on the targets without compression)
+- `DaryHeap` takes the best of the children by a loop again, whose code
+  keeps the comparisons out of the branches: the fixed sequence of
+  selects of the index, with a third fewer instructions, left branches on
+  the order of the items that the data do not predict, 3.7 times the
+  mispredictions of the loop in the drain of `bench/priority.cpp`, and
+  the drain and the hold of a heap of 4 children were 1.5 to 1.85 times
+  slower with it; section 9.4 of the manual
 - the reference of the API documents the public names that had no comment
   of Doxygen: the macros of the backends and of the options
   (`ADS_FLAT_CAS16`, `ADS_FLATHASH_BOOST`, `ADS_BWT_LIBSAIS`,

@@ -602,6 +602,53 @@ ADS_TEST( "dary-heap" )
  for( int x : { INT_MAX , INT_MAX , 0 , 0 , INT_MIN , INT_MIN } )
   CHECK( X.pop() == x );
  CHECK( X.empty() );
+ {  // ties by the key: the first of the best children moves up, as in
+    // the textbook walk of a 4-ary heap, which the ids popped tell
+  using P = std::pair< int , int >;  // ( key , id )
+  const auto byKey = []( const P & a , const P & b ) {
+   return( a.first < b.first );
+   };
+  DaryHeap< P , decltype( byKey ) , 4 > H( byKey );
+  std::vector< P > R;  // the textbook heap
+  const auto down = [ & ]( P x ) {
+   std::size_t i = 0;
+   for( ; ; ) {
+    const std::size_t c = 4 * i + 1;
+    if( c >= R.size() )
+     break;
+    std::size_t b = c;
+    for( std::size_t k = c + 1 ; ( k < c + 4 ) && ( k < R.size() ) ; ++k )
+     if( R[ k ].first < R[ b ].first )
+      b = k;
+    if( ! ( R[ b ].first < x.first ) )
+     break;
+    R[ i ] = R[ b ];
+    i = b;
+    }
+   R[ i ] = x;
+   };
+  std::mt19937_64 g( 3 );
+  bool same = true;
+  for( int t = 0 ; t < 20000 ; ++t )
+   if( R.empty() || ( g() % 3 != 0 ) ) {
+    const P x( int( g() % 8 ) , t );
+    H.push( x );
+    std::size_t i = R.size();
+    R.push_back( x );
+    for( ; ( i > 0 ) && ( x.first < R[ ( i - 1 ) / 4 ].first ) ;
+	 i = ( i - 1 ) / 4 )
+     R[ i ] = R[ ( i - 1 ) / 4 ];
+    R[ i ] = x;
+    }
+   else {
+    const P y = R.back() , top = R.front();
+    R.pop_back();
+    if( ! R.empty() )
+     down( y );
+    same = same && ( H.pop() == top );
+    }
+  CHECK( same && ( H.size() == R.size() ) );
+  }
  for( int dir = 0 ; dir < 3 ; ++dir ) {  // up, down, all equal
   DaryHeap< int , std::less< int > , 2 > H;
   H.reserve( 0 );

@@ -606,12 +606,16 @@ is not shrunk when it is a third full, as in the book, so that a heap keeps the
 memory of its largest size and never copies its items to shrink. The walk down
 (the core of `pop()` and of the construction) compares the children with each
 other and the best of them with the item, $D$ comparisons per level (lines 4 to
-7 of the pseudocode of `pop()` above). A node has its $D$ children at every
-level but the last parent. For such a node we write the $D - 1$ comparisons
-among them as a fixed sequence of selects of the index of the best one, with no
-loop and no test of the end of the vector. The compiler does not unroll that
-loop at `-O2`, and only the last parent, with fewer children, takes it. We
-expect it to take somewhat fewer instructions per level than the walk of
+7 of the pseudocode of `pop()` above). The $D - 1$ comparisons among the
+children are a loop that keeps the index of the best one so far, the first on
+a tie, and the compiler keeps them out of the branches at `-O2` and `-O3`. A
+fixed sequence of $D - 1$ selects of the index, with no loop and no test of the
+end of the vector, takes about a third fewer instructions with $D = 4$ and
+pairs of integers, but its code ends in branches on the order of the items,
+which the data make unpredictable: in the drain of `bench/priority.cpp` it
+mispredicts 3.7 times as many branches under the simulation of cachegrind, and
+on Zen 4 its drain and its hold took 1.5 to 1.85 times as long. We expect the
+loop to take somewhat fewer instructions per level than the walk of
 `boost::heap::d_ary_heap`, which in addition swaps the item at each level. The
 cell `open` of `bench/bestfirst.cpp` (the OPEN list of an A* with lazy
 deletion) compares the two, and `std::priority_queue`, and we leave the counts
