@@ -5200,15 +5200,18 @@ $O( n \log n )$ at each change of its shape.
 
 For the maximum flow from $s$ to $t$ (`MaxFlowObserver( g , s , t , how )`,
 with `value()` and `minCut()`, on a graph whose integral weights are the
-capacities) the certificate is the side $S$ of a minimum cut with
-$\lvert f \rvert = c( S , V \setminus S )$, by (iii) of [Theorem
-14.4](14-graph.md#thm-14-4). A new capacity $c'$ of $( u , v )$ with
-$c' \ge f( u , v )$ is harmless unless $( u , v )$ leaves $S$ and grows.
-Indeed, the flow stays feasible, and the capacity of the cut neither falls
-below $\lvert f \rvert$ nor rises (an edge of the cut is saturated, and hence
-lowering it below its flow is caught by the other test). If $( u , v )$
-crosses the cut and grows, the flow is still feasible, and the maximum is
-sought from it rather than from zero. If $c' < f( u , v )$ the flow is cut to
+capacities) the certificate is that of its network
+([§14.10.3](14-graph.md#sec-14-10-3)), the two sides $S$ and $T$ of the
+minimum cuts with $\lvert f \rvert = c( S , V \setminus S ) = c( V
+\setminus T , T )$, by (iii) of [Theorem 14.4](14-graph.md#thm-14-4)
+(since 0.2.0; before, $S$ alone). A new capacity $c'$ of $( u , v )$ with
+$c' \ge f( u , v )$ is harmless unless $( u , v )$ enters the residual
+network with $u \in S$ and $v \in T$. Indeed, the flow stays feasible, and
+an arc that enters it elsewhere only grows one side, so that the edges from
+$S$ into the middle region $V \setminus ( S \cup T )$, which the test on
+$S$ alone sent to a repair that found nothing, are certified. If $u \in S$
+and $v \in T$ the flow is still feasible, and the maximum is sought from it
+rather than from zero. If $c' < f( u , v )$ the flow is cut to
 $c'$, its excess and its deficit are routed as in
 [§14.10.3](14-graph.md#sec-14-10-3), and the maximum is sought from the flow
 so obtained ([Kumar and Gupta 2003](Z-bibliography.md#ref-kumar2003);
@@ -5224,17 +5227,37 @@ first query and after `Rebuilt`. A capacity below 0 or beyond `LLONG_MAX`
 the query throw `std::invalid_argument` at every level of the contracts
 (since 0.2.0), and the next query computes from scratch.
 
-<span id="lem-14-64"></span>**Lemma 14.64.** *Let $f$ be a maximum flow
-and $S$ the side of a minimum cut with $\lvert f \rvert = c( S , V
-\setminus S )$. After new capacities $c' \ge f$ on edges none of which
-goes from $S$ out of it with $c' > c$, the flow $f$ is still maximum.*
+<span id="lem-14-64"></span>**Lemma 14.64.** *Let $f$ be a maximum flow,
+$S \ni s$ a set of nodes that no arc of the residual network leaves and
+$T \ni t$ one that no arc of it enters, $S \cap T = \emptyset$. If an arc
+$( a , b )$ enters the residual network, the flow $f$ is still maximum
+unless $a \in S$ and $b \in T$, and then $S \cup \{ x : b \leadsto x \}$
+(if $a \in S$) and $T \cup \{ x : x \leadsto a \}$ (if $b \in T$) are sets
+of the same kind. An arc that leaves the residual network keeps $f$ maximum
+and $S$ and $T$ of their kind. If $S$ and $T$ are the nodes that $s$ reaches
+and those that reach $t$, the flow grows when $a \in S$ and $b \in T$.*
 
-*Proof.* We first note that the flow is feasible, since $f \le c'$. An edge
-from $S$ out of it was saturated, $f( u , v ) = c( u , v )$, and so its new
-capacity, neither below $f( u , v )$ nor above $c( u , v )$, is $c( u , v )$;
-the other edges do not count in the capacity of the cut. Hence
-$c'( S , V \setminus S ) = \lvert f \rvert$, and $f$ is maximum by (iii) of
-[Theorem 14.4](14-graph.md#thm-14-4). $\square$ Finally,
+*Proof.* The flow is feasible, since the capacities do not fall below it.
+An augmenting path after the change would use $( a , b )$, the only new arc,
+once: its part up to $a$ is a path of the residual network before, which
+starts in $S$ and cannot leave it, and its part from $b$ is one that ends in
+$T$ and cannot enter it from outside. Hence $a \in S$ and $b \in T$.
+Otherwise, if $a \in S$, the nodes that $b$ reaches do not meet $T$, since a
+path from $b \notin T$ into $T$ would enter it by an old arc, and their union
+with $S$ has no arc out of it; the case of $T$ is symmetric. Removing arcs
+leaves no new path and no new arc out of $S$ or into $T$. Finally, if $S$
+and $T$ are those reached, $s \leadsto a \to b \leadsto t$ is an augmenting
+path. $\square$
+
+By [Picard and Queyranne 1980](Z-bibliography.md#ref-picard1980), $S$ and
+$V \setminus T$ are the least and the greatest side of a minimum cut, and the
+minimum cuts are the closed sets between them of the graph of the strong
+components of the residual network. We remark that the two sides are tested
+arc by arc, each change on the sides grown by the ones before it: two arcs
+that enter the residual network together, $( a , b )$ with $a \in S$ and
+$( c , d )$ with $d \in T$, may open a path $s \leadsto a \to b \leadsto c
+\to d \leadsto t$ that neither opens alone, and the growth of $S$ by the
+first puts $c$ in $S$ before the second is tested. Finally,
 `AssignmentObserver( g , k )` keeps the `Assignment` of
 [§14.11.3](14-graph.md#sec-14-11-3) of the $k$ rows $0 , \ldots , k - 1$ of
 the graph to its $k$ columns $k , \ldots , 2 k - 1$. The weights of the edges
@@ -5340,6 +5363,7 @@ class MaxFlowObserver : public EventQueue< typename G::Weight , P >
  void solve( void );
  [[nodiscard]] long long value( void );
  [[nodiscard]] const std::vector< bool > & minCut( void );
+ [[nodiscard]] const FlowNetwork & network( void ) const;
  [[nodiscard]] ReoptStats reoptStats( std::size_t k ) const;
  };
 
@@ -5389,7 +5413,7 @@ change of the edge $( u , v )$, and the work of each outcome.
 |---|---|---|---|
 | `ShortestPathsObserver` | off $T$ with $d[ u ] + w' \ge d[ v ]$, $O( 1 )$, and $O( \mathrm{indeg}( v ) )$ for its list of the arcs into $v$ once kept | an improving edge, the prototype from its tail; an edge of $T$ raised or deleted, (14.13) on its subtree and the prototype | a subtree of more than $n / 2$ nodes |
 | `SpanningForestObserver` | (14.14) still true, $O( \log n )$ amortized, and $O( \deg u + \deg v )$ for the incidences | a swap on a cycle, $O( \log n )$; an edge of $F$ raised or deleted, the lightest edge out of the smaller part | more than $\rho m$ events |
-| `MaxFlowObserver` | $c' \ge f( u , v )$ off the cut, $O( 1 )$ expected | an edge of the cut raised, the maximum from $f$; $c' < f( u , v )$, the excess and the deficit routed first | more than $\rho m$ events |
+| `MaxFlowObserver` | $c' \ge f( u , v )$ unless $( u , v )$ enters the residual network from $S$ into $T$, $O( 1 )$ expected and the arcs of the nodes that join $S$ or $T$ | an edge from $S$ into $T$ raised, the maximum from $f$; $c' < f( u , v )$, the excess and the deficit routed first | more than $\rho m$ events |
 | `AssignmentObserver` | a cost off the assignment with reduced cost still $\ge 0$, $O( 1 )$ | a row or a column changed, one augmentation | more than $n / 2$ rows and columns changed |
 
 The certificates of these observers are an instance of three capabilities of

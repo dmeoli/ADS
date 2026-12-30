@@ -589,7 +589,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dropped it; `certify( s , t )` takes the flow of another solver given by
   `assignFlow()`, `sourceSide()` and `sinkSide()` give the two sides,
   `certificateScans()` counts the arcs scanned by their visits, `minCut( s )`
-  copies S while it is the set of the nodes reached. On 256
+  copies S while it is the set of the nodes reached, and
+  `MaxFlowObserver::network()` gives the network of the observer. On 256
   random changes of a capacity of the networks of `bench/flows` at 10^4
   nodes, callgrind counts 0.37 (rmf), 0.77 (grid) and 0.62 (a unit
   matching) of the instructions of the warm `DINIC`, 0.71, 0.95 and 0.87 of
@@ -2234,6 +2235,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (e.g., strings) instead of moving them, so that a hash or a copy that throws
   in it leaves the old table whole. Sections 24.2, 24.7, 25.13 and 25.15 of
   the manual say so
+- `MaxFlowObserver` tests the changes against the two sides of the
+  certificate of its network, S reached from s and T reaching t, and
+  repairs only after an arc from S into T, a capacity cut below its flow or
+  too many events, instead of after any edge from S out of it raised, so
+  that a raise into the nodes that reach neither end is `CERTIFIED` where it
+  was a `WARM` solve that found nothing (on a unit matching of 10^4 nodes, 11
+  of 49 repairs of 256 random changes, and 41 of 237 of 256 raises of the
+  edges of the first cut, all gone); `minCut()` is that side S, the nodes
+  reached after a solve, grown by the changes certified since, computed at
+  its first query instead of after each solve, and the observer certifies
+  the flow that its engine gives back. Sections 14.13 and 14.10.3 of the
+  manual say so; `engineered_dynamic.reopt-max-flow` and
+  `reopt-max-flow-seeds` check it
 - `FlowNetwork` routes the excesses and the deficits that `setCapacity()`
   leaves by shortest paths, one visit each, up to 4 k for the k ends of the
   arcs changed, and then by phases of Dinic, one visit in breadth from all

@@ -999,6 +999,25 @@ ADS_TEST( "reopt-max-flow" )
  og.insertEdge( 0 , 1 ,
 		-1 );  // a negative capacity, seen
  CHECK_THROWS( mf.solve() , std::invalid_argument );  // at the query
+ // the two-sided test: an arc out of S into a node that does not reach
+ // t keeps the flow, and grows S, so that the arc that then joins it to
+ // t is a repair
+ {
+  LG h( 4 );
+  h.insertEdge( 0 , 1 , 5 );
+  h.insertEdge( 1 , 3 , 2 );
+  MaxFlowObserver< LG > q( h , 0 , 3 );
+  q.setRecomputeRatio( 10 );
+  Observable< LG , MaxFlowObserver< LG > > oh( h , q );
+  CHECK( q.value() == 2 );
+  oh.insertEdge( 1 , 2 , 4 );  // into the middle
+  CHECK( ( q.value() == 2 ) && ( q.outcome() == Reopt::CERTIFIED ) &&
+	 q.minCut()[ 2 ] );
+  oh.insertEdge( 2 , 3 , 1 );  // from S, grown, into T
+  CHECK( ( q.value() == 3 ) && ( q.outcome() == Reopt::WARM ) );
+  oh.insertEdge( 3 , 2 , 6 );  // out of t, into S: harmless
+  CHECK( ( q.value() == 3 ) && ( q.outcome() == Reopt::CERTIFIED ) );
+  }
  // a graph with no path from s to t
  {
   LG h( 2 );
@@ -1321,6 +1340,55 @@ ADS_TEST( "max-flow-certificate" )
    }
   }
  CHECK( ( kept > 0 ) && ( grown > 0 ) );
+ }
+
+// the observer against networks built again over many seeds, oriented and
+// not, by every way of the repairs: its value and the capacity of its cut
+ADS_TEST( "reopt-max-flow-seeds" )
+{
+ long long seen[ 3 ] = { 0 , 0 , 0 };
+ for( int seed = 0 ; seed < ADS::test::scaled( 120 , 24 ) ; ++seed ) {
+  std::mt19937 rng( 2000u + unsigned( seed ) );
+  const int n = 3 + int( rng() % 14 );
+  const bool directed = rng() % 2;
+  const Augment how = Augment( rng() % 4 );
+  LG h( n , directed );
+  for( int i = 0 ; i < 2 * n ; ++i ) {
+   const int u = int( rng() % n ) , v = int( rng() % n );
+   if( u != v )
+    h.insertEdge( u , v , static_cast< long long >( rng() % 10 ) );
+   }
+  MaxFlowObserver< LG > q( h , 0 , n - 1 , how );
+  q.setRecomputeRatio( 0.5 );
+  Observable< LG , MaxFlowObserver< LG > > oh( h , q );
+  for( int step = 0 ; step < 60 ; ++step ) {
+   {
+    auto b = oh.batch();
+    for( int j = 1 + int( rng() % 3 ) ; j > 0 ; --j ) {
+     const int u = int( rng() % n ) , v = int( rng() % n );
+     if( u == v )
+      continue;
+     if( rng() % 4 )
+      oh.insertEdge( u , v , static_cast< long long >( rng() % 10 ) );
+     else
+      oh.deleteEdge( u , v );
+     }
+    }
+   const long long f = q.value();
+   ++seen[ q.outcome() ];
+   CHECK( f == freshFlow( h , 0 , n - 1 ) );
+   const std::vector< bool > S = q.minCut();
+   long long c = 0;
+   for( int u : h.V() )
+    if( S[ u ] )
+     h.forEachEdge( u , [ & ]( int v , long long w ) {
+      if( ! S[ v ] )
+       c += w;
+      } );
+   CHECK( S[ 0 ] && ! S[ n - 1 ] && ( c == f ) );
+   }
+  }
+ CHECK( ( seen[ 0 ] > 0 ) && ( seen[ 1 ] > 0 ) && ( seen[ 2 ] > 0 ) );
  }
 
 // the solves from scratch of the observer on its network kept: a policy

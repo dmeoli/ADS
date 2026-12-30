@@ -1088,7 +1088,7 @@ void MaxFlowObserver< G , P , E >::scratch( void )
     }
    } );
  f_value = f_engine.scratch( f_net , f_s , f_t , f_cold );
- f_S = f_net.minCut( f_s );
+ f_net.certify( f_s , f_t );  // the engine may give its flow back
  f_ready = true;
  }
 
@@ -1101,13 +1101,14 @@ ReoptStats MaxFlowObserver< G , P , E >::reoptStats( std::size_t k ) const
 
 template< Graph G , ReoptPolicy P , FlowEngine E >
  requires std::is_integral_v< typename G::Weight >
-long long MaxFlowObserver< G , P , E >::cutCapacity( void ) const
+long long MaxFlowObserver< G , P , E >::cutCapacity(
+  const std::vector< bool > & S ) const
 {
  long long c = 0;
  for( int u : f_g.V() )
-  if( ( u < int( f_S.size() ) ) && f_S[ u ] )
+  if( ( u < int( S.size() ) ) && S[ u ] )
    f_g.forEachEdge( u , [ & ]( int v , const Weight & w ) {
-    if( ( v >= int( f_S.size() ) ) || ! f_S[ v ] )
+    if( ( v >= int( S.size() ) ) || ! S[ v ] )
      c += w;
     } );
  return( c );
@@ -1137,28 +1138,22 @@ void MaxFlowObserver< G , P , E >::answer( void )
  // and its flow back to zero, and a solve from scratch on it instead of a
  // network built again
  const bool cold = this->tooMany( C.size() , detail::edgesOf( f_g ) );
- while( f_net.n() < f_g.bound() ) {
+ while( f_net.n() < f_g.bound() )
   f_net.addNode();
-  f_S.push_back( false );
-  }
+ if( cold )  // no test: the flow is computed again
+  f_net.clearFlow();
 
  // each arc changed, in turn: the capacity of its pair moved by the
- // change of the arc (that of the arc itself with no parallel arc), and
- // the tests; a capacity below the flow of its arc leaves an excess and
- // a deficit to route
+ // change of the arc (that of the arc itself with no parallel arc), which
+ // the certificate of the network tests [see `FlowNetwork::certified()`];
+ // a capacity below the flow of its arc leaves an excess and a deficit
+ // to route
  std::size_t changed = 0;
- bool warm = false;
  auto test = [ & ]( int a , int b , long long c0 , long long c1 ) {
   const int * const it = f_arc.find( key( a , b ) );
   const long long p0 = it ? f_net.capacity( *it ) : 0;
   // c0 and c1 in [ 0 , LLONG_MAX ], p0 at least c0
   const long long p1 = c1 >= c0 ? total( p0 , c1 - c0 ) : p0 - ( c0 - c1 );
-  if( ! cold ) {  // cold: no test, the flow is computed again
-   if( p1 < ( it ? f_net.flow( *it ) : 0 ) )
-    warm = true;  // f no longer feasible
-   else if( f_S[ a ] && ! f_S[ b ] && ( p1 > p0 ) )
-    warm = true;  // the cut grows
-   }
   if( it )
    f_net.setCapacity( *it , p1 );
   else
@@ -1177,19 +1172,18 @@ void MaxFlowObserver< G , P , E >::answer( void )
    test( v , u , c0 , c1 );
   }
  if( cold ) {  // the capacities set, a solve from scratch on them
-  f_net.clearFlow();
   f_value = f_engine.scratch( f_net , f_s , f_t , f_cold );
-  f_S = f_net.minCut( f_s );
+  f_net.certify( f_s , f_t );
   this->done( Reopt::SCRATCH_BY_SIZE , double( f_arc.size() ) );
   }
- else if( warm ) {  // from the flow there is
+ else if( ! f_net.certified( f_s , f_t ) ) {  // from the flow there is
   f_value = f_engine.warm( f_net , f_s , f_t , f_how , f_value );
-  f_S = f_net.minCut( f_s );
+  f_net.certify( f_s , f_t );
   this->done( Reopt::WARM , double( changed ) );
   }
  else
   this->done( Reopt::CERTIFIED , double( changed ) );
- ADS_AUDIT( cutCapacity() == f_value );
+ ADS_AUDIT( cutCapacity( f_net.sourceSide() ) == f_value );
  }
 
 /*--------------------------------------------------------------------------*/
