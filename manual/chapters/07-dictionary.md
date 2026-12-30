@@ -955,9 +955,10 @@ which hash alike for the same characters), by `hashWord()` and `hashBytes()`.
 It declares the member type `is_avalanching` (the convention of Boost); hence,
 `FlatHashTable` and the tables of Boost take its hash as it is, and the one of
 the strings declares `is_transparent`, for the lookups by any string in the
-tables that have them (those of Boost and the unordered containers of the
-standard library of C++20; `FlatHashTable`, `DenseHashMap` and `BTreeMap` of
-ADS look up by the key type alone). Its
+tables that have them: those of Boost, the unordered containers of the
+standard library of C++20, and `FlatHashTable` and `DenseHashMap` of ADS
+(since 0.2.0) with an equality that declares it too, as `std::equal_to<>`
+does, while `BTreeMap` looks up by the key type alone. Its
 member `hash64( x )` (since 0.2.0) gives the 64 bits of the hash also where a
 `std::size_t` has 32, and `operator()` the low bits of them that a
 `std::size_t` holds; the tables, the filters and the perfect hash functions of
@@ -2004,6 +2005,28 @@ is read and then changed (e.g., the place of the last message of a key in an
 outbox of `Mailbox`, [§25.15](25-parallel.md#sec-25-15)) costs one inspection,
 and `DenseHashMap` has the same member.
 
+The table has also the members of `std::unordered_map` that generic code
+calls (since 0.2.0), on the operations above: `operator[]( k )` is
+`*try_emplace( k ).first`, `insert_or_assign( k , v )` is `insert( k , v )`
+with the value built or assigned from a $v$ of any type, and `emplace( a... )`
+builds the pair from `a...` and inserts it if its key is not there, the last
+two giving the value and whether the key was new, as `try_emplace()` does;
+`erase( k )` and `count( k )` give 1 or 0, the free function `erase_if( t , p
+)` removes the pairs for which $p$ is true, and `merge( o )` moves to the table
+the pairs of `o` whose keys it lacks, leaving the others in `o` (a key moves
+only when it is inserted). `rehash( n )` rebuilds the table, also of the same
+size, with the fewest groups that give at least $n$ places and room for its
+pairs, so that `rehash( 0 )` drops the places counted and gives back the memory
+of an empty table; `bucket_count()`, `load_factor()` and `max_load_factor()`
+are `capacity()`, `load()` and $7 / 8$, which `max_load_factor( z )` does not
+change, as in Boost. When the hash and the equality both declare
+`is_transparent` (`TRANSPARENT`), `find()`, `lookup()`, `contains()` and
+`count()` take a key of any type that both take, as `std::string_view` or a C
+string in a table of `std::string`, with no key built; `DenseHashMap` has the
+same searches. The iterators stay constant, so that a value changes in place
+only through `find()`, `try_emplace()` and `operator[]`, and the table has no
+node handles (`extract()`), since its pairs live in its places.
+
 <span id="alg-7-9"></span>**Algorithm 7.9.** The step of the iterator of
 `FlatHashTable`; $M$ is the mask of the full places of the group $g$ from
 the current one on, its lowest bit the current place.
@@ -2059,7 +2082,24 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
  void swap( FlatHashTable & o ) noexcept( detail::swapNoexcept< A > );
  class const_iterator;
  const_iterator erase( const_iterator it );
+ size_type erase( const K & k );
+ [[nodiscard]] size_type count( const K & k ) const;
+ V & operator[]( const K & k );
+ V & operator[]( K && k );
+ template< class M >
+ std::pair< V * , bool > insert_or_assign( const K & k , M && v );
+ template< class... Args >
+ std::pair< V * , bool > emplace( Args &&... a );
+ void merge( FlatHashTable & o );
+ void rehash( size_type n );
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] const V * find( const Q & q ) const { ... }
  };
+template< class K , class V , class H , class Eq , class A , class Policy ,
+          class Pred >
+typename FlatHashTable< K , V , H , Eq , A , Policy >::size_type
+erase_if( FlatHashTable< K , V , H , Eq , A , Policy > & t , Pred p );
 ```
 
 ```cpp
@@ -2201,6 +2241,9 @@ class DenseHashMap
  void swap( DenseHashMap & o ) noexcept( detail::swapNoexcept< A > );
  using const_iterator =
    typename detail::AllocVector< A , std::pair< K , V > >::const_iterator;
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] const V * find( const Q & q ) const { ... }
  };
 ```
 

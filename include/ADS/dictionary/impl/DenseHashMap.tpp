@@ -141,8 +141,9 @@ void DenseHashMap< K , V , H , Eq , A , P >::Free::operator()(
 /*--------------------------------------------------------------------------*/
 
 template< class K , class V , class H , class Eq , class A , class P >
+template< class Q >
 ADS_FLAT_INLINE std::uint64_t
-DenseHashMap< K , V , H , Eq , A , P >::mix( const K & k ) const
+DenseHashMap< K , V , H , Eq , A , P >::mix( const Q & k ) const
 {
  if constexpr( AVALANCHING )
   return( detail::hash64( f_h , k ) );
@@ -216,9 +217,10 @@ DenseHashMap< K , V , H , Eq , A , P >::vacate( Group & c , std::size_t j )
 /*--------------------------------------------------------------------------*/
 
 template< class K , class V , class H , class Eq , class A , class P >
+template< class Q >
 ADS_FLAT_INLINE std::size_t
 DenseHashMap< K , V , H , Eq , A , P >::locate( std::uint64_t x ,
-					   const K & k ) const
+					   const Q & k ) const
 {
  const std::size_t g = home( x );
  const Group & c = f_ctrl[ g ];
@@ -229,15 +231,16 @@ DenseHashMap< K , V , H , Eq , A , P >::locate( std::uint64_t x ,
   }
  if( ! ( c.c[ OVER ] & bit( x ) ) ) [[likely]]
   return( ~std::size_t( 0 ) );  // no key of x went past g
- const auto [ h , j ] = further( x , g , k );
+ const auto [ h , j ] = further< Q >( x , g , k );
  return( h == ~std::size_t( 0 ) ? h : f_ctrl[ h ].at[ j ] );
  }
 
 template< class K , class V , class H , class Eq , class A , class P >
+template< class Q >
 std::pair< std::size_t , std::size_t >
 DenseHashMap< K , V , H , Eq , A , P >::further( std::uint64_t x ,
 						 std::size_t g ,
-					    KeyArg k ) const
+					    ArgOf< Q > k ) const
 {
  const std::uint32_t t = detail::flatTags[ x & 0xFF ];
  for( std::size_t i = 1 ; i <= f_mask ; ++i ) {
@@ -455,7 +458,7 @@ bool DenseHashMap< K , V , H , Eq , A , P >::remove( const K & k )
   }
  if( ! ( over & bit( x ) ) ) [[likely]]
   return( false );
- const auto [ h , j ] = further( x , g , k );
+ const auto [ h , j ] = further< K >( x , g , k );
  if( h == ~std::size_t( 0 ) )
   return( false );
  unlink( f_ctrl[ h ] , j , f_ctrl[ h ].at[ j ] );
@@ -485,7 +488,7 @@ DenseHashMap< K , V , H , Eq , A , P >::removePlain( const K & k )
   }
  if( ! ( over & bit( x ) ) ) [[likely]]
   return( false );
- const auto [ h , j ] = further( x , g , k );
+ const auto [ h , j ] = further< K >( x , g , k );
  if( h == ~std::size_t( 0 ) )
   return( false );
  unlink( f_ctrl[ h ] , j , f_ctrl[ h ].at[ j ] );

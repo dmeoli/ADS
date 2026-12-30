@@ -332,6 +332,46 @@ class DenseHashMap
  /// true if the key \f$ k \f$ is there
  [[nodiscard]] bool contains( const K & k ) const;
 
+ /// true if the hash and the equality both declare `is_transparent`, so
+ /// that the searches take a key of any type that both take, as those of
+ /// the unordered containers of C++20 (since 0.2.0)
+ static constexpr bool TRANSPARENT = requires {
+  typename H::is_transparent;
+  typename Eq::is_transparent;
+  };
+
+ /// `find( k )` for a key \f$ q \f$ of another type, with no `K` built
+ /// from it (since 0.2.0)
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] ADS_FLAT_INLINE const V * find( const Q & q ) const {
+  const std::size_t p = locate( mix( q ) , q );
+  return( p == ~std::size_t( 0 ) ? nullptr : &f_kv[ p ].second );
+  }
+
+ /// `find( k )`, to change in place, for a key \f$ q \f$ of another type
+ /// (since 0.2.0)
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] ADS_FLAT_INLINE V * find( const Q & q ) {
+  return( const_cast< V * >( std::as_const( *this ).find( q ) ) );
+  }
+
+ /// `lookup( k )` for a key \f$ q \f$ of another type (since 0.2.0)
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] std::optional< V > lookup( const Q & q ) const {
+  const V * v = find( q );
+  return( v ? std::optional< V >( *v ) : std::nullopt );
+  }
+
+ /// `contains( k )` for a key \f$ q \f$ of another type (since 0.2.0)
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] bool contains( const Q & q ) const {
+  return( find( q ) != nullptr );
+  }
+
  /// the number \f$ n \f$ of pairs
  [[nodiscard]] std::size_t size( void ) const;
 
@@ -436,8 +476,10 @@ class DenseHashMap
  /// never written
  inline static Group s_none[ 2 ] = {};
 
- /// the mixed hash of \f$ k \f$
- [[nodiscard]] std::uint64_t mix( const K & k ) const;
+ /// the mixed hash of \f$ k \f$, a key or one of another type that the
+ /// hash takes
+ template< class Q >
+ [[nodiscard]] std::uint64_t mix( const Q & k ) const;
 
  /// the bit of a mixed hash in the bytes of overflow, one of 8
  [[nodiscard]] static std::uint8_t bit( std::uint64_t x );
@@ -457,19 +499,25 @@ class DenseHashMap
  static void vacate( Group & c , std::size_t j );
 
  /// the position of \f$ k \f$, whose mixed hash is \f$ x \f$, in the
- /// vector, or -1
- [[nodiscard]] std::size_t locate( std::uint64_t x , const K & k ) const;
+ /// vector, or -1; \f$ k \f$ a key or one of another type that the
+ /// equality takes
+ template< class Q >
+ [[nodiscard]] std::size_t locate( std::uint64_t x , const Q & k ) const;
 
- /// a key passed out of line: by value if it is a small trivial type
- using KeyArg = std::conditional_t< std::is_trivially_copyable_v< K > &&
-				      ( sizeof( K ) <= 2 * sizeof( void * ) ) ,
-				    K , const K & >;
+ /// a key of type \f$ Q \f$ passed out of line: by value if it is a small
+ /// trivial type and not an array
+ template< class Q >
+ using ArgOf = std::conditional_t< std::is_trivially_copyable_v< Q > &&
+				     ! std::is_array_v< Q > &&
+				     ( sizeof( Q ) <= 2 * sizeof( void * ) ) ,
+				   Q , const Q & >;
 
  /// the group and the place of \f$ k \f$ past the first group \f$ g \f$ of
  /// \f$ x \f$, whose overflow has the bit of \f$ x \f$; the group -1 if
  /// \f$ k \f$ is not there
+ template< class Q >
  ADS_FLAT_NOINLINE std::pair< std::size_t , std::size_t >
- further( std::uint64_t x , std::size_t g , KeyArg k ) const;
+ further( std::uint64_t x , std::size_t g , ArgOf< Q > k ) const;
 
  /// the first empty place of the inspection of \f$ x \f$, the bit of
  /// \f$ x \f$ set in the

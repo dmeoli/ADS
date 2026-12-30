@@ -104,7 +104,13 @@
  * the removed pair (`erase( it )` returns the next one), an insertion of a
  * new key that rebuilds the table invalidates all of them (one that does
  * not rebuild it keeps them, the new pair visited or not), and an insertion
- * of a key already there replaces its value in place.
+ * of a key already there replaces its value in place. The members of
+ * `std::unordered_map` that generic code calls (`operator[]`,
+ * `insert_or_assign()`, `emplace()`, `erase()` and `count()` of a key,
+ * `merge()`, `rehash()`, the load factors, and the free `erase_if()`) are
+ * these operations under their names (since 0.2.0), and with a hash and an
+ * equality that both declare `is_transparent` the searches take a key of any
+ * type that both take, with no key built from it.
  *
  * The last parameter is a subject policy [see `Modification.h`],
  * `NoObservers` by default, with which the table is the one above, with no
@@ -209,6 +215,7 @@
 #include "ADS/memory/AllocatorAware.h"
 #include "ADS/memory/Prefetch.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -531,6 +538,112 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
  /// \pre `it` is on a pair of the table
  ADS_LEVEL_TAG const_iterator erase( const_iterator it );
 
+ /// removes the key \f$ k \f$ as `remove( k )`; 1 if it was there, 0
+ /// otherwise (since 0.2.0)
+ size_type erase( const K & k );
+
+ /// the number of pairs of the key \f$ k \f$, 1 or 0 (since 0.2.0)
+ [[nodiscard]] size_type count( const K & k ) const;
+
+ /// true if the hash and the equality both declare `is_transparent`, so
+ /// that the searches take a key of any type that both take, as those of
+ /// the unordered containers of C++20 (since 0.2.0)
+ static constexpr bool TRANSPARENT = requires {
+  typename H::is_transparent;
+  typename Eq::is_transparent;
+  };
+
+ /// `find( k )` for a key \f$ q \f$ of another type, with no `K` built
+ /// from it: the hash of \f$ q \f$ is that of the key equal to it (since
+ /// 0.2.0)
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] ADS_FLAT_INLINE const V * find( const Q & q ) const {
+  const Slot * s = locate( mix( q ) , q );
+  return( s ? &s->kv.second : nullptr );
+  }
+
+ /// `find( k )`, to change in place, for a key \f$ q \f$ of another type
+ /// (since 0.2.0)
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] ADS_FLAT_INLINE V * find( const Q & q ) {
+  return( const_cast< V * >( std::as_const( *this ).find( q ) ) );
+  }
+
+ /// `lookup( k )` for a key \f$ q \f$ of another type (since 0.2.0)
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] std::optional< V > lookup( const Q & q ) const {
+  const V * v = find( q );
+  return( v ? std::optional< V >( *v ) : std::nullopt );
+  }
+
+ /// `contains( k )` for a key \f$ q \f$ of another type (since 0.2.0)
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] bool contains( const Q & q ) const {
+  return( find( q ) != nullptr );
+  }
+
+ /// `count( k )` for a key \f$ q \f$ of another type (since 0.2.0)
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] size_type count( const Q & q ) const {
+  return( contains( q ) ? 1 : 0 );
+  }
+
+ /// the value of the key \f$ k \f$, built by default if \f$ k \f$ was
+ /// not there, as `*try_emplace( k ).first` (since 0.2.0)
+ V & operator[]( const K & k );
+
+ /// as `operator[]( k )`, moving the key (since 0.2.0)
+ V & operator[]( K && k );
+
+ /// as `insert( k , v )`, the value built or assigned from \f$ v \f$ of
+ /// any type: the value of \f$ k \f$ and true if \f$ k \f$ was not there,
+ /// as `try_emplace()` (since 0.2.0)
+ template< class M >
+ std::pair< V * , bool > insert_or_assign( const K & k , M && v );
+
+ /// as `insert_or_assign( k , v )`, moving the key (since 0.2.0)
+ template< class M >
+ std::pair< V * , bool > insert_or_assign( K && k , M && v );
+
+ /// the pair built from `a` inserted if its key is not there, else
+ /// dropped: the value of its key and true if it was inserted, as
+ /// `try_emplace()` (since 0.2.0)
+ template< class... Args >
+ std::pair< V * , bool > emplace( Args &&... a );
+
+ /// the pairs of `o` whose keys are not here, moved here and removed
+ /// from `o`, the others left in `o`; if an insertion throws, the pairs
+ /// moved so far stay here and the others in `o` (since 0.2.0)
+ void merge( FlatHashTable & o );
+
+ /// as `merge( o )` (since 0.2.0)
+ void merge( FlatHashTable && o ) { merge( o ); }
+
+ /// the table rebuilt, also of the same size, with at least \f$ n \f$
+ /// places and room for its pairs, the fewest groups that do: the places
+ /// counted go away, and `rehash( 0 )` gives a table with no pair the
+ /// memory of its places back (since 0.2.0)
+ /// \throw std::length_error if \f$ n > \f$ the places of `max_size()`
+ void rehash( size_type n );
+
+ /// the number of places, as `capacity()` (since 0.2.0)
+ [[nodiscard]] size_type bucket_count( void ) const { return( capacity() ); }
+
+ /// the load factor, as `load()` (since 0.2.0)
+ [[nodiscard]] float load_factor( void ) const { return( float( load() ) ); }
+
+ /// the largest load factor, \f$ 7 / 8 \f$ (since 0.2.0)
+ [[nodiscard]] float max_load_factor( void ) const { return( 0.875f ); }
+
+ /// no effect: the largest load factor is \f$ 7 / 8 \f$, as in Boost
+ /// (since 0.2.0)
+ void max_load_factor( float ) { }
+
 /*--------------------------------------------------------------------------*/
  private:
  static constexpr std::uint8_t EMPTY = 0;  ///< a place never used
@@ -626,8 +739,10 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
  /// its sentinel; never written
  inline static Group s_none[ 3 ] = { {} , {} , { { 1 } } };
 
- /// the mixed hash of \f$ k \f$ [see the file]
- [[nodiscard]] std::uint64_t mix( const K & k ) const;
+ /// the mixed hash of \f$ k \f$, a key or one of another type that the
+ /// hash takes [see the file]
+ template< class Q >
+ [[nodiscard]] std::uint64_t mix( const Q & k ) const;
 
  /// the fingerprint of a mixed hash, never `EMPTY`, in each of 4 bytes
  [[nodiscard]] static std::uint32_t tag( std::uint64_t x );
@@ -673,23 +788,30 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
  [[nodiscard]] Slot * slot( std::size_t i ) const;
 
  /// the place of \f$ k \f$, whose mixed hash is \f$ x \f$, nil if \f$ k \f$
- /// is not there
- [[nodiscard]] Slot * locate( std::uint64_t x , const K & k ) const;
+ /// is not there; \f$ k \f$ a key or one of another type that the
+ /// equality takes
+ template< class Q >
+ [[nodiscard]] Slot * locate( std::uint64_t x , const Q & k ) const;
 
  /// the place of \f$ k \f$ among the places \f$ m \f$ of the group \f$ g \f$,
  /// those whose fingerprint matches, nil if \f$ k \f$ is not there
- [[nodiscard]] Slot * scan( std::size_t g , Mask m , const K & k ) const;
+ template< class Q >
+ [[nodiscard]] Slot * scan( std::size_t g , Mask m , const Q & k ) const;
 
- /// a key passed out of line: by value if it is a small trivial type, so
- /// that the common path never stores it to memory to take its address
- using KeyArg = std::conditional_t< std::is_trivially_copyable_v< K > &&
-				      ( sizeof( K ) <= 2 * sizeof( void * ) ) ,
-				    K , const K & >;
+ /// a key of type \f$ Q \f$ passed out of line: by value if it is a small
+ /// trivial type and not an array, so that the common path never stores it
+ /// to memory to take its address
+ template< class Q >
+ using ArgOf = std::conditional_t< std::is_trivially_copyable_v< Q > &&
+				     ! std::is_array_v< Q > &&
+				     ( sizeof( Q ) <= 2 * sizeof( void * ) ) ,
+				   Q , const Q & >;
 
  /// `locate( x , k )` past the first group \f$ g \f$ of \f$ x \f$, whose
  /// overflow has the bit of \f$ x \f$
+ template< class Q >
  ADS_FLAT_NOINLINE Slot * further( std::uint64_t x , std::size_t g ,
-				   KeyArg k ) const;
+				   ArgOf< Q > k ) const;
 
  /// the first empty place of the inspection of \f$ x \f$, the bit of
  /// \f$ x \f$ set in the overflow of the full groups before it
@@ -708,10 +830,9 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
 
  /// the table rebuilt for one more pair, the pair of \f$ k \f$ and the
  /// value built from `a`, of mixed hash \f$ x \f$, built in the new
- /// places before the old pairs move; its place
+ /// places before the old pairs move; its slot
  template< class KK , class... Args >
- ADS_FLAT_NOINLINE std::size_t grow( std::uint64_t x , KK && k ,
-				     Args &&... a );
+ ADS_FLAT_NOINLINE Slot * grow( std::uint64_t x , KK && k , Args &&... a );
 
  /// empties the place \f$ i \f$, whose pair is destroyed
  void drop( std::size_t i );
@@ -746,6 +867,11 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
  /// `f( i )` on each full place \f$ i \f$, group after group
  template< class F >
  void each( F && f ) const;
+
+ /// `f( s )` on the slot \f$ s \f$ of each full place, group after group,
+ /// by the slot of the place 0 of each group and the lane of the place
+ template< class F >
+ void eachSlot( F && f ) const;
 
  /// destroys the pairs, unless `pairs` is false (they were destroyed
  /// already), and frees the places
@@ -942,6 +1068,79 @@ class FlatHashTable< K , V , H , Eq , A , BoostPlaces >
  [[nodiscard]] const_iterator cbegin( void ) const { return( begin() ); }
  [[nodiscard]] const_iterator cend( void ) const { return( end() ); }
  ADS_LEVEL_TAG const_iterator erase( const_iterator it );
+ size_type erase( const K & k ) { return( remove( k ) ? 1 : 0 ); }
+ [[nodiscard]] size_type count( const K & k ) const {
+  return( f_map.count( k ) );
+  }
+ static constexpr bool TRANSPARENT = requires {
+  typename H::is_transparent;
+  typename Eq::is_transparent;
+  };
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] const V * find( const Q & q ) const {
+  const auto it = f_map.find( q );
+  return( it == f_map.end() ? nullptr : &it->second );
+  }
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] V * find( const Q & q ) {
+  const auto it = f_map.find( q );
+  return( it == f_map.end() ? nullptr : &it->second );
+  }
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] std::optional< V > lookup( const Q & q ) const {
+  const V * v = find( q );
+  return( v ? std::optional< V >( *v ) : std::nullopt );
+  }
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] bool contains( const Q & q ) const {
+  return( f_map.contains( q ) );
+  }
+ template< class Q >
+  requires( TRANSPARENT )
+ [[nodiscard]] size_type count( const Q & q ) const {
+  return( f_map.count( q ) );
+  }
+ V & operator[]( const K & k ) { return( f_map[ k ] ); }
+ V & operator[]( K && k ) { return( f_map[ std::move( k ) ] ); }
+ template< class M >
+ std::pair< V * , bool > insert_or_assign( const K & k , M && v ) {
+  const auto [ it , fresh ] =
+    f_map.insert_or_assign( k , std::forward< M >( v ) );
+  return( std::pair( &it->second , fresh ) );
+  }
+ template< class M >
+ std::pair< V * , bool > insert_or_assign( K && k , M && v ) {
+  const auto [ it , fresh ] =
+    f_map.insert_or_assign( std::move( k ) , std::forward< M >( v ) );
+  return( std::pair( &it->second , fresh ) );
+  }
+ template< class... Args >
+ std::pair< V * , bool > emplace( Args &&... a ) {
+  const auto [ it , fresh ] = f_map.emplace( std::forward< Args >( a )... );
+  return( std::pair( &it->second , fresh ) );
+  }
+ void merge( FlatHashTable & o ) { f_map.merge( o.f_map ); }
+ void merge( FlatHashTable && o ) { f_map.merge( o.f_map ); }
+ void rehash( size_type n ) {
+  if( n > f_map.max_size() )
+   throw( std::length_error( "FlatHashTable::rehash: more places than "
+			     "max_size() needs" ) );
+  f_map.rehash( n );
+  }
+ [[nodiscard]] size_type bucket_count( void ) const {
+  return( f_map.bucket_count() );
+  }
+ [[nodiscard]] float load_factor( void ) const {
+  return( f_map.load_factor() );
+  }
+ [[nodiscard]] float max_load_factor( void ) const {
+  return( f_map.max_load_factor() );
+  }
+ void max_load_factor( float ) { }
 
 /*--------------------------------------------------------------------------*/
  private:
@@ -1011,6 +1210,14 @@ class FlatHashTable< K , V , H , Eq , A , BoostPlaces >
 
  };  // end( class FlatHashTable )
 #endif
+
+/// removes the pairs \f$ ( k , v ) \f$ of \f$ t \f$ for which
+/// \f$ p( ( k , v ) ) \f$ is true, the pair given as by the iterators; the
+/// number of pairs removed, as `std::erase_if()` (since 0.2.0)
+template< class K , class V , class H , class Eq , class A , class Policy ,
+	  class Pred >
+typename FlatHashTable< K , V , H , Eq , A , Policy >::size_type
+erase_if( FlatHashTable< K , V , H , Eq , A , Policy > & t , Pred p );
 
 /*--------------------------------------------------------------------------*/
 

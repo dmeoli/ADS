@@ -50,6 +50,7 @@
 #include <ranges>
 #include <set>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -278,6 +279,35 @@ ADS_TEST( "boost-flat-hash-table" )
    e = I.erase( e );
   CHECK( I.empty() && I.begin() == I.end() );
   CHECK_THROWS( I.erase( I.end() ) , contract_violation );
+  }
+ {  // the operations of the standard library, the same on both places
+  FlatHashTable< int , int > S , U;
+  for( int k = 0 ; k < 50 ; ++k )
+   S[ k ] = k;
+  CHECK( ! S.insert_or_assign( 3 , 30 ).second &&
+	 S.insert_or_assign( 60 , 6 ).second && ( *S.find( 3 ) == 30 ) );
+  CHECK( S.emplace( 61 , 1 ).second && ! S.emplace( 61 , 2 ).second );
+  CHECK( ( S.erase( 61 ) == 1 ) && ( S.erase( 61 ) == 0 ) &&
+	 ( S.count( 60 ) == 1 ) );
+  CHECK( erase_if( S , []( const auto & r ) { return( r.first >= 40 ); } ) ==
+	 11 );
+  for( int k = 30 ; k < 45 ; ++k )
+   U.insert( k , -k );
+  U.merge( S );
+  CHECK( ( U.size() == 45 ) && ( S.size() == 10 ) && ( *U.find( 3 ) == 30 ) &&
+	 ( *U.find( 35 ) == -35 ) && ( *S.find( 35 ) == 35 ) );
+  U.rehash( 4 * U.bucket_count() );
+  CHECK( ( U.size() == 45 ) && ( U.load_factor() <= U.max_load_factor() ) );
+  U.clear();
+  U.rehash( 0 );
+  CHECK( U.empty() && ( U.begin() == U.end() ) );
+  FlatHashTable< std::string , int , DefaultHash< std::string > ,
+		 std::equal_to<> >
+    W;
+  W.insert( "key" , 1 );
+  CHECK( W.contains( std::string_view( "key" ) ) &&
+	 ( W.count( "key" ) == 1 ) && ( *W.find( "key" ) == 1 ) &&
+	 ! W.lookup( "other" ) );
   }
  {  // copies, moves, swaps, reserve(), clear()
   FlatHashTable< int , int > A( 100 );

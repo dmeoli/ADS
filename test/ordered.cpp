@@ -258,6 +258,19 @@ ADS_TEST( "btree-map" )
  CHECK( ( ( *e.begin() ).first == 7 ) && ( e.upperBound( 7 ) == e.end() ) );
  CHECK( ( *--e.end() ).first == 7 );
  CHECK( e.remove( 7 ) && e.empty() && ( e.begin() == e.end() ) );
+ // the names of std::map: lower_bound(), upper_bound(), equal_range() and
+ // count(), the same iterators as lowerBound() and upperBound()
+ for( int k = 0 ; k < 100 ; k += 2 )
+  e.insert( k , -k );
+ for( int k = -1 ; k < 102 ; ++k ) {
+  const auto [ lo , hi ] = e.equal_range( k );
+  CHECK( ( lo == e.lowerBound( k ) ) && ( hi == e.upperBound( k ) ) &&
+	 ( lo == e.lower_bound( k ) ) && ( hi == e.upper_bound( k ) ) );
+  CHECK( ( e.count( k ) ==
+	   std::size_t( ( k >= 0 ) && ( k < 100 ) && ( k % 2 == 0 ) ) ) &&
+	 ( std::distance( lo , hi ) == std::ptrdiff_t( e.count( k ) ) ) );
+  }
+ e.clear();
 
  for( int dir = 0 ; dir < 2 ; ++dir ) {            // in order: full nodes
   BTreeMap< int , int , std::less< int > , 64 > m;  // 8 pairs, 7 keys

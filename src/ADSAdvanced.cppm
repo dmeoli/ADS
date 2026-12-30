@@ -405,6 +405,9 @@ using ADS::product128;
 // dictionary/FingerprintPerfectHash.h
 using ADS::FingerprintPerfectHash;
 
+// dictionary/FlatHashTable.h
+using ADS::erase_if;
+
 // dictionary/MinimalPerfectHash.h
 using ADS::MinimalPerfectHash;
 

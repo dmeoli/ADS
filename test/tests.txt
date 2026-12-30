@@ -508,6 +508,7 @@ engineered  bucket-queue-sparse  coda a bucket, g grandi in liste rade
 engineered  bucket-queue-lexicographic coda a bucket, f e poi g minimi (LPA*)
 engineered  dary-heap            heap d-ario di elementi semplici
 engineered  flat-hash-table      tabella con byte di controllo a gruppi
+engineered  flat-hash-table-std  operazioni della libreria standard
 engineered  pointer-table        tabella di puntatori, ispezione lineare
 engineered  pointer-table-options posti di 8 byte e pagine di zeri
 engineered  pointer-table-exact   posti quanti ne servono, crescita di metà

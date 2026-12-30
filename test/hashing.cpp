@@ -53,6 +53,7 @@
 #include <random>
 #include <set>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -1950,6 +1951,24 @@ void sameAs( const M & T , const R & Ref )
 
 ADS_TEST( "dense-hash-map" )
 {
+ {  // the searches by a key of another type, with no std::string built
+  using W = DenseHashMap< std::string , int , DefaultHash< std::string > ,
+			  std::equal_to<> >;
+  static_assert( W::TRANSPARENT &&
+		 ! DenseHashMap< std::string , int >::TRANSPARENT );
+  W w;
+  const std::string b( 40 , 'b' );
+  for( int i = 0 ; i < 100 ; ++i )
+   w.insert( std::to_string( i ) , i );
+  w.insert( b , -1 );
+  const std::string_view a = "42";
+  CHECK( w.contains( a ) && ( *w.find( a ) == 42 ) &&
+	 ( w.lookup( std::string_view( b ) ) == -1 ) && w.contains( "7" ) );
+  CHECK( ! w.contains( std::string_view( "x" ) ) && ! w.lookup( "x" ) &&
+	 ( std::as_const( w ).find( "x" ) == nullptr ) );
+  *w.find( a ) = 0;
+  CHECK( w.lookup( std::string( "42" ) ) == 0 );
+  }
  {  // random operations
   DenseHashMap< std::uint64_t , std::uint64_t > T;
   std::unordered_map< std::uint64_t , std::uint64_t > R;

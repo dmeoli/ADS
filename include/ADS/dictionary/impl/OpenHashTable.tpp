@@ -199,7 +199,7 @@ OpenHashTable< K , V , H >::OpenHashTable( std::size_t m , Probing probe ,
 template< class K , class V , class H >
 std::optional< V > OpenHashTable< K , V , H >::lookup( const K & k ) const
 {
- const auto i = scan( k , false );
+ const auto i = scan< false >( k );
  if( is( i , k ) )
   return( f_T[ i ].value );
  return( std::nullopt );
@@ -208,7 +208,7 @@ std::optional< V > OpenHashTable< K , V , H >::lookup( const K & k ) const
 template< class K , class V , class H >
 void OpenHashTable< K , V , H >::insert( const K & k , const V & v )
 {
- const auto i = scan( k , true );
+ const auto i = scan< true >( k );
  auto & c = f_T[ i ];
  if( c.slot == Slot::FULL && ! ( c.key == k ) )
   throw( std::overflow_error( "ADS::OpenHashTable::insert: no place" ) );
@@ -231,7 +231,7 @@ template< class K , class V , class H >
 void OpenHashTable< K , V , H >::remove( const K & k )
 {
  const detail::Kept k0( k );  // k may be the key removed
- const auto i = scan( k , false );
+ const auto i = scan< false >( k );
  if( ! is( i , k ) )
   return;
  f_T[ i ].slot = Slot::DELETED;
@@ -246,7 +246,7 @@ void OpenHashTable< K , V , H >::remove( const K & k )
 template< class K , class V , class H >
 bool OpenHashTable< K , V , H >::contains( const K & k ) const
 {
- return( is( scan( k , false ) , k ) );
+ return( is( scan< false >( k ) , k ) );
  }
 
 template< class K , class V , class H >
@@ -356,11 +356,12 @@ std::size_t OpenHashTable< K , V , H >::hashOf( const K & k ) const
  }
 
 template< class K , class V , class H >
-std::size_t OpenHashTable< K , V , H >::scan( const K & k , bool insert ) const
+template< bool Insert >
+std::size_t OpenHashTable< K , V , H >::scan( const K & k ) const
 {
  const std::size_t m = f_T.size();
  const std::size_t h = hashOf( k );
- long firstDeleted = -1;
+ long firstDeleted = -1;  // tracked by an insertion only
  std::size_t i = 0;
  std::size_t j = h % m;  // H( k , 0 ) = H0( k )
  ADS_AUDIT( j == f_probe.at( h , 0 , m ) );
@@ -368,8 +369,9 @@ std::size_t OpenHashTable< K , V , H >::scan( const K & k , bool insert ) const
 			 ? f_linear
 			 : f_probe.stride( h , m );  // 0 if not constant
  while( ! is( j , k ) && ( f_T[ j ].slot != Slot::NIL ) && ( i < m ) ) {
-  if( ( f_T[ j ].slot == Slot::DELETED ) && ( firstDeleted == -1 ) )
-   firstDeleted = j;
+  if constexpr( Insert )
+   if( ( f_T[ j ].slot == Slot::DELETED ) && ( firstDeleted == -1 ) )
+    firstDeleted = long( j );
   ++i;
   if( s ) {  // H( k , i - 1 ) + s mod m
    j += s;
@@ -381,8 +383,8 @@ std::size_t OpenHashTable< K , V , H >::scan( const K & k , bool insert ) const
   ADS_AUDIT( j == f_probe.at( h , i , m ) );
   }
  f_probes.n.store( std::min( i + 1 , m ) , std::memory_order_relaxed );
- if( insert && ! is( j , k ) && ( firstDeleted != -1 ) )
-  return( firstDeleted );
+ if( Insert && ! is( j , k ) && ( firstDeleted != -1 ) )
+  return( std::size_t( firstDeleted ) );
  return( j );
  }
 
@@ -441,7 +443,7 @@ void OpenHashTable< K , V , H >::rebuild( std::size_t m )
  f_size = f_deleted = 0;
  for( auto & c : T )
   if( c.slot == Slot::FULL ) {
-   f_T[ scan( c.key , true ) ] = c;
+   f_T[ scan< true >( c.key ) ] = c;
    ++f_size;
    }
  ++f_rebuilds;
@@ -451,7 +453,7 @@ void OpenHashTable< K , V , H >::rebuild( std::size_t m )
 template< class K , class V , class H >
 const K * OpenHashTable< K , V , H >::findKey( const K & k ) const
 {
- const auto i = scan( k , false );
+ const auto i = scan< false >( k );
  return( is( i , k ) ? &f_T[ i ].key : nullptr );
  }
 
