@@ -154,13 +154,14 @@ namespace detail
 {
 
 /// Dijkstra's algorithm from r into R, the order of the extractions kept if
-/// `order`: on the radix heap of the keys for an unsigned D, each node
-/// pushed again when its distance falls and its stale copies skipped by
-/// their keys, and otherwise on `IndexedDaryHeap< D , 4 >`, whose positions
-/// tell whether a node is in S, with the same operations as the prototype
-/// on it; false, R left incomplete, at the first negative weight
+/// `order`: with `radix`, for an unsigned D, on the radix heap of the keys,
+/// each node pushed again when its distance falls and its stale copies
+/// skipped by their keys, and otherwise on `IndexedDaryHeap< D , 4 >`, whose
+/// positions tell whether a node is in S, with the same operations as the
+/// prototype on it; false, R left incomplete, at the first negative weight
 template< Graph G >
 bool dijkstraRun( const G & g , int r , bool order ,
+		  [[maybe_unused]] bool radix ,
 		  ShortestPathTree< typename G::Weight > & R )
 {
  using D = typename G::Weight;
@@ -170,28 +171,29 @@ bool dijkstraRun( const G & g , int r , bool order ,
  R.d[ r ] = D( 0 );
  D * const d = R.d.data();
  int * const T = R.T.data();
- if constexpr( std::unsigned_integral< D > && ! std::same_as< D , bool > ) {
-  RadixHeap< int , D > Q;
-  Q.push( r , D( 0 ) );
-  while( ! Q.empty() ) {
-   const D du = Q.topKey();
-   const int u = Q.pop();
-   if( du != d[ u ] )
-    continue;  // a stale copy: u left S with a smaller key
-   if( order )
-    R.order.push_back( u );
-   g.forEachEdge( u , [ & ]( int v , const D & w ) {
-    const D nd = du + w;
-    if( nd < d[ v ] ) {
-     d[ v ] = nd;
-     T[ v ] = u;
-     Q.push( v , nd );
-     }
-    } );
+ if constexpr( std::unsigned_integral< D > && ! std::same_as< D , bool > )
+  if( radix ) {
+   RadixHeap< int , D > Q;
+   Q.push( r , D( 0 ) );
+   while( ! Q.empty() ) {
+    const D du = Q.topKey();
+    const int u = Q.pop();
+    if( du != d[ u ] )
+     continue;  // a stale copy: u left S with a smaller key
+    if( order )
+     R.order.push_back( u );
+    g.forEachEdge( u , [ & ]( int v , const D & w ) {
+     const D nd = du + w;
+     if( nd < d[ v ] ) {
+      d[ v ] = nd;
+      T[ v ] = u;
+      Q.push( v , nd );
+      }
+     } );
+    }
+   return( true );
    }
-  return( true );
-  }
- else {
+ {
   // no weight below 0 for a type that has none
   constexpr bool sign = ! std::numeric_limits< D >::is_specialized ||
 			std::numeric_limits< D >::is_signed;
@@ -236,10 +238,19 @@ auto dijkstra( const G & g , int r )
 template< Graph G >
 auto dijkstra( const G & g , int r , bool order )
 {
+ return( dijkstra( g , r , DijkstraHeap::DARY , order ) );
+ }
+
+template< Graph G >
+auto dijkstra( const G & g , int r , DijkstraHeap h , bool order )
+{
+ using D = typename G::Weight;
  ADS_PRE( g.hasNode( r ) );
+ ADS_PRE( ( h == DijkstraHeap::DARY ) ||
+	  ( std::unsigned_integral< D > && ! std::same_as< D , bool > ));
  ADS_AUDIT( detail::orderedWeights( g ) );  // no NaN
- ShortestPathTree< typename G::Weight > R;
- if( detail::dijkstraRun( g , r , order , R ) ) {
+ ShortestPathTree< D > R;
+ if( detail::dijkstraRun( g , r , order , h == DijkstraHeap::RADIX , R ) ) {
   ADS_AUDIT( isShortestPathTree( g , r , R ) );
   return( R );
   }

@@ -535,11 +535,12 @@ ADS_TEST( "sec11.3.dijkstra" )
   }
  }
 
-// dijkstra() as a loop of its own: on int costs the same tree and order as
-// the prototype on IndexedDaryHeap< int , 4 >, on unsigned costs (the radix
-// heap) the same distances and a shortest path tree, with ties of equal
-// costs; without the order R.order empty; with a negative cost the result
-// of the prototype, a negative cycle found as by it
+// dijkstra() as a loop of its own: on int and unsigned costs, with ties,
+// the same tree and order as the prototype on IndexedDaryHeap< D , 4 >,
+// which dijkstra() was before; without the order R.order empty; on request
+// the radix heap for unsigned costs, the same distances and a shortest path
+// tree, refused on int costs; with a negative cost the result of the
+// prototype, a negative cycle found as by it
 ADS_TEST( "dijkstra-hot-path" )
 {
  for( unsigned s = 0 ; s < 20 ; ++s ) {
@@ -553,12 +554,20 @@ ADS_TEST( "dijkstra-hot-path" )
   CHECK( ! R.negativeCycle );
   const auto N = dijkstra( g , 0 , false );
   CHECK( N.d == P.d && N.T == P.T && N.order.empty() );
+  CHECK_THROWS( dijkstra( g , 0 , DijkstraHeap::RADIX ) , contract_violation );
   ListGraph< unsigned > u( 80 , true );
   for( int x : g.V() )
    g.forEachEdge(
      x , [ & ]( int v , int w ) { u.insertEdge( x , v , unsigned( w ) ); } );
-  const auto U = dijkstra( u , 0 );
+  IndexedDaryHeap< unsigned , 4 > QU( 80 );
+  PriorityFrontier SU( QU , 80 );
+  const auto PU = shortestPaths( u , 0 , SU );
+  const auto D = dijkstra( u , 0 );  // the tree of the heap, as before
+  CHECK( D.d == PU.d && D.T == PU.T && D.order == PU.order );
+  CHECK( dijkstra( u , 0 , DijkstraHeap::DARY ).T == PU.T );
+  const auto U = dijkstra( u , 0 , DijkstraHeap::RADIX );
   CHECK( isShortestPathTree( u , 0 , U ) && ! U.negativeCycle );
+  CHECK( dijkstra( u , 0 , DijkstraHeap::RADIX , false ).order.empty() );
   CHECK( U.order.size() == P.order.size() );
   for( int v = 0 ; v < 80 ; ++v )
    CHECK( P.d[ v ] == INFI ? U.d[ v ] == infinity< unsigned >()

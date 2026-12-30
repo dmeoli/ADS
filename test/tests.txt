@@ -192,7 +192,7 @@ ch10  ex10.9             Esercizio 10.9, arco minimo della componente
 ch11  sec11.1.bellman    sezione 11.1, Figura 11.1, Teorema di Bellman
 ch11  sec11.2.prototype  sezione 11.2, il prototipo con sei strutture
 ch11  sec11.3.dijkstra   sezioni 11.3-11.5, Dijkstra, Johnson, Fredman-Tarjan
-ch11  dijkstra-hot-path  sezione 11.3, dijkstra() con il suo ciclo e l'heap radix
+ch11  dijkstra-hot-path  sezione 11.3, dijkstra() con il suo ciclo, l'heap radix su richiesta
 ch11  sec11.5.fibonacci  sezione 11.5, heap di Fibonacci
 ch11  sec11.5.fibonacci-pool sezione 11.5, heap di Fibonacci sul pool
 ch11  sec11.6.bellman-ford-moore sezione 11.6, Figura 11.3

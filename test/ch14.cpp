@@ -383,9 +383,10 @@ kruskalByComparisons( int n , std::vector< WeightedEdge< W > > A )
  }
 
 // kruskal() on the radix sort of the weights: the same forest, edge by edge
-// and in the same order, as the stable sort by comparisons, on integer
-// weights of each sign with many ties and on double weights with both
-// zeros and negative ones (equal by <, kept in their order)
+// and in the same order, as the stable sort by comparisons that it was
+// before, on integer weights of each width and sign with many ties and on
+// float and double weights with both zeros and negative ones (equal by <,
+// kept in their order)
 ADS_TEST( "sec14.3.mst-radix" )
 {
  std::mt19937 g( 5 );
@@ -394,6 +395,9 @@ ADS_TEST( "sec14.3.mst-radix" )
   std::vector< WeightedEdge< long long > > L;
   std::vector< WeightedEdge< double > > F;
   std::vector< WeightedEdge< unsigned char > > C;
+  std::vector< WeightedEdge< int > > I;
+  std::vector< WeightedEdge< float > > Fl;
+  std::vector< WeightedEdge< unsigned long long > > U;
   for( int i = 0 ; i < m ; ++i ) {
    const int u = int( g() % unsigned( n ) ) , v = int( g() % unsigned( n ) );
    const long long w =
@@ -402,6 +406,9 @@ ADS_TEST( "sec14.3.mst-radix" )
    const double z[] = { 0.0 , -0.0 , -1.5 , 2.25 , -0.0 , 1e300 };
    F.push_back( { u , v , t % 2 ? z[ g() % 6 ] : double( w ) / 8 } );
    C.push_back( { u , v , static_cast< unsigned char >( g() % 4 ) } );
+   I.push_back( { u , v , int( w % 1000 ) } );
+   Fl.push_back( { u , v , t % 2 ? float( z[ g() % 5 ] ) : float( w ) / 8 } );
+   U.push_back( { u , v , ( unsigned long long )( g() % 5 ) << 50 } );
    }
   CHECK( kruskal( n , L ) == kruskalByComparisons( n , L ) );
   const auto KF = kruskal( n , F ) , RF = kruskalByComparisons( n , F );
@@ -410,6 +417,13 @@ ADS_TEST( "sec14.3.mst-radix" )
    CHECK( ( KF[ i ].u == RF[ i ].u ) && ( KF[ i ].v == RF[ i ].v ) &&
 	  ( std::signbit( KF[ i ].w ) == std::signbit( RF[ i ].w ) ) );
   CHECK( kruskal( n , C ) == kruskalByComparisons( n , C ) );
+  CHECK( kruskal( n , I ) == kruskalByComparisons( n , I ) );
+  CHECK( kruskal( n , U ) == kruskalByComparisons( n , U ) );
+  const auto KL = kruskal( n , Fl ) , RL = kruskalByComparisons( n , Fl );
+  CHECK( KL.size() == RL.size() );
+  for( std::size_t i = 0 ; i < KL.size() ; ++i )
+   CHECK( ( KL[ i ].u == RL[ i ].u ) && ( KL[ i ].v == RL[ i ].v ) &&
+	  ( std::signbit( KL[ i ].w ) == std::signbit( RL[ i ].w ) ) );
   }
  }
 

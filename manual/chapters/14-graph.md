@@ -2787,14 +2787,16 @@ hence the same tree and the same order, but with the position of a node in
 the heap as its flag of $S$, the distance of the node extracted read from the
 heap, and no count of the edges of the walks, which only a negative cost
 needs: at the first negative cost it starts again as the prototype, which
-finds the negative cycles. On unsigned integer costs it runs on the radix heap
-of [section 9.9](09-priority.md#sec-9-9) instead, monotone since no cost is
-negative, in $O( m + n \log C )$ time for $C$ the largest cost: a node is
-pushed again when its distance falls, and a copy whose key is not its
-distance is skipped when it comes out, so that among the ties it may give
-another tree and another order than the 4-ary heap (since 0.2.0). As counted
-by cachegrind on a grid of $2^{18}$ nodes with shortcuts, the loop executes
-11% fewer instructions than the prototype on the same heap (13% when
+finds the negative cycles. On request, the heap selector `DijkstraHeap`
+chooses the heap: `dijkstra( g , r , DijkstraHeap::RADIX )` runs on the radix
+heap of [section 9.9](09-priority.md#sec-9-9) instead, for unsigned integer
+costs only, monotone since no cost is negative, in
+$O( m + n \log C )$ time for $C$ the largest cost: a node is pushed again
+when its distance falls, and a copy whose key is not its distance is skipped
+when it comes out, so that among the ties it may give another tree and
+another order than the 4-ary heap, which stays the default (since 0.2.0). As
+counted by cachegrind on a grid of $2^{18}$ nodes with shortcuts, the loop
+executes 11% fewer instructions than the prototype on the same heap (13% when
 `dijkstra( g , r , false )` keeps no order), and the radix heap 31% fewer,
 with 71% fewer mispredicted branches. The result is a
 `ShortestPathTree` with the distances, the parents, the nodes in the order of
@@ -2812,6 +2814,7 @@ exact type. The declarations are
 ```cpp
 // declarations of <ADS/graph/ShortestPaths.h>
 enum class Frontier { LIST , HEAP , FIBONACCI , QUEUE , STACK , DEQUE };
+enum class DijkstraHeap { DARY , RADIX };
 
 template< class D >
 constexpr D infinity( void );
@@ -2856,6 +2859,8 @@ auto dijkstra( const G & g , int r );
 template< Graph G >
 auto dijkstra( const G & g , int r , bool order );
 template< Graph G >
+auto dijkstra( const G & g , int r , DijkstraHeap h , bool order = true );
+template< Graph G >
 auto dijkstraList( const G & g , int r );
 template< Graph G >
 auto bellmanFordMoore( const G & g , int r );
@@ -2894,7 +2899,7 @@ prototype and its cost ([Montresor 2025, §11.3 to
 | priority queue on an unsorted list | `LIST`, `dijkstraList()` | [Dijkstra 1959](Z-bibliography.md#ref-dijkstra1959) | $O( n^2 )$ | correct, a node possibly extracted more than once |
 | binary heap | `HEAP` | [Johnson 1977](Z-bibliography.md#ref-johnson1977) | $O( m \log n )$ | as above |
 | 4-ary heap of the nodes | `dijkstra()` | [Johnson 1977](Z-bibliography.md#ref-johnson1977) | $O( m \log n )$ | as above, by the prototype |
-| radix heap, unsigned costs | `dijkstra()` | [Ahuja et al. 1990](Z-bibliography.md#ref-ahuja1990) | $O( m + n \log C )$ | none |
+| radix heap, unsigned costs | `dijkstra( g , r , DijkstraHeap::RADIX )` | [Ahuja et al. 1990](Z-bibliography.md#ref-ahuja1990) | $O( m + n \log C )$ | none |
 | Fibonacci heap | `FIBONACCI` | [Fredman and Tarjan 1987](Z-bibliography.md#ref-fredman1987) | $O( m + n \log n )$ | as above |
 | heap with the working-set bound | `universalDijkstra()` | [Haeupler et al. 2024](Z-bibliography.md#ref-haeupler2024) | $O( m + \log D )$, universally optimal | as above |
 | queue | `QUEUE` | Bellman, [Ford 1956](Z-bibliography.md#ref-ford1956b) and [Moore 1959](Z-bibliography.md#ref-moore1959) | $O( n m )$ | a negative cycle detected |
