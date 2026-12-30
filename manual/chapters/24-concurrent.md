@@ -1572,25 +1572,14 @@ takes no lock, and calls the allocator once per 64 nodes at most.
 
 Here the place of a key of hash $h$ is $\lfloor h / 2^{64 - l} \rfloor$, and
 the key is looked for from there on, cyclically, up to its word or to a word 0.
-A lookup reads the places of a line of 64 bytes at once (8 words, or 4 places
-of two words in the form (ii)), from that of the key on. It loads their words,
-marks those that are 0 and those that may hold the key, and compares only the
-marked ones before the first 0. In the forms (i) and (ii), when the bytes of a
-key say all of it and `Eq` is the equality of `std::equal_to`, a word holds the
-key exactly when its bits of the key are those of the key. In the form (iii),
-instead, a word is marked when its 24 bits of the hash match. The words are
-thus their own metadata, compared a line at a time as the groups of tags of the
-tables of Swiss and F14 kind, and a key there or a free place, which ends most
-lookups within the first line, costs one miss and one branch. This is the line
-that the phase-concurrent table of [Shun and Blelloch
-2014](Z-bibliography.md#ref-shun2014) reads, with no second line of metadata
-and no division by the size of the vector.
+In the form (iii) a lookup reads the words from the place on, one at a time, up
+to the key or a word 0, and follows the index of a word only when its 24 bits
+of the hash match; the node costs a second miss anyway, and a line of metadata
+would add a third to the lookups that find their key.
 
-The pairs may lie in the words while a word cannot tell its key by its bits (an
-`Eq` that compares the objects pointed to by the keys, or keys of floating
-point, whose bytes differ for $0$ and $-0$). Each place then has besides a
-*tag* of a byte, 0 or 7 bits of the hash of its key with the high bit set, as
-the metadata of the tables of Swiss and F14 kind; hence `Eq` reads only the
+In the forms (i) and (ii), instead, each place has besides a *tag* of a byte, 0
+or 7 bits of the hash of its key with the high bit set, as the metadata of the
+tables of Swiss and F14 kind; hence `Eq` reads only the
 keys of the tag of the key. Since two distinct keys whose hashes are
 independent and uniform have the same 7 bits with probability $2^{-7}$, a
 lookup of $k$ that reads the tags of $j$ places calls `Eq`, in expectation,
@@ -1609,7 +1598,11 @@ is written, with release, after the word it tags, and always with the same
 value, by the insertion that wrote the word or by any insertion that passes the
 place while it looks for a place. The insertion takes effect when the tag of
 its word is written ([Figure 24.9](24-concurrent.md#fig-24-9)), and at its
-compare-and-swap when the places have no tags.
+compare-and-swap when the places have no tags (the form (iii)). The tags take 1
+byte a place against the 8 or 16 bytes of the words, so that on a vector larger
+than the cache the tags of a probe stay there while its words do not: a lookup
+of a present key costs about the miss on its word, fetched while the tags are
+read, and one of an absent key reads the words only of the places of its tag.
 
 ![Figure 24.9. The tags (upper row, 0 for a place free or not yet tagged) and the words (lower row) of a `ConcurrentFlatTable` of 12 places whose places have tags, before and after the insertion of a key $k$ whose place is 5: the insertion passes the places 5 to 7, which hold other keys, writes $k$ into the free place 8 by a compare-and-swap, and then its tag.](../figures/concurrent-flat.svg){#fig-24-9}
 
@@ -1719,7 +1712,7 @@ $p$ independent sequential tables (cf. [Table
 24.1](24-concurrent.md#tab-24-1)). Note that an insertion that finds $k$ in a
 word whose tag is still 0 writes the tag before it answers, and its answer thus
 comes after the insertion of $k$ has taken effect. For the places without tags,
-those of the pairs in nodes among them, the lemma holds with the words in place
+those of the pairs in nodes, the lemma holds with the words in place
 of the tags, and an insertion takes effect at its compare-and-swap. Indeed, a
 key inserted before the read of the free place $j$ lies at a place from that of
 $k$ to $j$, all read as other keys or as free, in whatever order the loads of a
@@ -1880,8 +1873,8 @@ $$
 
 where $P \le 1024$ is the period of the counters of the table, after which a
 session adds its pairs to its counter. These counts are those of a table
-without tags; in a table with tags (above, the pairs in the words while a word
-cannot tell its key) the tag of a place is written by a `fetch_or` on the word
+without tags (the pairs in nodes); in a table with tags (the pairs in the
+words) the tag of a place is written by a `fetch_or` on the word
 of 8 tags, and an insertion pays one read-modify-write more, plus one for each
 place without its tag that its probe passes, i.e., at least $4 s$ and $2 s +
 2 + \lfloor s / P \rfloor$. [Lemma
@@ -5400,12 +5393,12 @@ by separating the phases of insertion and of lookup, and in exchange their
 lookups read one line of keys with no metadata, and their insertions take
 one compare-and-swap with no counter; the table of
 [§24.8](24-concurrent.md#sec-24-8) does not need the phases, since its
-insertions of one key agree on the pair kept, and it reaches the same
-costs by reading the words as their own metadata and by the sessions of
-its `Inserter`, which keep the lookups and the growth of the table running
-with them. DRAMHiT ([Narayanan et al.
-2023](Z-bibliography.md#ref-narayanan2023)) also probes a line of keys at
-a time, and it issues the lookups and the insertions of a thread in
+insertions of one key agree on the pair kept, its lookups read the tags
+of their places, which the cache keeps when it cannot keep the keys, and
+the sessions of its `Inserter` come close to the cost of those insertions
+while the lookups and the growth of the table run with them. DRAMHiT
+([Narayanan et al. 2023](Z-bibliography.md#ref-narayanan2023)) probes a line
+of keys at a time, and it issues the lookups and the insertions of a thread in
 batches, whose lines it fetches ahead before it reads them, while IcebergHT
 ([Pandey et al. 2023](Z-bibliography.md#ref-pandey2023)) keeps the keys of
 most buckets in their first block of few places, so that a lookup reads

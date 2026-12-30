@@ -632,9 +632,12 @@ bool fewRuns( E & ex , Store && A , C & less )
 /// +0 included) by counting the keys less than its own, 32 comparisons
 /// that the compiler puts in vectors, the counts of the blocks
 /// summed, and A filled with the values in order; false, A untouched, if
-/// an item has another value
+/// an item has another value, or, if Stable, if both -0 and +0 are there,
+/// which are equal and differ, so that their order is not that of their
+/// keys (the items of one key are equal in all their bits, and any order
+/// of them is stable)
 template<
-  class E , SortStore Store ,
+  bool Stable , class E , SortStore Store ,
   class T = std::ranges::range_value_t< std::remove_cvref_t< Store > > >
 bool fewKeys( E & ex , Store && A )
 {
@@ -694,6 +697,16 @@ bool fewKeys( E & ex , Store && A )
   for( std::size_t b = 0 ; b < B ; ++b )
    t += cnt[ b ][ j ];
   start[ j + 1 ] = start[ j ] + t;
+  }
+ if constexpr( Stable && std::is_floating_point_v< T > ) {
+  const Key zp = radixKey( T( 0 ) ) , zm = radixKey( -T( 0 ) );
+  bool p = false , m = false;
+  for( std::size_t j = 0 ; j < d ; ++j ) {
+   p = p || ( ( K[ j ] == zp ) && ( start[ j + 1 ] > start[ j ] ) );
+   m = m || ( ( K[ j ] == zm ) && ( start[ j + 1 ] > start[ j ] ) );
+   }
+  if( p && m )
+   return( false );
   }
  std::array< T , D > value;
  for( std::size_t j = 0 ; j < D ; ++j )
@@ -808,11 +821,10 @@ void parallelSort( E & ex , Store && A , C & less , int depth )
    return;
    }
   // few distinct keys that the bits do not separate: counted, if no item
-  // has another one (not for the stable sort of floating point numbers,
-  // whose -0 and +0 are equal and differ)
-  if constexpr( std::is_integral_v< T > || ! Stable )
-   if( ( cls.distinct() <= 32 ) && fewKeys( ex , A ) )
-    return;
+  // has another one (and, by the stable sort, if not both -0 and +0 are
+  // there, which are equal and differ)
+  if( ( cls.distinct() <= 32 ) && fewKeys< Stable >( ex , A ) )
+   return;
   }
  {
   TreeClassifier< T , C > cls( A , std::min( k , std::size_t( 256 ) ) , less );

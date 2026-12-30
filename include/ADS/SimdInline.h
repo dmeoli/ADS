@@ -530,9 +530,11 @@ HWY_INLINE void compactLess( T * x , std::size_t & i , std::size_t to ,
  const auto one = hn::Set( d , U( 1 ) );
  for( ; i + L <= to ; i += L ) {
   const auto v = hn::LoadU( d , a + i );
-  j += hn::CompressStore( hn::Sub( v , one ) , hn::Ne( v , hn::Zero( d ) ) ,
-			  d ,
-			  a + j );
+  // compressed in a register and stored whole: CompressStore() compresses
+  // into the memory on AVX-512, an instruction of microcode on Zen 4
+  const auto keep = hn::Ne( v , hn::Zero( d ) );
+  hn::StoreU( hn::Compress( hn::Sub( v , one ) , keep ) , d , a + j );
+  j += hn::CountTrue( d , keep );
   }
  }
 

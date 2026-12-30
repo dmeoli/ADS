@@ -1780,11 +1780,14 @@ keys only when the keys are spread, which is not the case of the floating point
 numbers of a few exponents, or of the integers of a law with a heavy tail. If a
 bucket gets more than 4 times its share of the sample (and 32 more), the
 numbers go to the other classifier. When the sample shows at most 32 distinct
-values that the bits do not separate, the numbers are counted instead (but by
-the stable sort of floating point numbers, whose $-0$ and $+0$ are equal and
-yet differ). Each is found among those values by counting the keys less than
-its key (32 comparisons in vectors), and $A$ is filled with them in order, in 2
-passes over $A$; an item of another value sends $A$ to the other classifier.
+values that the bits do not separate, the numbers are counted instead (by the
+stable sort of floating point numbers only if not both $-0$ and $+0$ are there,
+which are equal and yet differ, while the items of one value are equal in all
+their bits and any order of them is stable; since 0.2.0, before which the
+stable sort of floating point numbers never counted). Each is found among
+those values by counting the keys less than its key (32 comparisons in
+vectors), and $A$ is filled with them in order, in 2 passes over $A$; an item
+of another value sends $A$ to the other classifier.
 Any other item is classified by $k - 1$ splitters taken from a sorted random
 sample of $16 k$ items, an oversampling that keeps the buckets within a small
 factor of $n / k$ with high probability. These splitters lie in an implicit
@@ -1853,7 +1856,9 @@ first by the same parallel sort on all the threads, down to a depth of 3
 recursions; a bucket of equal items larger than $n / p$ is moved back on all
 the threads, and the larger buckets after it are still sorted on all of them
 (since 0.2.0; before, the first such bucket sent all the smaller ones to the
-schedule LPT, which sorted on one thread those larger than $n / p$). With $n$
+schedule LPT, which sorted on one thread those larger than $n / p$), which the
+pattern `heavy` of `bench/parallel.cpp`, half the items one key, measures. With
+$n$
 items and $p$ threads the sort moves each item about 4 times and makes
 $O( n \log k )$ comparisons to classify. We bound the time by
 $O( n / p + k p )$ for the classification (the counts are $k B$ words) and

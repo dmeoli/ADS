@@ -627,7 +627,8 @@ ADS_EACH_TEST( "parallel-scan-doubles" )
  }
 
 // the parallel sorts against std::sort and std::stable_sort: sizes below,
-// at and above kParallelSort; integers, doubles with -0 and +0, strings,
+// at and above kParallelSort; integers, doubles with -0 and +0, doubles of
+// few values with one of -0 and +0 (counted by the stable sort), strings,
 // records by key (stability); random keys, all equal, two values, few
 // distinct (the buckets of equality), sorted, reversed, strictly reversed
 // with ties (which the stable sort may not reverse), organ pipe, skewed
@@ -756,6 +757,22 @@ ADS_EACH_TEST( "parallel-sort" )
      std::sort( bn.begin() , bn.end() );
      std::sort( ba.begin() , ba.end() );
      CHECK( bn == ba );
+     }
+    // doubles of at most 16 values, one of -0 and +0 among them: the
+    // stable sort counts them, the items of a value being equal in all
+    // their bits, and equals std::stable_sort bit by bit
+    for( const double z : { 0.0 , -0.0 } ) {
+     std::vector< double > A( n );
+     for( std::size_t i = 0 ; i < n ; ++i )
+      A[ i ] = k[ i ] % 16 == 0 ? z : double( k[ i ] % 16 ) - 7.5;
+     std::vector< double > B = A;
+     ADS::stableSort( ex , A );
+     std::stable_sort( B.begin() , B.end() );
+     bool same = true;
+     for( std::size_t i = 0 ; i < n ; ++i )
+      same = same && ( std::bit_cast< std::uint64_t >( A[ i ] ) ==
+		       std::bit_cast< std::uint64_t >( B[ i ] ) );
+     CHECK( same );
      }
     // records by key: the stable sort equals std::stable_sort, the other
     // has the same keys in order and the same records

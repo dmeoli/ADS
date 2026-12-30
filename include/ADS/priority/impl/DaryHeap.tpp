@@ -323,14 +323,10 @@ DaryHeap< T , Better , D , BottomUp , A , Sh >::best( std::size_t c ,
 						 std::size_t n ) const
 {
  std::size_t b = c;
- if( c + D <= n ) [[likely]]  // D children: a sequence of D - 1 selects
-  [ & ]< std::size_t... K >( std::index_sequence< K... > ) {
-   ( ( b = f_better( f_A[ c + K + 1 ] , f_A[ b ] ) ? c + K + 1 : b ) , ... );
-   }( std::make_index_sequence< D - 1 >() );
- else  // the last parent, with fewer children
-  for( std::size_t k = c + 1 ; k < n ; ++k )
-   if( f_better( f_A[ k ] , f_A[ b ] ) )
-    b = k;
+ const std::size_t last = c + D < n ? c + D : n;
+ for( std::size_t k = c + 1 ; k < last ; ++k )
+  if( f_better( f_A[ k ] , f_A[ b ] ) )
+   b = k;
  return( b );
  }
 

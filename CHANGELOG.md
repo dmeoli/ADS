@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the case `heavy` of the sorts of `bench/parallel.cpp`, half the items
+  one key at random places, whose bucket of equality holds more than n / t
+  items, so that a campaign measures the sort of the larger buckets on all
+  the threads after it
 - `dijkstra( g , r , order )` and `dijkstra( g , r , h , order )` with the
   heap selector `DijkstraHeap` (since 0.2.0,
   `include/ADS/graph/ShortestPaths.h`, section 14.8.1 of the manual):
@@ -3352,6 +3356,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the lookups of `ConcurrentFlatTable` whose pairs lie in the words read
+  the tags of their places again, also when the bytes of a key say all of
+  it: without tags a lookup read a line of words at once, three times the
+  instructions, and on 10^6 keys of 64 bits, whose words do not fit in
+  the cache while their tags do, it was 1.5 to 2 times slower on the keys
+  there and 3.5 to 5 times on the absent ones; the pairs in nodes are
+  looked for one word at a time again, up to the key or a word 0, with
+  3 times fewer instructions and 2.7 times fewer mispredicted branches
+  than the line; section 24.8 and the theory page of the concurrent
+  structures
+- the intersections by blocks of `intersect()` and of the arrays of
+  `RoaringBitmap` (and the compaction of the suffix sorting) compress the
+  common items in a register and store the whole vector, since the
+  compression into the memory, which Highway emits on the targets of
+  AVX-512 that it takes from the flags of the compiler, is microcode on
+  Zen 4: on an EPYC 9654 the intersection of two lists of equal length
+  was 5.5 times slower, and that of the arrays of the Roaring bitmaps up
+  to 5 times, than with the compression in a register, which the dispatch
+  of the kernels at run time had chosen there; elsewhere the same store
+  takes 2% to 40% fewer instructions than the compressed store (a store
+  per lane on the targets without compression)
+- `DaryHeap` takes the best of the children by a loop again, whose code
+  keeps the comparisons out of the branches: the fixed sequence of
+  selects of the index, with a third fewer instructions, left branches on
+  the order of the items that the data do not predict, 3.7 times the
+  mispredictions of the loop in the drain of `bench/priority.cpp`, and
+  the drain and the hold of a heap of 4 children were 1.5 to 1.85 times
+  slower with it; section 9.4 of the manual
+- the parallel stable sort of floating point numbers of at most 32
+  distinct values counts them, as the other sort does, unless both -0
+  and +0 are there: it sent them all to the tree of splitters, and on 16
+  values it did not scale (1.08 ns per item on 8 threads against 1.21 on
+  one); section 25 of the manual
 - the reference of the API documents the public names that had no comment
   of Doxygen: the macros of the backends and of the options
   (`ADS_FLAT_CAS16`, `ADS_FLATHASH_BOOST`, `ADS_BWT_LIBSAIS`,

@@ -410,10 +410,11 @@ class DaryHeap
 
  void up( std::size_t i , T x );
 
- // the best of the children from the place c of a heap of n items: when
- // the D children are there, D - 1 comparisons in a row with no loop and
- // no bound, each a select of the index, which the compiler does not
- // unroll by itself at -O2
+ // the best of the children from the place c of a heap of n items, the
+ // first of them on a tie: a loop that keeps the best index so far, whose
+ // code keeps the comparisons out of the branches at -O2 and -O3, while a
+ // fixed sequence of D - 1 selects of the index ends in branches on the
+ // order of the items, which the data make unpredictable
  [[nodiscard]] std::size_t best( std::size_t c , std::size_t n ) const;
 
  void down( std::size_t i , T x );

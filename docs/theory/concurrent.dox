@@ -328,10 +328,11 @@
  growth and the nodes added, has no removals and never displaces a key, so
  that a word, once written, never changes nor moves within its vector: an
  insertion writes the first word 0 of the sequence of its key by a
- compare-and-swap, and a lookup reads the places of a line of 64 bytes at
- once, comparing only those whose bits (or, when a word cannot tell its
- key by its bits, whose tag of 7 bits of the hash, in a vector of bytes
- apart) may hold the key, as the tables of Swiss and F14 kind do
+ compare-and-swap, and a lookup reads, when the pairs lie in the words,
+ the tags of 7 bits of the hash of the places from that of its key on, in
+ a vector of bytes apart, comparing only the keys of its tag, as the
+ tables of Swiss and F14 kind do, and, when they lie in nodes, the words
+ one at a time up to its key or a word 0
  (\manual{24-concurrent,sec-24-8,section 24.8} of the manual). Since the
  words and the tags are written only from 0, once each, and an insertion
  writes the tags of the places it passes before its own, a lookup that
