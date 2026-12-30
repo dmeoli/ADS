@@ -192,6 +192,7 @@ ch10  ex10.9             Esercizio 10.9, arco minimo della componente
 ch11  sec11.1.bellman    sezione 11.1, Figura 11.1, Teorema di Bellman
 ch11  sec11.2.prototype  sezione 11.2, il prototipo con sei strutture
 ch11  sec11.3.dijkstra   sezioni 11.3-11.5, Dijkstra, Johnson, Fredman-Tarjan
+ch11  dijkstra-hot-path  sezione 11.3, dijkstra() con il suo ciclo, l'heap radix su richiesta
 ch11  sec11.5.fibonacci  sezione 11.5, heap di Fibonacci
 ch11  sec11.5.fibonacci-pool sezione 11.5, heap di Fibonacci sul pool
 ch11  sec11.6.bellman-ford-moore sezione 11.6, Figura 11.3
@@ -258,6 +259,7 @@ ch14  sec14.change       resto col numero minimo di monete
 ch14  sec14.1.real-knapsack sezione 14.1, zaino reale
 ch14  sec14.2.intervals  sezione 14.2, insieme indipendente di intervalli
 ch14  sec14.3.mst        sezione 14.3, Figure 14.1-14.3, Kruskal e Prim
+ch14  sec14.3.mst-radix  sezione 14.3, Kruskal sul Radix Sort dei pesi
 ch14  sec14.3.3.cut      sezione 14.3.3, Teorema 14.1
 ch14  sec14.4.huffman    sezione 14.4, codifica di Huffman
 ch14  ex14.1             Esercizio 14.1, zaino intero

@@ -660,6 +660,7 @@ using ADS::universalSink;
 
 // graph/ShortestPaths.h
 using ADS::DequeFrontier;
+using ADS::DijkstraHeap;
 using ADS::Frontier;
 using ADS::FrontierCounters;
 using ADS::FrontierCounts;

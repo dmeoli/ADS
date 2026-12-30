@@ -535,6 +535,61 @@ ADS_TEST( "sec11.3.dijkstra" )
   }
  }
 
+// dijkstra() as a loop of its own: on int and unsigned costs, with ties,
+// the same tree and order as the prototype on IndexedDaryHeap< D , 4 >,
+// which dijkstra() was before; without the order R.order empty; on request
+// the radix heap for unsigned costs, the same distances and a shortest path
+// tree, refused on int costs; with a negative cost the result of the
+// prototype, a negative cycle found as by it
+ADS_TEST( "dijkstra-hot-path" )
+{
+ for( unsigned s = 0 ; s < 20 ; ++s ) {
+  const int lo = s % 2 ? 0 : 1 , hi = s % 3 ? 50 : 2;  // ties if hi = 2
+  const auto g = random_graph( 80 , 0.06 , lo , hi , false , s );
+  IndexedDaryHeap< int , 4 > Q( 80 );
+  PriorityFrontier S( Q , 80 );
+  const auto P = shortestPaths( g , 0 , S );
+  const auto R = dijkstra( g , 0 );
+  CHECK( R.d == P.d && R.T == P.T && R.order == P.order );
+  CHECK( ! R.negativeCycle );
+  const auto N = dijkstra( g , 0 , false );
+  CHECK( N.d == P.d && N.T == P.T && N.order.empty() );
+  CHECK_THROWS( dijkstra( g , 0 , DijkstraHeap::RADIX ) , contract_violation );
+  ListGraph< unsigned > u( 80 , true );
+  for( int x : g.V() )
+   g.forEachEdge(
+     x , [ & ]( int v , int w ) { u.insertEdge( x , v , unsigned( w ) ); } );
+  IndexedDaryHeap< unsigned , 4 > QU( 80 );
+  PriorityFrontier SU( QU , 80 );
+  const auto PU = shortestPaths( u , 0 , SU );
+  const auto D = dijkstra( u , 0 );  // the tree of the heap, as before
+  CHECK( D.d == PU.d && D.T == PU.T && D.order == PU.order );
+  CHECK( dijkstra( u , 0 , DijkstraHeap::DARY ).T == PU.T );
+  const auto U = dijkstra( u , 0 , DijkstraHeap::RADIX );
+  CHECK( isShortestPathTree( u , 0 , U ) && ! U.negativeCycle );
+  CHECK( dijkstra( u , 0 , DijkstraHeap::RADIX , false ).order.empty() );
+  CHECK( U.order.size() == P.order.size() );
+  for( int v = 0 ; v < 80 ; ++v )
+   CHECK( P.d[ v ] == INFI ? U.d[ v ] == infinity< unsigned >()
+			   : U.d[ v ] == unsigned( P.d[ v ] ) );
+  for( std::size_t i = 1 ; i < U.order.size() ; ++i )
+   CHECK( U.d[ U.order[ i - 1 ] ] <= U.d[ U.order[ i ] ] );
+  }
+ for( unsigned s = 0 ; s < 20 ; ++s ) {
+  // negative costs, with and without negative cycles
+  const auto h = random_graph( 25 , 0.15 , s % 2 ? -2 : -20 , 20 , s % 4 == 0 ,
+			       s );
+  IndexedDaryHeap< int , 4 > Q( 25 );
+  PriorityFrontier S( Q , 25 );
+  const auto P = shortestPaths( h , 0 , S );
+  const auto R = dijkstra( h , 0 );
+  CHECK( R.negativeCycle == P.negativeCycle );
+  CHECK( R.negativeCycle == reachesNegativeCycle( h , 0 ) );
+  CHECK( R.d == P.d && R.T == P.T && R.order == P.order );
+  CHECK( dijkstra( h , 0 , false ).order.empty() );
+  }
+ }
+
 // Figure 11.3: Bellman-Ford-Moore extracts 0 (pass 0), 1 , 2 (pass 1),
 // 3 , 1 (pass 2), 3 (pass 3)
 ADS_TEST( "sec11.6.bellman-ford-moore" )

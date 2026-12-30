@@ -561,6 +561,12 @@ ADS_TEST( "sec9.5.1.bfs" )
  CHECK( path( 1 , 0 , pc ).empty() );
  CHECK( distance( c , n - 1 ).first[ 0 ] == INF );
  g.deleteNode( 4 );
+ // the default queue, a vector of n places with no wrap, as ArrayQueue,
+ // also with a node deleted (n below the bound)
+ for( int r : { 0 , 9 } ) {
+  ArrayQueue< int > S( 10 );
+  CHECK( distance( g , r ) == distance( g , r , S ) );
+  }
  auto none = []( auto... ) { };
  CHECK_THROWS( bfs( g , 4 , none , none ) , contract_violation );
  CHECK_THROWS( bfs( g , 10 , none , none ) , contract_violation );

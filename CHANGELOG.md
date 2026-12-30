@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `dijkstra( g , r , order )` and `dijkstra( g , r , h , order )` with the
+  heap selector `DijkstraHeap` (since 0.2.0,
+  `include/ADS/graph/ShortestPaths.h`, section 14.8.1 of the manual):
+  `R.order` left empty unless `order`, one store less per node when the
+  order of the extractions is not wanted; `DijkstraHeap::RADIX`, on
+  request and for unsigned integer weights only, runs on `RadixHeap`, in
+  O(m + n log C), each node pushed again when its distance falls, so that
+  among the ties it may give another tree and another order than the 4-ary
+  heap `DijkstraHeap::DARY`, the default. As counted by cachegrind on a
+  grid of 2^18 nodes, 31% fewer instructions and 71% fewer mispredicted
+  branches than the 4-ary heap. Test `ch11.dijkstra-hot-path`.
 - `IndexedHeapPair::grow( n )`, the mode of one heap
   `IndexedHeapPair< K , KeyIsBound >` and `SlotHeapPair< T , K , Bd , D ,
   Sh , S , A >` (since 0.2.0, `include/ADS/priority/IndexedHeapPair.h`,
@@ -1941,6 +1952,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   batches of 256 and 299 in batches of 16, on random handles, instead of
   501 and 545 (205 instead of 397 on 64 hot handles). Test
   `engineered_modification.mod-kind-runs`.
+
+- The hot paths of the static graph algorithms (since 0.2.0,
+  `include/ADS/graph/ShortestPaths.h`, `Visit.h`, `MinimumSpanningTree.h`
+  and `AllPairsShortestPaths.h`, sections 14.5.2, 14.8 and 14.9 of the
+  manual). `dijkstra()` runs as a loop of its own, the same operations on
+  the 4-ary heap as the prototype on it and hence the same tree, with the
+  position of a node in the heap as its flag of S and no count of the
+  edges of the walks, starting again as the prototype at the first negative
+  cost, so that it gives the same tree and the same order as before.
+  `distance()` and `bfs()` take by default a vector of n
+  places with no wrap in place of `ArrayQueue`. `kruskal()` sorts the
+  weights that are numbers of at most 8 bytes by the stable LSD radix sort
+  of `radixSortBy()` on `orderedBits()`, the same order as the stable sort
+  by comparisons. `floydWarshall()` writes each row with no jump, so that
+  the loop vectorizes, and `addEdge()` updates the matrices in place,
+  without copying them; every result is the same as before. As counted by
+  cachegrind: `dijkstra()` 11% fewer instructions (a grid of 2^18 nodes);
+  `distance()` 19% fewer
+  (2^20 nodes); `kruskal()` half the instructions on `int` weights and 20
+  times fewer mispredicted branches on `int` and `double` ones (2^20
+  edges), 5% more instructions on `double`; `floydWarshall()` 3.6 times
+  fewer, `addEdge()` 34% fewer (400 nodes). Tests
+  `ch11.dijkstra-hot-path`, `ch14.sec14.3.mst-radix`, `ch09.sec9.5.1.bfs`.
+
+- `MinMaxHeap::popMin()` and `popMax()` (since 0.2.0,
+  `include/ADS/priority/MinMaxHeap.h`, section 9.10 of the manual): the
+  hole left by the removal goes down from the bottom up, by the best of
+  the four grandchildren while there are four, 3 comparisons per two
+  levels, to a leaf, where the last item goes and moves up as a push
+  (Floyd; Wegener), in place of the walk from the top that compares it with
+  the children, the grandchildren and their parent. As counted by
+  cachegrind, the hold model on 2^16 items at both ends takes 48% fewer
+  instructions and 66% fewer mispredicted branches. Test
+  `heaps.double-ended-heaps`.
 
 - The jobs of `bulk()` of `ThreadPool::Team` (since 0.2.0,
   `include/ADS/parallel/ThreadPool.h`, section 25.17 of the manual): a thread

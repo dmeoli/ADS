@@ -72,7 +72,7 @@ anew from the code of ADS, and is therefore no translation of the book.
 | | 10.2 | MFSET on a forest (rank, compression of the paths) and on lists, incremental components | [`mfset/`](../include/ADS/mfset) | `ch10.sec10.2.*` |
 | | 10.4 | exercises 10.1–10.9 | [`test/ch10.cpp`](ch10.cpp) | `ch10.ex10.*` |
 | [11](https://algoritmicamente.it/materiali/libro/capitoli/cap11.pdf) | 11.1–11.2 | shortest paths, theorem of Bellman, the prototype | [`graph/ShortestPaths.h`](../include/ADS/graph/ShortestPaths.h) | `ch11.sec11.1.bellman`, `ch11.sec11.2.prototype` |
-| | 11.3–11.5 | Dijkstra, Johnson, Fredman-Tarjan on a Fibonacci heap | [`graph/ShortestPaths.h`](../include/ADS/graph/ShortestPaths.h), [`priority/FibonacciHeapPriorityQueue.h`](../include/ADS/priority/FibonacciHeapPriorityQueue.h) | `ch11.sec11.3.dijkstra`, `ch11.sec11.5.fibonacci` |
+| | 11.3–11.5 | Dijkstra, Johnson, Fredman-Tarjan on a Fibonacci heap | [`graph/ShortestPaths.h`](../include/ADS/graph/ShortestPaths.h), [`priority/FibonacciHeapPriorityQueue.h`](../include/ADS/priority/FibonacciHeapPriorityQueue.h) | `ch11.sec11.3.dijkstra`, `ch11.dijkstra-hot-path`, `ch11.sec11.5.fibonacci` |
 | | 11.6–11.8 | Bellman-Ford-Moore, the stack, Pape-D'Esopo on a dequeue | [`graph/ShortestPaths.h`](../include/ADS/graph/ShortestPaths.h), [`queue/Dequeue.h`](../include/ADS/queue/Dequeue.h) | `ch11.sec11.6.*`, `ch11.sec11.7.stack`, `ch11.sec11.8.pape` |
 | | 11.10 | exercises 11.1–11.10 | [`test/ch11.cpp`](ch11.cpp) | `ch11.ex11.*` |
 | [12](https://algoritmicamente.it/materiali/libro/capitoli/cap12.pdf) | 12.1 | search by interpolation | [`search/InterpolationSearch.h`](../include/ADS/search/InterpolationSearch.h) | `ch12.sec12.1.interpolation` |

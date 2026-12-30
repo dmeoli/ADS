@@ -2032,10 +2032,18 @@ worse than any item of its subtree and a node of an odd level not better
 ([Figure 9.18](09-priority.md#fig-9-18)). Hence the best item is the root, and
 the worst is the worse of its children, or the root if it is alone. An item
 pushed is swapped at most once with its parent, to reach a level of the right
-kind, and then moved up by its grandparents. An item moved down from the root
-(or from the child that held the worst) is compared with its up to 2 children
-and 4 grandchildren. When it lands on a grandchild, it is swapped with its
-parent there if this parent, of the other kind, is now out of order.
+kind, and then moved up by its grandparents. A removal leaves a hole at the
+root (or at the child that held the worst), which is filled from the bottom
+up, as in the heapsort of Floyd and Wegener (since 0.2.0): while the hole has
+4 grandchildren it takes the best of them, 3 comparisons per two levels, since
+each child of the hole, on the other kind of level, is not better than its own
+children; at the last level it takes the best grandchild, or a child better
+than all of them, and is then a leaf, where the last item goes and moves up
+as a push. The walk from the top of the paper compares the item with its up
+to 2 children and 4 grandchildren, and with the parent of the grandchild it
+lands on; as counted by cachegrind, the hold model on $2^{16}$ items at both
+ends takes half the instructions and a third of the mispredicted branches of
+it.
 
 The public members of `MinMaxHeap` are the following:
 

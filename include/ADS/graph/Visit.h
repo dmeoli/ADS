@@ -17,9 +17,11 @@
  *   increasing distance from the root r; `distance()` computes the distance
  *   (the minimum number of edges, the Erdos number of the example) and the
  *   tree of the shortest paths as a vector of parents, and `path()` reads a
- *   path from it, as printPath of the book does; `distance()` runs on an
- *   `ArrayQueue` or on any queue given, with `enqueue()` and `dequeue()` [see
- *   `VisitCounts`];
+ *   path from it, as printPath of the book does; `distance()` runs on any
+ *   queue given, with `enqueue()` and `dequeue()` [see `VisitCounts`], and
+ *   by default, as `bfs()`, on a vector of n places read from its head,
+ *   since each node enters the queue once, with no wrap as in the
+ *   circular vector of `ArrayQueue` (since 0.2.0);
  * - `dfs()`, the visit in depth, recursive, with a previsit and a postvisit;
  * - `cc()`, the connected components of an unoriented graph, starting the
  *   visits from the nodes in the order in which they leave a STACK;
@@ -104,6 +106,7 @@
 #include <cstddef>
 #include <deque>
 #include <limits>
+#include <memory>
 #include <set>
 #include <utility>
 #include <vector>

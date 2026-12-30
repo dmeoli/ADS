@@ -142,8 +142,9 @@ class MinMaxHeap
  /// amortized time
  ///
  /// In pseudocode (Atkinson, Sack, Santoro and Strothotte, beyond the
- /// book), \f$ \mathrm{down}_{\min} \f$ the walk down for the best;
- /// \f$ \mathrm{down}_{\max} \f$ is the same with the order reversed:
+ /// book, with the pop from the bottom up of Floyd and Wegener),
+ /// \f$ \mathrm{pull}_{\min} \f$ the walk down for the best;
+ /// \f$ \mathrm{pull}_{\max} \f$ is the same with the order reversed:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
  /// 1 & \textbf{function}\ \mathrm{popMin}() \cr
@@ -152,23 +153,28 @@ class MinMaxHeap
  ///     \ \text{sort the items} \cr
  /// 3 & \quad \textbf{if}\  \text{the items are sorted }\ \textbf{then}
  ///     \ \textbf{return}\ \text{the first of them, removed} \cr
- /// 4 & \quad x \gets A[ 0 ];\ n \gets n - 1;\ A[ 0 ] \gets A[ n ];
- ///     \ \mathrm{down}_{\min}( 0 );\ \textbf{return}\ x \cr
- /// 5 & \textbf{procedure}\ \mathrm{down}_{\min}( i ) \cr
- /// 6 & \quad \textbf{while}\ 2 i + 1 < n\ \textbf{do} \cr
- /// 7 & \qquad m \gets \text{the best of the children and the}
- ///     \text{ grandchildren of } i \cr
- /// 8 & \qquad \textbf{if not}\ \mathrm{better}( A[ m ] , A[ i ] )
- ///     \ \textbf{then return} \cr
- /// 9 & \qquad \text{swap } A[ m ] \text{ and } A[ i ] \cr
- /// 10 & \qquad \textbf{if}\ m \text{ is a child of } i\ \textbf{then}
- ///     \ \textbf{return} \cr
- /// 11 & \qquad p \gets \lfloor ( m - 1 ) / 2 \rfloor \cr
- /// 12 & \qquad \textbf{if}\ \mathrm{better}( A[ p ] , A[ m ] )
- ///     \ \textbf{then}\ \text{swap } A[ p ] \text{ and } A[ m ] \cr
- /// 13 & \qquad i \gets m
+ /// 4 & \quad x \gets A[ 0 ];\ n \gets n - 1;
+ ///     \ \mathrm{pull}_{\min}( 0 , A[ n ] );\ \textbf{return}\ x \cr
+ /// 5 & \textbf{procedure}\ \mathrm{pull}_{\min}( i , y )\quad
+ ///     \triangleright\ \text{the place } i \text{ is a hole} \cr
+ /// 6 & \quad \textbf{while}\ i \text{ has four grandchildren}
+ ///     \ \textbf{do} \cr
+ /// 7 & \qquad m \gets \text{the best of them};\ A[ i ] \gets A[ m ];
+ ///     \ i \gets m \cr
+ /// 8 & \quad \textbf{if}\ 2 i + 1 < n\ \textbf{then}\ m \gets
+ ///     \text{the best grandchild of } i \text{, or a child better than}
+ ///     \text{ all of them};\ A[ i ] \gets A[ m ];\ i \gets m \cr
+ /// 9 & \quad A[ i ] \gets y\quad \triangleright\ i \text{ is a leaf:}
+ ///     \ y \text{ up by its parent and grandparents, as by a push}
  /// \end{array}}
  /// \f]
+ /// The children of a hole are on the other kind of level, hence not
+ /// better than their own children: the best below a hole with four
+ /// grandchildren is one of them, 3 comparisons per two levels instead of
+ /// the 6 of the walk from the top (Atkinson et al.), which compares y
+ /// with the children, the grandchildren and their parent at each step;
+ /// y, the last item, comes from the bottom and seldom goes up far (since
+ /// 0.2.0).
  /// \pre the queue is not empty
  ADS_LEVEL_TAG T popMin( void );
 
@@ -176,7 +182,7 @@ class MinMaxHeap
  /// amortized time
  ///
  /// In pseudocode (Atkinson, Sack, Santoro and Strothotte, beyond the
- /// book), with \f$ \mathrm{down}_{\max} \f$ the walk of `popMin()` with
+ /// book), with \f$ \mathrm{pull}_{\max} \f$ the walk of `popMin()` with
  /// the order reversed:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
@@ -189,8 +195,8 @@ class MinMaxHeap
  /// 4 & \quad k \gets \text{the place of the worst item, } 0 , 1
  ///     \text{ or } 2 \cr
  /// 5 & \quad x \gets A[ k ];\ n \gets n - 1 \cr
- /// 6 & \quad \textbf{if}\ k < n\ \textbf{then}\ A[ k ] \gets A[ n ];
- ///     \ \mathrm{down}_{\max}( k ) \cr
+ /// 6 & \quad \textbf{if}\ k < n\ \textbf{then}
+ ///     \ \mathrm{pull}_{\max}( k , A[ n ] ) \cr
  /// 7 & \quad \textbf{return}\ x
  /// \end{array}}
  /// \f]
@@ -239,6 +245,17 @@ class MinMaxHeap
  /// the item at i down by its children and grandchildren
  template< bool Min >
  void down( std::size_t i );
+
+ /// the item at i, the last one, up by its parent and its grandparents,
+ /// as a push puts it in its place
+ void settle( std::size_t i );
+
+ /// the hole at i, on a level of the kind of Min, filled with y from the
+ /// bottom up (Floyd; Wegener): the hole down to a leaf by the best of
+ /// the grandchildren, 3 comparisons per two levels, then y at the leaf and
+ /// up from there
+ template< bool Min >
+ void pull( std::size_t i , T y );
 
  /// the order of the levels, on at most 1024 items
  [[nodiscard]] bool ordered( void ) const;

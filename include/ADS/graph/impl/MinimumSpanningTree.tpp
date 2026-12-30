@@ -105,6 +105,10 @@ std::vector< WeightedEdge< W > > kruskal( int n ,
      std::stable_sort( lo , hi , less );
     }
   }
+ else if constexpr( RadixKey< W > )       // stable, on the words of the
+  radixSortBy( A , []( const auto & e ) {  // weights in the order of <
+   return( orderedBits( e.w ) );
+   } );
  else
   std::stable_sort( A.begin() , A.end() ,
 		    []( const auto & a , const auto & b ) {
