@@ -762,12 +762,14 @@ the A/A noise of the table and the file of results it comes from.
 
 In both, the measured values are filled in from the files of the campaign,
 `results/<host>-<date>.tsv`, as `results/README.md` does for its summary,
-whose values come from `results/fenchel-20261122-0228.tsv`, a run of
-`bench/run.sh` on an AMD EPYC 9654, which `results/README.md`
-tabulates together with the libraries compared and the conditions of the
-machine (the files `frangioni-20261019-*.tsv` hold an earlier campaign on
-the sorts, the dictionaries, the priority queues, the sequences and the
-long integers). No number of this manual is taken from elsewhere.
+whose values come from `results/dantzig-20261226-1819.tsv`, a run of
+`bench/run.sh` on an AMD EPYC 9654 whose A/A noise is 1.9% at the 90th
+percentile of the cells, which `results/README.md` tabulates together with
+the libraries compared and the conditions of the machine (the file
+`fenchel-20261122-0228.tsv` holds the run of November on another EPYC
+9654, and the files `frangioni-20261019-*.tsv` an earlier campaign on the
+sorts, the dictionaries, the priority queues, the sequences and the long
+integers). No number of this manual is taken from elsewhere.
 
 <span id="tab-B-3"></span>**Table B.3.** The structure of the summary of
 a campaign, as `bench/summary.py` writes it: for each benchmark and each
