@@ -1914,6 +1914,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A mute of a subject with observers attached at run time (since 0.2.0,
+  `include/ADS/Modification.h`, section 1.13 of the manual): `mute()`
+  clears the word of the kinds of those observers that `live< E >()`
+  reads, and the end of the outermost mute gives it back, so that a change
+  under `quiet()` with no static observer that wants it takes the plain
+  store of the structure and builds no event; `live< E >()` is false under
+  such a mute, `wants< E >()` is unchanged, and the new `heard< E >()` is
+  the test with the mutes disregarded, which `now()` uses. As counted by
+  callgrind, a `set()` of an `ObservableArray` with one dynamic observer
+  under a mute costs 10 instructions instead of 73, as with none attached.
+  Tests `engineered_modification.mod-mute-mask` and `mod-policies`.
+
+- The runs of a batch made only of changes of one kind with integer
+  handles, which commute on distinct handles (since 0.2.0,
+  `include/ADS/impl/Modification.tpp`, section 1.13 of the manual): the net
+  change of each handle found by one probe of a table of open addressing
+  that the subject keeps across the batches (`RunTable`, each place
+  stamped by its run, made smaller after 16 runs in a row on less than
+  1/64 of it), with no chain and no visit of a variant, the composed
+  changes told at the end as the list tells them, and a run whose handles
+  meet more than 64 places sent to the engine of every run; the effects of
+  a batch counted by one visit per run of one kind and one word of four
+  fields per event. As counted by callgrind, a `set()` of an
+  `ObservableArray` with one dynamic observer costs 253 instructions in
+  batches of 256 and 299 in batches of 16, on random handles, instead of
+  501 and 545 (205 instead of 397 on 64 hot handles). Test
+  `engineered_modification.mod-kind-runs`.
+
 - The jobs of `bulk()` of `ThreadPool::Team` (since 0.2.0,
   `include/ADS/parallel/ThreadPool.h`, section 25.17 of the manual): a thread
   gives back the token of its place as soon as it has made its share of the

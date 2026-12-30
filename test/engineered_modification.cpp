@@ -673,7 +673,8 @@ ADS_TEST( "mod-policies" )
  de.insert( 0 , 1 , 1 );
 
  // the names of the subject: tell() sends as emit(), with and without the
- // undo, and wants() is live() while no mute is open
+ // undo, wants() is live() while no mute is open, and a mute clears the
+ // kinds of the dynamic observers that live() reads, not those of heard()
  KD t( 4 );
  SpanRec tr;
  t.subject().attach( tr );
@@ -686,7 +687,8 @@ ADS_TEST( "mod-policies" )
 	! undone && ( t.subject().built() == 2 ) );
  {
   auto q = ADS::quiet( t );
-  CHECK( ! t.subject().wants< Ins >() && t.subject().live< Ins >() );
+  CHECK( ! t.subject().wants< Ins >() && ! t.subject().live< Ins >() &&
+	 t.subject().heard< Ins >() );
   t.subject().tell( Ins{ 1 , 1 , 1 } );
   }
  CHECK( ( tr.one.size() == 3 ) && ( tr.one[ 2 ] == Ev( mod::Rebuilt{} ) ) );
@@ -4279,6 +4281,196 @@ ADS_TEST( "mod-deferred" )
   CHECK( e.empty() );  // an insertion and its erasure cancel
   } );
  CHECK( calls == 1 );
+ }
+
+/*--------------------------------------------------------------------------*/
+
+namespace
+{
+
+/// the changes and the Rebuilt of an array of int, counted
+struct ArrayCount
+{
+ int n = 0;        ///< the changes heard one by one
+ int rebuilt = 0;  ///< the Rebuilt heard
+ void on( const mod::Assigned< std::size_t , int > & ) noexcept { ++n; }
+ void on( const mod::Rebuilt & ) noexcept { ++rebuilt; }
+ };
+
+/// a change of a handle of 64 bits, its directed forms, and a list of them
+using A64 = mod::Assigned< std::uint64_t , int >;
+using Up64 = mod::Raised< mod::Value , std::uint64_t , int >;
+using Dn64 = mod::Lowered< mod::Value , std::uint64_t , int >;
+using L64 = mod::list< A64 ,
+		       mod::Inserted< std::uint64_t , std::uint64_t , int > ,
+		       mod::Rebuilt >;
+using V64 = mod::variant_t< L64 >;
+using LD64 = mod::list< Up64 , Dn64 >;
+using VD64 = mod::variant_t< LD64 >;
+
+/// the net changes of the changes \f$ B \f$ of one kind, by their
+/// definition: per handle, in the order of its first change, the value
+/// before the first change and that after the last one, none if equal
+template< class E >
+std::vector< E > netChanges( const std::vector< E > & B )
+{
+ std::vector< E > N;
+ for( const E & e : B ) {
+  auto it = std::find_if( N.begin() , N.end() ,
+			  [ & ]( const E & x ) { return( x.h == e.h ); } );
+  if( it == N.end() )
+   N.push_back( E{ e.h , e.from , e.to } );
+  else
+   it->to = e.to;
+  }
+ std::erase_if( N , []( const E & x ) { return( x.from == x.to ); } );
+ return( N );
+ }
+
+/// the inverse of \f$ a \f$ odd modulo \f$ 2^{64} \f$ (Newton)
+std::uint64_t inverse64( std::uint64_t a )
+{
+ std::uint64_t x = a;
+ for( int i = 0 ; i < 6 ; ++i )
+  x *= 2 - a * x;
+ return( x );
+ }
+
+}  // end( namespace )
+
+// a mute clears the word of the observers attached at run time: a change
+// in a mute takes the plain store and builds no event, now() still tells,
+// an observer attached in the mute hears the Rebuilt at its end
+ADS_TEST( "mod-mute-mask" )
+{
+ using Arr = ObservableArray< int , Dynamic<> >;
+ using AsA = Arr::Assigned;
+ ArrayCount r , s;
+ Arr a( 4 , 0 );
+ a.attach( r );
+ CHECK( a.subject().live< AsA >() );
+ const std::size_t built = a.subject().built();
+ {
+  auto q = ADS::quiet( a );
+  CHECK( ! a.subject().live< AsA >() && a.subject().heard< AsA >() );
+  a.set( 1 , 5 );
+  a.add( 2 , 3 );
+  CHECK( a.subject().built() == built );
+  a.attach( s );
+  {
+   auto q2 = ADS::quiet( a , no_rebuild );
+   a.set( 0 , 7 );
+   }
+  CHECK( ! a.subject().live< AsA >() && ( r.n == 0 ) && ( s.n == 0 ) );
+  }
+ CHECK( a.subject().live< AsA >() && ( r.rebuilt == 1 ) &&
+	( s.rebuilt == 1 ) && ( a[ 0 ] == 7 ) && ( a[ 1 ] == 5 ) &&
+	( a[ 2 ] == 3 ) );
+ a.set( 3 , 1 );
+ CHECK( ( r.n == 1 ) && ( s.n == 1 ) );
+ // a mute in a batch: nothing collected, Rebuilt at the close
+ {
+  auto b = ADS::batch( a );
+  a.set( 0 , 8 );
+  {
+   auto q = ADS::quiet( a );
+   a.set( 1 , 9 );
+   CHECK( ! a.subject().live< AsA >() );
+   }
+  CHECK( a.subject().live< AsA >() );
+  a.set( 2 , 4 );
+  }
+ CHECK( ( r.rebuilt == 2 ) && ( r.n == 2 ) && ( a[ 1 ] == 9 ) );
+ // now() tells also in a mute
+ KD d( 2 );
+ Rec x;
+ d.subject().attach( x );
+ {
+  auto q = ADS::quiet( d );
+  d.subject().now( As{ 0 , 0 , 1 } );
+  }
+ CHECK( ( x.one.size() == 2 ) && ( x.one[ 0 ] == Ev( As{ 0 , 0 , 1 } ) ) &&
+	std::holds_alternative< mod::Rebuilt >( x.one[ 1 ] ) );
+ }
+
+// the runs of changes of one kind with integer handles, coalesced with no
+// chain, against the definition: random histories with compositions,
+// touches and cancellations, handles built to meet in one place of the
+// table (coalesced by the engine of every run), runs of every size one
+// after the other on the same subject, and the directed changes composed
+// into the change of the net direction
+ADS_TEST( "mod-kind-runs" )
+{
+ std::mt19937_64 g( 22 );
+ for( int round = 0 ; round < 400 ; ++round ) {
+  // every fifth round, 200 handles that meet in the first place
+  const bool meet = round % 5 == 0;
+  const std::uint64_t keys =
+    meet ? 200 : 1 + g() % ( round % 4 == 1 ? 3 : 64 );
+  const std::size_t n =
+    meet ? 600 : std::size_t( g() % ( round % 7 == 0 ? 600 : 40 ) );
+  const std::uint64_t stride = meet ? inverse64( 0x9E3779B97F4A7C15ULL ) : 1;
+  std::vector< int > val( keys , 0 );
+  std::vector< A64 > B;
+  std::vector< V64 > W;
+  for( std::size_t i = 0 ; i < n ; ++i ) {
+   const std::uint64_t k = g() % keys;
+   const int to = int( g() % 3 );
+   B.push_back( A64{ k * stride , val[ k ] , to } );
+   W.push_back( V64( B.back() ) );
+   val[ k ] = to;
+   }
+  const auto C =
+    mod::coalesce_traits< L64 >::coalesce( std::span< const V64 >( W ) );
+  const auto N = netChanges( B );
+  bool ok = C.size() == N.size();
+  for( std::size_t i = 0 ; ok && ( i < N.size() ) ; ++i )
+   ok = C[ i ] == V64( N[ i ] );
+  CHECK( ok );
+  }
+ // the same through a subject, batch after batch, as one observer hears
+ {
+  using Arr = ObservableArray< int , Dynamic<> >;
+  struct NetRec
+  {
+   std::vector< Arr::Assigned > got;
+   void on( const Arr::Assigned & e ) { got.push_back( e ); }
+   } o;
+  Arr a( 32 , 0 );
+  a.attach( o );
+  for( int round = 0 ; round < 200 ; ++round ) {
+   std::vector< Arr::Assigned > B;
+   const std::size_t n = std::size_t( g() % ( round % 9 == 0 ? 300 : 20 ) );
+   o.got.clear();
+   {
+    auto b = ADS::batch( a );
+    for( std::size_t i = 0 ; i < n ; ++i ) {
+     const std::size_t k = std::size_t( g() % 32 );
+     const int to = int( g() % 3 );
+     B.push_back( Arr::Assigned{ k , a[ k ] , to } );
+     a.set( k , to );
+     }
+    }
+   CHECK( o.got == netChanges( B ) );
+   }
+  }
+ // the directed changes: two raises into one, a raise and a fall into
+ // the change of the net direction, or into none
+ {
+  const std::vector< VD64 > B{ Up64{ 1 , 0 , 2 } , Up64{ 2 , 0 , 1 } ,
+			       Up64{ 1 , 2 , 5 } , Up64{ 3 , 4 , 6 } };
+  const auto C =
+    mod::coalesce_traits< LD64 >::coalesce( std::span< const VD64 >( B ) );
+  CHECK( ( C.size() == 3 ) && ( C[ 0 ] == VD64( Up64{ 1 , 0 , 5 } ) ) &&
+	 ( C[ 1 ] == VD64( Up64{ 2 , 0 , 1 } ) ) &&
+	 ( C[ 2 ] == VD64( Up64{ 3 , 4 , 6 } ) ) );
+  const std::vector< VD64 > D{ Dn64{ 1 , 5 , 2 } , Dn64{ 1 , 2 , 1 } ,
+			       Dn64{ 2 , 3 , 2 } };
+  const auto E =
+    mod::coalesce_traits< LD64 >::coalesce( std::span< const VD64 >( D ) );
+  CHECK( ( E.size() == 2 ) && ( E[ 0 ] == VD64( Dn64{ 1 , 5 , 1 } ) ) &&
+	 ( E[ 1 ] == VD64( Dn64{ 2 , 3 , 2 } ) ) );
+  }
  }
 
 /*--------------------------------------------------------------------------*/

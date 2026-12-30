@@ -4558,14 +4558,111 @@ using run_commutation =
   std::conditional_t< declares_commutation< L > , commute_items ,
 		      commute_all >;
 
+/// the table of the net events of a run of changes of one kind whose
+/// handles are integers [see `coalesceRun()`]: the place of the net event
+/// of each handle in the run, in open addressing by the product of the
+/// handle and of \f$ 2^{64} / \phi \f$ (Fibonacci hashing), with at least
+/// two places per event; each place holds the run that wrote it, so that a
+/// new run empties the table in \f$ O( 1 ) \f$ (Briggs and Torczon), and
+/// the table is made smaller when 16 runs in a row use less than 1/64 of
+/// it, so that its memory follows the largest of the recent runs
+class RunTable
+{
+ public:
+ /// a new run of \f$ n \f$ events, the places of the last run dropped
+ void open( std::size_t n ) {
+  std::size_t c = 16;
+  while( c < 2 * n )
+   c *= 2;
+  if( ( c > f_c.size() ) ||
+      ( ( 64 * c < f_c.size() ) && ( ++f_small >= 16 ) ) ) {
+   f_c = std::vector< Cell >( c );
+   f_shift = 64 - std::countr_zero( c );
+   f_run = 1;
+   f_small = 0;
+   return;
+   }
+  if( 64 * c >= f_c.size() )
+   f_small = 0;
+  if( ++f_run == 0 ) {  // the runs wrapped around: every place emptied
+   std::fill( f_c.begin() , f_c.end() , Cell{} );
+   f_run = 1;
+   }
+  }
+
+ /// the place of the net event of the handle \f$ h \f$ in this run, with
+ /// `fresh` true if \f$ h \f$ had none (the caller then writes it), or
+ /// null if \f$ h \f$ meets more than 64 places of other handles (keys
+ /// built against the hash), which the caller then coalesces otherwise
+ [[nodiscard]] std::uint32_t * find( std::uint64_t h , bool & fresh ) {
+  const std::size_t m = f_c.size() - 1;
+  std::size_t i = std::size_t( ( h * 0x9E3779B97F4A7C15ULL ) >> f_shift );
+  for( int k = 0 ; k < 64 ; ++k , i = ( i + 1 ) & m ) {
+   Cell & c = f_c[ i ];
+   if( c.run != f_run ) {
+    c.run = f_run;
+    c.key = h;
+    fresh = true;
+    return( &c.at );
+    }
+   if( c.key == h ) {
+    fresh = false;
+    return( &c.at );
+    }
+   }
+  return( nullptr );
+  }
+
+ /// the memory given back
+ void shrink( void ) {
+  f_c = std::vector< Cell >();
+  f_run = 0;
+  f_small = 0;
+  }
+
+ /// the bytes held
+ [[nodiscard]] std::size_t bytes( void ) const {
+  return( f_c.capacity() * sizeof( Cell ) );
+  }
+
+ private:
+ /// a place: the handle, the run that wrote it and its net event
+ struct Cell
+ {
+  std::uint64_t key = 0;  ///< the handle
+  std::uint32_t run = 0;  ///< the run that wrote it, 0 for none
+  std::uint32_t at = 0;   ///< the net event in the run
+  };
+
+ std::vector< Cell > f_c;  ///< the places, a power of two
+ int f_shift = 64;         ///< 64 minus the bits of a place
+ std::uint32_t f_run = 0;  ///< the run open
+ int f_small = 0;          ///< the runs in a row on 1/64 of the places
+ };
+
 /// the engine of the runs of events of items of the rule (1.15): a
 /// `Pending` keyed by the handle, with the composition of `pushNet()`, in
 /// which every event joins the chain of its handle, by the commutation of
-/// the list [see `run_commutation`]
+/// the list [see `run_commutation`], and the table of the runs of changes
+/// of one kind with integer handles, which need no chain [see
+/// `coalesceRun()`]
 template< class L >
-using RunEngine = Pending< L , HandleKey< L > , PushNet< L > ,
-			   HandleHash< L > ,
-			   run_commutation< L > >;
+struct RunEngine
+{
+ /// the engine of every run
+ Pending< L , HandleKey< L > , PushNet< L > , HandleHash< L > ,
+	  run_commutation< L > >
+   pending;
+ RunTable table;                     ///< the places of the runs of changes
+ std::vector< std::uint8_t > state;  ///< the state of their net events
+
+ /// the memory kept for the next runs given back
+ void shrink( void ) {
+  pending.shrink();
+  table.shrink();
+  state = std::vector< std::uint8_t >();
+  }
+ };
 
 /// the copies of the handles of the bulk events of a batch, when they are
 /// trivially copyable, in chunks of bytes that the subject keeps from one
@@ -4757,10 +4854,25 @@ class Subject
   return( ( f_quiet == 0 ) && live< E >() );
   }
 
- /// whether someone wants `E` now, whatever the mutes: `wants()` but for
- /// them
+ /// whether \f$ E \f$ may go somewhere: a static observer wants it now,
+ /// or one attached at run time wants it and no mute is open, since a mute
+ /// clears the word of the kinds of the latter (the test of the hot path of
+ /// a structure, which with no static observer and a mute open takes the
+ /// plain store and builds no event); false only if nobody hears
+ /// \f$ E \f$ now
  template< class E >
  [[nodiscard]] bool live( void ) const {
+  if constexpr( dynamic )
+   return( f_st.template live< E >() ||
+	    ( ( f_live >> index_v< E , L > )&1u ) != 0 );
+  else
+   return( f_st.template live< E >() );
+  }
+
+ /// whether someone wants `E` now, whatever the mutes (the test of
+ /// `now()`, which tells also in a mute)
+ template< class E >
+ [[nodiscard]] bool heard( void ) const {
   return( f_st.template live< E >() || f_dy.template live< E >() ||
 	   f_bl.template live< E >() );
   }
@@ -4831,7 +4943,7 @@ class Subject
   static_assert( contains_v< E , L > ,
 		 "ADS: an event that the structure does not declare" );
   if constexpr( listened< E > ) {
-   if( ! live< E >() )
+   if( ! heard< E >() )
     return;
    Trail t;
    {
@@ -5355,14 +5467,20 @@ class Subject
  /// the word of the kinds wanted by the dynamic observers and by those of
  /// the blocks, after a change of their masks
  void reword( void ) {
-  if constexpr( dynamic )
-   f_word = f_dy.wanted() | f_bl.wanted();
+  if constexpr( dynamic ) {
+   const std::uint64_t w = f_dy.wanted() | f_bl.wanted();
+   if( w != f_word ) [[unlikely]] {
+    f_word = w;
+    f_live = f_quiet != 0 ? 0 : w;
+    }
+   }
   }
 
  ADS_NO_UNIQUE_ADDRESS St f_st;  ///< the static observers
  ADS_NO_UNIQUE_ADDRESS Dy f_dy;  ///< the dynamic ones
  ADS_NO_UNIQUE_ADDRESS Bl f_bl;  ///< those of the inner blocks
  std::uint64_t f_word = 0;       ///< the kinds of f_dy and f_bl
+ std::uint64_t f_live = 0;       ///< f_word, 0 while a mute is open
  bool f_derived = false;         ///< whether blocks derive events
  int f_depth = 0;                ///< the batches open
  /// the batches open and the deliveries running: while it is not 0 the

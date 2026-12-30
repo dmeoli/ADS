@@ -541,18 +541,45 @@ unsigned effectsOf( const E & e )
  }
 
 /// the union of the effects of the events \f$ C \f$ and their counts per
-/// effect, in \f$ g \f$
+/// effect, in \f$ g \f$: one visit per run of events of one kind, and
+/// the four counts of an event added at once, as fields of 16 bits of one
+/// word, which goes to the counts every \f$ 2^{16} - 1 \f$ events
 template< class Var >
 void summarize( std::span< const Var > C , Group & g )
 {
+ // the fields of the effects of each mask of four effects
+ static constexpr auto spread = [] {
+  std::array< std::uint64_t , 16 > w{};
+  for( unsigned f = 0 ; f < 16 ; ++f )
+   for( unsigned b = 0 ; b < 4 ; ++b )
+    if( ( f >> b ) & 1u )
+     w[ f ] |= std::uint64_t( 1 ) << ( 16 * b );
+  return( w );
+  }();
  g.effects = 0;
  g.byEffect = {};
- for( const auto & x : C ) {
-  const unsigned f =
-    std::visit( []( const auto & e ) { return( effectsOf( e ) ); } , x );
-  g.effects |= f;
+ std::uint64_t acc = 0;
+ const auto out = [ & ]( void ) {
   for( unsigned b = 0 ; b < 4 ; ++b )
-   g.byEffect[ b ] += ( f >> b ) & 1u;
+   g.byEffect[ b ] += std::size_t( ( acc >> ( 16 * b ) ) & 0xFFFFu );
+  acc = 0;
+  };
+ std::size_t i = 0;
+ while( i < C.size() ) {
+  const std::size_t stop = std::min( C.size() , i + 0xFFFFu );
+  while( i < stop )
+   std::visit(
+     [ & ]( const auto & first ) {
+      using E = std::decay_t< decltype( first ) >;
+      const std::size_t k = C[ i ].index();
+      do {
+       const unsigned f = effectsOf( *std::get_if< E >( &C[ i ] ) );
+       g.effects |= f;
+       acc += spread[ f & 15u ];
+       } while( ( ++i < stop ) && ( C[ i ].index() == k ) );
+      } ,
+     C[ i ] );
+  out();
   }
  }
 
@@ -1194,8 +1221,11 @@ void Subject< L , Obs , St , Dy >::rebuilt( void )
 template< class L , class Obs , class St , class Dy >
 void Subject< L , Obs , St , Dy >::mute( bool rebuild )
 {
- if( f_quiet++ == 0 )
+ if( f_quiet++ == 0 ) {
   f_rebuild = false;
+  if constexpr( dynamic )
+   f_live = 0;  // the hot paths take the plain store
+  }
  f_rebuild = f_rebuild || rebuild;
  if( rebuild && ( f_hold != 0 ) )
   spoil();  // also the events collected by a delivery
@@ -1208,6 +1238,9 @@ void Subject< L , Obs , St , Dy >::unmute( const S & s )
  ADS_PRE( f_quiet > 0 );
  if( --f_quiet > 0 )
   return;
+ reword();
+ if constexpr( dynamic )
+  f_live = f_word;
  const bool rebuild = std::exchange( f_rebuild , false );
  if( f_hold != 0 ) {
   // a batch or a delivery open: Rebuilt collected now, in place of the
@@ -1645,9 +1678,106 @@ struct PushNet
   }
  };
 
+/// whether the changes `E` of a list `L` of distinct handles commute in a
+/// run of the rule (1.15), so that a run of them alone has no barrier
+template< class L , class E >
+inline constexpr bool self_commuting =
+  std::same_as< run_commutation< L > , commute_all > ||
+  ( ( ( noncommuting_by< L , run_commutation< L > >[ index_v< E , L > ] >>
+	index_v< E , L > )&1u ) == 0 );
+
+/// whether a run of the kind `E` alone is coalesced by `coalesceKind()`:
+/// a change of an integer handle that commutes with those of the other
+/// handles
+template< class L , class E >
+inline constexpr bool kind_run = [] {
+ if constexpr( isChanged< E >::value )
+  return( std::is_integral_v< typename E::handle_type > &&
+	   self_commuting< L , E > );
+ else
+  return( false );
+ }();
+
+/// the net events of the run \f$ R \f$ of changes of the kind `E` alone,
+/// of integer handles, appended to \f$ C \f$, as the engine of every run
+/// gives them [see `pushNet()`]: one per handle, in the order of the first
+/// events of the handles, with the value before its first change and that
+/// after its last one, none if the two are the same, the first event of
+/// the handle itself if it had no other; a handle is found by the table
+/// \f$ T \f$, with \f$ S \f$ the state of each net event (0 one event,
+/// 1 composed, 2 none), so that an event costs one probe and no visit.
+/// False, with \f$ C \f$ as it was, if the handles meet too many places
+/// of the table [see `RunTable::find()`]
+template< class L , class E >
+bool coalesceKind( std::span< const variant_t< L > > R ,
+		   std::vector< variant_t< L > > & C , RunTable & T ,
+		   std::vector< std::uint8_t > & S )
+{
+ using A = typename E::attribute;
+ using H = typename E::handle_type;
+ using V = typename E::value_type;
+ using Red = typename reduction_of< A >::type;
+ constexpr std::size_t I = index_v< E , L >;
+ constexpr std::uint8_t ONE = 0 , COMPOSED = 1 , NONE = 2;
+ const std::size_t base = C.size();
+ T.open( R.size() );
+ S.clear();
+ C.reserve( base + R.size() );
+ for( const auto & x : R ) {
+  const E & e = *std::get_if< I >( &x );
+  bool fresh = false;
+  std::uint32_t * const at = T.find( std::uint64_t( e.h ) , fresh );
+  if( at == nullptr ) [[unlikely]] {
+   C.erase( C.begin() + std::ptrdiff_t( base ) , C.end() );
+   return( false );
+   }
+  const bool touch = same( e.from , e.to );
+  if( fresh ) {
+   *at = std::uint32_t( S.size() );
+   C.emplace_back( std::in_place_index< I > , e );
+   S.push_back( touch ? NONE : ONE );
+   continue;
+   }
+  if( touch )
+   continue;
+  E & y = *std::get_if< I >( &C[ base + *at ] );
+  std::uint8_t & z = S[ *at ];
+  if( z == NONE ) {
+   y = e;
+   z = ONE;
+   continue;
+   }
+  V t = y.to;
+  reduceTo< Red >( t , e );
+  if( same( y.from , t ) )
+   z = NONE;
+  else {
+   y.to = std::move( t );
+   z = COMPOSED;
+   }
+  }
+ // the composed changes as the list tells them, those that vanished out
+ std::size_t w = base;
+ for( std::size_t i = 0 ; i < S.size() ; ++i ) {
+  if( S[ i ] == NONE )
+   continue;
+  if( S[ i ] == COMPOSED ) {
+   const E & y = *std::get_if< I >( &C[ base + i ] );
+   C[ w ] = netChange< L , A , H , V , E >( y.h , y.from , y.to );
+   }
+  else if( w != base + i )
+   C[ w ] = std::move( C[ base + i ] );
+  ++w;
+  }
+ C.erase( C.begin() + std::ptrdiff_t( w ) , C.end() );
+ return( true );
+ }
+
 /// the net events of a run of events of items appended to \f$ C \f$ by the
 /// engine \f$ P \f$: one chain of net events per handle, in the order of
-/// their first events. The chains of the handles are found by the
+/// their first events. A run of changes of one kind of integer handles
+/// that commute is coalesced by `coalesceKind()`, with no visit of a
+/// variant; the chains of the handles of the other runs are found by the
 /// `FlatHashTable` of the engine from the hash of 64 bits of a handle to the
 /// last chain of that hash, the chains of one hash linked through their
 /// slots, so that an event costs one probe; a chain keeps up to two net
@@ -1657,10 +1787,26 @@ template< class L >
 void coalesceRun( std::span< const variant_t< L > > R ,
 		  std::vector< variant_t< L > > & C , RunEngine< L > & P )
 {
- P.reserve( R.size() );
+ if( ! R.empty() && ( R.size() < std::size_t( 0xFFFFFFFFu ) ) ) {
+  const std::size_t k = R.front().index();
+  const bool one = std::all_of( R.begin() , R.end() , [ k ]( const auto & x ) {
+   return( x.index() == k );
+   } );
+  if( one && std::visit(
+	       [ & ]( const auto & e ) -> bool {
+		using E = std::decay_t< decltype( e ) >;
+		if constexpr( kind_run< L , E > )
+		 return( coalesceKind< L , E >( R , C , P.table , P.state ) );
+		else
+		 return( false );
+	        } ,
+	       R.front() ) )
+   return;
+  }
+ P.pending.reserve( R.size() );
  for( const auto & x : R )
-  P.push( x );
- P.take( C );
+  P.pending.push( x );
+ P.pending.take( C );
  }
 
 /// the net events of a run of events of items appended to \f$ C \f$, by an
