@@ -42,68 +42,70 @@ links to the section of the manual that explains it, and each other library to
 its paper or manual, or else to its sources). A ratio is the time of the other
 library divided by that of ADS (above 1 when ADS is faster), and the median and
 the range are taken over the cases and the sizes of the benchmark. All the
-numbers come from one campaign on an AMD EPYC 9654 with g++ 13.3 at `-O3
--march=native`, each structure in a separate process pinned to a core that no
-other program used meanwhile, and each cell the median of 11 runs; two runs of
-the same code differ by 2.1% at the 90th percentile of the cells.
-[`results/README.md`](results/README.md) gives the summary of all the 83
-benchmarks, the tables of all the structures and the conditions of the machine,
-and appendix B of the manual describes the programs.
+numbers come from one run on an AMD EPYC 9654 with g++ 13.3 at `-O3
+-march=native`, each structure in a separate process pinned to a core of a
+NUMA node that no other program used meanwhile, and each cell the median of 11
+runs; two runs of the same code in the same process differ by 1.9% at the 90th
+percentile of the cells. [`results/README.md`](results/README.md) gives the
+summary of all the benchmarks, the tables of all the structures, the
+conditions of the machine and the cells that are not comparable, and appendix
+B of the manual describes the programs.
 
-The column after each range is the verdict against the noise $b$ = 2.1%: + when
+The column after each range is the verdict against the noise $b$ = 1.9%: + when
 ADS is faster in every cell (the range lies above $1 + b$), − when it is slower
 in every cell (below $1 / ( 1 + b )$), ≈ when the median lies between the two,
 and ± otherwise, usually when ADS is faster in some cells and slower in others.
-Over all the 879 comparisons of the campaign (each structure of ADS against
-each library of its benchmark), there are 402 +, 50 −, 170 ≈ and 257 ±.
+Over all the 1100 comparisons of the run (each structure of ADS against each
+library of its benchmark), there are 516 +, 104 −, 194 ≈ and 286 ±.
 
 | benchmark | ADS | std: median | range | | strongest other | median | range | |
 |---|---|--:|--:|:-:|---|--:|--:|:-:|
-| sort uint32 | [`ADS::sort`](https://dmeoli.github.io/ADS/manual/latest/chapters/12-sort.html#sec-12-14) | 40 | 8.78 to 114 | + | [vqsort](https://doi.org/10.1002/spe.3142) | 2.41 | 0.97 to 42 | ± |
-| sort double | [`ADS::sort`](https://dmeoli.github.io/ADS/manual/latest/chapters/12-sort.html#sec-12-14) | 28 | 14 to 73 | + | [scandum](https://github.com/scandum/fluxsort) | 3.20 | 0.95 to 4.87 | ± |
-| sort string | [`ADS::sort`](https://dmeoli.github.io/ADS/manual/latest/chapters/12-sort.html#sec-12-11) | 7.51 | 5.00 to 9.76 | + | [ska_sort](https://probablydance.com/2016/12/27/i-wrote-a-faster-sorting-algorithm/) | 2.34 | 1.17 to 2.84 | + |
-| hash maps | [`ADS::FlatHashTable`](https://dmeoli.github.io/ADS/manual/latest/chapters/07-dictionary.html#sec-7-6) | 4.37 | 1.69 to 22 | + | [unordered_dense](https://github.com/martinus/unordered_dense) | 1.00 | 0.07 to 2.03 | ≈ |
-| ordered | [`ADS::BTreeMap`](https://dmeoli.github.io/ADS/manual/latest/chapters/08-tree.html#sec-8-11) | 10 | 3.09 to 77 | + | [Abseil](https://abseil.io/about/design/btree) | 2.45 | 0.97 to 7.17 | ± |
-| array search | [`ADS::SPlusTree`](https://dmeoli.github.io/ADS/manual/latest/chapters/06-search.html#sec-6-3) | 6.30 | 3.61 to 9.47 | + | [Khuong-Morin](https://doi.org/10.1145/3053370) | 2.41 | 1.76 to 3.23 | + |
-| select | [`ADS::nthElement`](https://dmeoli.github.io/ADS/manual/latest/chapters/06-search.html#sec-6-8) | 6.34 | 1.17 to 14 | + | [miniselect](https://github.com/danlark1/miniselect) | 1.51 | 0.69 to 6.92 | ± |
-| multiway merge | [`ADS::multiwayMerge`](https://dmeoli.github.io/ADS/manual/latest/chapters/09-priority.html#sec-9-11) | 2.39 | 1.87 to 3.30 | + | [tlx](https://tlx.github.io/) | 1.72 | 0.96 to 2.03 | ± |
-| intersection | [`ADS::intersect`](https://dmeoli.github.io/ADS/manual/latest/chapters/10-set.html#sec-10-6) | 9.24 | 2.26 to 68 | + | [Lemire](https://doi.org/10.1002/spe.2326) | 1.21 | 0.80 to 2.28 | ± |
-| fingerprints | [`ADS::rowFingerprint`](https://dmeoli.github.io/ADS/manual/latest/chapters/07-dictionary.html#sec-7-3-6) | 5.55 | 3.18 to 8.41 | + | [Boost](https://www.boost.org/doc/libs/1_83_0/libs/container_hash/doc/html/hash.html) | 7.01 | 1.89 to 9.87 | + |
-| discrete | [`ADS::AliasTable`](https://dmeoli.github.io/ADS/manual/latest/chapters/17-numeric.html#sec-17-9) | 12 | 6.78 to 17 | + | [Boost](https://www.boost.org/doc/libs/1_83_0/doc/html/boost/random/discrete_distribution.html) | 1.97 | 1.87 to 2.05 | + |
-| generators | [`ADS::Xoshiro256`](https://dmeoli.github.io/ADS/manual/latest/chapters/17-numeric.html#sec-17-9) | 2.23 | 2.16 to 2.30 | + | [PCG](https://www.pcg-random.org/paper.html) | 1.18 | 1.14 to 1.22 | + |
-| filters | [`ADS::CuckooFilter 8`](https://dmeoli.github.io/ADS/manual/latest/chapters/10-set.html#sec-10-9) |  |  |  | [fastfilter](https://github.com/FastFilter/fastfilter_cpp) | 1.89 | 1.28 to 3.35 | + |
-| perfect hashing | [`ADS::MinimalPerfectHash`](https://dmeoli.github.io/ADS/manual/latest/chapters/07-dictionary.html#sec-7-8-3) |  |  |  | [PTHash](https://doi.org/10.1145/3404835.3462849) | 1.38 | 1.31 to 1.45 | + |
-| boolset | [`ADS::BoolSet`](https://dmeoli.github.io/ADS/manual/latest/chapters/10-set.html#sec-10-2) |  |  |  | [Roaring](https://doi.org/10.1002/spe.2560) | 1.99 | 1.59 to 14 | + |
-| suffix array | [`ADS::suffixArray`](https://dmeoli.github.io/ADS/manual/latest/chapters/15-string.html#sec-15-5-2) |  |  |  | [libsais](https://github.com/IlyaGrebnov/libsais) | 1.21 | 0.86 to 12 | ± |
-| edit distance | [`ADS::levenshtein`](https://dmeoli.github.io/ADS/manual/latest/chapters/15-string.html#sec-15-4-5) |  |  |  | [rapidfuzz](https://github.com/rapidfuzz/rapidfuzz-cpp) | 1.63 | 0.97 to 141 | ± |
-| lcs | [`ADS::lcsLength`](https://dmeoli.github.io/ADS/manual/latest/chapters/15-string.html#sec-15-4-2) |  |  |  | [rapidfuzz](https://github.com/rapidfuzz/rapidfuzz-cpp) | 1.30 | 1.12 to 1.39 | + |
-| hull | [`ADS::convexHull`](https://dmeoli.github.io/ADS/manual/latest/chapters/16-geometry.html#sec-16-2-2) |  |  |  | [CGAL](https://doc.cgal.org/5.6.1/Convex_hull_2/index.html) | 4.56 | 2.93 to 8.44 | + |
-| dijkstra | [`StaticGraph, IndexedDaryHeap<4>`](https://dmeoli.github.io/ADS/manual/latest/chapters/14-graph.html#sec-14-8) | 2.79 | 1.25 to 4.73 | + | [Boost](https://www.boost.org/doc/libs/1_83_0/libs/graph/doc/dijkstra_shortest_paths.html) | 1.51 | 0.99 to 1.93 | ± |
-| memory | [`ADS::ObjectPool`](https://dmeoli.github.io/ADS/manual/latest/chapters/05-memory.html#sec-5-5) | 8.92 | 3.62 to 14 | + | [Boost](https://www.boost.org/doc/libs/1_83_0/libs/pool/doc/html/index.html) | 1.68 | 1.16 to 11 | + |
-| bignum | [`ADS::BigInteger`](https://dmeoli.github.io/ADS/manual/latest/chapters/17-numeric.html#sec-17-3) |  |  |  | [GMP](https://gmplib.org/manual/) | 1.00 | 0.79 to 1.12 | ≈ |
-| gemm | [`ADS::gemm`](https://dmeoli.github.io/ADS/manual/latest/chapters/17-numeric.html#sec-17-6) |  |  |  | [OpenBLAS](https://github.com/OpenMathLib/OpenBLAS) | 1.00 | 1.00 to 1.01 | ≈ |
-| bwt | [`ADS::bwt`](https://dmeoli.github.io/ADS/manual/latest/chapters/21-compression.html#sec-21-10) |  |  |  | [libsais](https://github.com/IlyaGrebnov/libsais) | 0.85 | 0.72 to 0.87 | − |
-| dac | [`ADS::DirectAccessCodes b=8`](https://dmeoli.github.io/ADS/manual/latest/chapters/21-compression.html#sec-21-8) |  |  |  | [sdsl](https://doi.org/10.1007/978-3-319-07959-2_28) | 1.04 | 1.01 to 1.34 | ± |
-| mpsc | [`ADS::MPSCInbox`](https://dmeoli.github.io/ADS/manual/latest/chapters/24-concurrent.html#sec-24-4) |  |  |  | [moodycamel](https://moodycamel.com/blog/2014/a-fast-general-purpose-lock-free-queue-for-c++) | 0.34 | 0.30 to 0.38 | − |
-| lz | [`ADS::lzssParseHashed`](https://dmeoli.github.io/ADS/manual/latest/chapters/21-compression.html#sec-21-9) |  |  |  | [LZ4](https://github.com/lz4/lz4) | 0.07 | 0.06 to 0.10 | − |
+| sort uint32 | [`ADS::sort`](https://dmeoli.github.io/ADS/manual/latest/chapters/12-sort.html#sec-12-14) | 40 | 8.70 to 115 | + | [scandum](https://github.com/scandum/fluxsort) | 2.47 | 1.10 to 5.80 | + |
+| sort double | [`ADS::sort`](https://dmeoli.github.io/ADS/manual/latest/chapters/12-sort.html#sec-12-14) | 29 | 14 to 68 | + | [scandum](https://github.com/scandum/fluxsort) | 3.08 | 0.93 to 4.95 | ± |
+| sort string | [`ADS::sort`](https://dmeoli.github.io/ADS/manual/latest/chapters/12-sort.html#sec-12-11) | 7.55 | 5.01 to 9.31 | + | [ska_sort](https://probablydance.com/2016/12/27/i-wrote-a-faster-sorting-algorithm/) | 2.27 | 1.26 to 2.83 | + |
+| hash maps | [`ADS::FlatHashTable`](https://dmeoli.github.io/ADS/manual/latest/chapters/07-dictionary.html#sec-7-6) | 3.73 | 1.49 to 22 | + | [unordered_dense](https://github.com/martinus/unordered_dense) | 0.89 | 0.07 to 1.52 | ± |
+| ordered | [`ADS::BTreeMap`](https://dmeoli.github.io/ADS/manual/latest/chapters/08-tree.html#sec-8-11) | 11 | 3.05 to 79 | + | [Abseil](https://abseil.io/about/design/btree) | 2.50 | 1.39 to 5.91 | + |
+| array search | [`ADS::SPlusTree`](https://dmeoli.github.io/ADS/manual/latest/chapters/06-search.html#sec-6-3) | 6.11 | 3.58 to 9.49 | + | [Khuong-Morin](https://doi.org/10.1145/3053370) | 2.45 | 1.73 to 3.24 | + |
+| select | [`ADS::nthElement`](https://dmeoli.github.io/ADS/manual/latest/chapters/06-search.html#sec-6-8) | 6.35 | 1.36 to 20 | + | [miniselect](https://github.com/danlark1/miniselect) | 1.60 | 0.70 to 6.37 | ± |
+| multiway merge | [`ADS::multiwayMerge`](https://dmeoli.github.io/ADS/manual/latest/chapters/09-priority.html#sec-9-11) | 2.40 | 1.87 to 3.47 | + | [tlx](https://tlx.github.io/) | 1.76 | 0.95 to 2.08 | ± |
+| intersection | [`ADS::intersect`](https://dmeoli.github.io/ADS/manual/latest/chapters/10-set.html#sec-10-6) | 7.39 | 1.29 to 64 | + | [Lemire](https://doi.org/10.1002/spe.2326) | 0.89 | 0.34 to 2.28 | ± |
+| fingerprints | [`ADS::rowFingerprint`](https://dmeoli.github.io/ADS/manual/latest/chapters/07-dictionary.html#sec-7-3-6) | 6.67 | 3.23 to 11 | + | [Boost](https://www.boost.org/doc/libs/1_83_0/libs/container_hash/doc/html/hash.html) | 8.67 | 1.83 to 12 | + |
+| discrete | [`ADS::AliasTable`](https://dmeoli.github.io/ADS/manual/latest/chapters/17-numeric.html#sec-17-9) | 12 | 7.14 to 17 | + | [Boost](https://www.boost.org/doc/libs/1_83_0/doc/html/boost/random/discrete_distribution.html) | 2.20 | 2.11 to 2.32 | + |
+| generators | [`ADS::Xoshiro256`](https://dmeoli.github.io/ADS/manual/latest/chapters/17-numeric.html#sec-17-9) | 2.20 | 2.15 to 2.25 | + | [PCG](https://www.pcg-random.org/paper.html) | 1.17 | 1.14 to 1.20 | + |
+| filters | [`ADS::CuckooFilter 8`](https://dmeoli.github.io/ADS/manual/latest/chapters/10-set.html#sec-10-9) |  |  |  | [fastfilter](https://github.com/FastFilter/fastfilter_cpp) | 1.50 | 0.96 to 2.81 | ± |
+| perfect hashing | [`ADS::MinimalPerfectHash`](https://dmeoli.github.io/ADS/manual/latest/chapters/07-dictionary.html#sec-7-8-3) |  |  |  | [PTHash](https://doi.org/10.1145/3404835.3462849) | 1.40 | 1.30 to 1.46 | + |
+| boolset | [`ADS::BoolSet`](https://dmeoli.github.io/ADS/manual/latest/chapters/10-set.html#sec-10-2) |  |  |  | [Roaring](https://doi.org/10.1002/spe.2560) | 1.96 | 1.53 to 14 | + |
+| suffix array | [`ADS::suffixArray`](https://dmeoli.github.io/ADS/manual/latest/chapters/15-string.html#sec-15-5-2) |  |  |  | [libsais](https://github.com/IlyaGrebnov/libsais) | 1.20 | 0.86 to 11 | ± |
+| edit distance | [`ADS::levenshtein`](https://dmeoli.github.io/ADS/manual/latest/chapters/15-string.html#sec-15-4-5) |  |  |  | [rapidfuzz](https://github.com/rapidfuzz/rapidfuzz-cpp) | 1.63 | 0.98 to 143 | ± |
+| lcs | [`ADS::lcsLength`](https://dmeoli.github.io/ADS/manual/latest/chapters/15-string.html#sec-15-4-2) |  |  |  | [rapidfuzz](https://github.com/rapidfuzz/rapidfuzz-cpp) | 1.30 | 1.14 to 1.46 | + |
+| hull | [`ADS::convexHull`](https://dmeoli.github.io/ADS/manual/latest/chapters/16-geometry.html#sec-16-2-2) |  |  |  | [CGAL](https://doc.cgal.org/5.6.1/Convex_hull_2/index.html) | 4.53 | 2.87 to 8.43 | + |
+| dijkstra | [`StaticGraph, IndexedDaryHeap<4>`](https://dmeoli.github.io/ADS/manual/latest/chapters/14-graph.html#sec-14-8) | 2.30 | 0.90 to 4.51 | ± | [Boost](https://www.boost.org/doc/libs/1_83_0/libs/graph/doc/dijkstra_shortest_paths.html) | 1.43 | 0.68 to 1.92 | ± |
+| memory | [`ADS::ObjectPool`](https://dmeoli.github.io/ADS/manual/latest/chapters/05-memory.html#sec-5-5) | 8.87 | 3.84 to 14 | + | [Boost](https://www.boost.org/doc/libs/1_83_0/libs/pool/doc/html/index.html) | 1.79 | 1.13 to 11 | + |
+| bignum | [`ADS::BigInteger`](https://dmeoli.github.io/ADS/manual/latest/chapters/17-numeric.html#sec-17-3) |  |  |  | [GMP](https://gmplib.org/manual/) | 1.00 | 0.82 to 1.13 | ≈ |
+| gemm | [`ADS::gemm`](https://dmeoli.github.io/ADS/manual/latest/chapters/17-numeric.html#sec-17-6) |  |  |  | [OpenBLAS](https://github.com/OpenMathLib/OpenBLAS) | 1.00 | 0.99 to 1.00 | ≈ |
+| bwt | [`ADS::bwt`](https://dmeoli.github.io/ADS/manual/latest/chapters/21-compression.html#sec-21-10) |  |  |  | [libsais](https://github.com/IlyaGrebnov/libsais) | 0.86 | 0.72 to 0.87 | − |
+| dac | [`ADS::DirectAccessCodes b=4`](https://dmeoli.github.io/ADS/manual/latest/chapters/21-compression.html#sec-21-8) |  |  |  | [sdsl](https://doi.org/10.1007/978-3-319-07959-2_28) | 1.73 | 1.21 to 1.76 | + |
+| mpsc | [`ADS::MPSCInbox`](https://dmeoli.github.io/ADS/manual/latest/chapters/24-concurrent.html#sec-24-4) |  |  |  | [moodycamel](https://moodycamel.com/blog/2014/a-fast-general-purpose-lock-free-queue-for-c++) | 1.58 | 1.51 to 1.65 | + |
+| lz | [`ADS::lzBicriteriaDecode`](https://dmeoli.github.io/ADS/manual/latest/chapters/21-compression.html#sec-21-9) |  |  |  | [LZ4](https://github.com/lz4/lz4) | 0.39 | 0.37 to 0.76 | − |
 
-`ADS::sort()` is faster than `std::sort` in all the cells, by 5.9 to 40 times
+`ADS::sort()` is faster than `std::sort` in all the cells, by 6.1 to 40 times
 in the median of each type of key, and faster than the strongest of the other
-libraries in the median of each type, by 1.1 to 3.2 times (although these tie
+libraries in the median of each type, by 1.1 to 3.1 times (although these tie
 or win on some cells). The B-tree, the S+-tree, the selection, the multiway
-merge, the filters, `BoolSet` and the edit distances are ahead of the best
-library of their field by 1.5 to 2.5 times in the median, the fingerprints of
-rows and the alias table are faster than Boost in every cell, by 7 and 2 times
-in the median, and the convex hull is 4.6 times faster than that of CGAL, while
-`BigInteger` and `gemm()` tie GMP and OpenBLAS, on which they run. It is fair
-to remark, however, that ADS loses where the other libraries have kernels
-engineered for one task: LZ4 parses and decodes 12 to 14 times faster than the
-LZSS of ADS, the queue of moodycamel is 2.9 times faster than `MPSCInbox`, sdsl
-accesses its direct access codes 1.9 times faster, and libsais builds the BWT
-1.2 times faster. On 8 threads, the parallel sorts are 1.8 to 4.6 times faster
+merge, the cuckoo filters, `BoolSet` and the edit distances are ahead of the
+best library of their field by 1.5 to 2.5 times in the median, the
+fingerprints of rows and the alias table are faster than Boost in every cell,
+by 8.7 and 2.2 times in the median, `MPSCInbox` is 1.6 times faster than the
+queue of moodycamel, and the convex hull is 4.5 times faster than that of
+CGAL, while `BigInteger` and `gemm()` tie GMP and OpenBLAS, on which they run.
+It is fair to remark, however, that ADS loses where the other libraries have
+kernels engineered for one task: LZ4 decodes 1.3 to 2.7 times faster than the
+bicriteria parse of ADS (and 11 to 12 times faster than its LZSS), libsais
+builds the BWT 1.2 times faster, and the SIMD intersections of Lemire are 1.1
+times faster than `intersect()` in the median, up to 2.9 times on lists of
+equal length. On 8 threads, the parallel sorts are 4.3 to 8.4 times faster
 than those of oneTBB, `std::execution` and the parallel mode of libstdc++ in
-the median, on a par with IPS4o on 64-bit integers and 1.1 times slower than it
-on strings.
+the median, and 1.6 to 2.0 times faster than IPS4o, which wins on some cells.
 
 ## Getting started
 
