@@ -2329,6 +2329,8 @@ engineered_modification  mod-relaxation-relay allentamenti subito, restrizioni i
 engineered_modification  mod-shadow-every    Shadow che ricalcola da zero un lotto ogni k
 engineered_modification  mod-event-log       registro degli eventi netti, ripetizione, su file e ritorno
 engineered_modification  mod-deferred        eventi da più thread, effetto netto letto dal consumatore
+engineered_modification  mod-mute-mask       mute come maschera dei tipi, live e heard
+engineered_modification  mod-kind-runs       run di un tipo coalizzati per sondaggio
 
 # the model-based tests of the subject, beyond the book (ctest -L model)
 engineered_model  model-array        sequenze a caso su un array contro il modello
