@@ -456,6 +456,21 @@ ADS_TEST( "radix-heap" )
  E.clear();
  E.push( 5 , 0u );  // any key after clear()
  CHECK( E.topKey() == 0u && E.size() == 1 );
+ {
+  RadixHeap< int > F;   // clear() of a heap in many buckets, then keys
+  std::mt19937 g( 3 );  // below its last one, in their order
+  for( int i = 0 ; i < 500 ; ++i )
+   F.push( i , unsigned( g() % 100000 ) );
+  for( int i = 0 ; i < 50 ; ++i )
+   F.pop();
+  F.clear();
+  CHECK( F.empty() && ( F.size() == 0 ) );
+  for( int i = 0 ; i < 200 ; ++i )
+   F.push( i , unsigned( 199 - i ) );
+  for( unsigned k = 0 ; k < 200 ; ++k )
+   CHECK( ( F.topKey() == k ) && ( F.pop() == int( 199 - k ) ) );
+  CHECK( F.empty() );
+  }
 
  RadixHeap< char , std::int64_t , 4 > X;  // the extremes
  X.push( 'c' , LLONG_MAX );
