@@ -1212,9 +1212,10 @@ places with a head and a tail, since each node enters it at most once, so that
 $n$ insertions never pass its end and no place is reused: the test of the wrap
 of the circular `ArrayQueue` of [chapter 4](04-queue.md#ch-4), which was the
 default, is gone (since 0.2.0; 19% fewer instructions on a grid of $2^{20}$
-nodes, as counted by cachegrind). One can give any queue with `enqueue()` and `dequeue()` in
-its place. One may also give a `VisitCounts`, which records the nodes taken out of
-the queue and the edges examined (these are the same on all queues). The
+nodes, as counted by cachegrind). One can give any queue with `enqueue()` and
+`dequeue()` in its place. One may also give a `VisitCounts`, which records the
+nodes taken out of the queue and the edges examined (these are the same on all
+queues). The
 counts are a policy (since 0.2.0): the overload that takes them by reference
 accepts any type with the fields `nodes` and `edges` (the concept
 `VisitCounters`) and adds the work of the run to them, kept in a local while
@@ -3102,10 +3103,11 @@ these hold for the distances and for nothing else, whatever the matrix that
 the algorithm reads. The round $k$ writes each row $u$ with
 $d[ u ][ k ] < \infty$ at every place, the new value or the old one chosen
 with no jump, so that the loop on $v$ vectorizes (since 0.2.0; 3.6 times fewer
-instructions on 400 nodes, as counted by cachegrind); the order of the relaxations, and
-hence $d$ and $p$, are those of (14.7). Its matrices have $\mathrm{bound}()$
-rows, and those of a deleted name stay at $\infty$ and `NIL`. After the insertion of an
-edge $( a , b )$ of cost $w$ a path that improves uses it once. Hence
+instructions on 400 nodes, as counted by cachegrind); the order of the
+relaxations, and hence $d$ and $p$, are those of (14.7). Its matrices have
+$\mathrm{bound}()$ rows, and those of a deleted name stay at $\infty$ and
+`NIL`. After the insertion of an edge $( a , b )$ of cost $w$ a path that
+improves uses it once. Hence
 `addEdge( R , a , b , w )` updates the matrices by
 $d[ u ][ v ] \gets \min\{ d[ u ][ v ] , d[ u ][ a ] + w + d[ b ][ v ] \}$ in
 $O( n^2 )$, provided the edge closes no negative cycle, i.e.,
@@ -3198,8 +3200,8 @@ $-0$ the word of $+0$), in $O( m )$ time and with the same order as the
 stable sort by comparisons that it replaces, which any other type of weight
 keeps (since 0.2.0). As counted by cachegrind on $2^{18}$ nodes and $2^{20}$
 edges, it halves the instructions on `int` weights and makes 20 times fewer
-mispredicted branches on both `int` and `double` weights, whose 8 bytes take
-5% more instructions than the sort by comparisons. On weights in $[ 0 , k )$ that
+mispredicted branches on both `int` and `double` weights, whose 8 bytes take 5%
+more instructions than the sort by comparisons. On weights in $[ 0 , k )$ that
 are not integers the counting sort is on $\lfloor w \rfloor$, and each bucket
 that is not already in order is then sorted within it, stably (since 0.2.0;
 before, the edges of a bucket kept the order of the input, so that weights
