@@ -123,15 +123,24 @@ AllPairs< typename G::Weight > floydWarshall( const G & g )
  // every entry is the cost of a path, and in it the sum of two, while
  // after it the entries can fall exponentially in n and overflow D
  for( int k = 0 ; ( k < n ) && ! R.negativeCycle ; ++k ) {
+  const D * const dk = R.d[ k ].data();
+  const int * const pk = R.p[ k ].data();
   for( int u = 0 ; u < n ; ++u ) {
-   if( R.d[ u ][ k ] == INF )
+   const D duk = R.d[ u ][ k ];
+   if( duk == INF )
     continue;
-   for( int v = 0 ; v < n ; ++v )
-    if( ( R.d[ k ][ v ] != INF ) &&
-	( R.d[ u ][ k ] + R.d[ k ][ v ] < R.d[ u ][ v ] ) ) {
-     R.d[ u ][ v ] = R.d[ u ][ k ] + R.d[ k ][ v ];
-     R.p[ u ][ v ] = R.p[ k ][ v ];
-     }
+   // the row of u written at every place, with no jump, so that the loop
+   // vectorizes; the row of k does not change in the round, since
+   // d[ k ][ k ] = 0 before the first negative cycle
+   D * const du = R.d[ u ].data();
+   int * const pu = R.p[ u ].data();
+   for( int v = 0 ; v < n ; ++v ) {
+    const D x = dk[ v ];
+    const D nd = x != INF ? duk + x : INF;
+    const bool take = nd < du[ v ];
+    du[ v ] = take ? nd : du[ v ];
+    pu[ v ] = take ? pk[ v ] : pu[ v ];
+    }
    }
   for( int u = 0 ; u < n ; ++u )
    if( R.d[ u ][ u ] < D( 0 ) )
@@ -150,19 +159,27 @@ void addEdge( AllPairs< D > & R , int a , int b , const D & w )
  ADS_PRE( ( R.d[ b ][ a ] == INF ) || ! ( w + R.d[ b ][ a ] < D( 0 ) ) );
  if( w >= R.d[ a ][ b ] )
   return;
- const auto d = R.d;
- const auto p = R.p;
+ // in place, with no copy of the matrices: d[ u ][ a ] falls only by a
+ // path through ( a , b ) back to a, and d[ b ][ v ] only by one from b
+ // through ( a , b ), both a cycle of cost w + d[ b ][ a ] >= 0, so that
+ // the row of b and the column of a, read below, do not change
+ const D * const db = R.d[ b ].data();
+ const int * const pb = R.p[ b ].data();
  for( int u = 0 ; u < n ; ++u ) {
-  if( ( u != a ) && ( d[ u ][ a ] == INF ) )
+  if( u == b )
+   continue;  // d[ b ][ a ] + w + d[ b ][ v ] >= d[ b ][ v ]
+  if( ( u != a ) && ( R.d[ u ][ a ] == INF ) )
    continue;
-  const D du = u == a ? D( 0 ) : d[ u ][ a ];
+  const D du = u == a ? D( 0 ) : R.d[ u ][ a ];
+  D * const ru = R.d[ u ].data();
+  int * const qu = R.p[ u ].data();
   for( int v = 0 ; v < n ; ++v ) {
-   if( ( v != b ) && ( d[ b ][ v ] == INF ) )
+   if( ( v != b ) && ( db[ v ] == INF ) )
     continue;
-   const D dv = v == b ? D( 0 ) : d[ b ][ v ];
-   if( du + w + dv < R.d[ u ][ v ] ) {
-    R.d[ u ][ v ] = du + w + dv;
-    R.p[ u ][ v ] = v == b ? a : p[ b ][ v ];
+   const D dv = v == b ? D( 0 ) : db[ v ];
+   if( du + w + dv < ru[ v ] ) {
+    ru[ v ] = du + w + dv;
+    qu[ v ] = v == b ? a : pb[ v ];
     }
    }
   }

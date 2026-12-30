@@ -20,6 +20,32 @@ namespace ADS
 namespace detail
 {
 
+/// the QUEUE of a visit in breadth, where each node enters at most once: a
+/// vector of n places with a head and a tail, with no wrap, since n
+/// insertions never pass its end
+class VisitQueue
+{
+ public:
+ explicit VisitQueue( int n )
+     : f_A( new int[ std::size_t( std::max( n , 1 ) ) ] ) ,
+       f_n( std::size_t( std::max( n , 1 ) ) ) { }
+ ADS_LEVEL_TAG void enqueue( int v ) {
+  ADS_PRE( f_t < f_n );
+  f_A[ f_t++ ] = v;
+  }
+ ADS_LEVEL_TAG int dequeue( void ) {
+  ADS_PRE( f_h < f_t );
+  return( f_A[ f_h++ ] );
+  }
+ [[nodiscard]] bool empty( void ) const { return( f_h == f_t ); }
+
+ private:
+ std::unique_ptr< int[] > f_A;  ///< the nodes, in their order of arrival
+ std::size_t f_n;               ///< the places
+ std::size_t f_h = 0;           ///< the place of the front
+ std::size_t f_t = 0;           ///< the place after the back
+ };
+
 /// a frame of the recursion of a visit in depth, kept on an explicit stack
 /// so that a path of 10^5 nodes does not overflow the stack of the calls:
 /// the node, its adjacent nodes and the place of the next one
@@ -111,7 +137,7 @@ void bfs( const G & g , int r , FN && node , FE && edge )
 {
  ADS_PRE( g.hasNode( r ) );
  std::vector< bool > visited( g.bound() , false );
- ArrayQueue< int > S( std::max( g.n() , 1 ) );
+ detail::VisitQueue S( g.n() );
  S.enqueue( r );
  visited[ r ] = true;
  while( ! S.empty() ) {
@@ -180,7 +206,7 @@ std::pair< std::vector< int > , std::vector< int > > distance( const G & g ,
 							      int r )
 {
  ADS_PRE( g.hasNode( r ) );
- ArrayQueue< int > S( std::max( g.n() , 1 ) );
+ detail::VisitQueue S( g.n() );
  return( distance( g , r , S ) );
  }
 

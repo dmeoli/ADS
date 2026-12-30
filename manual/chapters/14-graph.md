@@ -1207,9 +1207,13 @@ and it is a shortest path. The nodes not reachable keep $\infty$ by [Lemma
 14.6](14-graph.md#lem-14-6), and a set of sources at distance 0 changes only
 the base of the induction. $\square$
 
-In `distance()` the queue is an `ArrayQueue` of [chapter 4](04-queue.md#ch-4)
-by default, and one can give any queue with `enqueue()` and `dequeue()` in its
-place. One may also give a `VisitCounts`, which records the nodes taken out of
+In `distance()` and in `bfs()` the queue is by default a vector of $n$
+places with a head and a tail, since each node enters it at most once, so that
+$n$ insertions never pass its end and no place is reused: the test of the wrap
+of the circular `ArrayQueue` of [chapter 4](04-queue.md#ch-4), which was the
+default, is gone (since 0.2.0; 19% fewer instructions on a grid of $2^{20}$
+nodes, as counted by cachegrind). One can give any queue with `enqueue()` and `dequeue()` in
+its place. One may also give a `VisitCounts`, which records the nodes taken out of
 the queue and the edges examined (these are the same on all queues). The
 counts are a policy (since 0.2.0): the overload that takes them by reference
 accepts any type with the fields `nodes` and `edges` (the concept
@@ -2777,7 +2781,22 @@ head afterwards. The enumeration `Frontier` names the six structures of
 the prototype with each of them. `dijkstra()` is the prototype on the 4-ary
 heap `IndexedDaryHeap< D , 4 >` ([chapter 9](09-priority.md#ch-9)), in
 $O( m \log n )$ time (since 0.2.0; before, it was the list of the book, in
-$O( n^2 )$ time, which `dijkstraList()` keeps). The result is a
+$O( n^2 )$ time, which `dijkstraList()` keeps). It runs as a loop of its own
+(since 0.2.0), with the same operations on the heap as the prototype on it,
+hence the same tree and the same order, but with the position of a node in
+the heap as its flag of $S$, the distance of the node extracted read from the
+heap, and no count of the edges of the walks, which only a negative cost
+needs: at the first negative cost it starts again as the prototype, which
+finds the negative cycles. On unsigned integer costs it runs on the radix heap
+of [section 9.9](09-priority.md#sec-9-9) instead, monotone since no cost is
+negative, in $O( m + n \log C )$ time for $C$ the largest cost: a node is
+pushed again when its distance falls, and a copy whose key is not its
+distance is skipped when it comes out, so that among the ties it may give
+another tree and another order than the 4-ary heap (since 0.2.0). As counted
+by cachegrind on a grid of $2^{18}$ nodes with shortcuts, the loop executes
+11% fewer instructions than the prototype on the same heap (13% when
+`dijkstra( g , r , false )` keeps no order), and the radix heap 31% fewer,
+with 71% fewer mispredicted branches. The result is a
 `ShortestPathTree` with the distances, the parents, the nodes in the order of
 extraction and the flag of a negative cycle. In it, `infinity< D >()` is the
 infinite distance of the type `D` (the infinity of a floating type, the largest
@@ -2835,6 +2854,8 @@ shortestPaths( const G & g , int r , S & frontier , K & k );
 template< Graph G >
 auto dijkstra( const G & g , int r );
 template< Graph G >
+auto dijkstra( const G & g , int r , bool order );
+template< Graph G >
 auto dijkstraList( const G & g , int r );
 template< Graph G >
 auto bellmanFordMoore( const G & g , int r );
@@ -2872,7 +2893,8 @@ prototype and its cost ([Montresor 2025, §11.3 to
 |---|---|---|---|---|
 | priority queue on an unsorted list | `LIST`, `dijkstraList()` | [Dijkstra 1959](Z-bibliography.md#ref-dijkstra1959) | $O( n^2 )$ | correct, a node possibly extracted more than once |
 | binary heap | `HEAP` | [Johnson 1977](Z-bibliography.md#ref-johnson1977) | $O( m \log n )$ | as above |
-| 4-ary heap of the nodes | `dijkstra()` | [Johnson 1977](Z-bibliography.md#ref-johnson1977) | $O( m \log n )$ | as above |
+| 4-ary heap of the nodes | `dijkstra()` | [Johnson 1977](Z-bibliography.md#ref-johnson1977) | $O( m \log n )$ | as above, by the prototype |
+| radix heap, unsigned costs | `dijkstra()` | [Ahuja et al. 1990](Z-bibliography.md#ref-ahuja1990) | $O( m + n \log C )$ | none |
 | Fibonacci heap | `FIBONACCI` | [Fredman and Tarjan 1987](Z-bibliography.md#ref-fredman1987) | $O( m + n \log n )$ | as above |
 | heap with the working-set bound | `universalDijkstra()` | [Haeupler et al. 2024](Z-bibliography.md#ref-haeupler2024) | $O( m + \log D )$, universally optimal | as above |
 | queue | `QUEUE` | Bellman, [Ford 1956](Z-bibliography.md#ref-ford1956b) and [Moore 1959](Z-bibliography.md#ref-moore1959) | $O( n m )$ | a negative cycle detected |
@@ -3072,14 +3094,23 @@ is checked on the graph itself, every parallel copy included: $d[ u ][ u ] =
 0$, the conditions (14.6) on every edge, and a tight edge from the
 predecessor of each node reached, the predecessors leading back to $u$;
 these hold for the distances and for nothing else, whatever the matrix that
-the algorithm reads. Its matrices have $\mathrm{bound}()$ rows, and
-those of a deleted name stay at $\infty$ and `NIL`. After the insertion of an
+the algorithm reads. The round $k$ writes each row $u$ with
+$d[ u ][ k ] < \infty$ at every place, the new value or the old one chosen
+with no jump, so that the loop on $v$ vectorizes (since 0.2.0; 3.6 times fewer
+instructions on 400 nodes, as counted by cachegrind); the order of the relaxations, and
+hence $d$ and $p$, are those of (14.7). Its matrices have $\mathrm{bound}()$
+rows, and those of a deleted name stay at $\infty$ and `NIL`. After the insertion of an
 edge $( a , b )$ of cost $w$ a path that improves uses it once. Hence
 `addEdge( R , a , b , w )` updates the matrices by
 $d[ u ][ v ] \gets \min\{ d[ u ][ v ] , d[ u ][ a ] + w + d[ b ][ v ] \}$ in
 $O( n^2 )$, provided the edge closes no negative cycle, i.e.,
 $w + d[ b ][ a ] \ge 0$ ([Montresor 2025, exercise
-13.5](Z-bibliography.md#ref-montresor2025)).
+13.5](Z-bibliography.md#ref-montresor2025)). The update is made in place,
+with no copy of the two matrices (since 0.2.0): $d[ u ][ a ]$ could fall only
+by a walk through $( a , b )$ back to $a$, and $d[ b ][ v ]$ only by one from
+$b$ through $( a , b )$, both of cost at least $w + d[ b ][ a ] \ge 0$ more,
+so that the column of $a$ and the row of $b$, which the update reads, do not
+change while it runs.
 
 <span id="lem-14-35"></span>**Lemma 14.35.** *If $d$ holds the
 distances of a graph with no negative cycle and $w + d[ b ][ a ] \ge 0$,
@@ -3154,7 +3185,16 @@ of them; we stop after $n - 1$ edges ([Kruskal
 1956](Z-bibliography.md#ref-kruskal1956)). The sort costs $O( m \log n )$ (or
 $O( m + n + k )$ by a counting sort, with integer weights in $[ 0 , k )$ and
 $k > 0$, [Montresor 2025, exercise
-14.2](Z-bibliography.md#ref-montresor2025)). On weights in $[ 0 , k )$ that
+14.2](Z-bibliography.md#ref-montresor2025)). With $k = 0$ and weights that
+are integers or floating point numbers of at most 8 bytes, the sort is the
+stable LSD radix sort of `radixSortBy()` ([chapter 12](12-sort.md#ch-12)) on
+the words of the weights in the order of `<` (`orderedBits()`, which gives
+$-0$ the word of $+0$), in $O( m )$ time and with the same order as the
+stable sort by comparisons that it replaces, which any other type of weight
+keeps (since 0.2.0). As counted by cachegrind on $2^{18}$ nodes and $2^{20}$
+edges, it halves the instructions on `int` weights and makes 20 times fewer
+mispredicted branches on both `int` and `double` weights, whose 8 bytes take
+5% more instructions than the sort by comparisons. On weights in $[ 0 , k )$ that
 are not integers the counting sort is on $\lfloor w \rfloor$, and each bucket
 that is not already in order is then sorted within it, stably (since 0.2.0;
 before, the edges of a bucket kept the order of the input, so that weights
@@ -3170,8 +3210,9 @@ Also, `kruskal( g , k )` runs on the edges of an unoriented graph, which
 
 <span id="lem-14-37"></span>**Lemma 14.37.** *`kruskal( n , A , k )` returns a
 minimum spanning forest of the graph of the edges $A$ on $n$ nodes, in
-$O( m \log n + m \, \alpha( m , n ) )$ time, or
-$O( m + n + k + m \, \alpha( m , n ) )$ with $k > 0$.*
+$O( m \log n + m \, \alpha( m , n ) )$ time,
+$O( n + m \, \alpha( m , n ) )$ on weights that are numbers of at most 8
+bytes, or $O( m + n + k + m \, \alpha( m , n ) )$ with $k > 0$.*
 
 *Proof.* We show by induction on the edges kept that the forest $F$ kept so
 far is contained in a minimum spanning forest. Let $e = [ u , v ]$ be kept,

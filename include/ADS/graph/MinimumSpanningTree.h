@@ -12,7 +12,13 @@
  * - `kruskal()` scans the edges by increasing weight and keeps one if its ends
  *   are in two components of the forest, an MFSET with the rank and the
  *   compression of the paths: \f$ O( m \log n ) \f$ for the sort and almost
- *   \f$ O( m ) \f$ for the rest; it stops after n - 1 edges. With weights
+ *   \f$ O( m ) \f$ for the rest; it stops after n - 1 edges. The sort is
+ *   the stable LSD radix sort of `radixSortBy()` [see `RadixSort.h`] on the
+ *   words of the weights in the order of `<` [see `orderedBits()`] when
+ *   they are integers or floating point numbers, \f$ O( m ) \f$ for words
+ *   of at most 8 bytes, the same order as the stable sort by comparisons
+ *   that it replaces, which any other type of weight keeps (since 0.2.0).
+ *   With weights
  *   in [ 0 , k ) the edges are sorted by Counting Sort on the integer
  *   parts of the weights, \f$ O( m + n + k ) \f$ on integer weights
  *   (exercise 14.2); on weights that are not integers each bucket is then
@@ -75,6 +81,7 @@
 #include "ADS/priority/FibonacciHeapPriorityQueue.h"
 #include "ADS/priority/HeapPriorityQueue.h"
 #include "ADS/priority/ListPriorityQueue.h"
+#include "ADS/sort/RadixSort.h"
 
 #include <algorithm>
 #include <concepts>

@@ -20,7 +20,8 @@
  *   extracted once if the costs are not negative, \f$ O( n^2 ) \f$, which
  *   `dijkstraList()` runs, while `dijkstra()` runs the same algorithm on the
  *   4-ary heap `IndexedDaryHeap< D , 4 >` [see `IndexedDaryHeap.h`],
- *   \f$ O( m \log n ) \f$;
+ *   \f$ O( m \log n ) \f$, or on the radix heap for unsigned integer
+ *   costs (since 0.2.0);
  * - `HEAP`, a priority queue on a binary heap: Johnson (1977),
  *   \f$ O( m \log n ) \f$;
  * - `FIBONACCI`, a priority queue on a Fibonacci heap: Fredman and Tarjan
@@ -120,6 +121,7 @@
 #include "ADS/priority/IndexedDaryHeap.h"
 #include "ADS/priority/ListPriorityQueue.h"
 #include "ADS/priority/PriorityQueue.h"
+#include "ADS/priority/RadixHeap.h"
 #include "ADS/queue/ArrayQueue.h"
 #include "ADS/queue/Dequeue.h"
 #include "ADS/stack/ArrayStack.h"
@@ -542,7 +544,10 @@ ADS_LEVEL_TAG ShortestPathTree< typename G::Weight >
 shortestPaths( const G & g , int r , S & frontier , K & k );
 
 /// Dijkstra: a priority queue on the 4-ary heap of the nodes with
-/// decrease-key `IndexedDaryHeap< D , 4 >`, \f$ O( m \log n ) \f$
+/// decrease-key `IndexedDaryHeap< D , 4 >`, \f$ O( m \log n ) \f$, or, for
+/// an unsigned integer D, on the radix heap `RadixHeap< int , D >` [see
+/// `RadixHeap.h`], \f$ O( m + n \log C ) \f$ for \f$ C \f$ the largest
+/// weight (since 0.2.0)
 ///
 /// The prototype with its structure S (section 11.2):
 /// \f[
@@ -552,8 +557,26 @@ shortestPaths( const G & g , int r , S & frontier , K & k );
 ///     \text{priority queue on a 4-ary heap} )
 /// \end{array}}
 /// \f]
+/// It runs as a loop of its own, the same operations on the heap as the
+/// prototype on it (hence the same tree), with the position of a node in
+/// the heap as its flag of S and no count of the edges of the walks; the
+/// radix heap, monotone, takes a node again when its distance falls and
+/// skips its stale copies by their keys, so that among the ties it may
+/// give another tree and another order than the 4-ary heap. At the first
+/// negative weight the run starts again as the prototype on the 4-ary
+/// heap, which finds the negative cycles.
+/// \pre \f$ r \f$ is a node, no weight is a NaN (audit)
+/// \post the conditions of Bellman, unless a negative cycle was found
+///       (audit)
 template< Graph G >
-ADS_LEVEL_TAG auto dijkstra( const G & g , int r );
+auto dijkstra( const G & g , int r );
+
+/// `dijkstra()` above, `R.order` left empty unless `order` (one store
+/// less per node when the order is not wanted) (since 0.2.0)
+/// \pre as `dijkstra()` above
+/// \post as `dijkstra()` above
+template< Graph G >
+ADS_LEVEL_TAG auto dijkstra( const G & g , int r , bool order );
 
 /// Dijkstra as in the book: a priority queue on an unsorted list,
 /// \f$ O( n^2 ) \f$

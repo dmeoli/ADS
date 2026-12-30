@@ -364,6 +364,55 @@ ADS_TEST( "sec14.3.mst" )
  CHECK_THROWS( prim( gf , 0 , Frontier::QUEUE ) , contract_violation );
  }
 
+/// kruskal() with the stable sort by comparisons of the weights, as it was
+/// before the radix sort
+template< class W >
+std::vector< WeightedEdge< W > >
+kruskalByComparisons( int n , std::vector< WeightedEdge< W > > A )
+{
+ std::stable_sort( A.begin() , A.end() ,
+		   []( const auto & a , const auto & b ) {
+  return( a.w < b.w );
+  } );
+ MFSet M( std::max( n , 1 ) );
+ std::vector< WeightedEdge< W > > T;
+ for( const auto & e : A )
+  if( ( int( T.size() ) < n - 1 ) && M.merge( e.u , e.v ) )
+   T.push_back( e );
+ return( T );
+ }
+
+// kruskal() on the radix sort of the weights: the same forest, edge by edge
+// and in the same order, as the stable sort by comparisons, on integer
+// weights of each sign with many ties and on double weights with both
+// zeros and negative ones (equal by <, kept in their order)
+ADS_TEST( "sec14.3.mst-radix" )
+{
+ std::mt19937 g( 5 );
+ for( int t = 0 ; t < 30 ; ++t ) {
+  const int n = 2 + int( g() % 60 ) , m = int( g() % 400 );
+  std::vector< WeightedEdge< long long > > L;
+  std::vector< WeightedEdge< double > > F;
+  std::vector< WeightedEdge< unsigned char > > C;
+  for( int i = 0 ; i < m ; ++i ) {
+   const int u = int( g() % unsigned( n ) ) , v = int( g() % unsigned( n ) );
+   const long long w =
+     ( long long )( g() % ( t % 2 ? 7 : 100000 ) ) - ( t % 3 ? 3 : 0 );
+   L.push_back( { u , v , t % 5 ? w : w * ( 1LL << 40 ) } );
+   const double z[] = { 0.0 , -0.0 , -1.5 , 2.25 , -0.0 , 1e300 };
+   F.push_back( { u , v , t % 2 ? z[ g() % 6 ] : double( w ) / 8 } );
+   C.push_back( { u , v , static_cast< unsigned char >( g() % 4 ) } );
+   }
+  CHECK( kruskal( n , L ) == kruskalByComparisons( n , L ) );
+  const auto KF = kruskal( n , F ) , RF = kruskalByComparisons( n , F );
+  CHECK( KF.size() == RF.size() );
+  for( std::size_t i = 0 ; i < KF.size() ; ++i )
+   CHECK( ( KF[ i ].u == RF[ i ].u ) && ( KF[ i ].v == RF[ i ].v ) &&
+	  ( std::signbit( KF[ i ].w ) == std::signbit( RF[ i ].w ) ) );
+  CHECK( kruskal( n , C ) == kruskalByComparisons( n , C ) );
+  }
+ }
+
 // Theorem 14.1: for a random cut, the lightest edge across it is in a
 // minimum spanning tree, i.e., the best tree with that edge weighs the same
 ADS_TEST( "sec14.3.3.cut" )

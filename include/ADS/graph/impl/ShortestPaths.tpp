@@ -150,14 +150,108 @@ ShortestPathTree< typename G::Weight > shortestPaths( const G & g , int r ,
   }
  }
 
+namespace detail
+{
+
+/// Dijkstra's algorithm from r into R, the order of the extractions kept if
+/// `order`: on the radix heap of the keys for an unsigned D, each node
+/// pushed again when its distance falls and its stale copies skipped by
+/// their keys, and otherwise on `IndexedDaryHeap< D , 4 >`, whose positions
+/// tell whether a node is in S, with the same operations as the prototype
+/// on it; false, R left incomplete, at the first negative weight
+template< Graph G >
+bool dijkstraRun( const G & g , int r , bool order ,
+		  ShortestPathTree< typename G::Weight > & R )
+{
+ using D = typename G::Weight;
+ const int n = g.bound();
+ R.d.assign( n , infinity< D >() );
+ R.T.assign( n , NIL );
+ R.d[ r ] = D( 0 );
+ D * const d = R.d.data();
+ int * const T = R.T.data();
+ if constexpr( std::unsigned_integral< D > && ! std::same_as< D , bool > ) {
+  RadixHeap< int , D > Q;
+  Q.push( r , D( 0 ) );
+  while( ! Q.empty() ) {
+   const D du = Q.topKey();
+   const int u = Q.pop();
+   if( du != d[ u ] )
+    continue;  // a stale copy: u left S with a smaller key
+   if( order )
+    R.order.push_back( u );
+   g.forEachEdge( u , [ & ]( int v , const D & w ) {
+    const D nd = du + w;
+    if( nd < d[ v ] ) {
+     d[ v ] = nd;
+     T[ v ] = u;
+     Q.push( v , nd );
+     }
+    } );
+   }
+  return( true );
+  }
+ else {
+  // no weight below 0 for a type that has none
+  constexpr bool sign = ! std::numeric_limits< D >::is_specialized ||
+			std::numeric_limits< D >::is_signed;
+  IndexedDaryHeap< D , 4 > Q( std::max( n , 1 ) );
+  Q.push( r , D( 0 ) );
+  bool negative = false;
+  while( ! Q.empty() ) {
+   const auto e = Q.pop();
+   const int u = e.id;
+   const D du = e.key;
+   if( order )
+    R.order.push_back( u );
+   g.forEachEdge( u , [ & ]( int v , const D & w ) {
+    if constexpr( sign )
+     negative |= ( w < D( 0 ) );
+    const D nd = du + w;
+    if( nd < d[ v ] ) {
+     d[ v ] = nd;
+     T[ v ] = u;
+     if( Q.contains( v ) )  // its key is d[ v ], above nd
+      Q.decrease( v , nd );
+     else
+      Q.push( v , nd );
+     }
+    } );
+   if constexpr( sign )
+    if( negative ) [[unlikely]]
+     return( false );
+   }
+  return( true );
+  }
+ }
+
+}  // end( namespace detail )
+
 template< Graph G >
 auto dijkstra( const G & g , int r )
 {
+ return( dijkstra( g , r , true ) );
+ }
+
+template< Graph G >
+auto dijkstra( const G & g , int r , bool order )
+{
  ADS_PRE( g.hasNode( r ) );
+ ADS_AUDIT( detail::orderedWeights( g ) );  // no NaN
+ ShortestPathTree< typename G::Weight > R;
+ if( detail::dijkstraRun( g , r , order , R ) ) {
+  ADS_AUDIT( isShortestPathTree( g , r , R ) );
+  return( R );
+  }
+ // a negative weight: the prototype on the same heap, which finds the
+ // negative cycles and extracts a node again when its distance falls
  const int n = g.bound();
  IndexedDaryHeap< typename G::Weight , 4 > Q( std::max( n , 1 ) );
  PriorityFrontier S( Q , n );
- return( shortestPaths( g , r , S ) );
+ R = shortestPaths( g , r , S );
+ if( ! order )
+  R.order = std::vector< int >();
+ return( R );
  }
 
 template< Graph G >
