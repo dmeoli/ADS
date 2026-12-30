@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ShortestPathsObserver::setPartialRepair( on )` and `partialRepair()`
+  (since 0.2.0, `include/ADS/graph/Reoptimization.h`, section 14.13.2 of
+  the manual): `distance( v )` stops a repair on weights none negative once
+  the least key of its queue is not below the distance of v, the first
+  observer with the cause `Reopt::PARTIAL`; the rest is done by the next
+  query, or its queue seeds the next repair with the events that come
+  first. Off by default. Test
+  `engineered_dynamic.reopt-shortest-paths-partial`.
 - `IndexedHeapPair::grow( n )`, the mode of one heap
   `IndexedHeapPair< K , KeyIsBound >` and `SlotHeapPair< T , K , Bd , D ,
   Sh , S , A >` (since 0.2.0, `include/ADS/priority/IndexedHeapPair.h`,
@@ -1914,6 +1922,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The repair of `ShortestPathsObserver` after the raises and the deletions
+  of the arcs of its tree (since 0.2.0, `include/ADS/graph/Reoptimization.h`,
+  Lemma 14.62 and Algorithm 14.24 of the manual): the nodes of the subtrees
+  under the arcs raised that a visit of the tight arcs reaches from out of
+  them keep their distances and are hung again, as in the algorithm of
+  Ramalingam and Reps, and only the others are set again and counted as the
+  damage, which the policy reads for its threshold of n / 2; on integer
+  weights none of which is negative a repair whose queue passes 256 pairs
+  moves it to a `RadixHeap`, the weights counted once and then kept by the
+  events. On a grid of unit costs a raised arc of the tree counts 1.5
+  units of work instead of 745, with 2.6 times fewer instructions as
+  counted by callgrind; the small repairs of random costs cost up to 28%
+  more, the bookkeeping of the nodes kept. Test
+  `engineered_dynamic.reopt-shortest-paths-ties`, against Bellman-Ford-Moore
+  from scratch on many seeds, with ties, zero and negative weights.
+- `RadixHeap::clear()` empties only the buckets in use, found by the mask
+  (since 0.2.0, `include/ADS/priority/RadixHeap.h`).
 - The jobs of `bulk()` of `ThreadPool::Team` (since 0.2.0,
   `include/ADS/parallel/ThreadPool.h`, section 25.17 of the manual): a thread
   gives back the token of its place as soon as it has made its share of the

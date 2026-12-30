@@ -5006,25 +5006,32 @@ which no raised edge touches.
 
 <span id="lem-14-62"></span>**Lemma 14.62.** *Let $A$ be the union of the
 subtrees of $T$ under the heads of the edges of $T$ raised or deleted by
-$P$. Set $d[ x ] = \infty$ for $x \in A$, then*
+$P$, and $K \subseteq A$ the nodes reached from $V \setminus A$ by the
+edges $( u , x )$ with $d[ u ] + w( u , x ) \le d[ x ]$ on the weights
+after $P$, each $x \in K$ hung in $T$ from such a $u$. Set
+$d[ x ] = \infty$ for $x \in A^* = A \setminus K$, then*
 
 $$
 d[ x ] = \min_{( u , x ) \in E} \{ d[ u ] + w( u , x ) \} \quad
-\forall x \in A \tag{14.13}
+\forall x \in A^* \tag{14.13}
 $$
 
 *on the weights after $P$, and run the prototype with $S$ made of the
-nodes of $A$ with $d[ x ] < \infty$ and of the tails of the edges that
+nodes of $A^*$ with $d[ x ] < \infty$ and of the tails of the edges that
 violate (14.6); at the end $d$ holds the distances after $P$ and $T$ is a
 tree of shortest paths.*
 
 *Proof.* A node out of $A$ keeps its path in $T$, whose edges were not
-raised; hence $d$ stays an upper bound of its distance. The nodes of $A$
+raised; hence $d$ stays an upper bound of its distance. A node of $K$ is
+reached by its edge from a node out of $A$ or of $K$ reached before it,
+so that, by induction along the order in which $K$ is reached, $d[ x ]$ is
+at least the cost of a path, again an upper bound. The nodes of $A^*$
 get $\infty$ or, by (14.13), the cost of a path, again an upper bound. The
 prototype keeps the upper bounds, and it stops when no edge violates
-(14.6). In fact, the edges between two nodes out of $A$ whose weight did
-not fall satisfied (14.6) before $P$ and still do, and the edges that
-enter $A$ satisfy it after (14.13). Also, the edges out of the nodes whose
+(14.6). In fact, the edges between two nodes out of $A^*$ whose weight did
+not fall satisfied (14.6) before $P$ and still do (the distances of $K$
+are those before $P$), and the edges that enter $A^*$ satisfy it after
+(14.13). Also, the edges out of the nodes whose
 $d$ changes are examined when these leave $S$, and the lowered ones are in
 $S$ by their tails. Hence (14.6) holds with $d[ r ] = 0$, and by
 [Theorem 14.3](14-graph.md#thm-14-3) $d$ is at most each distance and
@@ -5038,20 +5045,32 @@ Bauer and Wagner, beyond the book).
 
 ![Figure 14.17. The repair of Lemma 14.62: the edge $( r , a )$ of the tree of the shortest paths raised from 2 to 9, the subtree $A = \{ a , b , c \}$ under its head (in violet), whose distances are set to $\infty$ and then, by (14.13), to the least over the edges that enter them, the dashed ones out of the tree: $c$ gets 7 through $d$, $b$ gets 10 through $e$, and $a$ keeps $( r , a )$ at 9.](../figures/graph-reopt.svg){#fig-14-17}
 
-The repair costs the scan of the edges that enter $A$, plus the prototype on
-the nodes whose distance changes. An oriented graph keeps those edges in
-separate lists from the first increase on (the graphs of the library give
-only the edges that leave a node). This is the algorithm of Ramalingam and
-Reps with the subtree of $T$ in place of the graph of all the shortest
-paths. The experiments of [Bauer and Wagner
-2009](Z-bibliography.md#ref-bauer2009) on batches of changes found this
-variant the most robust, since it needs no count of the tight edges and no
-order among the nodes of $A$ (cf. also [Frigioni, Marchetti-Spaccamela and
-Nanni 2000](Z-bibliography.md#ref-frigioni2000)). Also, the subtrees are
-found by lists of the children of $T$, updated whenever a parent changes;
-thus a batch that touches few nodes costs no $\Theta( n )$. When $\lvert A
-\rvert > n / 2$ the tree is computed from scratch, which then costs about as
-much. Only that threshold, the threshold $\rho$ of the events and a negative
+The repair costs the scan of the edges that enter $A$ and of those that
+leave $K$, plus the prototype on the nodes whose distance changes. An
+oriented graph keeps the entering edges in separate lists from the first
+increase on (the graphs of the library give only the edges that leave a
+node). This is the algorithm of Ramalingam and Reps with the subtree of
+$T$ in place of the graph of all the shortest paths, and with $K$ found by
+a visit of the tight edges from the nodes that one enters from out of $A$,
+which needs no count of the tight edges and no order among the nodes of
+$A$ (cf. [Bauer and Wagner 2009](Z-bibliography.md#ref-bauer2009) and
+[Frigioni, Marchetti-Spaccamela and Nanni
+2000](Z-bibliography.md#ref-frigioni2000)). On costs with many ties, as
+the unit costs of a grid, $A$ may hold $\Theta( n )$ nodes while
+$A^*$, the nodes whose distance grows after an increase alone, holds few
+(since 0.2.0). Also, the subtrees are found by lists of the children of
+$T$, updated whenever a parent changes; thus a batch that touches few
+nodes costs no $\Theta( n )$. When $\lvert A^* \rvert > n / 2$ the tree
+is computed from scratch, which then costs about as much. On integer
+weights none of which is negative (counted once, then kept by the events)
+the queue of the prototype moves from the 4-ary heap to a radix heap
+([§9.9](09-priority.md#sec-9-9)) once it holds more than 256 pairs, since
+its keys never fall below the last one extracted (on fewer pairs the 4-ary
+heap costs less), and with `setPartialRepair( true )` the query
+`distance( v )` stops the prototype once the least key of its queue is not
+below $d[ v ]$ (the cause `PARTIAL`), its queue kept for the next query
+or, if events come first, given as seeds to the next repair (since 0.2.0).
+Only that threshold, the threshold $\rho$ of the events and a negative
 cycle are still fatal (the threshold of $n / 2$ is the `abandon()` of the
 policy, see [§14.13.4](14-graph.md#sec-14-13-4)).
 
@@ -5354,7 +5373,7 @@ change of the edge $( u , v )$, and the work of each outcome.
 
 | Observer | Harmless | Repairable | Fatal |
 |---|---|---|---|
-| `ShortestPathsObserver` | off $T$ with $d[ u ] + w' \ge d[ v ]$, $O( 1 )$, and $O( \mathrm{indeg}( v ) )$ for its list of the arcs into $v$ once kept | an improving edge, the prototype from its tail; an edge of $T$ raised or deleted, (14.13) on its subtree and the prototype | a subtree of more than $n / 2$ nodes |
+| `ShortestPathsObserver` | off $T$ with $d[ u ] + w' \ge d[ v ]$, $O( 1 )$, and $O( \mathrm{indeg}( v ) )$ for its list of the arcs into $v$ once kept | an improving edge, the prototype from its tail; an edge of $T$ raised or deleted, (14.13) on the nodes of its subtree that lose their distance and the prototype | more than $n / 2$ nodes that lose their distance |
 | `SpanningForestObserver` | (14.14) still true, $O( \log n )$ amortized, and $O( \deg u + \deg v )$ for the incidences | a swap on a cycle, $O( \log n )$; an edge of $F$ raised or deleted, the lightest edge out of the smaller part | more than $\rho m$ events |
 | `MaxFlowObserver` | $c' \ge f( u , v )$ off the cut, $O( 1 )$ expected | an edge of the cut raised, the maximum from $f$; $c' < f( u , v )$, the excess and the deficit routed first | more than $\rho m$ events |
 | `AssignmentObserver` | a cost off the assignment with reduced cost still $\ge 0$, $O( 1 )$ | a row or a column changed, one augmentation | more than $n / 2$ rows and columns changed |
@@ -5545,8 +5564,8 @@ among the effects that the observer repairs, `repairs`) and otherwise as
 union of the effects of the events queued and their counts by effect, which
 the queue keeps as they arrive (`effects()`), so that a policy of the user may
 decide by them too. Thus, the shortest paths consult `abandon()` with
-$w = \lvert A \rvert$ of [Lemma 14.62](14-graph.md#lem-14-62) and $\ell = n$,
-the nodes that a computation from scratch settles at most, when $A$ is not
+$w = \lvert A^* \rvert$ of [Lemma 14.62](14-graph.md#lem-14-62) and $\ell = n$,
+the nodes that a computation from scratch settles at most, when $A^*$ is not
 empty, and again whenever a node is extracted twice or more, with the same
 $w$. A policy that declares itself `metered`, as `CompetitivePolicy` below
 (since 0.2.0), is polled instead at each node added to $A$ and at each
@@ -5586,13 +5605,13 @@ outcomes.*
 point as before. For the others, $w > \ell / 2$ with $w$ and $\ell$ integers
 below $2^{53}$ is the same as $2 w > \ell$, since $\ell / 2$ is exact in
 floating point, and $w > 1 \cdot \ell$ is the same as $w > \ell$. This
-gives $2 \lvert A \rvert > n$, the batch of the forest when its cuts times
+gives $2 \lvert A^* \rvert > n$, the batch of the forest when its cuts times
 the mean work exceed $n$ plus the edges off $F$, and $2 ( \lvert D_r
 \rvert + \lvert D_c \rvert ) > n$. Also, the shortest paths skip the test when
-$A = \emptyset$, where $2 \lvert A \rvert > n$ is false anyway. At an
+$A^* = \emptyset$, where $2 \lvert A^* \rvert > n$ is false anyway. At an
 extraction beyond the first the answer is no, since $\beta = 0$ switches
 off the second part of the test and its first part is
-$2 \lvert A \rvert > n$, already false; also, the detection of a negative
+$2 \lvert A^* \rvert > n$, already false; also, the detection of a negative
 cycle (more than $n$ extractions) comes before it, as before. At the close
 of a batch `scratch()` is called with `closing` set, and it answers no
 unless `early` is set; hence, the subject sends the events as before.
