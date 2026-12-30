@@ -605,6 +605,29 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
  /// `lookup()`
  [[nodiscard]] const_iterator upperBound( const K & k ) const;
 
+ /// `lowerBound( k )`, by the name of `std::map`, so that the code
+ /// written for it compiles (since 0.2.0)
+ [[nodiscard]] const_iterator lower_bound( const K & k ) const {
+  return( lowerBound( k ) );
+  }
+
+ /// `upperBound( k )`, by the name of `std::map` (since 0.2.0)
+ [[nodiscard]] const_iterator upper_bound( const K & k ) const {
+  return( upperBound( k ) );
+  }
+
+ /// the range of the pairs of key \f$ k \f$, empty or of one pair, from
+ /// `lower_bound( k )` to `upper_bound( k )` (since 0.2.0)
+ [[nodiscard]] std::pair< const_iterator , const_iterator >
+ equal_range( const K & k ) const {
+  return( std::pair( lowerBound( k ) , upperBound( k ) ) );
+  }
+
+ /// the number of pairs of the key \f$ k \f$, 1 or 0 (since 0.2.0)
+ [[nodiscard]] std::size_t count( const K & k ) const {
+  return( contains( k ) ? 1 : 0 );
+  }
+
  /// removes the pair of `it`, and gives the one after it:
  /// `remove( k )` and then `lowerBound( k )`, \f$ k \f$ the key of `it`
  ADS_LEVEL_TAG const_iterator erase( const_iterator it );
@@ -1114,6 +1137,10 @@ class BTreeMap
  using Base::findKey;
  using Base::lowerBoundKey;
  using Base::upperBound;
+ using Base::lower_bound;
+ using Base::upper_bound;
+ using Base::equal_range;
+ using Base::count;
  using Base::rank;
  using Base::select;
 

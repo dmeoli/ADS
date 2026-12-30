@@ -5729,8 +5729,11 @@ Otherwise the interface is that of an ordered map. Its searches `lookup()`,
 change in place. Those of `lowerBound( k )` and `upperBound( k )` are on the
 first pair whose key is not smaller (larger) than $k$, the place of $k$ in the
 leaf of the descent, and `findKey()` and `lowerBoundKey()` the addresses of the
-keys that `DictionarySet` reads. `forRange( lo , hi , f )` calls $f$ on the
-pairs with keys in $[ \mathit{lo} , \mathit{hi} )$, by increasing keys, from
+keys that `DictionarySet` reads; `lower_bound()`, `upper_bound()`,
+`equal_range()` and `count()` (since 0.2.0) are the same searches by the names
+of `std::map`, so that the code written for it compiles against the tree.
+`forRange( lo , hi , f )` calls $f$ on the pairs with keys in
+$[ \mathit{lo} , \mathit{hi} )$, by increasing keys, from
 `lowerBound( lo )` along the iterators, in $O( ( L + I ) \log n + k )$ time
 ([Algorithm 8.63](08-tree.md#alg-8-63)), and `forEach()` on all
 of them. `erase( it )` is a removal followed by `lowerBound()` of the key of
@@ -8554,6 +8557,11 @@ class BTreeMap< K , V , Less , B , R , A , NoObservers >
  [[nodiscard]] const K * findKey( const K & k ) const;
  [[nodiscard]] const K * lowerBoundKey( const K & k ) const;
  [[nodiscard]] const_iterator upperBound( const K & k ) const;
+ [[nodiscard]] const_iterator lower_bound( const K & k ) const { ... }
+ [[nodiscard]] const_iterator upper_bound( const K & k ) const { ... }
+ [[nodiscard]] std::pair< const_iterator , const_iterator >
+ equal_range( const K & k ) const { ... }
+ [[nodiscard]] std::size_t count( const K & k ) const { ... }
  const_iterator erase( const_iterator it );
  [[nodiscard]] std::size_t rank( const K & k ) const
   requires R;
