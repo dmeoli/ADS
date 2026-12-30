@@ -3605,7 +3605,12 @@ the `run()` of an executor, and its emitter on a farm of FastFlow.
 On `FastFlowExecutor` the farm is a farm of FastFlow (`ff_Farm`) with an
 emitter, $w$ workers, no collector, the scheduling on demand and the channel
 of feedback (`wrap_around()`); the tasks and the results are passed as
-pointers, as FastFlow passes them. On the other executors it runs on their
+pointers, as FastFlow passes them. The nodes of FastFlow poll their queues
+without leaving the processor, so that with fewer processors than the $w + 1$
+threads of the farm a node that waits holds, until the end of its slice of
+time, the processor of the node that it waits for; the farm then runs in the
+blocking mode of FastFlow, whose nodes wait on a condition variable (since
+0.2.0). On the other executors it runs on their
 `run( w + 1 , f )`, the master being the call 0 and the worker $i$ the call
 $i + 1$. There the tasks wait in a queue of many producers and many consumers
 (`MPMCQueue`, [§24.4](24-concurrent.md#sec-24-4)) until a worker is free,

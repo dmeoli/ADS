@@ -37,11 +37,15 @@
  * On `FastFlowExecutor` the farm is a farm of FastFlow (`ff_Farm`) with an
  * emitter, \f$ w \f$ workers, no collector, the scheduling on demand and the
  * channel of feedback (`wrap_around()`), the tasks and the results passed as
- * pointers, as FastFlow passes them; on the other executors it is emulated
- * on their `run()`, with the master as the call 0 and the workers as the
- * calls \f$ 1 , \ldots , w \f$, the tasks on a queue of many producers and
- * many consumers [see `MPMCQueue.h`] from which the free workers take them,
- * and the results on a queue with a lane per worker [see `MPSCQueue.h`];
+ * pointers, as FastFlow passes them, and with fewer processors than its
+ * \f$ w + 1 \f$ threads [see `availableCpus()`] in the blocking mode of
+ * FastFlow (since 0.2.0), whose nodes wait on a condition variable instead
+ * of polling their queues, which held the processor of the node they waited
+ * for; on the other executors it is emulated on their `run()`, with the
+ * master as the call 0 and the workers as the calls \f$ 1 , \ldots , w \f$,
+ * the tasks on a queue of many producers and many consumers [see
+ * `MPMCQueue.h`] from which the free workers take them, and the results on
+ * a queue with a lane per worker [see `MPSCQueue.h`];
  * with \f$ w = 0 \f$ (or on `Sequential`) the master works out its tasks
  * itself, in the order of their emission. When the master stops the farm,
  * the tasks not yet taken are dropped, the workers end after the task they

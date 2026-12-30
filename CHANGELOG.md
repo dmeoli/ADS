@@ -3501,6 +3501,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   warning on the `__int128` of `hwy/base.h`; the test `highway-pedantic`
   compiles the headers of ADS that include Highway with `-Wpedantic
   -Werror`, and section 1.10.4 of the manual says so
+- `feedbackFarm()` on `FastFlowExecutor` with fewer processors than its
+  $w + 1$ threads (`availableCpus()`) runs the farm of FastFlow in its
+  blocking mode (since 0.2.0, `include/ADS/parallel/impl/Farm.tpp`,
+  section 25.14 of the manual): the nodes of FastFlow poll their queues
+  without leaving the processor, so that a node waiting for a task or a
+  result held the processor of the node it waited for until the end of
+  its slice of time; a farm of 8 workers on 4 processors, or of 2 workers
+  that wait for each other on 2, took a minute or more where it now takes
+  less than a second, and once more than the 900 s of a test of a client
+  under ThreadSanitizer
 - the bounds of the manual and of the Doxygen that the code does not meet
   are stated as the code meets them, with the condition or the qualifier
   that was missing (amortized, expected, in the largest size held, for
