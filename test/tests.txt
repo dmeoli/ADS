@@ -2262,6 +2262,8 @@ engineered_dynamic  graph-coalesce-previous  coalescenza per arco contro la rego
 engineered_dynamic  graph-emitters         grafi di ADS che notificano, Rebuilt
 engineered_dynamic  reopt-shortest-paths   cammini minimi, costi ridotti
 engineered_dynamic  reopt-shortest-paths-increase  aumenti e cancellazioni riparati
+engineered_dynamic  reopt-shortest-paths-ties  pareggi, A* esatto, pesi negativi, controllo casuale
+engineered_dynamic  reopt-shortest-paths-partial  riparazioni parziali a richiesta
 engineered_dynamic  reopt-spanning-forest  foresta minima, condizioni di ciclo e taglio
 engineered_dynamic  reopt-max-flow         flusso massimo, taglio minimo
 engineered_dynamic  max-flow-warm          push-relabel, capacità sotto il flusso

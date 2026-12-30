@@ -199,9 +199,13 @@ void RadixHeap< T , K , B , A , P >::extractPlain( K limit , F && f )
 template< class T , std::integral K , unsigned B , class A , class P >
 void RadixHeap< T , K , B , A , P >::clear( void )
 {
- for( auto & b : f_B )
-  b.clear();
- f_min = fill_max();
+ // the buckets in use only, by the mask: an empty one has no least key
+ for( unsigned w = 0 ; w < NW ; ++w )
+  for( std::uint64_t m = f_mask[ w ] ; m != 0 ; m &= m - 1 ) {
+   const unsigned i = w * 64 + unsigned( std::countr_zero( m ) );
+   f_B[ i ].clear();
+   f_min[ i ] = std::numeric_limits< U >::max();
+   }
  f_mask = {};
  f_last = 0;
  f_floor = 0;

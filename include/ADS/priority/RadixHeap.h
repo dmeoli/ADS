@@ -288,7 +288,8 @@ class RadixHeap : public mod::Observed< RadixHeap< T , K , B , A , Policy > >
  [[nodiscard]] std::size_t size( void ) const { return( f_size ); }
 
  /// removes the items, the buckets keeping their memory; any key may be
- /// pushed next
+ /// pushed next; in \f$ O( n + 2^B W / ( 64 B ) ) \f$ time, the buckets in
+ /// use found by the mask
  void clear( void );
 
  /// the keys pushed next may start from \f$ k \f$, the items placed again

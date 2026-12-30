@@ -522,33 +522,40 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  /// and the increases, in the batch form of Bauer and Wagner, beyond the
  /// book; it is correct by \manual{14-graph,lem-14-62,Lemma 14.62} of the
  /// manual), the events \f$ P \f$ coalesced, \f$ T \f$ the tree and
- /// \f$ d \f$ the distances before them:
+ /// \f$ d \f$ the distances before them, \f$ t \f$ the node whose
+ /// distance is asked, if any:
  /// \f[
  /// \class{pseudocode}{\begin{array}{r@{\quad}l}
- /// 1 & \textbf{procedure}\ \mathrm{solve}() \cr
+ /// 1 & \textbf{procedure}\ \mathrm{solve}( t ) \cr
  /// 2 & \quad R \gets \text{the heads } v \text{ of the arcs } ( u , v )
  ///     \in T \text{ raised or deleted in } P \cr
  /// 3 & \quad L \gets \text{the arcs lowered or inserted in } P \cr
  /// 4 & \quad A \gets \text{the nodes of the subtrees of } T \text{ under }
  ///     R \cr
- /// 5 & \quad \textbf{if}\ p.\mathrm{abandon}( |A| , n )\ \textbf{then}
+ /// 5 & \quad K \gets \text{the nodes of } A \text{ reached from } V
+ ///     \setminus A \text{ by the arcs } ( u , x ) \text{ with } d[ u ]
+ ///     + w( u , x ) \le d[ x ] \text{, each hung from its } u \cr
+ /// 6 & \quad A^* \gets A \setminus K
+ ///     \quad \triangleright\ \text{the nodes whose distance is lost} \cr
+ /// 7 & \quad \textbf{if}\ p.\mathrm{abandon}( |A^*| , n )\ \textbf{then}
  ///     \ \text{from scratch};\ \textbf{return}
- ///     \quad \triangleright\ \text{by default } 2 |A| > n \cr
- /// 6 & \quad \textbf{foreach}\ x \in A\ \textbf{do}\ d[ x ] \gets \infty;
- ///     \ T[ x ] \gets \textbf{nil} \cr
- /// 7 & \quad S \gets \emptyset \cr
- /// 8 & \quad \textbf{foreach}\ x \in A\ \textbf{do} \cr
- /// 9 & \qquad \textbf{foreach}\ ( u , x ) \in E\ \textbf{with}
- ///     \ d[ u ] + w( u , x ) < d[ x ]\ \textbf{do}\ d[ x ] \gets d[ u ]
- ///     + w( u , x );\ T[ x ] \gets u \cr
- /// 10 & \qquad \textbf{if}\ d[ x ] < \infty\ \textbf{then}\ S \gets S
- ///     \cup \{ x \} \cr
- /// 11 & \quad \textbf{foreach}\ ( u , v ) \in L\ \textbf{with}\ d[ u ]
+ ///     \quad \triangleright\ \text{by default } 2 |A^*| > n \cr
+ /// 8 & \quad \textbf{foreach}\ x \in A^*\ \textbf{do}\ d[ x ] \gets
+ ///     \min\{ d[ u ] + w( u , x ) : ( u , x ) \in E , u \notin A^* \};
+ ///     \ T[ x ] \gets \text{that } u \cr
+ /// 9 & \quad S \gets \{ x \in A^* : d[ x ] < \infty \} \cr
+ /// 10 & \quad \textbf{foreach}\ ( u , v ) \in L\ \textbf{with}\ d[ u ]
  ///     + w( u , v ) < d[ v ]\ \textbf{do}\ S \gets S \cup \{ u \} \cr
- /// 12 & \quad \textbf{if}\ S = \emptyset\ \textbf{then}\ \textbf{return}
+ /// 11 & \quad \textbf{if}\ A = \emptyset\ \textbf{and}\ S = \emptyset
+ ///     \ \textbf{then}\ \textbf{return}
  ///     \quad \triangleright\ \text{certified} \cr
- /// 13 & \quad H \gets \text{a priority queue of } S \text{ by } d \cr
- /// 14 & \quad \textbf{while}\ H \ne \emptyset\ \textbf{do} \cr
+ /// 12 & \quad H \gets \text{a priority queue of } S \text{ by } d
+ ///     \quad \triangleright\ \text{a 4-ary heap} \cr
+ /// 13 & \quad \textbf{while}\ H \ne \emptyset\ \textbf{do} \cr
+ /// 14 & \qquad \textbf{if}\ t \ne \textbf{nil} \text{, no weight is}
+ ///     \text{ negative and } \min H \ge d[ t ]\ \textbf{then}
+ ///     \ \text{keep } H;\ \textbf{return}
+ ///     \quad \triangleright\ \text{partial} \cr
  /// 15 & \qquad u \gets \mathrm{deleteMin}( H ) \cr
  /// 16 & \qquad \textbf{if}\ u \text{ was extracted more than } n
  ///     \text{ times}\ \textbf{then}\ \text{Bellman-Ford-Moore};
@@ -562,10 +569,19 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  ///     \ \mathrm{insert}( H , v , d[ v ] )
  /// \end{array}}
  /// \f]
+ ///
+ /// The line 14 is taken only by `distance( t )` with
+ /// `setPartialRepair( true )`; `solve()` and `tree()` ask no \f$ t \f$.
+ /// The queue \f$ H \f$ kept there is emptied by the next query, or, if
+ /// events come first, its nodes are seeds of the next repair, with those
+ /// of the events (since 0.2.0).
  void solve( void );
 
- /// the tree, up to date; its order is that of extraction of the last
- /// computation from scratch, and empty after a repair, which extracts
+ /// the tree, up to date: the distances are exact and each parent
+ /// \f$ u = T[ x ] \f$ has \f$ d[ u ] + w( u , x ) = d[ x ] \f$, which of
+ /// the tied parents being unspecified (a repair may keep another one than
+ /// a computation from scratch); its order is that of extraction of the
+ /// last computation from scratch, and empty after a repair, which extracts
  /// only the nodes whose distance changes
  [[nodiscard]] const ShortestPathTree< Weight > & tree( void ) {
   solve();
@@ -575,7 +591,7 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  /// the distance of \f$ v \f$, `infinity()` if not reachable
  /// \pre \f$ 0 \le v < \f$ the bound of the names of the graph
  ADS_LEVEL_TAG [[nodiscard]] Weight distance( int v ) {
-  solve();
+  this->guarded( [ this , v ]( void ) { answer( v ); } );
   ADS_PRE( ( v >= 0 ) && ( v < int( f_R.d.size() ) ) );
   return( f_R.d[ v ] );
   }
@@ -584,10 +600,22 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  /// policy: the events queued and the edges
  [[nodiscard]] ReoptStats reoptStats( std::size_t k ) const;
 
+ /// whether `distance( v )` may stop a repair once the distance of
+ /// \f$ v \f$ is final, i.e., once the least key of its queue is not
+ /// below it, on weights none negative (the cause `Reopt::PARTIAL`): the
+ /// rest of the repair is done by the next query, or seeds the next
+ /// repair with the events that come first; off by default (since 0.2.0)
+ void setPartialRepair( bool on ) { f_partialOn = on; }
+
+ /// whether `distance( v )` may stop a repair [see `setPartialRepair()`]
+ /// (since 0.2.0)
+ [[nodiscard]] bool partialRepair( void ) const { return( f_partialOn ); }
+
 /*--------------------------------------------------------------------------*/
  private:
- /// the body of `solve()`, which marks the solution stale if it throws
- ADS_LEVEL_TAG void answer( void );
+ /// the body of `solve()`, which marks the solution stale if it throws;
+ /// \f$ t \f$ the node whose distance is asked, `NIL` for all
+ ADS_LEVEL_TAG void answer( int t );
 
  using B = EventQueue< Weight , P >;
 
@@ -596,15 +624,52 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
 
  using Event = GraphEvent< Weight >;  ///< the type of the events
 
- /// the prototype from the seeds \f$ S \f$, which it leaves with the
- /// nodes extracted: `REPAIRED`, `CYCLE` if a node was extracted more than
+ /// the queue of a repair from the seeds \f$ S \f$, the 4-ary heap
+ /// (that of `keep()` if any)
+ void seed( const std::vector< int > & S );
+
+ /// the prototype on the queue of `seed()`, polled with the statistics
+ /// \f$ s \f$: `REPAIRED`, `CYCLE` if a node was extracted more than
  /// \f$ n \f$ times (a negative cycle), `ABANDONED` if the policy gave up
- /// on the reinsertions, polled with the statistics \f$ s \f$
- int repair( std::vector< int > & S , ReoptStats & s );
+ /// on the reinsertions, `STOPPED` if \f$ t \f$ is not `NIL` and its
+ /// distance is final, the queue and the counts kept for the rest
+ int repair( int t , ReoptStats & s );
+
+ /// the nodes \f$ K \f$ of \f$ A \f$ that keep their distances, from
+ /// those found tight from out of \f$ A \f$, each with its tail in
+ /// \f$ T \f$, by the visit of the tight arcs; \f$ | K | \f$, the
+ /// others of \f$ A \f$ given their best entering arcs from \f$ K \f$
+ ADS_NOINLINE std::size_t keepTight( std::vector< int > & K );
+
+ /// the whole prototype from the seeds \f$ S \f$, without
+ /// `setPartialRepair( true )`: `REPAIRED`, `CYCLE` or `ABANDONED` as
+ /// `repair()`, \f$ S \f$ left as the room of the nodes extracted
+ ADS_FLATTEN int repairAll( std::vector< int > & S , ReoptStats & s );
+
+ /// the end of a repair: the counts of the extractions reset
+ void endRepair( void );
+
+ /// the queue of a repair stopped kept, on the 4-ary heap, for the
+ /// seeds of the next repair, the repair ended
+ void keep( void );
+
+ /// the rest of a repair stopped, up to the distance of \f$ t \f$ or
+ /// all of it if \f$ t \f$ is `NIL`
+ ADS_LEVEL_TAG void resume( int t );
+
+ /// whether no weight is negative, the arcs counted at the first call
+ /// after a computation from scratch due before any event
+ bool monotone( void );
+
+ /// the count of the negative weights after the events \f$ C \f$, if
+ /// there is one
+ void countNegative( std::span< const Event > C );
 
  static constexpr int REPAIRED = 0;   ///< the repair ended
  static constexpr int CYCLE = 1;      ///< a negative cycle found
  static constexpr int ABANDONED = 2;  ///< the repair abandoned
+ static constexpr int STOPPED = 3;    ///< the repair stopped
+
 
  /// the lists of the children of \f$ T \f$, from the parents
  void buildTree( void );
@@ -643,9 +708,31 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  /// the 4-ary heap of the pairs \f$ ( d , u ) \f$ of a repair, with its
  /// stale pairs, kept from one repair to the next with its room
  DaryHeap< std::pair< Weight , int > > f_heap;
- std::vector< char > f_inA;  ///< the nodes whose distance is lost, then
-			     ///< the seeds, cleared after each use
- bool f_inOk = false;        ///< whether `f_in` is up to date
+ /// the 4-ary heap of the partial repairs, kept by `keep()` (a type of
+ /// its own, so that the code of `f_heap` is that of the whole repairs
+ /// alone)
+ DaryHeap< std::pair< Weight , int > , std::less< std::pair< Weight , int > > ,
+	   4 ,
+	   true >
+   f_queue;
+ bool f_mono = false;          ///< whether its weights are known none negative
+ std::vector< int > f_popped;  ///< the nodes extracted by the repair
+ std::size_t f_again = 0;      ///< its extractions beyond the first
+ /// the negative weights, those of an unoriented graph twice, \f$ -1 \f$
+ /// if not counted
+ long long f_neg = -1;
+ bool f_partialOn = false;  ///< see `setPartialRepair()`
+ bool f_partial = false;    ///< whether a repair is stopped
+ bool f_kept = false;       ///< whether `f_queue` is that of `keep()`
+ ReoptStats f_st;           ///< the statistics of the repair stopped
+ /// the nodes of \f$ A \f$, 1 lost and 2 kept (in \f$ K \f$), then the
+ /// seeds; 0 for the others, cleared after each use
+ std::vector< char > f_inA;
+ /// the distance before the repair of each node of \f$ A \f$, while
+ /// \f$ K \f$ is found
+ std::vector< Weight > f_cd;
+
+ bool f_inOk = false;  ///< whether `f_in` is up to date
  /// the arcs \f$ ( u , x ) \f$ that enter each node \f$ x \f$ with their
  /// weights, kept for an oriented graph from the first increase on
  std::vector< std::vector< std::pair< int , Weight > > > f_in;

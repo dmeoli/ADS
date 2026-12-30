@@ -779,6 +779,255 @@ ADS_TEST( "reopt-shortest-paths-increase" )
   }
  }
 
+/// the shortest paths kept by a ShortestPathsObserver on weights `Wt`
+/// against Bellman-Ford-Moore from scratch, on a random graph with small
+/// costs (many ties and zero weights) and random batches of changes of
+/// its arcs; with `negative`, oriented and the costs reduced by random
+/// potentials, \f$ c( u , v ) + p( u ) - p( v ) \f$, so that many weights
+/// are negative and no cycle is; with `partial`, the repairs stopped by
+/// `distance( t )`, checked on \f$ t \f$, and the whole tree at times;
+/// with `big`, 2000 nodes more and arcs from the root of weight 0 among
+/// the changes, whose repairs hold large queues
+template< class Wt >
+void spCrossCheck( unsigned seed , bool directed , bool negative ,
+		   bool partial ,
+		   bool big = false )
+{
+ using G = ListGraph< Wt >;
+ std::mt19937 rng( seed );
+ const int n = ( big ? 2000 : 8 ) + int( rng() % 40 );
+ std::vector< int > p( std::size_t( n ) , 0 );
+ for( int & x : p )
+  x = negative ? int( rng() % 6 ) : 0;
+ auto cost = [ & ]( int u , int v ) {
+  return( Wt( int( rng() % 3 ) + p[ u ] - p[ v ] ) );
+  };
+ G g( n , directed );
+ for( int i = 0 ; i < 3 * n ; ++i ) {
+  const int u = int( rng() % n ) , v = int( rng() % n );
+  if( u != v )
+   g.insertEdge( u , v , cost( u , v ) );
+  }
+ ShortestPathsObserver< G > sp( g , 0 ,
+				negative ? Frontier::QUEUE : Frontier::HEAP );
+ sp.setRecomputeRatio( 0.5 );
+ sp.setPartialRepair( partial );
+ Observable< G , ShortestPathsObserver< G > > og( g , sp );
+ for( int step = 0 ; step < 40 ; ++step ) {
+  {
+   auto b = og.batch();
+   const int k = 1 + int( rng() % 6 );
+   for( int i = 0 ; i < k ; ++i ) {
+    const int u = int( rng() % n ) , v = int( rng() % n );
+    if( u == v )
+     continue;
+    if( big && ( rng() % 8 == 0 ) && ( v != 0 ) )
+     og.insertEdge( 0 , v , Wt( p[ 0 ] - p[ v ] ) );
+    else if( rng() % 4 == 0 )
+     og.deleteEdge( u , v );
+    else
+     og.insertEdge( u , v , cost( u , v ) );  // or its weight changed
+    }
+   }
+  const auto R = shortestPaths( g , 0 , Frontier::QUEUE );
+  CHECK( ! R.negativeCycle );
+  if( partial && ( rng() % 3 != 0 ) ) {
+   const int t = int( rng() % n );
+   CHECK( sp.distance( t ) == R.d[ t ] );
+   }
+  else {
+   CHECK( isShortestPathTree( g , 0 , sp.tree() ) );
+   for( int x = 0 ; x < n ; ++x )
+    CHECK( sp.distance( x ) == R.d[ x ] );
+   }
+  }
+ CHECK( isShortestPathTree( g , 0 , sp.tree() ) );
+ }
+
+ADS_TEST( "reopt-shortest-paths-ties" )
+{
+ // a grid of unit costs, the arc of the root to its child of the larger
+ // subtree raised: the subtree, at least half of the other nodes, keeps
+ // its distances by the ties but for the line of the child, so that the
+ // repair counts only the nodes whose distance grows, not the subtree
+ {
+  const int k = 20 , n = k * k;
+  LG g( n );
+  for( int i = 0 ; i < k ; ++i )
+   for( int j = 0 ; j < k ; ++j ) {
+    const int u = i * k + j;
+    if( j + 1 < k ) {
+     g.insertEdge( u , u + 1 , 1 );
+     g.insertEdge( u + 1 , u , 1 );
+     }
+    if( i + 1 < k ) {
+     g.insertEdge( u , u + k , 1 );
+     g.insertEdge( u + k , u , 1 );
+     }
+    }
+  ShortestPathsObserver< LG > sp( g , 0 );
+  Observable< LG , ShortestPathsObserver< LG > > og( g , sp );
+  const auto T0 = sp.tree();
+  auto under = [ & ]( int b ) {  // the nodes of the subtree under b
+   int c = 0;
+   for( int x = 0 ; x < n ; ++x ) {
+    int y = x;
+    while( ( y != NIL ) && ( y != b ) )
+     y = T0.T[ y ];
+    c += ( y == b );
+    }
+   return( c );
+   };
+  const int b = under( 1 ) >= under( k ) ? 1 : k;
+  const int A = under( b );
+  CHECK( 2 * A >= n - 1 );
+  og.setWeight( 0 , b , 2 );
+  sp.solve();
+  const auto R = shortestPaths( g , 0 , Frontier::HEAP );
+  int lost = 0;  // the nodes whose distance grows, the line of b
+  for( int x = 0 ; x < n ; ++x ) {
+   CHECK( sp.distance( x ) == R.d[ x ] );
+   lost += ( R.d[ x ] != T0.d[ x ] );
+   }
+  CHECK( ( lost == k - 1 ) && ( sp.cause() == Reopt::WARM ) );
+  CHECK( sp.work() <= 2.0 * lost );  // A* and its extractions, not A
+  CHECK( isShortestPathTree( g , 0 , sp.tree() ) );
+  // all the subtree lost: the root cut off from the grid but for b
+  {
+   auto B = og.batch();
+   og.deleteEdge( 0 , b == 1 ? k : 1 );
+   og.setWeight( 0 , b , 1000 );
+   }
+  CHECK( ( sp.distance( n - 1 ) == 1000 + 2 * ( k - 1 ) - 1 ) &&
+	 ( sp.cause() == Reopt::SCRATCH_BY_ABORT ) );
+  }
+ // a cycle of zero weights in the subtree, tight on itself but not from
+ // out of it: lost, not kept
+ {
+  LG g( 4 );
+  g.insertEdge( 0 , 1 , 1 );
+  g.insertEdge( 1 , 2 , 0 );
+  g.insertEdge( 2 , 3 , 0 );
+  g.insertEdge( 3 , 2 , 0 );
+  g.insertEdge( 0 , 3 , 5 );
+  ShortestPathsObserver< LG > sp( g , 0 );
+  sp.setRecomputeRatio( 10 );
+  sp.policy().alpha = 10;  // never abandoned
+  Observable< LG , ShortestPathsObserver< LG > > og( g , sp );
+  CHECK( ( sp.distance( 2 ) == 1 ) && ( sp.distance( 3 ) == 1 ) );
+  og.setWeight( 0 , 1 , 10 );
+  CHECK( ( sp.distance( 1 ) == 10 ) && ( sp.distance( 2 ) == 5 ) &&
+	 ( sp.distance( 3 ) == 5 ) && ( sp.cause() == Reopt::WARM ) );
+  CHECK( isShortestPathTree( g , 0 , sp.tree() ) );
+  og.setWeight( 0 , 1 , 5 );  // a tie with ( 0 , 3 ): 2 and 3 keep 5
+  CHECK( ( sp.distance( 2 ) == 5 ) && ( sp.distance( 3 ) == 5 ) );
+  og.setWeight( 0 , 3 , 6 );  // 3 and 2 kept through 1
+  CHECK( ( sp.distance( 2 ) == 5 ) && ( sp.distance( 3 ) == 5 ) &&
+	 ( sp.cause() == Reopt::WARM ) && ( sp.work() == 0 ) );
+  CHECK( isShortestPathTree( g , 0 , sp.tree() ) );
+  }
+ // negative weights: a raise whose subtree keeps its distances through a
+ // negative arc, and one that loses them
+ {
+  LG g( 4 );
+  g.insertEdge( 0 , 1 , 2 );
+  g.insertEdge( 0 , 2 , 5 );
+  g.insertEdge( 2 , 1 , -3 );
+  g.insertEdge( 1 , 3 , 1 );
+  ShortestPathsObserver< LG > sp( g , 0 , Frontier::QUEUE );
+  sp.setRecomputeRatio( 10 );
+  Observable< LG , ShortestPathsObserver< LG > > og( g , sp );
+  CHECK( ( sp.distance( 1 ) == 2 ) && ( sp.distance( 3 ) == 3 ) );
+  og.setWeight( 0 , 1 , 4 );  // 1 kept by 5 - 3
+  CHECK( ( sp.distance( 1 ) == 2 ) && ( sp.distance( 3 ) == 3 ) &&
+	 ( sp.cause() == Reopt::WARM ) && ( sp.work() == 0 ) );
+  og.setWeight( 2 , 1 , -1 );  // now lost: 4 through ( 0 , 1 ) or 2 - 1
+  CHECK( ( sp.distance( 1 ) == 4 ) && ( sp.distance( 3 ) == 5 ) );
+  CHECK( isShortestPathTree( g , 0 , sp.tree() ) );
+  }
+ // the repairs against Bellman-Ford-Moore from scratch, on many seeds:
+ // oriented and not, integer weights and floating ones,
+ // negative weights, partial repairs
+ const unsigned S = ADS::test::scaled( 150u , 30u );
+ for( unsigned s = 1 ; s <= S ; ++s ) {
+  spCrossCheck< long long >( s , true , false , false );
+  spCrossCheck< long long >( s , false , false , false );
+  spCrossCheck< long long >( s , true , true , false );
+  spCrossCheck< long long >( s , true , false , true );
+  spCrossCheck< long long >( s , false , false , true );
+  spCrossCheck< long long >( s , true , true , true );
+  spCrossCheck< double >( s , true , false , false );
+  spCrossCheck< double >( s , true , false , true );
+  spCrossCheck< int >( s , false , false , false );
+  if( s % 10 == 0 ) {
+   spCrossCheck< long long >( s , true , false , false , true );
+   spCrossCheck< long long >( s , false , false , true , true );
+   spCrossCheck< long long >( s , true , true , false , true );
+   }
+  }
+ }
+
+ADS_TEST( "reopt-shortest-paths-partial" )
+{
+ // a chain 0 1 ... 9 of weights 5 and the arc ( 0 , 9 ) of 100: the
+ // first arc lowered, the distance of 2 asked, then that of 9, then an
+ // event while a repair is stopped
+ LG g( 10 );
+ for( int u = 0 ; u + 1 < 10 ; ++u )
+  g.insertEdge( u , u + 1 , 5 );
+ g.insertEdge( 0 , 9 , 100 );
+ ShortestPathsObserver< LG > sp( g , 0 );
+ sp.setRecomputeRatio( 10 );
+ CHECK( ! sp.partialRepair() );
+ sp.setPartialRepair( true );
+ CHECK( sp.partialRepair() );
+ Observable< LG , ShortestPathsObserver< LG > > og( g , sp );
+ CHECK( sp.distance( 9 ) == 45 );
+ og.setWeight( 0 , 1 , 1 );
+ CHECK( ( sp.distance( 2 ) == 6 ) && ( sp.cause() == Reopt::PARTIAL ) &&
+	( sp.outcome() == Reopt::WARM ) );
+ const double w = sp.work();
+ CHECK( w < 9 );                   // not all the chain yet
+ CHECK( sp.distance( 5 ) == 21 );  // more of the same repair
+ CHECK( sp.work() > w );
+ CHECK( sp.distance( 2 ) == 6 );  // final already
+ og.setWeight( 6 , 7 , 50 );        // while the repair is stopped
+ CHECK( sp.distance( 6 ) == 26 );
+ CHECK( sp.distance( 9 ) == 86 );  // 76 , 81 , 86 along the chain
+ const auto R = shortestPaths( g , 0 , Frontier::HEAP );
+ CHECK( isShortestPathTree( g , 0 , sp.tree() ) );  // the whole repair
+ for( int x = 0 ; x < 10 ; ++x )
+  CHECK( sp.distance( x ) == R.d[ x ] );
+ CHECK( R.d[ 9 ] == 86 );
+ CHECK( sp.byCause( Reopt::PARTIAL ) >= 1 );
+ // negative weights: no partial repair, the distances all final
+ og.insertEdge( 0 , 5 , -100 );
+ CHECK( ( sp.distance( 1 ) == 1 ) && ( sp.cause() != Reopt::PARTIAL ) );
+ CHECK( sp.distance( 9 ) == shortestPaths( g , 0 , Frontier::QUEUE ).d[ 9 ] );
+ // Rebuilt while a repair is stopped: from scratch
+ og.deleteEdge( 0 , 5 );
+ og.setWeight( 0 , 1 , 2 );
+ CHECK( sp.distance( 1 ) == 2 );
+ og.setWeight( 0 , 1 , 1 );
+ CHECK( ( sp.distance( 2 ) == 6 ) && ( sp.cause() == Reopt::PARTIAL ) );
+ sp.on( mod::Rebuilt{} );
+ CHECK( ( sp.distance( 9 ) == shortestPaths( g , 0 ,
+					     Frontier::HEAP ).d[ 9 ] ) &&
+	( sp.cause() == Reopt::SCRATCH_BY_EVENT ) );
+ // partial repairs turned off while a repair is stopped: its queue is
+ // the start of the next repair, which is whole
+ og.setWeight( 0 , 1 , 0 );
+ CHECK( ( sp.distance( 2 ) == 5 ) && ( sp.cause() == Reopt::PARTIAL ) );
+ sp.setPartialRepair( false );
+ og.setWeight( 8 , 9 , 4 );
+ sp.solve();
+ CHECK( sp.cause() != Reopt::PARTIAL );
+ const auto R2 = shortestPaths( g , 0 , Frontier::HEAP );
+ CHECK( isShortestPathTree( g , 0 , sp.tree() ) );
+ for( int x = 0 ; x < 10 ; ++x )
+  CHECK( sp.tree().d[ x ] == R2.d[ x ] );
+ }
+
 ADS_TEST( "reopt-spanning-forest" )
 {
  CHECK_THROWS( SpanningForestObserver< LG >( LG( 2 , true ) ) ,

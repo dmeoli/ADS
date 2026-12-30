@@ -90,6 +90,11 @@ void ShortestPathsObserver< G , P >::scratch( Frontier how )
  f_R = shortestPaths( f_g , f_r , how );
  f_ready = true;
  f_inOk = false;  // the events not applied to it
+ f_heap.clear();  // a repair given up, or stopped
+ f_queue.clear();
+ f_popped.clear();
+ f_again = 0;
+ f_partial = f_kept = false;
  buildTree();
  }
 
@@ -207,8 +212,60 @@ void ShortestPathsObserver< G , P >::setParent( int v , int u )
  }
 
 template< Graph G , ReoptPolicy P >
-int ShortestPathsObserver< G , P >::repair( std::vector< int > & seeds ,
-					   ReoptStats & s )
+bool ShortestPathsObserver< G , P >::monotone( void )
+{
+ if( f_neg < 0 ) {
+  long long k = 0;
+  for( int u = 0 ; u < f_g.bound() ; ++u )  // no list of the nodes made
+   if( f_g.hasNode( u ) )
+    f_g.forEachEdge( u , [ & ]( int , const Weight & w ) {
+     if( w < Weight() )
+      ++k;
+     } );
+  f_neg = k;
+  }
+ return( f_neg == 0 );
+ }
+
+template< Graph G , ReoptPolicy P >
+void ShortestPathsObserver< G , P >::countNegative(
+  std::span< const Event > C )
+{
+ if( f_neg < 0 )
+  return;
+ const long long k = f_g.directed() ? 1 : 2;  // each edge seen twice
+ for( const auto & e : C ) {
+  int u , v;
+  std::optional< Weight > w0 , w1;
+  if( detail::edgeChange( e , u , v , w0 , w1 ) ) {
+   if( w0 && ( *w0 < Weight() ) )
+    f_neg -= k;
+   if( w1 && ( *w1 < Weight() ) )
+    f_neg += k;
+   }
+  }
+ if( f_neg < 0 )  // a loop of an unoriented graph, seen once: counted
+  f_neg = -1;     // again at the next call
+ }
+
+template< Graph G , ReoptPolicy P >
+void ShortestPathsObserver< G , P >::seed( const std::vector< int > & S )
+{
+ f_mono = f_partialOn && monotone();
+ f_popped.clear();
+ f_again = 0;
+ const Weight INF = infinity< Weight >();
+ if( ! f_kept )  // else the queue of a repair stopped, which it joins
+  f_queue.clear();
+ f_kept = false;
+ for( int u : S )
+  if( f_R.d[ u ] != INF )
+   f_queue.push( { f_R.d[ u ] , u } );
+ }
+
+template< Graph G , ReoptPolicy P >
+int ShortestPathsObserver< G , P >::repairAll( std::vector< int > & seeds ,
+					      ReoptStats & s )
 {
  using D = Weight;
  const D INF = infinity< D >();
@@ -254,8 +311,8 @@ int ShortestPathsObserver< G , P >::repair( std::vector< int > & seeds ,
     r = ABANDONED;
     break;
     }
-  // not the structured binding u, which clang 18 does not capture in the
-  // regions of OpenMP that forEachEdge() may open
+  // not u, which clang 18 does not capture in the regions of OpenMP that
+  // forEachEdge() may open
   const int x = u;
   f_g.forEachEdge( x , [ & ]( int v , const D & w ) {
    if( f_R.d[ x ] + w < f_R.d[ v ] ) {
@@ -273,6 +330,107 @@ int ShortestPathsObserver< G , P >::repair( std::vector< int > & seeds ,
  }
 
 template< Graph G , ReoptPolicy P >
+int ShortestPathsObserver< G , P >::repair( int t , ReoptStats & s )
+{
+ using D = Weight;
+ auto & h = f_queue;  // the least pair on top
+ const int n = f_g.bound();
+ // the distance of t is final once the least key is not below it, on
+ // weights none negative
+ const bool stop = f_mono && ( t >= 0 ) && ( t < int( f_R.d.size() ) );
+ const std::size_t p0 = f_popped.size();  // the work before this run
+ const std::size_t a0 = f_again;
+ int r = REPAIRED;
+ s.running = true;
+ while( ! h.empty() ) {
+  if( stop && ! ( h.top().first < f_R.d[ t ] ) ) {
+   r = STOPPED;
+   break;
+   }
+  const auto [ du , u ] = h.pop();
+  if( du != f_R.d[ u ] )
+   continue;  // a stale entry
+  if( f_mono && ( f_pops[ u ] != 0 ) )
+   continue;  // a seed given again: final, on weights none negative
+  // the work so far, one unit per node lost or extracted: a metered
+  // policy polled at each extraction with it, any other at the
+  // reinsertions with the work at the start
+  if( f_pops[ u ]++ != 0 ) [[unlikely]] {  // extracted again
+   if( f_pops[ u ] > n ) {
+    r = CYCLE;
+    break;
+    }
+   ++f_again;
+   s.reinsertions = std::size_t( f_pops[ u ] - 1 );
+   if constexpr( ! detail::metered< P > )
+    if( this->f_policy.abandon( s , s.work ) ) {
+     r = ABANDONED;
+     break;
+     }
+   }
+  else {
+   f_popped.push_back( u );
+   if constexpr( detail::metered< P > )
+    s.reinsertions = 0;
+   }
+  if constexpr( detail::metered< P > )
+   if( this->f_policy.abandon(
+	 s , s.work + double( f_popped.size() - p0 + f_again - a0 ) ) ) {
+    r = ABANDONED;
+    break;
+    }
+  // not u, which clang 18 does not capture in the regions of OpenMP that
+  // forEachEdge() may open
+  const int x = u;
+  f_g.forEachEdge( x , [ & ]( int v , const D & w ) {
+   if( f_R.d[ x ] + w < f_R.d[ v ] ) {
+    f_R.d[ v ] = f_R.d[ x ] + w;
+    setParent( v , x );
+    h.push( { f_R.d[ v ] , v } );
+    }
+   } );
+  }
+ s.running = false;
+ s.work += double( f_popped.size() - p0 + f_again - a0 );
+ if( r != STOPPED )
+  endRepair();
+ return( r );
+ }
+
+template< Graph G , ReoptPolicy P >
+void ShortestPathsObserver< G , P >::endRepair( void )
+{
+ for( int u : f_popped )
+  f_pops[ u ] = 0;
+ f_popped.clear();
+ f_again = 0;
+ f_partial = false;
+ }
+
+template< Graph G , ReoptPolicy P >
+void ShortestPathsObserver< G , P >::keep( void )
+{
+ f_kept = true;
+ endRepair();
+ }
+
+template< Graph G , ReoptPolicy P >
+void ShortestPathsObserver< G , P >::resume( int t )
+{
+ const double w0 = f_st.work;
+ const int r = repair( t , f_st );
+ this->f_work += f_st.work - w0;  // the rest of the same query
+ this->f_totalWork += f_st.work - w0;
+ if( r == STOPPED )
+  return;
+ if( r != REPAIRED ) {  // given up (no cycle on weights none negative)
+  scratch( f_how );
+  this->done( Reopt::SCRATCH_BY_ABORT , f_st.work + f_st.lastScratch );
+  }
+ ADS_AUDIT( f_R.negativeCycle || isShortestPathTree( f_g , f_r , f_R ) );
+ }
+
+template< Graph G , ReoptPolicy P >
 ReoptStats ShortestPathsObserver< G , P >::reoptStats( std::size_t k ) const
 {
  return( B::stats( k + this->pending() , detail::edgesOf( f_g ) ) );
@@ -281,21 +439,60 @@ ReoptStats ShortestPathsObserver< G , P >::reoptStats( std::size_t k ) const
 template< Graph G , ReoptPolicy P >
 void ShortestPathsObserver< G , P >::solve( void )
 {
- this->guarded( [ this ]( void ) { answer(); } );
+ this->guarded( [ this ]( void ) { answer( NIL ); } );
  }
 
 template< Graph G , ReoptPolicy P >
-void ShortestPathsObserver< G , P >::answer( void )
+std::size_t
+ShortestPathsObserver< G , P >::keepTight( std::vector< int > & K )
+{
+ for( const int x : K ) {  // hung from their tight arcs
+  const int u = f_R.T[ x ];
+  f_R.T[ x ] = NIL;
+  setParent( x , u );
+  }
+ for( std::size_t i = 0 ; i < K.size() ; ++i ) {
+  const int y = K[ i ];
+  f_g.forEachEdge( y , [ & ]( int v , const Weight & w ) {
+   if( f_inA[ v ] == 1 ) {
+    const Weight dv = f_R.d[ y ] + w;
+    if( ! ( f_cd[ v ] < dv ) ) {  // tight: v kept
+     f_inA[ v ] = 2;
+     f_R.d[ v ] = f_cd[ v ];
+     setParent( v , y );
+     K.push_back( v );
+     }
+    else if( dv < f_R.d[ v ] ) {
+     f_R.d[ v ] = dv;
+     setParent( v , y );
+     }
+    }
+   } );
+  }
+ return( K.size() );
+ }
+
+template< Graph G , ReoptPolicy P >
+void ShortestPathsObserver< G , P >::answer( int t )
 {
  ADS_PRE( f_g.hasNode( f_r ) );
  if( this->fresh( f_ready ) ) {  // no tree yet, or Rebuilt
+  f_neg = -1;                    // the events not seen
   scratch( f_how );
   this->done( this->freshCause() , double( f_g.n() ) );
   return;
   }
- if( this->pending() == 0 )
-  return;  // nothing to do
+ if( this->pending() == 0 ) {
+  if( f_partial )
+   resume( t );
+  return;  // nothing else to do
+  }
  const auto C = this->take();
+ if( f_neg >= 0 )  // a count kept
+  countNegative( C );
+ // the queue of a repair stopped, which the seeds of this one join
+ if( f_partial )
+  keep();
  const long long m = detail::edgesOf( f_g );
  const bool many = this->tooMany( C.size() , m , true );
  if( many || f_R.negativeCycle ) {
@@ -309,7 +506,7 @@ void ShortestPathsObserver< G , P >::answer( void )
   applyIn( C );
 
  // the tests on the tree before P: the heads of the arcs of T raised or
- // deleted root the subtrees whose distances are lost; the tails of the
+ // deleted root the subtrees whose distances may grow; the tails of the
  // arcs that got lighter are the seeds of the decreases
  const Weight INF = infinity< Weight >();
  std::vector< int > roots;
@@ -337,9 +534,9 @@ void ShortestPathsObserver< G , P >::answer( void )
    }
   }
 
- // the subtrees under the roots, taken out of T; a metered policy polled
- // at each node, the work so far, against the n nodes that a computation
- // from scratch settles at most
+ // the subtrees under the roots, A, taken out of T; a metered policy
+ // polled at each node, the work so far, against the n nodes that a
+ // computation from scratch settles at most
  ReoptStats st = B::stats( C.size() , m );
  st.lastScratch = double( f_g.n() );
  std::vector< int > A;
@@ -366,41 +563,77 @@ void ShortestPathsObserver< G , P >::answer( void )
   if( lost )
    break;
   }
+ if( lost ) {
+  for( int x : A )
+   f_inA[ x ] = 0;
+  scratch( f_how );
+  this->done( Reopt::SCRATCH_BY_ABORT , double( A.size() ) + st.lastScratch );
+  return;
+  }
+
+ // K, the nodes of A that keep their distance (Ramalingam and Reps): those
+ // reached from out of A by the arcs ( u , x ) with d[ u ] + w <= d[ x ],
+ // each hung from its u, by a visit from those that such an arc from out
+ // of A enters; d[ u ] is the cost of a path after P for every u out of A
+ // and, by induction along the visit, in K. The others, A*, get the least
+ // d[ u ] + w over the arcs from the nodes before them in A or out of A
+ // (the cost of a path), their distances before in f_cd until K is known;
+ // with K empty, as on costs with few ties, this is the pass of each node
+ // of A over its entering arcs alone
+ if( ! A.empty() && ( f_cd.size() < f_R.d.size() ) )
+  f_cd.resize( f_R.d.size() );
+ for( int x : A ) {
+  f_cd[ x ] = f_R.d[ x ];
+  f_R.d[ x ] = INF;
+  f_R.T[ x ] = NIL;
+  f_child[ x ] = f_next[ x ] = f_prev[ x ] = NIL;
+  }
+ if( ! A.empty() && f_g.directed() && ! f_inOk )
+  buildIn();
+ std::vector< int > K;  // the nodes tight from out of A, T[ x ] the tail
+ for( int x : A ) {
+  int best = NIL , tight = NIL;
+  forEachIn( x , [ & ]( int u , const Weight & w ) {
+   if( f_R.d[ u ] != INF ) {
+    const Weight c = f_R.d[ u ] + w;
+    if( c < f_R.d[ x ] ) {
+     f_R.d[ x ] = c;
+     best = u;
+     }
+    if( ( tight == NIL ) && ! ( f_cd[ x ] < c ) && ( f_inA[ u ] != 1 ) )
+     tight = u;  // tight, or lighter, from a node not lost
+    }
+   } );
+  if( tight != NIL ) [[unlikely]] {
+   f_inA[ x ] = 2;
+   f_R.d[ x ] = f_cd[ x ];
+   f_R.T[ x ] = tight;
+   K.push_back( x );
+   }
+  else if( best != NIL )
+   setParent( x , best );
+  }
+ const std::size_t lostNodes = A.size() - ( K.empty() ? 0 : keepTight( K ) );
  // the damage, the nodes whose distance is lost, when there is some
- st.work = double( A.size() );
- if( lost || ( ! A.empty() && ! detail::metered< P > &&
-	       this->f_policy.abandon( st , st.work ) ) ) {
+ st.work = double( lostNodes );
+ if( ( lostNodes > 0 ) && ! detail::metered< P > &&
+     this->f_policy.abandon( st , st.work ) ) {
   for( int x : A )  // most of the tree is lost
    f_inA[ x ] = 0;
   scratch( f_how );
   this->done( Reopt::SCRATCH_BY_ABORT , st.work + st.lastScratch );
   return;
   }
- for( int x : A ) {
-  f_inA[ x ] = 0;
-  f_R.d[ x ] = INF;
-  f_R.T[ x ] = NIL;
-  f_child[ x ] = f_next[ x ] = f_prev[ x ] = NIL;
-  }
 
- // each node of A from its best entering arc out of A, then the seeds
- if( ! A.empty() && f_g.directed() && ! f_inOk )
-  buildIn();
+ // the nodes of A* reached, from their best entering arc out of A*, are
+ // the seeds, then the tails of the lighter arcs
  std::vector< int > seeds;
  for( int x : A ) {
-  int best = NIL;
-  forEachIn( x , [ & ]( int u , const Weight & w ) {
-   if( ( f_R.d[ u ] != INF ) && ( f_R.d[ u ] + w < f_R.d[ x ] ) ) {
-    f_R.d[ x ] = f_R.d[ u ] + w;
-    best = u;
-    }
-   } );
-  if( best != NIL ) {
-   setParent( x , best );
+  if( ( f_inA[ x ] == 1 ) && ( f_R.d[ x ] != INF ) )
    seeds.push_back( x );
-   }
+  f_inA[ x ] = 0;
   }
- // the tails of the lighter arcs, each once: a tail seeded again would be
+ // the tails of the lighter arcs, each once: a seed given twice would be
  // extracted again, and counted as a reinsertion by the policy
  for( const int x : seeds )
   f_inA[ x ] = 1;
@@ -418,11 +651,23 @@ void ShortestPathsObserver< G , P >::answer( void )
    f_R.d[ x->h ] = INF;
    }
 
- if( A.empty() && seeds.empty() )
+ if( A.empty() && seeds.empty() && ! f_kept )
   this->done( Reopt::CERTIFIED , double( C.size() ) );
  else {
   f_R.order.clear();
-  const int r = repair( seeds , st );
+  int r;
+  if( f_partialOn || f_kept ) {  // a queue kept is the start of the next
+   seed( seeds );
+   r = repair( t , st );
+   }
+  else
+   r = repairAll( seeds , st );
+  if( r == STOPPED ) {  // the rest at the next query
+   f_partial = true;
+   f_st = st;
+   this->done( Reopt::PARTIAL , st.work );
+   return;
+   }
   if( r == REPAIRED )
    this->done( Reopt::WARM , st.work );
   else {  // a negative cycle, or given up

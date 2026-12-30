@@ -452,11 +452,18 @@
  A weight of an edge off \f$ T \f$ that keeps (1), or its deletion, is
  harmless; an improving edge is repaired by the prototype started from its
  tail (the algorithm of Ramalingam and Reps for the decreases), and an edge
- of \f$ T \f$ raised or deleted by setting the subtrees \f$ A \f$ under its
- head to their best entering edge and running the prototype from them,
- which leaves the distances after \f$ P \f$
+ of \f$ T \f$ raised or deleted by keeping the nodes \f$ K \f$ of the
+ subtrees \f$ A \f$ under its head that a visit of the edges with
+ \f$ d[ u ] + w( u , x ) \le d[ x ] \f$ reaches from out of \f$ A \f$
+ (Ramalingam and Reps), setting the others, \f$ A^* = A \setminus K \f$,
+ to their best entering edge and running the prototype from them, which
+ leaves the distances after \f$ P \f$
  (\manual{14-graph,lem-14-62,Lemma 14.62}); the tree is computed from
- scratch when \f$ |A| > n / 2 \f$.
+ scratch when \f$ |A^*| > n / 2 \f$. On weights none negative
+ `distance( v )` may stop the prototype once
+ \f$ d[ v ] \f$ is final (`setPartialRepair()`). The distances are exact
+ and the tree one of the shortest paths, which of the tied parents being
+ unspecified.
 
  For the minimum spanning forest \f$ F \f$ (`SpanningForestObserver`) the
  certificate is the pair of the property of the cycles and of the cuts (2),
@@ -488,8 +495,9 @@
  <tr><td><tt>ShortestPathsObserver</tt></td><td>off \f$ T \f$ with
      \f$ d[ u ] + w' \ge d[ v ] \f$, \f$ O( 1 ) \f$</td><td>an improving
      edge, the prototype from its tail; an edge of \f$ T \f$ raised or
-     deleted, its subtree set again and the prototype</td><td>a subtree of
-     more than \f$ n / 2 \f$ nodes</td></tr>
+     deleted, the nodes of its subtree that lose their distance set again
+     and the prototype</td><td>more than \f$ n / 2 \f$ nodes that lose
+     their distance</td></tr>
  <tr><td><tt>SpanningForestObserver</tt></td><td>(4) still true,
      \f$ O( \log n ) \f$</td><td>a swap on a cycle, \f$ O( \log n ) \f$;
      an edge of \f$ F \f$ raised or deleted, the lightest edge out of the

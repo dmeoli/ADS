@@ -41,6 +41,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `engineered_emitters_dict.emit-flathash`, `hashing.dense-hash-map` and
   `ordered.btree-map`.
 
+- `ADS_FLATTEN` of `Portable.h` (since 0.2.0), the attribute that inlines
+  into a function every call it makes, on the whole repair of
+  `ShortestPathsObserver`.
+
+- `ShortestPathsObserver::setPartialRepair( on )` and `partialRepair()`
+  (since 0.2.0, `include/ADS/graph/Reoptimization.h`, section 14.13.2 of
+  the manual): `distance( v )` stops a repair on weights none negative once
+  the least key of its queue is not below the distance of v, the first
+  observer with the cause `Reopt::PARTIAL`; the rest is done by the next
+  query, or its queue seeds the next repair with the events that come
+  first. Off by default. Test
+  `engineered_dynamic.reopt-shortest-paths-partial`.
+
 - `IndexedHeapPair::grow( n )`, the mode of one heap
   `IndexedHeapPair< K , KeyIsBound >` and `SlotHeapPair< T , K , Bd , D ,
   Sh , S , A >` (since 0.2.0, `include/ADS/priority/IndexedHeapPair.h`,
@@ -2041,6 +2054,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to 144, a visit by `forEach()` from 11.3 to 7.6 per pair, and a search of
   `OpenHashTable` at load 1/2 from 90 to 80 (96 to 84 for an absent key);
   the searches of `FlatHashTable` are unchanged.
+
+- The repair of `ShortestPathsObserver` after the raises and the deletions
+  of the arcs of its tree (since 0.2.0, `include/ADS/graph/Reoptimization.h`,
+  Lemma 14.62 and Algorithm 14.24 of the manual): the nodes of the subtrees
+  under the arcs raised that a visit of the tight arcs reaches from out of
+  them keep their distances and are hung again, as in the algorithm of
+  Ramalingam and Reps, and only the others are set again and counted as the
+  damage, which the policy reads for its threshold of n / 2. On a grid of
+  unit costs a raised arc of the tree counts 1.5 units of work instead of
+  745, with 2.4 times fewer instructions as counted by callgrind, and no
+  other change measured (on the grid, on random costs and on the roads of
+  New York) counts more than 0.5% more. The distances are exact and the
+  tree one of the shortest paths, which of the tied parents unspecified.
+  Test
+  `engineered_dynamic.reopt-shortest-paths-ties`, against Bellman-Ford-Moore
+  from scratch on many seeds, with ties, zero and negative weights.
+
+- `RadixHeap::clear()` empties only the buckets in use, found by the mask
+  (since 0.2.0, `include/ADS/priority/RadixHeap.h`).
 
 - The jobs of `bulk()` of `ThreadPool::Team` (since 0.2.0,
   `include/ADS/parallel/ThreadPool.h`, section 25.17 of the manual): a thread
