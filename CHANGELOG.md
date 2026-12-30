@@ -3344,6 +3344,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the lookups of `ConcurrentFlatTable` whose pairs lie in the words read
+  the tags of their places again, also when the bytes of a key say all of
+  it: without tags a lookup read a line of words at once, three times the
+  instructions, and on 10^6 keys of 64 bits, whose words do not fit in
+  the cache while their tags do, it was 1.5 to 2 times slower on the keys
+  there and 3.5 to 5 times on the absent ones; the pairs in nodes are
+  looked for one word at a time again, up to the key or a word 0, with
+  3 times fewer instructions and 2.7 times fewer mispredicted branches
+  than the line; section 24.8 and the theory page of the concurrent
+  structures
 - the reference of the API documents the public names that had no comment
   of Doxygen: the macros of the backends and of the options
   (`ADS_FLAT_CAS16`, `ADS_FLATHASH_BOOST`, `ADS_BWT_LIBSAIS`,

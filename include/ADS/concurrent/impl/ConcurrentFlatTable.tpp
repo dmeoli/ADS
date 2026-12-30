@@ -252,21 +252,6 @@ ConcurrentFlatTable< K , V , H , Eq , C , P >::print( std::uint64_t h )
  }
 
 template< class K , class V , class H , class Eq , class C , class P >
-bool ConcurrentFlatTable< K , V , H , Eq , C , P >::mayHold( std::uint64_t w ,
-							std::uint64_t kb ,
-							std::uint64_t h )
-{
- if constexpr( kExact ) {
-  ( void )h;
-  return( ( w & kKeyBits ) == kb );
-  }
- else {
-  ( void )kb;
-  return( bool( ( w != 0 ) & ( ( w >> kFp ) == print( h ) ) ) );
-  }
- }
-
-template< class K , class V , class H , class Eq , class C , class P >
 auto ConcurrentFlatTable< K , V , H , Eq , C ,
 			  P >::node( std::uint64_t i ) const
   -> Node *
@@ -654,43 +639,20 @@ auto ConcurrentFlatTable< K , V , H , Eq , C , P >::locate( const K & k ,
   const std::uint64_t w = f_zero[ 0 ].load( std::memory_order_acquire );
   return( w ? f_zero : nullptr );
   }
- // the bits of the key in its word, if they say all of it
- [[maybe_unused]] std::uint64_t kb = 0;
- if constexpr( kExact )
-  kb = bits( k , 0 );
  for( ; ; ) {
   const Table * T = f_table.load( std::memory_order_acquire );
   if constexpr( ! kTagged ) {
-   // the places of a line of 64 bytes read at once, from that of the key
-   // on: those free and those whose word may hold the key marked, and only
-   // the marked ones before the first free one compared, so that a key
-   // there or a free place costs one miss and one branch
-   const std::size_t m = T->places() - 1 , i0 = home( h , *T );
-   std::uint32_t below = ~std::uint32_t( 0 ) << ( i0 & ( kLine - 1 ) );
-   for( std::size_t b = i0 & ~( kLine - 1 ) , r = 0 ; r <= m ;
-	b = ( b + kLine ) & m , r += kLine ) {
-    std::uint64_t w[ kLine ] = {};
-    std::uint32_t free = ( std::uint32_t( 1 ) << kLine ) - 1 , may = 0;
-    if( live( *T , b >> 3 ) ) {  // a group out of use is free
-     free = 0;
-     for( std::size_t j = 0 ; j < kLine ; ++j ) {
-      w[ j ] = T->W[ kWords * ( b + j ) ].load( std::memory_order_acquire );
-      free |= std::uint32_t( w[ j ] == 0 ) << j;
-      may |= std::uint32_t( mayHold( w[ j ] , kb , h ) ) << j;
-      }
-     }
-    free &= below;
-    may &= below;
-    if( free )  // the places before the free one
-     may &= free ^ ( free - 1 );
-    for( ; may ; may &= may - 1 ) {
-     const std::size_t j = std::size_t( std::countr_zero( may ) );
-     if( kExact || holds( w[ j ] , k , h ) )
-      return( T->W + kWords * ( b + j ) );
-     }
-    if( free )
+   // the words from the place on, up to the key or a free place: the
+   // first word mostly holds the key or is free, so that the scan stops
+   // there with one load and two branches that the processor predicts
+   const std::size_t m = T->places() - 1;
+   for( std::size_t i = home( h , *T ) , r = 0 ; r <= m ;
+	i = ( i + 1 ) & m , ++r ) {
+    const std::uint64_t w = wordAt( *T , i );
+    if( w == 0 )
      break;
-    below = ~std::uint32_t( 0 );
+    if( holds( w , k , h ) )
+     return( T->W + kWords * i );
     }
    if( f_table.load( std::memory_order_acquire ) == T )
     return( nullptr );

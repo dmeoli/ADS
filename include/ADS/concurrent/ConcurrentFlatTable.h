@@ -49,31 +49,23 @@
  *
  * The place of a key with the hash \f$ h \f$ in a vector of \f$ 2^l \f$
  * words is the top \f$ l \f$ bits of \f$ h \f$, and the key is looked for
- * from there on, cyclically, up to its word or to a word 0. A lookup reads
- * the places of a line of cache at once (8 words, or 4 places of two words
- * when `inlined`), from that of the key on: it loads their words, marks
- * those that are 0 and those that may hold the key, and compares only the
- * marked ones before the first 0. A word of a pair in the words may hold
- * the key when its bits are those of the key, which then says all, as the
- * bytes of the key say all of it and `Eq` is `std::equal_to` (otherwise
- * the places have tags, below); a word of a node when the 24 bits of the
- * hash in it match. The words are thus their own metadata, compared a line
- * at a time as the groups of tags of the tables of Swiss and F14 kind: a
- * key there or a free place, which ends most lookups within the first
- * line at the loads below, costs one miss and one branch, the same line
- * that the phase-concurrent table of Shun and Blelloch reads, and no
- * second line of tags.
- *
- * When the pairs lie in the words but a word cannot tell its key by its
- * bits (an `Eq` of the objects that the keys point to, or keys of
- * floating point), each place has also a tag of a byte, 0 or 7 bits of the
- * hash of its key with the high bit set, kept apart from the words, 8 to
- * an atomic word (the metadata of the tables of Swiss and F14 kind, a byte
- * per place), so that `Eq` reads only the keys of the tag of the key, once
- * in 128 times for another key. A lookup then reads the tags from the
+ * from there on, cyclically, up to its word or to a word 0. When the pairs
+ * lie in the words, each place has also a tag of a byte, 0 or 7 bits of
+ * the hash of its key with the high bit set, kept apart from the words, 8
+ * to an atomic word (the metadata of the tables of Swiss and F14 kind, a
+ * byte per place), so that `Eq` reads only the keys of the tag of the key,
+ * once in 128 times for another key. A lookup then reads the tags from the
  * place on, 8 at a time, compares them all with its own in one step,
  * compares only the keys of the places whose tag matches, and stops at the
  * first tag 0, while the line of the words of the place is fetched ahead.
+ * The tags take 1 byte a place against the 8 or 16 of the words, so that
+ * the cache keeps them when it cannot keep the words, and a lookup of an
+ * absent key reads only the words whose tag is its own. When the pairs
+ * lie in nodes, a lookup reads the words from the place on, one at a
+ * time, up to the key or a word 0, and follows the index of a word only
+ * when its 24 bits of the hash match: the node costs a second miss
+ * anyway, and a third for the tags would slow down the lookups that find
+ * their key.
  * A tag is written after the word it tags, by the insertion or by any
  * thread that passes the place while inserting, with the same value: a
  * lookup that stops at a tag 0 stops before every key whose insertion has
@@ -766,30 +758,13 @@ class ConcurrentFlatTable
  /// the words of a place: 2 if inlined, 1 otherwise
  static constexpr std::size_t kWords = inlined ? 2 : 1;
 
- /// the places of a line of 64 bytes, which a lookup reads at once
- static constexpr std::size_t kLine = 8 / kWords;
-
- /// whether a word holds the key when its bits of the key are those of
- /// the key: the pairs in the words, all the bytes of the key significant
- /// (not a floating point) and `Eq` the equality of `std::equal_to`
- static constexpr bool kExact =
-   ( packed || inlined ) && std::has_unique_object_representations_v< K > &&
-   ( std::is_same_v< Eq , std::equal_to< K > > ||
-     std::is_same_v< Eq , std::equal_to<> > );
-
- /// whether the places have tags: if the pairs lie in the words and a
- /// word cannot tell its key by its bits alone (`Eq` of the objects
- /// pointed to, keys of floating point), so that a lookup compares by `Eq`
- /// only the keys of its tag; the pairs in nodes cost a second miss
- /// anyway, and a third for the tags would slow down the lookups that find
- /// their key
- static constexpr bool kTagged = ( packed || inlined ) && ! kExact;
-
- /// the bits of the key in the word of a pair in the words
- static constexpr std::uint64_t kKeyBits =
-   sizeof( K ) >= 8
-     ? ~std::uint64_t( 0 )
-     : ( std::uint64_t( 1 ) << ( 8 * ( sizeof( K ) % 8 ) ) ) - 1;
+ /// whether the places have tags: if the pairs lie in the words, so that
+ /// a lookup reads the line of the tags, 1 byte a place, which the cache
+ /// keeps when the words (8 or 16 bytes a place) are not there, and
+ /// compares only the keys of its tag; the pairs in nodes cost a second
+ /// miss anyway, and a third for the tags would slow down the lookups that
+ /// find their key
+ static constexpr bool kTagged = packed || inlined;
 
  /// how the probe of an insertion in a vector ended
  enum class Probe {
@@ -870,12 +845,6 @@ class ConcurrentFlatTable
  /// the tag of the place i of T, holding a word of hash h, set if not
  /// yet; 0 if the places have no tags
  std::uint8_t tagWith( Table & T , std::size_t i , std::uint64_t h ) const;
-
- /// whether the word w of a table without tags may hold the key: its
- /// bits of the key are kb, if they say all of the key, or it is not 0
- /// and its 24 bits of the hash are those of h, if the pairs are in nodes
- [[nodiscard]] static bool mayHold( std::uint64_t w , std::uint64_t kb ,
-				    std::uint64_t h );
 
  /// the 24 bits of the hash h in a word that is not packed
  [[nodiscard]] static std::uint64_t print( std::uint64_t h );
