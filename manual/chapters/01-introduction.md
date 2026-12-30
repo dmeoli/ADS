@@ -2958,8 +2958,8 @@ builds the event, or reads
 the old state that only the event needs, it tests `listened< E >`, a constant
 of the subject, and then `wants< E >()`, i.e., whether someone wants $E$ now
 and no mute is open, and it sends the event by `tell( e )` (since 0.2.0). The
-subject keeps `live< E >()`, the same test with the mutes disregarded, and
-`emit( e )` as
+subject keeps `live< E >()`, the same test with the mutes of the static
+observers disregarded, and `emit( e )` as
 synonyms of these two names, which every subject (that of each policy, that of
 an inner block and the member below) has, so that a structure is written alike
 whatever it holds. With `NoObservers`, and with static observers that do not
@@ -3182,6 +3182,30 @@ control bytes otherwise, so that a batch of one event after a large one costs
 $O( 1 )$ expected and not the places of the large one (since 0.2.0). The cells
 of [§B.1](B-benchmarks.md#sec-B-1) in batches of 16 and of 256, on random
 handles and on 64 hot ones, measure this path.
+
+A run made only of changes of one kind (e.g., the writes of a batch on an
+array), whose handles are integers and whose kind commutes with itself on
+distinct handles, needs neither the chains nor the barriers: by the proof
+above, its net events are, per handle and in the order of its first change,
+the value before the first change and the value after the last one (by the
+reduction of the attribute), none if the two are the same, and the first
+event itself if the handle had no other. Such a run is coalesced with no
+visit of a variant (since 0.2.0), each event costing one probe of a table of
+open addressing on the handle, by Fibonacci hashing, with at least two places
+per event and each place stamped by the run that wrote it, so that a new run
+empties the table in $O( 1 )$ (as the sparse sets of [Briggs and Torczon
+1993](Z-bibliography.md#ref-briggs1993)); the table is kept across the runs
+and made smaller when 16 runs in a row use less than 1/64 of it. The composed
+changes are told at the end as the list tells them (`Raised` or `Lowered` by
+the net direction, when the list has them), and a handle that meets more than
+64 places of other handles (keys built against the hash) sends the run to the
+engine above, so that the worst case stays that of the engine. With the
+effects of a batch counted in one word of four fields per event
+([§1.13.4](01-introduction.md#sec-1-13-4)), a `set()` of an `ObservableArray`
+with one dynamic observer costs 253 instructions in batches of 256 and 299 in
+batches of 16, on random handles, against 501 and 545 before (205 and 397 on
+64 hot handles, in batches of 256); the rest is the event collected as a
+variant, its copy among the net events, and the delivery.
 
 The global events stay in place, instead of going last, since an item
 inserted with an absolute key after a shift would otherwise be shifted
@@ -3414,7 +3438,17 @@ the rollback goes back to its open and the log keeps every event, otherwise
 only the events whose inverses were applied leave it. As for
 (ii), `quiet( s )` suspends the events while it lives and sends `Rebuilt` at
 its end, while `quiet( s , no_rebuild )` is the promise that nobody needs to
-know, checked by the audits of the observers at its end. Inside a batch, the
+know, checked by the audits of the observers at its end. A mute clears the
+word of the kinds wanted by the observers attached at run time, which
+`live< E >()` reads, and the end of the outermost mute gives it back (since
+0.2.0); hence, with no static observer that wants $E$, a change under a mute
+takes the inline store of the plain structure and builds no event (10
+instructions per `set()` of an `ObservableArray` with one dynamic observer,
+as with none attached, against 73 before, when the event was built and
+dropped by the subject), while `heard< E >()` keeps the test with the mutes
+disregarded, which `now()` uses, since the events of the progress of an
+algorithm are told also under a mute. A static observer that wants $E$ keeps
+the told path, and the subject drops its events as before. Inside a batch, the
 events collected before a mute are replaced by `Rebuilt`, also when the mute
 ends inside a batch opened after it began (since 0.2.0; before, that
 `Rebuilt` was lost, and nobody heard of the changes made under the mute). As
@@ -4655,6 +4689,10 @@ Clang, as for a plain `std::vector`, the code of `set()` is the same byte
 for byte, and the same holds with a static observer that does not want
 `Assigned`; with `Dynamic<>` and nobody attached, a write costs 14 and 15
 instructions, the load and the test of the union of the masks included.
+The same holds under a mute with observers attached at run time, since the
+mute clears that union (since 0.2.0, [§1.13](01-introduction.md#sec-1-13)),
+and a batch of writes alone is coalesced by one probe per write, with no
+chain per index.
 
 ### 1.15.2 The algebra of the aggregates {#sec-1-15-2}
 
