@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the case `heavy` of the sorts of `bench/parallel.cpp`, half the items
+  one key at random places, whose bucket of equality holds more than n / t
+  items, so that a campaign measures the sort of the larger buckets on all
+  the threads after it
 - `dijkstra( g , r , order )` and `dijkstra( g , r , h , order )` with the
   heap selector `DijkstraHeap` (since 0.2.0,
   `include/ADS/graph/ShortestPaths.h`, section 14.8.1 of the manual):
@@ -3372,6 +3376,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mispredictions of the loop in the drain of `bench/priority.cpp`, and
   the drain and the hold of a heap of 4 children were 1.5 to 1.85 times
   slower with it; section 9.4 of the manual
+- the parallel stable sort of floating point numbers of at most 32
+  distinct values counts them, as the other sort does, unless both -0
+  and +0 are there: it sent them all to the tree of splitters, and on 16
+  values it did not scale (1.08 ns per item on 8 threads against 1.21 on
+  one); section 25 of the manual
 - the reference of the API documents the public names that had no comment
   of Doxygen: the macros of the backends and of the options
   (`ADS_FLAT_CAS16`, `ADS_FLATHASH_BOOST`, `ADS_BWT_LIBSAIS`,

@@ -11,7 +11,9 @@
  *   stable_sort (the parallel mode of libstdc++, on OpenMP), the parallel
  *   IPS4o and IPS2Ra, parlay::sort_inplace, stable_sort_inplace and
  *   integer_sort_inplace of ParlayLib, on 64-bit integers, doubles and
- *   strings in the patterns of bench/sort.cpp, the sequential ADS::sort and
+ *   strings in the patterns of bench/sort.cpp and in "heavy" (half the
+ *   items one key at random places, the others random), whose bucket of
+ *   equality holds more than n / t items, the sequential ADS::sort and
  *   ADS::stableSort as well when t = 1, and the learned sorts of ADS on
  *   the numbers, on the pool;
  * - the patterns: the sum of 64-bit integers (parallelReduce against
@@ -374,6 +376,7 @@ namespace gapbsSssp
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -396,11 +399,12 @@ namespace
 
 int threads = 1;  ///< -t
 
-const char * patterns[] = { "random" , "sorted" , "reversed" ,
-			    "few" ,    "organ" ,  "runs16" };
+const char * patterns[] = { "random" , "sorted" , "reversed" , "few" ,
+			    "organ" ,  "runs16" , "heavy" };
 
 /// the key of rank i of n in the pattern p, from the generator g, as in
-/// bench/sort.cpp
+/// bench/sort.cpp but for "heavy", where half the items, at random, have
+/// the key 0
 std::uint64_t rank( int p , std::size_t i , std::size_t n ,
 		    std::mt19937_64 & g )
 {
@@ -415,8 +419,12 @@ std::uint64_t rank( int p , std::size_t i , std::size_t n ,
    return( g() % 16 );
   case( 4 ):
    return( std::min( i , n - 1 - i ) );
-  default:
+  case( 5 ):
    return( ( i % ( n / 16 + 1 ) ) * 16 + i / ( n / 16 + 1 ) );
+  default: {
+   const std::uint64_t k = g();
+   return( ( k & 1 ) ? k : 0 );
+   }
   }
  }
 
@@ -741,7 +749,7 @@ void sorts( const char * type , const std::vector< std::size_t > & sizes ,
 	[ & ]( V & A ) { parlay::integer_sort_inplace( A ); } );
 #endif
   for( std::size_t n : sizes )
-   for( int p = 0 ; p < 6 ; ++p ) {
+   for( int p = 0 ; p < int( std::size( patterns ) ) ; ++p ) {
     std::mt19937_64 g( seed );
     V A( n );
     for( std::size_t i = 0 ; i < n ; ++i )
