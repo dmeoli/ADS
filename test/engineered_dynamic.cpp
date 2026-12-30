@@ -787,7 +787,7 @@ ADS_TEST( "reopt-shortest-paths-increase" )
 /// are negative and no cycle is; with `partial`, the repairs stopped by
 /// `distance( t )`, checked on \f$ t \f$, and the whole tree at times;
 /// with `big`, 2000 nodes more and arcs from the root of weight 0 among
-/// the changes, whose repairs pass the queue to the radix heap
+/// the changes, whose repairs hold large queues
 template< class Wt >
 void spCrossCheck( unsigned seed , bool directed , bool negative ,
 		   bool partial ,
@@ -946,7 +946,7 @@ ADS_TEST( "reopt-shortest-paths-ties" )
   CHECK( isShortestPathTree( g , 0 , sp.tree() ) );
   }
  // the repairs against Bellman-Ford-Moore from scratch, on many seeds:
- // oriented and not, integer weights (the radix heap) and floating ones,
+ // oriented and not, integer weights and floating ones,
  // negative weights, partial repairs
  const unsigned S = ADS::test::scaled( 150u , 30u );
  for( unsigned s = 1 ; s <= S ; ++s ) {
@@ -1014,6 +1014,18 @@ ADS_TEST( "reopt-shortest-paths-partial" )
  CHECK( ( sp.distance( 9 ) == shortestPaths( g , 0 ,
 					     Frontier::HEAP ).d[ 9 ] ) &&
 	( sp.cause() == Reopt::SCRATCH_BY_EVENT ) );
+ // partial repairs turned off while a repair is stopped: its queue is
+ // the start of the next repair, which is whole
+ og.setWeight( 0 , 1 , 0 );
+ CHECK( ( sp.distance( 2 ) == 5 ) && ( sp.cause() == Reopt::PARTIAL ) );
+ sp.setPartialRepair( false );
+ og.setWeight( 8 , 9 , 4 );
+ sp.solve();
+ CHECK( sp.cause() != Reopt::PARTIAL );
+ const auto R2 = shortestPaths( g , 0 , Frontier::HEAP );
+ CHECK( isShortestPathTree( g , 0 , sp.tree() ) );
+ for( int x = 0 ; x < 10 ; ++x )
+  CHECK( sp.tree().d[ x ] == R2.d[ x ] );
  }
 
 ADS_TEST( "reopt-spanning-forest" )

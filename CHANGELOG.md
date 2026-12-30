@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ADS_FLATTEN` of `Portable.h` (since 0.2.0), the attribute that inlines
+  into a function every call it makes, on the whole repair of
+  `ShortestPathsObserver`.
 - `ShortestPathsObserver::setPartialRepair( on )` and `partialRepair()`
   (since 0.2.0, `include/ADS/graph/Reoptimization.h`, section 14.13.2 of
   the manual): `distance( v )` stops a repair on weights none negative once
@@ -1928,13 +1931,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   under the arcs raised that a visit of the tight arcs reaches from out of
   them keep their distances and are hung again, as in the algorithm of
   Ramalingam and Reps, and only the others are set again and counted as the
-  damage, which the policy reads for its threshold of n / 2; on integer
-  weights none of which is negative a repair whose queue passes 256 pairs
-  moves it to a `RadixHeap`, the weights counted once and then kept by the
-  events. On a grid of unit costs a raised arc of the tree counts 1.5
-  units of work instead of 745, with 2.6 times fewer instructions as
-  counted by callgrind; the small repairs of random costs cost up to 28%
-  more, the bookkeeping of the nodes kept. Test
+  damage, which the policy reads for its threshold of n / 2. On a grid of
+  unit costs a raised arc of the tree counts 1.5 units of work instead of
+  745, with 2.4 times fewer instructions as counted by callgrind, and no
+  other change measured (on the grid, on random costs and on the roads of
+  New York) counts more than 0.5% more. The distances are exact and the
+  tree one of the shortest paths, which of the tied parents unspecified.
+  Test
   `engineered_dynamic.reopt-shortest-paths-ties`, against Bellman-Ford-Moore
   from scratch on many seeds, with ties, zero and negative weights.
 - `RadixHeap::clear()` empties only the buckets in use, found by the mask

@@ -5060,16 +5060,22 @@ the unit costs of a grid, $A$ may hold $\Theta( n )$ nodes while
 $A^*$, the nodes whose distance grows after an increase alone, holds few
 (since 0.2.0). Also, the subtrees are found by lists of the children of
 $T$, updated whenever a parent changes; thus a batch that touches few
-nodes costs no $\Theta( n )$. When $\lvert A^* \rvert > n / 2$ the tree
-is computed from scratch, which then costs about as much. On integer
-weights none of which is negative (counted once, then kept by the events)
-the queue of the prototype moves from the 4-ary heap to a radix heap
-([§9.9](09-priority.md#sec-9-9)) once it holds more than 256 pairs, since
-its keys never fall below the last one extracted (on fewer pairs the 4-ary
-heap costs less), and with `setPartialRepair( true )` the query
-`distance( v )` stops the prototype once the least key of its queue is not
-below $d[ v ]$ (the cause `PARTIAL`), its queue kept for the next query
-or, if events come first, given as seeds to the next repair (since 0.2.0).
+nodes costs no $\Theta( n )$. After a repair, as after a computation
+from scratch, the distances are exact and $T$ is a tree of shortest paths,
+each parent $u = T[ x ]$ with $d[ u ] + w( u , x ) = d[ x ]$; which of the
+tied parents is left unspecified, so that a repair may keep a parent that
+the computation from scratch would not choose, and the order of extraction
+of `tree()` is that of the last computation from scratch, empty after a
+repair. When $\lvert A^* \rvert > n / 2$ the tree
+is computed from scratch, which then costs about as much. The queue of the
+prototype is a 4-ary heap: a radix heap ([§9.9](09-priority.md#sec-9-9)),
+valid on integer weights none of which is negative, cost more
+instructions on the repairs measured, small and large. With
+`setPartialRepair( true )` the query `distance( v )`
+stops the prototype, on weights none of which is negative (counted once,
+then kept by the events), once the least key of its queue is not below
+$d[ v ]$ (the cause `PARTIAL`), its queue kept for the next query or, if
+events come first, given as seeds to the next repair (since 0.2.0).
 Only that threshold, the threshold $\rho$ of the events and a negative
 cycle are still fatal (the threshold of $n / 2$ is the `abandon()` of the
 policy, see [§14.13.4](14-graph.md#sec-14-13-4)).

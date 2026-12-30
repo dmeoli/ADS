@@ -459,9 +459,11 @@
  to their best entering edge and running the prototype from them, which
  leaves the distances after \f$ P \f$
  (\manual{14-graph,lem-14-62,Lemma 14.62}); the tree is computed from
- scratch when \f$ |A^*| > n / 2 \f$. On integer weights none negative a
- large queue of the prototype moves to a radix heap, and `distance( v )`
- may stop it once \f$ d[ v ] \f$ is final (`setPartialRepair()`).
+ scratch when \f$ |A^*| > n / 2 \f$. On weights none negative
+ `distance( v )` may stop the prototype once
+ \f$ d[ v ] \f$ is final (`setPartialRepair()`). The distances are exact
+ and the tree one of the shortest paths, which of the tied parents being
+ unspecified.
 
  For the minimum spanning forest \f$ F \f$ (`SpanningForestObserver`) the
  certificate is the pair of the property of the cycles and of the cuts (2),

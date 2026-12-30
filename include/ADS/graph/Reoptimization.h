@@ -146,7 +146,6 @@
 #include "ADS/graph/Observable.h"
 #include "ADS/graph/ShortestPaths.h"
 #include "ADS/priority/DaryHeap.h"
-#include "ADS/priority/RadixHeap.h"
 #include "ADS/tree/LinkCutTree.h"
 
 #include <concepts>
@@ -200,22 +199,6 @@ namespace detail
 template< class G >
 concept multigraph =
   requires { G::parallel_arcs; } && bool( G::parallel_arcs );
-
-/// the monotone queue of the repairs of the shortest paths on the weights
-/// `W`: none (a `char`) for the weights that are not integers
-template< class W >
-struct MonotoneQueue
-{
- using type = char;
- };
-
-/// the radix heap of the nodes by their distances, for the integer weights
-template< class W >
- requires( std::integral< W > && ! std::same_as< W , bool > )
-struct MonotoneQueue< W >
-{
- using type = RadixHeap< int , W >;
- };
 
 /// the least weight of the arcs \f$ ( u , v ) \f$ of \f$ g \f$, infinite if
 /// none
@@ -565,8 +548,7 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  ///     \ \textbf{then}\ \textbf{return}
  ///     \quad \triangleright\ \text{certified} \cr
  /// 12 & \quad H \gets \text{a priority queue of } S \text{ by } d
- ///     \quad \triangleright\ \text{a radix heap once large, on integer}
- ///     \text{ weights none negative} \cr
+ ///     \quad \triangleright\ \text{a 4-ary heap} \cr
  /// 13 & \quad \textbf{while}\ H \ne \emptyset\ \textbf{do} \cr
  /// 14 & \qquad \textbf{if}\ t \ne \textbf{nil} \text{, no weight is}
  ///     \text{ negative and } \min H \ge d[ t ]\ \textbf{then}
@@ -593,8 +575,11 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  /// of the events (since 0.2.0).
  void solve( void );
 
- /// the tree, up to date; its order is that of extraction of the last
- /// computation from scratch, and empty after a repair, which extracts
+ /// the tree, up to date: the distances are exact and each parent
+ /// \f$ u = T[ x ] \f$ has \f$ d[ u ] + w( u , x ) = d[ x ] \f$, which of
+ /// the tied parents being unspecified (a repair may keep another one than
+ /// a computation from scratch); its order is that of extraction of the
+ /// last computation from scratch, and empty after a repair, which extracts
  /// only the nodes whose distance changes
  [[nodiscard]] const ShortestPathTree< Weight > & tree( void ) {
   solve();
@@ -638,9 +623,7 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  using Event = GraphEvent< Weight >;  ///< the type of the events
 
  /// the queue of a repair from the seeds \f$ S \f$, the 4-ary heap
- /// (that of `keep()` if any), which moves to the radix heap past
- /// `SWITCH_AT` pairs on integer weights none negative, without
- /// `setPartialRepair( true )`
+ /// (that of `keep()` if any)
  void seed( const std::vector< int > & S );
 
  /// the prototype on the queue of `seed()`, polled with the statistics
@@ -650,9 +633,16 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  /// distance is final, the queue and the counts kept for the rest
  int repair( int t , ReoptStats & s );
 
- /// `repair()` on the queue \f$ h \f$
- template< class H >
- int run( H & h , int t , ReoptStats & s );
+ /// the nodes \f$ K \f$ of \f$ A \f$ that keep their distances, from
+ /// those found tight from out of \f$ A \f$, each with its tail in
+ /// \f$ T \f$, by the visit of the tight arcs; \f$ | K | \f$, the
+ /// others of \f$ A \f$ given their best entering arcs from \f$ K \f$
+ ADS_NOINLINE std::size_t keepTight( std::vector< int > & K );
+
+ /// the whole prototype from the seeds \f$ S \f$, without
+ /// `setPartialRepair( true )`: `REPAIRED`, `CYCLE` or `ABANDONED` as
+ /// `repair()`, \f$ S \f$ left as the room of the nodes extracted
+ ADS_FLATTEN int repairAll( std::vector< int > & S , ReoptStats & s );
 
  /// the end of a repair: the counts of the extractions reset
  void endRepair( void );
@@ -677,9 +667,6 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  static constexpr int CYCLE = 1;      ///< a negative cycle found
  static constexpr int ABANDONED = 2;  ///< the repair abandoned
  static constexpr int STOPPED = 3;    ///< the repair stopped
- static constexpr int SWITCHED = 4;   ///< the queue moved to `f_radix`
- /// the size of the 4-ary heap past which a repair goes on the radix heap
- static constexpr std::size_t SWITCH_AT = 256;
 
 
  /// the lists of the children of \f$ T \f$, from the parents
@@ -719,10 +706,13 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  /// the 4-ary heap of the pairs \f$ ( d , u ) \f$ of a repair, with its
  /// stale pairs, kept from one repair to the next with its room
  DaryHeap< std::pair< Weight , int > > f_heap;
- /// the radix heap of a repair on integer weights none negative, with its
- /// stale items, kept as `f_heap`
- typename detail::MonotoneQueue< Weight >::type f_radix{};
- bool f_radixOn = false;       ///< whether the repair is on `f_radix`
+ /// the 4-ary heap of the partial repairs, kept by `keep()` (a type of
+ /// its own, so that the code of `f_heap` is that of the whole repairs
+ /// alone)
+ DaryHeap< std::pair< Weight , int > , std::less< std::pair< Weight , int > > ,
+	   4 ,
+	   true >
+   f_queue;
  bool f_mono = false;          ///< whether its weights are known none negative
  std::vector< int > f_popped;  ///< the nodes extracted by the repair
  std::size_t f_again = 0;      ///< its extractions beyond the first
@@ -731,15 +721,14 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  long long f_neg = -1;
  bool f_partialOn = false;  ///< see `setPartialRepair()`
  bool f_partial = false;    ///< whether a repair is stopped
- bool f_kept = false;       ///< whether `f_heap` is that of `keep()`
+ bool f_kept = false;       ///< whether `f_queue` is that of `keep()`
  ReoptStats f_st;           ///< the statistics of the repair stopped
  /// the nodes of \f$ A \f$, 1 lost and 2 kept (in \f$ K \f$), then the
  /// seeds; 0 for the others, cleared after each use
  std::vector< char > f_inA;
- /// the least \f$ d[ u ] + w( u , x ) \f$ of a lost \f$ x \f$ over the
- /// arcs from the nodes not lost
+ /// the distance before the repair of each node of \f$ A \f$, while
+ /// \f$ K \f$ is found
  std::vector< Weight > f_cd;
- std::vector< int > f_cp;  ///< the \f$ u \f$ of `f_cd`
 
  bool f_inOk = false;  ///< whether `f_in` is up to date
  /// the arcs \f$ ( u , x ) \f$ that enter each node \f$ x \f$ with their
