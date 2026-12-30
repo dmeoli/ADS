@@ -763,7 +763,8 @@ ADS_TEST( "count-less" )
 			      std::numeric_limits< double >::quiet_NaN() } );
  }
 
-// the intersection against std::set_intersection: empty lists, one item,
+// the intersection against std::set_intersection, with nothing written
+// past the room of its contract: empty lists, one item,
 // equal and disjoint lists, lengths around the blocks of 8 (7, 8, 9, 16,
 // 17), every ratio of lengths from 1 to 1000 (the merge by blocks and the
 // galloping), common items at the ends, the largest and the smallest
@@ -777,9 +778,14 @@ ADS_TEST( "vector-intersection" )
   std::vector< T > C;
   std::set_intersection( A.begin() , A.end() , B.begin() , B.end() ,
 			 std::back_inserter( C ) );
-  std::vector< T > out( std::min( A.size() , B.size() ) + 8 );
+  // the room of the contract, min( n , m ) + 8, and 8 more that no
+  // store of a whole vector may reach
+  const std::size_t room = std::min( A.size() , B.size() ) + 8;
+  std::vector< T > out( room + 8 , T( 77 ) );
   const std::size_t k =
     intersect( A.data() , A.size() , B.data() , B.size() , out.data() );
+  CHECK( std::all_of( out.begin() + std::ptrdiff_t( room ) , out.end() ,
+		      []( const T & x ) { return( x == T( 77 ) ); } ) );
   out.resize( k );
   CHECK( out == C );
   CHECK( intersect( B , A ) == C );

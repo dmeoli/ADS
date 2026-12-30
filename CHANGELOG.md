@@ -3354,6 +3354,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   3 times fewer instructions and 2.7 times fewer mispredicted branches
   than the line; section 24.8 and the theory page of the concurrent
   structures
+- the intersections by blocks of `intersect()` and of the arrays of
+  `RoaringBitmap` (and the compaction of the suffix sorting) compress the
+  common items in a register and store the whole vector, since the
+  compression into the memory, which Highway emits on the targets of
+  AVX-512 that it takes from the flags of the compiler, is microcode on
+  Zen 4: on an EPYC 9654 the intersection of two lists of equal length
+  was 5.5 times slower, and that of the arrays of the Roaring bitmaps up
+  to 5 times, than with the compression in a register, which the dispatch
+  of the kernels at run time had chosen there; elsewhere the same store
+  takes 2% to 40% fewer instructions than the compressed store (a store
+  per lane on the targets without compression)
 - the reference of the API documents the public names that had no comment
   of Doxygen: the macros of the backends and of the options
   (`ADS_FLAT_CAS16`, `ADS_FLATHASH_BOOST`, `ADS_BWT_LIBSAIS`,

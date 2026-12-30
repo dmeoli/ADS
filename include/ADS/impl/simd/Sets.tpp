@@ -57,6 +57,21 @@ namespace ADS::detail::simd::HWY_NAMESPACE
 
 namespace hn = hwy::HWY_NAMESPACE;
 
+/// the lanes of v whose mask is set stored in their order from out, and
+/// their number: compressed in a register and stored as a whole vector,
+/// so that the lanes after them are written too (the callers leave room
+/// for a vector more), since `CompressBlendedStore()` compresses into the
+/// memory on the targets of AVX-512, an instruction of microcode on Zen 4
+/// (and the store of each lane alone on the targets with no compression),
+/// while the compression in a register is one instruction there and a
+/// lookup of a table elsewhere
+template< class D , class V , class M , class T >
+HWY_INLINE std::size_t packStore( D d , V v , M m , T * HWY_RESTRICT out )
+{
+ hn::StoreU( hn::Compress( v , m ) , d , out );
+ return( hn::CountTrue( d , m ) );
+ }
+
 /// the items common to a[ 0 .. n ) and b[ 0 .. m ), sorted by the order of
 /// T, appended to out by blocks of L <= 8 items while both have a whole
 /// block; the places where the blocks stopped in *i and *j, the items
@@ -85,7 +100,7 @@ HWY_INLINE std::size_t blocksCommon( const T * HWY_RESTRICT a , std::size_t n ,
     c = hn::Or( c , hn::Eq( va , hn::TableLookupLanes(
 				 vb , hn::IndicesFromVec( d , ix ) ) ) );
     }
-   k += hn::CompressBlendedStore( va , c , d , O + k );
+   k += packStore( d , va , c , O + k );
    const T x = a[ p + L - 1 ] , y = b[ q + L - 1 ];
    p += ! ( y < x ) ? L : 0;  // the block that ends first
    q += ! ( x < y ) ? L : 0;
@@ -223,7 +238,7 @@ inline std::size_t intersectBlocks16( const std::uint16_t * HWY_RESTRICT a ,
  if( ( p + L <= na ) && ( q + L <= nb ) ) {
   auto va = hn::LoadU( d , a + p ) , vb = hn::LoadU( d , b + q );
   for( ; ; ) {  // a block moves on, or both
-   k += hn::CompressBlendedStore( va , foundIn( d , va , vb ) , d , out + k );
+   k += packStore( d , va , foundIn( d , va , vb ) , out + k );
    const std::uint16_t x = a[ p + L - 1 ] , y = b[ q + L - 1 ];
    if( x <= y ) {
     p += L;
@@ -267,7 +282,7 @@ differenceBlocks16( const std::uint16_t * HWY_RESTRICT a , std::size_t na ,
    m = hn::Or( m , foundIn( d , va , vb ) );
    const std::uint16_t x = a[ p + L - 1 ] , y = b[ q + L - 1 ];
    if( x <= y ) {  // the block of a is done
-    k += hn::CompressBlendedStore( va , hn::Not( m ) , d , out + k );
+    k += packStore( d , va , hn::Not( m ) , out + k );
     m = hn::FirstN( d , 0 );
     p += L;
     if( p + L > na )
