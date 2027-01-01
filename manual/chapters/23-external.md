@@ -1144,8 +1144,10 @@ views over the bytes of the mapping. Hence, with `ADS_WITH_BOOST` and on a
 file of the byte order of the machine, a structure whose arrays are all on
 allocators that make views is opened in time that does not grow with its
 size (cf. [Lemma 23.16](23-external.md#lem-23-16)), and its pages are read
-from the disk at their first access; the other arrays are copied, in time
-linear in their length.
+from the disk at their first access (unless `ADS_MAPPEDFILE_BOOST` is
+defined to 0, since 0.2.0, which reads the file whole into memory, as
+without Boost); the other arrays are copied, in time linear in their
+length.
 
 A structure takes part when it gives its name in `persistName`, with a
 `persistVersion` that is raised when its layout changes and a

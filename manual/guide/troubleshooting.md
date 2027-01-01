@@ -26,13 +26,14 @@ the warnings let it go on.
 - `ADS_WITH_GMP is ON, but GMP was not found: install it (libgmp-dev,
   gmp-devel, gmp) or set GMP_INCLUDE_DIR and GMP_LIBRARY`, and the messages
   of the same form for `ADS_WITH_BLAS`, `ADS_WITH_BOOST`, `ADS_WITH_HWLOC`,
-  `ADS_WITH_HIGHWAY`, `ADS_WITH_LIBSAIS`, `ADS_WITH_HURCHALLA`, `ADS_WITH_MPI`
-  and `ADS_WITH_PYTHON`. A backend required by `ON` is not where CMake
-  looks. The cure is to install it by the package named in the message (the
-  commands of each system are in [§D.17](D-installing.md#sec-D-17)), or to
-  point CMake to it by the variables named in the message
-  ([§E.6](E-building.md#sec-E-6)), or else to give `AUTO` (on only where it
-  is found) or `OFF`.
+  `ADS_WITH_LIBSAIS`, `ADS_WITH_HURCHALLA`, `ADS_WITH_MPI` and
+  `ADS_WITH_PYTHON` (not for `ADS_WITH_HIGHWAY`, since a Highway that is
+  not found is fetched and built with ADS). A backend required by `ON` is
+  not where CMake looks. The cure is to install it by the package named in
+  the message (the commands of each system are in
+  [§D.17](D-installing.md#sec-D-17)), or to point CMake to it by the
+  variables named in the message ([§E.6](E-building.md#sec-E-6)), or else to
+  give `AUTO` (on only where it is found) or `OFF`.
 - `ADS_WITH_<R> is ON, but <r> was not found [see cmake/ADSInterop.cmake for
   the hints]`. The same for a runtime or a library of appendix C (e.g.,
   `ADS_WITH_KOKKOS is ON, but Kokkos was not found`); its hints are listed at
@@ -73,8 +74,9 @@ the warnings let it go on.
   the project of a program: the ADS installed was built with that backend
   on, and the program must find it too. The cure is to install the backend
   on the machine of the program, or to point to it as in
-  [§E.6](E-building.md#sec-E-6), or to install an ADS built with the
-  backend off, as the packages of all the channels are.
+  [§E.6](E-building.md#sec-E-6), or, for a backend other than Highway, to
+  install an ADS built with the backend off, as the packages of all the
+  channels are (they are built with Highway on, and depend on it).
 
 ## F.2 Compilation and link {#sec-F-2}
 
@@ -149,7 +151,8 @@ the warnings let it go on.
 - The executors of OpenMP, oneTBB and FastFlow and the sort on MPI are off by
   default, also where their libraries are installed, and are turned on by
   `ADS_WITH_OPENMP=ON`, `ADS_WITH_TBB=ON`, `ADS_WITH_FASTFLOW=ON` (with
-  `FASTFLOW_DIR`) and `ADS_WITH_MPI=AUTO` or `ON`
+  `FASTFLOW_DIR` the sources of FastFlow, fetched from its repository when
+  it is not given) and `ADS_WITH_MPI=AUTO` or `ON`
   ([§25.2](25-parallel.md#sec-25-2)); with the Clang of Xcode, OpenMP needs
   `libomp` of Homebrew and `-DOpenMP_ROOT=$(brew --prefix libomp)`
   ([§D.17](D-installing.md#sec-D-17)).

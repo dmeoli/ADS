@@ -248,7 +248,8 @@ if OUT == '--check':                 # every name of the map in the chapter
         print('missing:', x, file=sys.stderr)
     # the set of each header of the map as the chapter gives it
     wrong = [(h, s, SET.get(h)) for h, s in
-             re.findall(r'^\| `([^`]+\.h)` \| (\w+) \|', chapter, re.M)
+             re.findall(r'^\| `([^`]+\.h)`(?: \(since [\d.]+\))? \| (\w+) \|',
+                        chapter, re.M)
              if SET.get(h) != s]
     for h, s, t in wrong:
         print(f'set: {h} is {t}, not {s}', file=sys.stderr)

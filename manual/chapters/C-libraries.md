@@ -1266,26 +1266,28 @@ is the one function of ADS that a program may hand over to libsais of Grebnov,
 a library of C under the Apache license that builds the suffix array, the LCP
 array and the transform by an engineered SA-IS. Since `bwt()` keeps no state
 and sends no modification, the delegation changes no line of the program: with
-the option `ADS_WITH_LIBSAIS`, off by default in CMake (with
+the option `ADS_WITH_LIBSAIS` (since 0.2.0), off by default in CMake (with
 `LIBSAIS_INCLUDE_DIR` and `LIBSAIS_LIBRARY` where libsais is not found by
-itself) and `ADS_WITH_LIBSAIS=1` with `LIBSAIS=<prefix>` in the makefile, the
-same call `ADS::bwt( s )` runs `libsais_bwt()`, or `libsais64_bwt()` from
-`wideFrom` bytes on, and returns the same column and the same row of the
-$\$$, which the audit of the contracts checks by the inverse transform. The
-macro `ADS_BWT_LIBSAIS` defined to 0 keeps the code of ADS under the option,
-as the benchmarks do in order to compare the two. libsais writes the column
-during the last scan of its induction, which saves the pass of ADS that reads
-the text at the places of the suffix array; the suffix array and the LCP array
-of ADS are not delegated, since they need no such pass, and the indexes of
+itself, and the target `ADS::Libsais` linked to `ADS::ADS`, which
+`find_package(ADS)` makes again in the project of a program) and
+`ADS_WITH_LIBSAIS=1` with `LIBSAIS=<prefix>` in the makefile, the same call
+`ADS::bwt( s )` runs `libsais_bwt()`, or `libsais64_bwt()` from `wideFrom`
+bytes on, and returns the same column and the same row of the $\$$, which the
+audit of the contracts checks by the inverse transform. The macro
+`ADS_BWT_LIBSAIS` defined to 0 keeps the code of ADS under the option, as the
+benchmarks do in order to compare the two. libsais writes the column during the
+last scan of its induction, which saves the pass of ADS that reads the text at
+the places of the suffix array; the suffix array and the LCP array of ADS are
+not delegated, since they need no such pass, and the indexes of
 [§21.11](21-compression.md#sec-21-11), which have their own representations,
-are not delegated either. This is the rule that the whole library follows:
-ADS keeps its own code where it is at least as fast as the best library at
-hand, or where the modifications and the observers need it, and it hands the
-rest over to that library behind its own interface. The transform falls in
-the second case, since libsais spares a pass on the text that ADS has to make,
-and it needs no modification nor observer; the suffix array and the LCP array
-fall in the first. The option stays off by default, so that a build needs no
-library beyond the standard one, and without it `bwt()` runs the code that
+are not delegated either. This is the rule that the whole library follows: ADS
+keeps its own code where it is at least as fast as the best library at hand, or
+where the modifications and the observers need it, and it hands the rest over
+to that library behind its own interface. The transform falls in the second
+case, since libsais spares a pass on the text that ADS has to make, and it
+needs no modification nor observer; the suffix array and the LCP array fall in
+the first. The option stays off by default, so that a build needs no library
+beyond the standard one, and without it `bwt()` runs the code that
 [§21.10](21-compression.md#sec-21-10) describes.
 
 ## C.22 Python {#sec-C-22}
@@ -1445,11 +1447,12 @@ the environment, `DECLCHECK_LEMON`, `DECLCHECK_STDEXEC`,
 **Table C.1.** The libraries of the examples: the option of CMake and its
 default, the component of `find_package(ADS)` (none where `ADS::ADS`
 carries the library), and the tests. The makefile takes the same variable
-(`auto`, `0` or `1`) for all the libraries but Kokkos, Boost.MPI and
-Python, which only CMake builds, and `ADS_WITH_NANOARROW` for nanoarrow,
-which CMake uses where it finds it; the adapters of Eigen, METIS, KaHIP,
-GraphBLAS and NetworKit are also tested by `interop_graphs.*`, and those of
-Arrow, CRoaring and sdsl-lite by `interop_columnar.*`.
+(`auto`, `0` or `1`, but only `0` or `1` for oneTBB and OpenMP) for all the
+libraries but Kokkos, Boost.MPI and Python, which only CMake builds, and
+`ADS_WITH_NANOARROW` for nanoarrow, which CMake uses where it finds it; the
+adapters of Eigen, METIS, KaHIP, GraphBLAS and NetworKit are also tested by
+`interop_graphs.*`, and those of Arrow, CRoaring and sdsl-lite by
+`interop_columnar.*`.
 
 | Library | Option | Default | Component | Tests |
 |--------------------------|------------------|--------|------------|------------------------------------|

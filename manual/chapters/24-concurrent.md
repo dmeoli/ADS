@@ -2865,8 +2865,9 @@ then on yields the processor at each round of its loop. This is rather
 wasteful when one worker holds the only pairs for a long time (e.g., while it
 evaluates the root of a branch-and-bound), since the other $p - 1$ workers
 then compete for the processors with it, and with any parallel work that it
-starts. Under `IdlePolicy::PARK`, the default (since 0.2.0; before, the idle
-workers always yielded), a worker whose backoff yields therefore announces
+starts. Under `IdlePolicy::PARK`, the default (since 0.2.0, as the policy
+itself, given to the constructor and read by `idlePolicy()`; before, the
+idle workers always yielded), a worker whose backoff yields therefore announces
 itself to an `EventCount` $\mathcal{E}$ of the frontier
 (lines 11 to 15 of [Algorithm 24.12](24-concurrent.md#alg-24-12)). It then
 looks once more at the stop, at $C$ and at the queues of the other workers,
@@ -3913,7 +3914,8 @@ of the program (`HazardDomain::global()`), serves the interface of
 bin of its thread, which the thread keeps in its thread-local storage and
 gives back, after a scan, when it ends.
 
-That interface mirrors the one that C++26 adopted from the proposal P2530 of
+That interface (since 0.2.0, as the rest of `HazardPointer.h`) mirrors the
+one that C++26 adopted from the proposal P2530 of
 WG21 ([Michael et al. 2023](Z-bibliography.md#ref-michael2023))
 (`hazard_pointer_obj_base`, `make_hazard_pointer()`, `protect()`,
 `try_protect()`, `reset_protection()` and `retire()`, with the same semantics),

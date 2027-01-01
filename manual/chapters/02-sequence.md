@@ -2800,7 +2800,8 @@ and $O( \log n )$ expected time for every operation, the rank of an element
 and the three splices included. `SegmentedVector` keeps the items in
 segments that never move and reaches them by handles of 32 bits, with
 tombstones and a compaction, and `KeptTree` keeps on it the tree of a
-search, whose subtrees are pruned and whose leaves are ordered by a bound.
+search, whose subtrees are pruned and whose leaves are ordered by a bound
+(both since 0.2.0).
 
 `RankedList` is the implicit treap of `TreapList`
 ([§2.15](02-sequence.md#sec-2-15)) with a link to the parent in each node.

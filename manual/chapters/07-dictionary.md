@@ -997,12 +997,14 @@ default takes the seed `processHashSeed()` (cf.
 process and different in every process unless `ADS_SEED` fixes it, whose
 key each thread draws once; `FastHash::published( s )` gives the hash of the
 versions before 0.2.0 (that of the free functions), and `FastHash::fixed()`
-the keyed hash of the seed 0, the same in every process. The sketches that
-merge or unite (`BlockedBloomFilter`, `CountMinSketch`, `CountSketch`,
-`UltraLogLog`, `CountingQuotientFilter`, `MinHashSketch`) take `fixed()` by
-default, since two of them combine only under the same hash, and a table
-that faces keys chosen by an adversary keeps the default. The files of the
-filters and of the perfect hash functions hold the seed of their hash and,
+the keyed hash of the seed 0, the same in every process; `seed()` gives the
+seed of a hash, `isPublished()` whether it is the published one, and two
+hashes compare equal by `operator==` when they are the same function. The
+sketches that merge or unite (`BlockedBloomFilter`, `CountMinSketch`,
+`CountSketch`, `UltraLogLog`, `CountingQuotientFilter`, `MinHashSketch`) take
+`fixed()` by default, since two of them combine only under the same hash, and a
+table that faces keys chosen by an adversary keeps the default. The files of
+the filters and of the perfect hash functions hold the seed of their hash and,
 from the version 2 of the format, whether it is keyed; a file of the
 version 1 is read with the published key of its seed, and answers as it
 did ([§23.7](23-external.md#sec-23-7)). The test

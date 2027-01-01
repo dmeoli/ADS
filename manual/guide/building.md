@@ -23,10 +23,17 @@ installed with a backend on.
 An option is given at configure time, e.g., `cmake -S . -B build
 -DADS_WITH_GMP=OFF`, and kept in the cache of the build folder until it is
 given again; `cmake -LH build` lists the options with their current values
-and their descriptions. The options of the optional libraries take three
+and their descriptions. Most options of the optional libraries take three
 values: `AUTO` turns the library on where it is found, `ON` requires it (and
 stops the configuration when it is missing, with the message of
-[§F.1](F-troubleshooting.md#sec-F-1)), and `OFF` leaves it out.
+[§F.1](F-troubleshooting.md#sec-F-1)), and `OFF` leaves it out. Two kinds
+are exceptions: `ADS_WITH_HIGHWAY` takes `AUTO` as a synonym of `ON`, and
+where Highway is missing fetches it and builds it with ADS
+([§1.10.4](01-introduction.md#sec-1-10-4)) instead of stopping, while
+`ADS_WITH_LIBSAIS`, `ADS_WITH_OPENMP`, `ADS_WITH_TBB` and `ADS_WITH_FASTFLOW`
+are plain switches, `ON` or `OFF`, of which `ON` requires the library (but
+FastFlow, made of headers, is fetched from its repository when
+`FASTFLOW_DIR` is not given).
 
 | Option | Default | What it turns on |
 |--------|---------|------------------|
@@ -34,10 +41,11 @@ stops the configuration when it is missing, with the message of
 | `ADS_WITH_BLAS` | `AUTO` | `gemm()` on a CBLAS |
 | `ADS_WITH_BOOST` | `AUTO` | the delegations to the headers of Boost (1.83 or later) |
 | `ADS_WITH_HWLOC` | `AUTO` | the placement of the threads of the pool on hwloc 2 |
-| `ADS_WITH_HIGHWAY` | `AUTO` | the vector kernels on Google Highway |
+| `ADS_WITH_HIGHWAY` | `ON` | the vector kernels on Google Highway (fetched when missing) |
+| `ADS_SIMD_DISPATCH` | `OFF` | the kernels of Highway for every set of instructions, chosen at run time (since 0.2.0) |
 | `ADS_WITH_LEMON` | `AUTO` | the target `ADS::LEMON` of LEMON (or abLEMON) |
 | `ADS_WITH_HURCHALLA` | `OFF` | `powMod()`, `isPrime()` and `factorize()` on Hurchalla |
-| `ADS_WITH_LIBSAIS` | `OFF` | the transform of Burrows and Wheeler of libsais |
+| `ADS_WITH_LIBSAIS` | `OFF` | the transform of Burrows and Wheeler of libsais, by the target `ADS::Libsais` ([§C.21](C-libraries.md#sec-C-21)) |
 | `ADS_WITH_OPENMP` | `OFF` | the executor of OpenMP |
 | `ADS_WITH_TBB` | `OFF` | the executor of oneTBB |
 | `ADS_WITH_FASTFLOW` | `OFF` | the executor of FastFlow (`FASTFLOW_DIR` its sources) |
@@ -48,6 +56,7 @@ stops the configuration when it is missing, with the message of
 | `ADS_BUILD_MODULE` | `OFF` | the C++20 module `ads` ([§E.3](#sec-E-3)) |
 | `ADS_BUILD_TESTS` | `ON` as the main project | the tests ([§E.4](#sec-E-4)) |
 | `ADS_TEST_CONTRACTS` | `3` | the level of the contracts of the tests |
+| `ADS_TEST_EXHAUSTIVE` | `OFF` | the exhaustive tests, label `exhaustive` ([§1.10.2](01-introduction.md#sec-1-10-2), since 0.2.0) |
 | `ADS_BENCHMARKS` | `OFF` | the benchmarks of `bench/` ([§E.4](#sec-E-4)) |
 | `ADS_INSTALL_CMAKEDIR` | `share/cmake/ADS` | where the package of CMake is installed |
 | `ADS_INSTALL_PKGCONFIGDIR` | `share/pkgconfig` | where `ads.pc` is installed |
@@ -69,7 +78,16 @@ headers and the tests ([§1.10.2](01-introduction.md#sec-1-10-2)).
 The makefile has the same options with the same names, given on its command
 line with `auto`, `1` and `0` for `AUTO`, `ON` and `OFF` (e.g., `make test
 ADS_WITH_GMP=0 ADS_WITH_BLAS=0`), and `make backends` prints what it has
-found; Kokkos and the package of Python are built only by CMake.
+found; Kokkos and the package of Python are built only by CMake. The
+differences are few: `ADS_WITH_HIGHWAY` is `auto` (Highway is used where
+it is found, never fetched), `ADS_WITH_OPENMP`, `ADS_WITH_TBB` and
+`ADS_WITH_FASTFLOW` are turned on only by `1` (`auto` leaves them off), the
+module is built with `ADSMOD=1` in place of `ADS_BUILD_MODULE`, the
+exhaustive tests with `make test-exhaustive`, and two variables have no
+option of CMake, `ADS_WITH_NANOARROW` (`auto`), for the library nanoarrow
+that the test of the columns of [§C.18](C-libraries.md#sec-C-18) validates
+with, and `ADS_LEMON_WARM` (`1`, or `0` with LEMON 1.3), for the
+warm start of LEMON of [§14.14.4](14-graph.md#sec-14-14-4).
 
 ## E.2 The level of the contracts {#sec-E-2}
 
@@ -188,12 +206,13 @@ and where a library has no package of CMake, by the variables that name its
 headers and its library, which are those that the message of a missing
 library gives ([§F.1](F-troubleshooting.md#sec-F-1)): `GMP_INCLUDE_DIR` and
 `GMP_LIBRARY`, `CBLAS_INCLUDE_DIR` and `CBLAS_LIBRARY`, `HWLOC_INCLUDE_DIR`
-and `HWLOC_LIBRARY`, `HWY_INCLUDE_DIR` and `HWY_LIBRARY`, `LEMON_INCLUDE_DIR`,
-`HURCHALLA_ROOT`, `MPI_HOME`, and for the libraries of appendix C those
-listed at the head of `cmake/ADSInterop.cmake` (e.g., `Kokkos_DIR`,
-`EIGEN3_INCLUDE_DIR`, `METIS_INCLUDE_DIR` and `METIS_LIBRARY`). A program
-that finds an installed ADS with a backend on finds that backend in the same
-way, since the package of ADS looks for it again.
+and `HWLOC_LIBRARY`, `Boost_INCLUDE_DIR`, `HWY_INCLUDE_DIR`, `HWY_LIBRARY`
+and `HWY_CONTRIB_LIBRARY`, `LIBSAIS_INCLUDE_DIR` and `LIBSAIS_LIBRARY`,
+`LEMON_INCLUDE_DIR`, `HURCHALLA_ROOT`, `MPI_HOME`, and for the libraries of
+appendix C those listed at the head of `cmake/ADSInterop.cmake` (e.g.,
+`Kokkos_DIR`, `EIGEN3_INCLUDE_DIR`, `METIS_INCLUDE_DIR` and `METIS_LIBRARY`). A
+program that finds an installed ADS with a backend on finds that backend in the
+same way, since the package of ADS looks for it again.
 
 The makefile looks for each library where
 `extlib/makefile-default-paths-<os>` says (an empty `<Library>_ROOT`

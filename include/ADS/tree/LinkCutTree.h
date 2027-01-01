@@ -40,11 +40,11 @@
  * The forest tells its changes through the subject policy `Policy` [see
  * `Modification.h`], `NoObservers` by default, with which every operation
  * compiles to the code of the plain forest. What is told is the forest
- * without its roots and the values of its nodes, since `evert()`,
- * `aggregate()` and `lca()` move the root of a tree and leave its edges as
- * they were: `addNode()` sends `Inserted< int , int , T >` of the node,
- * its number as handle and key, with its value, `setValue()` sends
- * `Assigned< int , T >` of the node, `link( u , v )` sends
+ * without its roots and the values of its nodes, since `evert()` and
+ * `aggregate()` move the root of a tree and leave its edges as they were
+ * (and `lca()` changes neither): `addNode()` sends `Inserted< int , int , T >`
+ * of the node, its number as handle and key, with its value, `setValue()`
+ * sends `Assigned< int , T >` of the node, `link( u , v )` sends
  * `Inserted< std::uint64_t , std::pair< int , int > >` of the edge, whose
  * handle is `edgeOf( u , v )` (the same for \f$ [ u , v ] \f$ and
  * \f$ [ v , u ] \f$) and whose key is the pair of its ends, the least

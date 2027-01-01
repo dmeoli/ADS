@@ -904,7 +904,7 @@ algorithms of [chapter 14](14-graph.md#ch-14) run on it unchanged (test
 `engineered_graph.indexed-dary-heap`). A search may also need to take a node
 out of its frontier, or to make it worse when a bound prunes it, which
 `erase()` and `increase()` do (test `engineered_search.indexed-heap-erase`).
-The last parameter, `Policy`, is the subject policy of
+The third parameter, `Policy`, is the subject policy of
 [§1.13](01-introduction.md#sec-1-13), by which the heap notifies its observers
 of its insertions, erasures and changes of key, and on demand of the moves of
 its items ([§1.15.1](01-introduction.md#sec-1-15-1)); with `NoObservers`, the

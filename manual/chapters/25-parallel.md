@@ -961,7 +961,9 @@ which reads and sets the binding of a thread on each system in its own way;
 without hwloc `affinityCpus()` is empty, `availableCpus()` falls back on
 `std::thread::hardware_concurrency()`, which counts the processors of the
 machine and not those of the mask of the process, and `pinThread()` returns
-false.
+false (the macro `ADS_AFFINITY_HWLOC` is 1 with hwloc and 0 without, and
+names the inline namespace of these functions, cf.
+[§1.10.3](01-introduction.md#sec-1-10-3)).
 Also, `currentCpu()` gives the processor on which the calling thread runs
 now (the last one that hwloc saw, and $-1$ without hwloc). No
 executor pins its threads, since two programs pinned to the same processors
@@ -2505,7 +2507,7 @@ scan by blocks while the order of the scan is kept). Instead, the Skew
 algorithm (DC3) is parallel by its sorts and merges ([Kärkkäinen, Sanders and
 Burkhardt 2006](Z-bibliography.md#ref-karkkainen2006)), but it sorts all the
 suffixes of the sample at each level of a recursion. In `ParallelText.h` we
-build the array by the *prefix doubling* of [Manber and Myers
+build the array (since 0.2.0) by the *prefix doubling* of [Manber and Myers
 1993](Z-bibliography.md#ref-manber1993) with the discarding of the suffixes
 already sorted ([Dementiev et al.
 2008](Z-bibliography.md#ref-dementiev2008sa)), as engineered in the suffix
@@ -2547,7 +2549,8 @@ template< class I = std::uint32_t , Executor E >
 std::vector< I > suffixArray( E & ex , std::string_view T );
 ```
 
-Below `suffixDoublingThreads` threads (16), or below $2^{15}$ symbols, the
+Below `suffixDoublingThreads` threads (a constant, 16, since 0.2.0), or
+below $2^{15}$ symbols, the
 function is the sequential `suffixArray< I >( T )` of
 [§15.5.2](15-string.md#sec-15-5-2), for the reasons given at the end of this
 section. Also, it takes indices of 32 bits up to $2^{32} - 2$ symbols, where
@@ -3693,7 +3696,9 @@ worker that owns the key $k$ when the keys (the nodes of a search, the
 vertices of a graph) are spread by hashing.
 
 The public members of the mailbox, with the policies of the coalescing of
-[§25.15](25-parallel.md#sec-25-15), are
+[§25.15](25-parallel.md#sec-25-15) and the fourth and fifth parameters, the
+policies of the termination and of the order (`MailboxTermination` and
+`MailboxOrder`, both since 0.2.0, described in the same section), are
 
 ```cpp
 // declarations of <ADS/parallel/Mailbox.h>
@@ -4616,11 +4621,11 @@ together ask for more workers than the pool has are admitted one after the
 other (by `run()`) or one at width 1 (by `run_upto()`). The width is fixed
 when the run is admitted: a run of width 1 does not grow when workers return.
 
-`ContextExecutor<E>` of `ContextExecutor.h` is a decorator, an executor
-around any executor `E`, which carries a context from the frame that hands a
-task to the task. The context is the stack of the scopes, whole for `bulk()`,
-`invoke()` and `run()`, whose frame outlives their calls, and its top only
-for a task of a group, which may outlive its frame; and an opaque handle,
+`ContextExecutor<E>` of `ContextExecutor.h` (since 0.2.0) is a decorator, an
+executor around any executor `E`, which carries a context from the frame that
+hands a task to the task. The context is the stack of the scopes, whole for
+`bulk()`, `invoke()` and `run()`, whose frame outlives their calls, and its top
+only for a task of a group, which may outlive its frame; and an opaque handle,
 which the hooks of the client capture when the task is handed and restore
 around its body, putting back the handle that the thread had before. ADS never
 reads the handle; a task stolen by a thread that waits inside a call of

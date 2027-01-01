@@ -183,11 +183,18 @@ measured on gaps about $2^{23}$ times larger than those of the paper (its
 skewed keys, of 34 bits from a Zipf law, are not drawn here).
 
 The bit vectors of pasta ([Kurpicz 2022](Z-bibliography.md#ref-kurpicz2022))
-enter `succinct` from their sources with `PASTA=<dir>`, where its
-`bit_vector`, its `utils` and tlx are cloned, before any copy that `OPT`
-installs. The job `bench-succinct` of the continuous integration builds
-`succinct` so, on sdsl-lite, sux and pasta at fixed commits, runs it once on a
-small size, and checks that the rows that `bench/summary.py` pairs are there.
+enter `succinct` from their sources with `PASTA=<dir>` (`ADS_PASTA` of
+CMake), where its `bit_vector`, its `utils` and tlx are cloned, before any
+copy that `OPT=<prefix>` (`ADS_BENCH_OPT` of CMake), the prefix where the
+competitors of `succinct` and `compression` are installed, holds. In the
+same way, the Blossom V of Kolmogorov enters the perfect matchings of
+`graphs` with `BLOSSOM5=<dir>` (`BLOSSOM5_DIR` of CMake), the folder of its
+sources, which are compiled for the comparison only, under their licence
+for research, and libsais built with OpenMP enters the case `sa` of
+`parallel` with `LIBSAIS_OMP=<prefix>` (`ADS_LIBSAIS_OMP` of CMake). The job
+`bench-succinct` of the continuous integration builds `succinct` so, on
+sdsl-lite, sux and pasta at fixed commits, runs it once on a small size, and
+checks that the rows that `bench/summary.py` pairs are there.
 
 ## B.2 The measure of a cell {#sec-B-2}
 

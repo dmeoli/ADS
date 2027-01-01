@@ -1197,7 +1197,9 @@ way at all the levels. A violated contract throws `ADS::contract_violation`,
 a `std::logic_error` whose message names the kind of contract, the condition,
 the function and the place in the source; a test can thus check that a
 precondition is enforced. Before it throws, ADS calls the handler that the
-program may set by `set_contract_violation_handler( h )` (since 0.2.0),
+program may set by `set_contract_violation_handler( h )` (since 0.2.0,
+which returns the previous handler, while `get_contract_violation_handler()`
+reads the current one, `nullptr` for none),
 which gets the kind, the condition, the function, the file and the line
 (`contract_violation_info`) and may log them and return, throw an exception
 of its own, or end the program; these are the semantics *enforce* of the
@@ -2036,10 +2038,14 @@ The optional libraries follow one convention. Each is turned on by an option
 `ADS_WITH_<X>`, of the same name for CMake and for the makefile, which is
 `AUTO` (`auto` for the makefile) to turn the library on where it is found, `ON`
 (`1`) to require it, with an error at configure time if it is missing, and
-`OFF` (`0`) to leave it out. All of these options are `AUTO` by default, except
-those of OpenMP, oneTBB, FastFlow and MPI, which are off
-([§25.2](25-parallel.md#sec-25-2)), and the packages are built with all of them
-off ([appendix D](D-installing.md#app-D)).
+`OFF` (`0`) to leave it out. Most of these options are `AUTO` by default.
+The exceptions are those of Hurchalla, libsais, OpenMP, oneTBB, FastFlow and
+MPI, which are off ([§25.2](25-parallel.md#sec-25-2)), those of libsais,
+OpenMP, oneTBB and FastFlow being plain switches of CMake (`ON` or `OFF`,
+with no `AUTO`), and that of Highway, which is `ON` for CMake (`AUTO` meaning
+the same), since a Highway that is not found is fetched and built with ADS
+rather than reported as an error. The packages are built with Highway on and
+all the other options off ([appendix D](D-installing.md#app-D)).
 
 The makefile takes ADS from `lib/makefile-c`, which defines `ADSH` (the
 headers), `ADSINC` (the `-I`, the `-D` and the options of the backends turned
@@ -2091,7 +2097,8 @@ The package also defines `ADS::core` (since 0.2.0), with the same headers, the
 threads, libatomic (where the compiler needs it for the wide atomics) and
 Highway, linked as by `ADS::ADS` whenever it is on, but none of the optional
 backends of [§1.10.4](01-introduction.md#sec-1-10-4) that `ADS::ADS` links
-whenever they are found (GMP, the CBLAS, Boost, Hurchalla, hwloc and libsais),
+when they are on (GMP, the CBLAS, Boost and hwloc whenever they are found,
+Hurchalla and libsais only when asked for),
 so that a program that needs only the executors
 and the containers does not take their libraries, e.g., the threads of the
 server of OpenBLAS. Such a program writes
@@ -2125,7 +2132,9 @@ functions of `parallel/Affinity.h` on hwloc (`cfg_affinity_hwloc1`), while
 ([Lemma 1.14](01-introduction.md#lem-1-14)); a class whose code alone changes
 keeps its layout and the same results, and where that code holds a function of
 its own, as the mapping of `MappedFile` on Boost, only that code is in such a
-namespace (`cfg_mappedfile_boost1`). These are then distinct classes in the two
+namespace (`cfg_mappedfile_boost1`, with `ADS_MAPPEDFILE_BOOST`, which a
+unit on `ADS::ADS` may define to 0 to read its files whole, as without
+Boost, since 0.2.0). These are then distinct classes in the two
 units, and a function of one unit that takes one from the other fails to link
 instead of running on the wrong layout. The structures of ADS hold
 `detail::InlineVector` and `detail::NativeFlatHashTable`, the vector and the
@@ -2150,7 +2159,8 @@ DLL of Windows), so that a pool of threads used by the code of several such
 modules keeps the protocol of its nested calls
 ([§25.3](25-parallel.md#sec-25-3)). `ADS::ADS` and `ADS::core` link it and
 define `ADS_SHARED_RUNTIME=1` in every unit; the macro of its exported
-functions is in `ADS/RuntimeExport.h`, which GenerateExportHeader of CMake
+functions, `ADS_RUNTIME_API` (empty with the headers alone), is in
+`ADS/RuntimeExport.h`, which GenerateExportHeader of CMake
 (or the makefile) writes; the package exposes it as the component `runtime`,
 and `ads-runtime.pc`, which `ads.pc` and `ads-core.pc` then require, gives its
 flags to pkg-config. The headers alone stay the default, and with it nothing
@@ -2470,10 +2480,10 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `Algebra.h` | advanced | `SumOf`, `MinOf`, `MaxOf` | [1](01-introduction.md#ch-1) |
 | `Capabilities.h` | core | `forwarding_query`, `stable_references_t`, `thread_safe_reads_t`, `rank_complexity_t`, `event_set_t` | [1](01-introduction.md#ch-1) |
 | `Contract.h` | core | `contract_violation`, `malformed_input` | [1](01-introduction.md#ch-1) |
-| `Count.h` | core | `NoCount` | [7](07-dictionary.md#ch-7), [14](14-graph.md#ch-14) |
+| `Count.h` (since 0.2.0) | core | `NoCount` | [7](07-dictionary.md#ch-7), [14](14-graph.md#ch-14) |
 | `Modification.h` | advanced | `Refused`, `no_rebuild_t`, `effect`, `Validity`, `Value`, `Key`, `Cost`, `Upper`, `Lower`, `Supply`, `last`, `min`, `max`, `sum`, `reduction_of`, `key_attribute`, `Arc`, `list`, `Inserted`, `Erased`, `Changed`, `Relocated`, `Permuted`, `BulkInserted`, `BulkErased`, `Shifted`, `Replaced`, `Cleared`, `Rebuilt`, `Group`, `Counts`, `Direct`, `Via`, `Unwrap`, `UnwrapAt`, `coalesce_traits`, `Inner`, `Labelled`, `Derived`, `Link`, `Pending`, `Chain`, `NoSummary`, `EffectSummary`, `ClassSummary`, `NoObservers`, `Static`, `Dynamic`, `Both`, `Relay`, `Batch`, `Quiet`, `Unheard`, `Channel`, `UndoLog`, `Shadow`, `RelaxationRelay`, `EventLog`, `Deferred`, `SubjectMember`, `Observed`, `DynamicTranslator`, `Rule`, `Assigned`, `KeyChanged`, `Raised`, `Lowered`, `LabelChanged`, `LabelRebuilt`, `Reopt`, `ReoptStats`, `RatioPolicy`, `CompetitivePolicy`, `EffectsPolicy`, `NeumaierSum` | [1](01-introduction.md#ch-1), [14](14-graph.md#ch-14) |
 | `Wide.h` | core | `Word128` | [1](01-introduction.md#ch-1) |
-| `Stopwatch.h` | core | `Stopwatch` | [24](24-concurrent.md#ch-24) |
+| `Stopwatch.h` (since 0.2.0) | core | `Stopwatch` | [24](24-concurrent.md#ch-24) |
 | `Iterators.h` | core | `LinkedIterator`, `IndexIterator`, `CircularIterator`, `RankIterator`, `IndirectIterator`, `SlotIterator`, `KeyIterator`, `PairRef`, `PathIterator`, `WalkIterator` | [1](01-introduction.md#ch-1) |
 | `interop/boost/Dijkstra.h` | interop | `UpdatableQueue` | [1](01-introduction.md#ch-1) |
 | `interop/boost/FromBGL.h` | interop | `FromBGL` | [1](01-introduction.md#ch-1) |
@@ -2481,8 +2491,8 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `interop/std/FlatMap.h` | interop | `StdSequence` | [1](01-introduction.md#ch-1) |
 | `interop/std/Pmr.h` | interop | `PmrResource` | [1](01-introduction.md#ch-1) |
 | `set/Bag.h` | base | `Bag` | [1](01-introduction.md#ch-1) |
-| `set/CountMinSketch.h` | advanced | `CountMinSketch`, `CountSketch` | [10](10-set.md#ch-10) |
-| `set/MinHashSketch.h` | advanced | `MinHashSketch` | [10](10-set.md#ch-10) |
+| `set/CountMinSketch.h` (since 0.2.0) | advanced | `CountMinSketch`, `CountSketch` | [10](10-set.md#ch-10) |
+| `set/MinHashSketch.h` (since 0.2.0) | advanced | `MinHashSketch` | [10](10-set.md#ch-10) |
 | `set/SetInterfaces.h` | base | `ArrayUSet`, `ArraySSet` | [1](01-introduction.md#ch-1) |
 | `sequence/ArraySequence.h` | base | `ArraySequence` | [2](02-sequence.md#ch-2) |
 | `sequence/ContiguousDeque.h` | base | `ContiguousDeque` | [2](02-sequence.md#ch-2) |
@@ -2493,11 +2503,11 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `sequence/List.h` | base | `List` | [2](02-sequence.md#ch-2) |
 | `sequence/ObservableArray.h` | advanced | `ObservableArray` | [1](01-introduction.md#ch-1) |
 | `sequence/OrderMaintenanceList.h` | base | `OrderMaintenanceList` | [2](02-sequence.md#ch-2) |
-| `sequence/PersistentChain.h` | advanced | `PersistentChain` | [2](02-sequence.md#ch-2) |
-| `sequence/RankedList.h` | advanced | `RankedList` | [2](02-sequence.md#ch-2) |
+| `sequence/PersistentChain.h` (since 0.2.0) | advanced | `PersistentChain` | [2](02-sequence.md#ch-2) |
+| `sequence/RankedList.h` (since 0.2.0) | advanced | `RankedList` | [2](02-sequence.md#ch-2) |
 | `sequence/RootishArrayStack.h` | base | `RootishArrayStack` | [2](02-sequence.md#ch-2) |
 | `sequence/SEList.h` | base | `SEList` | [2](02-sequence.md#ch-2) |
-| `sequence/SegmentedVector.h` | advanced | `SegmentedVector` | [2](02-sequence.md#ch-2) |
+| `sequence/SegmentedVector.h` (since 0.2.0) | advanced | `SegmentedVector` | [2](02-sequence.md#ch-2) |
 | `sequence/SequenceRange.h` | base | `SequenceRange` | [2](02-sequence.md#ch-2) |
 | `sequence/SinglyList.h` | base | `SinglyList` | [2](02-sequence.md#ch-2) |
 | `sequence/SkipListSequence.h` | base | `SkipListSequence` | [2](02-sequence.md#ch-2) |
@@ -2533,7 +2543,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `search/CompressedPGMIndex.h` | advanced | `CompressedPGMIndex` | [6](06-search.md#ch-6) |
 | `search/DynamicPGMIndex.h` | advanced | `DynamicPGMIndex` | [6](06-search.md#ch-6) |
 | `search/PGMIndex.h` | base | `PGMIndex` | [6](06-search.md#ch-6) |
-| `search/PackedMemoryArray.h` | advanced | `PackedMemoryArray`, `CompressedPackedMemoryArray` | [6](06-search.md#ch-6) |
+| `search/PackedMemoryArray.h` (since 0.2.0) | advanced | `PackedMemoryArray`, `CompressedPackedMemoryArray` | [6](06-search.md#ch-6) |
 | `search/RangeMinimum.h` | advanced | `SparseTable`, `PlusMinusOneRangeMinimum`, `RangeMinimum` | [6](06-search.md#ch-6) |
 | `search/StaticSearch.h` | advanced | `SPlusTree` | [6](06-search.md#ch-6) |
 | `search/WordRangeMinimum.h` | advanced | `WordRangeMinimum` | [6](06-search.md#ch-6) |
@@ -2542,12 +2552,12 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `dictionary/BitmapTrie.h` | base | `BitmapTrie` | [7](07-dictionary.md#ch-7) |
 | `dictionary/BucketCuckooTable.h` | advanced | `BucketCuckooTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/ChainedHashTable.h` | base | `ChainedHashTable` | [7](07-dictionary.md#ch-7) |
-| `dictionary/CompactKeyTable.h` | advanced | `CompactKeyTable` | [7](07-dictionary.md#ch-7) |
-| `dictionary/ConsensusRecSplit.h` | advanced | `ConsensusRecSplit` | [7](07-dictionary.md#ch-7) |
+| `dictionary/CompactKeyTable.h` (since 0.2.0) | advanced | `CompactKeyTable` | [7](07-dictionary.md#ch-7) |
+| `dictionary/ConsensusRecSplit.h` (since 0.2.0) | advanced | `ConsensusRecSplit` | [7](07-dictionary.md#ch-7) |
 | `dictionary/CuckooHashing.h` | base | `CuckooHashTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/DenseHashMap.h` | advanced | `DenseHashMap` | [7](07-dictionary.md#ch-7) |
 | `dictionary/DirectTable.h` | base | `DirectTable` | [7](07-dictionary.md#ch-7) |
-| `dictionary/EpochTable.h` | advanced | `EpochTable` | [7](07-dictionary.md#ch-7) |
+| `dictionary/EpochTable.h` (since 0.2.0) | advanced | `EpochTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/FastHash.h` | advanced | `Product128`, `HashKey`, `FastHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/FingerprintPerfectHash.h` | advanced | `FingerprintPerfectHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/FlatHashTable.h` | advanced | `FlatHashTable` | [7](07-dictionary.md#ch-7) |
@@ -2559,7 +2569,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `dictionary/PerfectHashing.h` | base | `PerfectHashTable`, `OrderedMinimalPerfectHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/PointerTable.h` | advanced | `StateEqual`, `WidePlaces`, `IndexPlaces`, `PowerOfTwoSize`, `ExactSize`, `WithPlaces`, `PointerTable`, `SplitPointerTable` | [7](07-dictionary.md#ch-7) |
 | `dictionary/PositionIndex.h` | advanced | `PositionIndex` | [7](07-dictionary.md#ch-7) |
-| `dictionary/PtrHash.h` | advanced | `PtrHash` | [7](07-dictionary.md#ch-7) |
+| `dictionary/PtrHash.h` (since 0.2.0) | advanced | `PtrHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/RandomHashing.h` | core | `SplitMix64`, `ZobristTable`, `TabulationHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/RecSplit.h` | advanced | `RecSplit` | [7](07-dictionary.md#ch-7) |
 | `dictionary/SkipList.h` | base | `SkipList` | [7](07-dictionary.md#ch-7) |
@@ -2583,7 +2593,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `tree/HashedTreap.h` | base | `HashedTreap` | [8](08-tree.md#ch-8) |
 | `tree/JoinAlgorithms.h` | advanced | `AVLJoin`, `RedBlackJoin`, `WeightBalancedJoin`, `TreapJoin`, `JoinAlgorithms`, `TakeSecond`, `TakeFirst`, `Joinable` | [8](08-tree.md#ch-8) |
 | `tree/JoinTree.h` | advanced | `AVLBalance`, `RedBlackBalance`, `WeightBalance`, `TreapBalance`, `NoAugmentation`, `SumAugmentation`, `MaxAugmentation`, `JoinTree`, `JoinAVLTree`, `JoinRedBlackTree`, `WeightBalancedTree`, `JoinTreap`, `AugmentedMap` | [8](08-tree.md#ch-8) |
-| `tree/KeptTree.h` | advanced | `KeptTree` | [8](08-tree.md#ch-8) |
+| `tree/KeptTree.h` (since 0.2.0) | advanced | `KeptTree` | [8](08-tree.md#ch-8) |
 | `tree/LeftLeaningRedBlackTree.h` | base | `LeftLeaningRedBlackTree` | [8](08-tree.md#ch-8) |
 | `tree/LinkCutTree.h` | advanced | `LinkCutTree` | [8](08-tree.md#ch-8) |
 | `tree/MaterializedAggregate.h` | advanced | `MaterializedAggregate` | [8](08-tree.md#ch-8) |
@@ -2605,7 +2615,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `priority/HeapPriorityQueue.h` | base | `HeapPriorityQueue` | [9](09-priority.md#ch-9) |
 | `priority/IndexedDaryHeap.h` | advanced | `IndexedDaryHeap` | [9](09-priority.md#ch-9) |
 | `priority/IndexedHeapPair.h` | advanced | `KeyIsBound`, `IndexedHeapPair`, `SlotHeapPair` | [9](09-priority.md#ch-9) |
-| `priority/KeyShift.h` | advanced | `NoShift`, `ShiftKeys` | [9](09-priority.md#ch-9) |
+| `priority/KeyShift.h` (since 0.2.0) | advanced | `NoShift`, `ShiftKeys` | [9](09-priority.md#ch-9) |
 | `priority/LinkedHeapPriorityQueue.h` | advanced | `LinkedHeapPriorityQueue` | [9](09-priority.md#ch-9) |
 | `priority/ListPriorityQueue.h` | base | `ListPriorityQueue` | [9](09-priority.md#ch-9) |
 | `priority/LoserTree.h` | base | `LoserTree` | [9](09-priority.md#ch-9) |
@@ -2616,28 +2626,28 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `priority/RadixHeap.h` | advanced | `RadixHeap` | [9](09-priority.md#ch-9) |
 | `priority/SequenceHeap.h` | advanced | `SequenceHeap` | [9](09-priority.md#ch-9) |
 | `priority/TreePriorityQueue.h` | base | `TreePriorityQueue` | [9](09-priority.md#ch-9) |
-| `priority/WorkingSetHeap.h` | advanced | `WorkingSetHeap` | [9](09-priority.md#ch-9) |
+| `priority/WorkingSetHeap.h` (since 0.2.0) | advanced | `WorkingSetHeap` | [9](09-priority.md#ch-9) |
 | `set/BinaryFuseFilter.h` | advanced | `BinaryFuseFilter` | [10](10-set.md#ch-10) |
 | `set/BlockedBloomFilter.h` | advanced | `BlockedBloomFilter` | [10](10-set.md#ch-10) |
 | `set/BloomFilter.h` | base | `BloomFilter` | [10](10-set.md#ch-10) |
 | `set/BloomVariants.h` | base | `SpectralBloomFilter`, `PartitionedBloomFilter` | [10](10-set.md#ch-10) |
 | `set/BoolSet.h` | base | `BoolSet`, `FixedBoolSet` | [10](10-set.md#ch-10) |
-| `set/CountingQuotientFilter.h` | advanced | `CountingQuotientFilter` | [10](10-set.md#ch-10) |
+| `set/CountingQuotientFilter.h` (since 0.2.0) | advanced | `CountingQuotientFilter` | [10](10-set.md#ch-10) |
 | `set/CuckooFilter.h` | advanced | `CuckooFilter` | [10](10-set.md#ch-10) |
 | `set/DictionarySet.h` | base | `DictionarySet`, `ChainedHashSet`, `OpenHashSet`, `TreeSet` | [10](10-set.md#ch-10) |
 | `set/GrafiteFilter.h` | advanced | `GrafiteFilter`, `BucketingFilter` | [10](10-set.md#ch-10) |
 | `set/HashMultiset.h` | base | `HashMultiset` | [10](10-set.md#ch-10) |
 | `set/LinkedHashSet.h` | base | `LinkedHashSet` | [10](10-set.md#ch-10) |
 | `set/ListSet.h` | base | `ListSet` | [10](10-set.md#ch-10) |
-| `set/MementoFilter.h` | advanced | `MementoFilter` | [10](10-set.md#ch-10) |
+| `set/MementoFilter.h` (since 0.2.0) | advanced | `MementoFilter` | [10](10-set.md#ch-10) |
 | `set/PrefixFilter.h` | advanced | `PrefixFilter` (deprecated since 0.2.0) | [10](10-set.md#ch-10) |
 | `set/RibbonFilter.h` | advanced | `RibbonFilter` | [10](10-set.md#ch-10) |
 | `set/RoaringBitmap.h` | advanced | `BasicRoaringBitmap`, `RoaringBitmap` | [10](10-set.md#ch-10) |
 | `set/SortedIntersection.h` | base | `PermutedBuckets` | [10](10-set.md#ch-10) |
 | `set/SortedListSet.h` | base | `SortedListSet` | [10](10-set.md#ch-10) |
 | `set/SpaceEfficientSortedSet.h` | base | `SpaceEfficientSortedSet` | [10](10-set.md#ch-10) |
-| `set/UltraLogLog.h` | advanced | `UltraLogLog` | [10](10-set.md#ch-10) |
-| `set/VectorQuotientFilter.h` | advanced | `VectorQuotientFilter` | [10](10-set.md#ch-10) |
+| `set/UltraLogLog.h` (since 0.2.0) | advanced | `UltraLogLog` | [10](10-set.md#ch-10) |
+| `set/VectorQuotientFilter.h` (since 0.2.0) | advanced | `VectorQuotientFilter` | [10](10-set.md#ch-10) |
 | `mfset/ListMFSet.h` | base | `ListMFSet` | [11](11-mfset.md#ch-11) |
 | `mfset/MFSet.h` | base | `MFSet` | [11](11-mfset.md#ch-11) |
 | `mfset/RemUnionFind.h` | advanced | `RemUnionFind` | [11](11-mfset.md#ch-11) |
@@ -2652,7 +2662,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `graph/AllPairsShortestPaths.h` | base | `AllPairs` | [14](14-graph.md#ch-14) |
 | `graph/ArrayGraph.h` | base | `ArrayGraph` | [14](14-graph.md#ch-14) |
 | `graph/Assignment.h` | advanced | `Assignment` | [14](14-graph.md#ch-14) |
-| `graph/Biconnectivity.h` | advanced | `BiconnectedComponents`, `BlockCutTree` | [14](14-graph.md#ch-14) |
+| `graph/Biconnectivity.h` (since 0.2.0) | advanced | `BiconnectedComponents`, `BlockCutTree` | [14](14-graph.md#ch-14) |
 | `graph/Graph.h` | base | `GraphNodes`, `NoCounts` | [14](14-graph.md#ch-14) |
 | `graph/GraphBuilder.h` | advanced | `GraphBuilder` | [14](14-graph.md#ch-14) |
 | `graph/GridGraph.h` | advanced | `GridGraph` | [14](14-graph.md#ch-14) |
@@ -2662,8 +2672,8 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `graph/MaxFlow.h` | base | `FlowNetwork`, `BoundedEdge` | [14](14-graph.md#ch-14) |
 | `graph/MinimumSpanningTree.h` | base | `WeightedEdge`, `MergeCounts` | [14](14-graph.md#ch-14) |
 | `graph/Observable.h` | advanced | `NodeKey`, `NodeInserted`, `NodeDeleted`, `EdgeInserted`, `EdgeDeleted`, `WeightChanged`, `ArcRaised`, `ArcLowered`, `GraphEvents`, `ObservedGraph`, `Observable`, `NotifyFrom` | [14](14-graph.md#ch-14) |
-| `graph/PackedGraph.h` | advanced | `PackedGraph` | [14](14-graph.md#ch-14) |
-| `graph/PerfectMatching.h` | advanced | `BlossomVOptions`, `PerfectMatchingResult` | [14](14-graph.md#ch-14) |
+| `graph/PackedGraph.h` (since 0.2.0) | advanced | `PackedGraph` | [14](14-graph.md#ch-14) |
+| `graph/PerfectMatching.h` (since 0.2.0) | advanced | `BlossomVOptions`, `PerfectMatchingResult` | [14](14-graph.md#ch-14) |
 | `graph/PointerGraph.h` | advanced | `PointerGraph` | [14](14-graph.md#ch-14) |
 | `graph/Reoptimization.h` | advanced | `EventQueue`, `ShortestPathsObserver`, `SpanningForestObserver`, `AugmentEngine`, `MaxFlowObserver`, `AssignmentObserver` | [14](14-graph.md#ch-14) |
 | `graph/ShortestPaths.h` | base | `ShortestPathTree`, `FrontierCounts`, `PriorityFrontier`, `QueueFrontier`, `StackFrontier`, `DequeFrontier` | [14](14-graph.md#ch-14) |
@@ -2719,10 +2729,10 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `compression/CanonicalHuffman.h` | base | `CanonicalHuffman` | [21](21-compression.md#ch-21) |
 | `compression/DirectAccessCodes.h` | advanced | `DirectAccessCodes` | [21](21-compression.md#ch-21) |
 | `compression/FMIndex.h` | base | `BasicFMIndex`, `FMIndex`, `WideFMIndex` | [21](21-compression.md#ch-21) |
-| `compression/FSST.h` | advanced | `FSSTTable`, `FSSTColumn` | [21](21-compression.md#ch-21) |
+| `compression/FSST.h` (since 0.2.0) | advanced | `FSSTTable`, `FSSTColumn` | [21](21-compression.md#ch-21) |
 | `compression/HuffmanFMIndex.h` | advanced | `HuffmanFMIndex` | [21](21-compression.md#ch-21) |
 | `compression/IntegerCodes.h` | base | `PForDeltaBlock` | [21](21-compression.md#ch-21) |
-| `compression/LZBicriteria.h` | advanced | `LZBicriteriaModel`, `LZBicriteriaPhrase`, `LZBicriteriaParse` | [21](21-compression.md#ch-21) |
+| `compression/LZBicriteria.h` (since 0.2.0) | advanced | `LZBicriteriaModel`, `LZBicriteriaPhrase`, `LZBicriteriaParse` | [21](21-compression.md#ch-21) |
 | `compression/LempelZiv.h` | base | `LZ77Phrase`, `LZSSPhrase`, `LZ78Phrase` | [21](21-compression.md#ch-21) |
 | `compression/MoveRIndex.h` | advanced | `MoveRIndex` | [21](21-compression.md#ch-21) |
 | `compression/PPM.h` | base | `PPMModel` | [21](21-compression.md#ch-21) |
@@ -2748,8 +2758,8 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `succinct/PartitionedEliasFano.h` | advanced | `PartitionedEliasFano` | [22](22-succinct.md#ch-22) |
 | `succinct/RRRBitVector.h` | advanced | `RRRBitVector` | [22](22-succinct.md#ch-22) |
 | `succinct/RankSelect.h` | base | `RankSelectOptions`, `BasicRankSelect`, `RankSelect`, `LazyRankSelect` | [22](22-succinct.md#ch-22) |
-| `succinct/SelectDirectory.h` | advanced | `SelectDirectory` | [22](22-succinct.md#ch-22) |
-| `succinct/TinyRankSelect.h` | advanced | `BasicTinyRankSelect` (deprecated since 0.2.0), `TinyRankSelect` (deprecated since 0.2.0) | [22](22-succinct.md#ch-22) |
+| `succinct/SelectDirectory.h` (since 0.2.0) | advanced | `SelectDirectory` | [22](22-succinct.md#ch-22) |
+| `succinct/TinyRankSelect.h` (since 0.2.0) | advanced | `BasicTinyRankSelect` (deprecated since 0.2.0), `TinyRankSelect` (deprecated since 0.2.0) | [22](22-succinct.md#ch-22) |
 | `succinct/WaveletMatrix.h` | advanced | `WaveletMatrix` | [22](22-succinct.md#ch-22) |
 | `external/BlockBTree.h` | base | `BlockBTree` | [23](23-external.md#ch-23) |
 | `external/BlockStore.h` | base | `BlockStore` | [23](23-external.md#ch-23) |
@@ -2758,47 +2768,47 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `external/RecordFile.h` | core | `RecordFile`, `RecordWriter`, `TempDirectory` | [23](23-external.md#ch-23) |
 | `external/TwoLevelMemory.h` | base | `TwoLevelMemory`, `MemoryLease`, `DiskFile`, `DiskReader`, `DiskWriter` | [23](23-external.md#ch-23) |
 | `concurrent/Backoff.h` | advanced | `Backoff` | [24](24-concurrent.md#ch-24) |
-| `concurrent/ConcurrentBTreeMap.h` | advanced | `ConcurrentBTreeMap` | [24](24-concurrent.md#ch-24) |
+| `concurrent/ConcurrentBTreeMap.h` (since 0.2.0) | advanced | `ConcurrentBTreeMap` | [24](24-concurrent.md#ch-24) |
 | `concurrent/ConcurrentCuckooTable.h` | advanced | `ConcurrentCuckooTable` | [24](24-concurrent.md#ch-24) |
 | `concurrent/ConcurrentFlatTable.h` | advanced | `ConcurrentFlatTable`, `ZeroingClear`, `EpochClear` | [24](24-concurrent.md#ch-24) |
-| `concurrent/ConcurrentParetoMap.h` | advanced | `ConcurrentParetoMap` | [24](24-concurrent.md#ch-24) |
+| `concurrent/ConcurrentParetoMap.h` (since 0.2.0) | advanced | `ConcurrentParetoMap` | [24](24-concurrent.md#ch-24) |
 | `concurrent/ConcurrentUnionFind.h` | advanced | `ConcurrentUnionFind` | [24](24-concurrent.md#ch-24) |
-| `concurrent/DepthPool.h` | advanced | `DepthPool` | [24](24-concurrent.md#ch-24) |
-| `concurrent/EpochReclaim.h` | advanced | `EpochDomain`, `FraserEpochs` | [24](24-concurrent.md#ch-24) |
+| `concurrent/DepthPool.h` (since 0.2.0) | advanced | `DepthPool` | [24](24-concurrent.md#ch-24) |
+| `concurrent/EpochReclaim.h` (since 0.2.0) | advanced | `EpochDomain`, `FraserEpochs` | [24](24-concurrent.md#ch-24) |
 | `concurrent/EventCount.h` | advanced | `EventCount` | [24](24-concurrent.md#ch-24) |
-| `concurrent/HazardPointer.h` | advanced | `HazardDomain`, `hazard_pointer`, `hazard_pointer_obj_base`, `HazardPointers` | [24](24-concurrent.md#ch-24) |
-| `concurrent/Incumbent.h` | advanced | `Incumbent` | [24](24-concurrent.md#ch-24) |
+| `concurrent/HazardPointer.h` (since 0.2.0) | advanced | `HazardDomain`, `hazard_pointer`, `hazard_pointer_obj_base`, `HazardPointers` | [24](24-concurrent.md#ch-24) |
+| `concurrent/Incumbent.h` (since 0.2.0) | advanced | `Incumbent` | [24](24-concurrent.md#ch-24) |
 | `concurrent/LockFreePriorityQueue.h` | advanced | `LockFreePriorityQueue` | [24](24-concurrent.md#ch-24) |
-| `concurrent/LockFreeQueue.h` | advanced | `LockFreeQueue` | [24](24-concurrent.md#ch-24) |
-| `concurrent/LockFreeStack.h` | advanced | `LockFreeStack` | [24](24-concurrent.md#ch-24) |
+| `concurrent/LockFreeQueue.h` (since 0.2.0) | advanced | `LockFreeQueue` | [24](24-concurrent.md#ch-24) |
+| `concurrent/LockFreeStack.h` (since 0.2.0) | advanced | `LockFreeStack` | [24](24-concurrent.md#ch-24) |
 | `concurrent/MPMCQueue.h` | advanced | `MPMCQueue` | [24](24-concurrent.md#ch-24) |
 | `concurrent/MPSCInbox.h` | advanced | `MPSCInbox`, `OrderedMPSCInbox` | [24](24-concurrent.md#ch-24) |
 | `concurrent/MPSCQueue.h` | advanced | `MPSCQueue` | [24](24-concurrent.md#ch-24) |
 | `concurrent/MinBoard.h` | advanced | `MinBoard` | [24](24-concurrent.md#ch-24) |
 | `concurrent/MultiQueue.h` | advanced | `MultiQueue`, `MultiQueueHeap` | [24](24-concurrent.md#ch-24) |
-| `concurrent/PendingCounter.h` | advanced | `PendingCounter` | [24](24-concurrent.md#ch-24) |
-| `concurrent/Reclaim.h` | advanced | `Retirable` | [24](24-concurrent.md#ch-24) |
+| `concurrent/PendingCounter.h` (since 0.2.0) | advanced | `PendingCounter` | [24](24-concurrent.md#ch-24) |
+| `concurrent/Reclaim.h` (since 0.2.0) | advanced | `Retirable` | [24](24-concurrent.md#ch-24) |
 | `concurrent/SPSCQueue.h` | advanced | `SPSCQueue`, `SegmentedSPSCQueue` | [24](24-concurrent.md#ch-24) |
 | `concurrent/SingleWriterFlatTable.h` | advanced | `SingleWriterFlatTable` | [24](24-concurrent.md#ch-24) |
-| `concurrent/SpinBarrier.h` | advanced | `NoCompletion`, `SpinBarrier` | [24](24-concurrent.md#ch-24) |
-| `concurrent/StealRequests.h` | advanced | `StealRequests` | [24](24-concurrent.md#ch-24) |
+| `concurrent/SpinBarrier.h` (since 0.2.0) | advanced | `NoCompletion`, `SpinBarrier` | [24](24-concurrent.md#ch-24) |
+| `concurrent/StealRequests.h` (since 0.2.0) | advanced | `StealRequests` | [24](24-concurrent.md#ch-24) |
 | `concurrent/StealablePriorityQueue.h` | advanced | `StealablePriorityQueue`, `StealingFrontier` | [24](24-concurrent.md#ch-24) |
-| `concurrent/StealableRanges.h` | advanced | `StealableRanges` | [24](24-concurrent.md#ch-24) |
-| `concurrent/WorkPool.h` | advanced | `SharedWorkPool` | [24](24-concurrent.md#ch-24) |
+| `concurrent/StealableRanges.h` (since 0.2.0) | advanced | `StealableRanges` | [24](24-concurrent.md#ch-24) |
+| `concurrent/WorkPool.h` (since 0.2.0) | advanced | `SharedWorkPool` | [24](24-concurrent.md#ch-24) |
 | `concurrent/WorkStealingDeque.h` | advanced | `WorkStealingDeque` | [24](24-concurrent.md#ch-24) |
 | `parallel/Channels.h` | advanced | `ChannelPort`, `LockedChannels`, `InboxChannels`, `LaneChannels`, `Doorbell`, `NoDoorbell`, `FixedRing`, `SegmentedRing`, `MeshChannels`, `ChannelsOf` | [25](25-parallel.md#ch-25) |
 | `interop/parallel/KokkosExecutor.h` | interop | `KokkosExecutor` | [25](25-parallel.md#ch-25) |
 | `interop/parallel/SenderExecutor.h` | interop | `SenderExecutor` | [25](25-parallel.md#ch-25) |
 | `interop/parallel/StdParExecutor.h` | interop | `StdParExecutor` | [25](25-parallel.md#ch-25) |
 | `interop/parallel/TaskflowExecutor.h` | interop | `TaskflowExecutor` | [25](25-parallel.md#ch-25) |
-| `parallel/ContextExecutor.h` | advanced | `ContextHooks`, `ContextExecutor` | [25](25-parallel.md#ch-25) |
+| `parallel/ContextExecutor.h` (since 0.2.0) | advanced | `ContextHooks`, `ContextExecutor` | [25](25-parallel.md#ch-25) |
 | `parallel/Executor.h` | core | `exact_associative`, `ContextScope`, `IsolationScope`, `Sequential` | [25](25-parallel.md#ch-25) |
 | `parallel/FastFlowExecutor.h` | advanced | `FastFlowLock`, `FastFlowExecutor` | [25](25-parallel.md#ch-25) |
 | `parallel/Mailbox.h` | advanced | `Mailbox`, `NoCoalescing`, `CoalesceBy`, `Unordered`, `OrderBy` | [25](25-parallel.md#ch-25) |
 | `parallel/OpenMPExecutor.h` | advanced | `OpenMPLock`, `OpenMPExecutor` | [25](25-parallel.md#ch-25) |
 | `parallel/SpeculativeFor.h` | advanced | `Reservation`, `SpeculativeCounts` | [25](25-parallel.md#ch-25) |
 | `parallel/TBBExecutor.h` | advanced | `TBBExecutor` | [25](25-parallel.md#ch-25) |
-| `parallel/Termination.h` | advanced | `SharedDeficit`, `Waves` | [25](25-parallel.md#ch-25) |
+| `parallel/Termination.h` (since 0.2.0) | advanced | `SharedDeficit`, `Waves` | [25](25-parallel.md#ch-25) |
 | `parallel/ThreadPool.h` | advanced | `ThreadPool` | [25](25-parallel.md#ch-25) |
 | `distributed/MPIExecutor.h` | advanced | `MPIEnvironment`, `MPIExecutor`, `DistributedMin` | [26](26-distributed.md#ch-26) |
 | `distributed/BoostMPI.h` | interop | `BoostMPICodec` | [26](26-distributed.md#ch-26) |
@@ -2809,7 +2819,7 @@ only, by chapter.
 
 | Chapter | Headers of functions |
 |-----|-----------------------------------------------|
-| [1](01-introduction.md#ch-1) | `ADT.h`, `Abi.h`, `Portable.h`, `Runtime.h`, `Simd.h`, `SimdInline.h`, `interop/boost/Heap.h`, `interop/boost/Iterator.h` |
+| [1](01-introduction.md#ch-1) | `ADT.h`, `Abi.h`, `Portable.h`, `Runtime.h` (since 0.2.0), `Simd.h`, `SimdInline.h`, `interop/boost/Heap.h`, `interop/boost/Iterator.h` |
 | [2](02-sequence.md#ch-2) | `sequence/IndexedList.h`, `sequence/ListSort.h`, `sequence/Rearrangements.h`, `sequence/SequenceAlgorithms.h` |
 | [3](03-stack.md#ch-3) | `stack/Expressions.h`, `stack/StackAlgorithms.h` |
 | [4](04-queue.md#ch-4) | `queue/QueueAlgorithms.h` |
@@ -2818,7 +2828,7 @@ only, by chapter.
 | [7](07-dictionary.md#ch-7) | `dictionary/HashFunctions.h`, `dictionary/RowFingerprint.h`, `dictionary/TableSize.h` |
 | [8](08-tree.md#ch-8) | `tree/BinaryTreeAlgorithms.h`, `tree/ExpressionTree.h`, `tree/HeapByInsertion.h` |
 | [9](09-priority.md#ch-9) | `priority/OrderKey.h`, `priority/PriorityQueue.h`, `priority/QueueCustomization.h` |
-| [10](10-set.md#ch-10) | `interop/croaring/CRoaring.h`, `parallel/ParallelSketch.h`, `set/SetOperations.h`, `set/VectorIntersection.h` |
+| [10](10-set.md#ch-10) | `interop/croaring/CRoaring.h`, `parallel/ParallelSketch.h` (since 0.2.0), `set/SetOperations.h`, `set/VectorIntersection.h` |
 | [12](12-sort.md#ch-12) | `sort/CountingSort.h`, `sort/EngineeredQuickSorts.h`, `sort/ExchangeSorts.h`, `sort/ExternalSort.h`, `sort/Heapsort.h`, `sort/InsertionSort.h`, `sort/KnuthSorts.h`, `sort/LearnedSort.h`, `sort/MergeSort.h`, `sort/MultikeyQuickSort.h`, `sort/PdqSort.h`, `sort/PigeonholeSort.h`, `sort/QuickSort.h`, `sort/RadixSort.h`, `sort/RunSorts.h`, `sort/SampleSort.h`, `sort/SelectionSort.h`, `sort/ShellSort.h`, `sort/Sort.h`, `sort/Sorted.h`, `sort/SortingNetworks.h`, `sort/StrandSort.h`, `sort/StringSort.h`, `sort/TreeSort.h`, `sort/VectorQuickSort.h` |
 | [13](13-algorithm.md#ch-13) | `algorithm/AkraBazzi.h`, `algorithm/BinaryCounter.h`, `algorithm/Hanoi.h`, `algorithm/MonteCarlo.h`, `algorithm/Paradigms.h`, `algorithm/SequenceQueries.h`, `algorithm/Subsequences.h`, `optimization/CoinChange.h`, `optimization/CoinGame.h`, `optimization/FractionalKnapsack.h`, `optimization/HouseProblems.h`, `optimization/IntervalCover.h`, `optimization/Intervals.h`, `optimization/Knapsack.h`, `optimization/KnapsackVariants.h`, `optimization/LinearPartition.h`, `optimization/SequenceProblems.h`, `optimization/ShortestJobFirst.h`, `optimization/StockTrading.h` |
 | [14](14-graph.md#ch-14) | `graph/BlossomMatching.h`, `graph/EulerianCycle.h`, `graph/FlowApplications.h`, `graph/Grid.h`, `graph/Matching.h`, `graph/Paths.h`, `graph/Properties.h`, `graph/PushRelabel.h`, `graph/StrongComponents.h`, `interop/lemon/Parallel.h` |
@@ -2828,11 +2838,11 @@ only, by chapter.
 | [18](18-combinatorial.md#ch-18) | `combinatorial/Bitwise.h`, `combinatorial/FastBitwise.h`, `combinatorial/FastGeneration.h`, `combinatorial/Generation.h` |
 | [19](19-backtrack.md#ch-19) | `backtrack/Anagrams.h`, `backtrack/Enumeration.h`, `backtrack/KnightTour.h`, `backtrack/NQueens.h`, `backtrack/Sudoku.h` |
 | [20](20-complexity.md#ch-20) | `complexity/EasyCases.h`, `complexity/Problems.h`, `complexity/Reductions.h`, `intractable/Approximation.h`, `intractable/BranchAndBound.h`, `intractable/FifteenPuzzle.h` |
-| [21](21-compression.md#ch-21) | `compression/ALP.h`, `compression/BinaryPacking.h`, `compression/Entropy.h`, `compression/FastLanes.h`, `compression/HuffmanCoder.h`, `compression/LZ77Linear.h`, `compression/Rans.h`, `compression/StreamVByte.h`, `compression/Tans.h` |
+| [21](21-compression.md#ch-21) | `compression/ALP.h` (since 0.2.0), `compression/BinaryPacking.h`, `compression/Entropy.h`, `compression/FastLanes.h` (since 0.2.0), `compression/HuffmanCoder.h`, `compression/LZ77Linear.h`, `compression/Rans.h`, `compression/StreamVByte.h`, `compression/Tans.h` |
 | [22](22-succinct.md#ch-22) | `interop/sdsl/Sdsl.h` |
 | [23](23-external.md#ch-23) | `external/ExternalSorting.h`, `external/ListRanking.h`, `interop/cereal/Cereal.h` |
-| [24](24-concurrent.md#ch-24) | `concurrent/AtomicMinMax.h` |
-| [25](25-parallel.md#ch-25) | `parallel/Affinity.h`, `parallel/Farm.h`, `parallel/ParallelBiconnectivity.h`, `parallel/ParallelGraph.h`, `parallel/ParallelGreedy.h`, `parallel/ParallelMerge.h`, `parallel/ParallelNumeric.h`, `parallel/ParallelPrimitives.h`, `parallel/ParallelShortestPaths.h`, `parallel/ParallelSort.h`, `parallel/ParallelText.h`, `parallel/Scratch.h` |
+| [24](24-concurrent.md#ch-24) | `concurrent/AtomicMinMax.h` (since 0.2.0) |
+| [25](25-parallel.md#ch-25) | `parallel/Affinity.h`, `parallel/Farm.h`, `parallel/ParallelBiconnectivity.h` (since 0.2.0), `parallel/ParallelGraph.h`, `parallel/ParallelGreedy.h`, `parallel/ParallelMerge.h`, `parallel/ParallelNumeric.h`, `parallel/ParallelPrimitives.h` (since 0.2.0), `parallel/ParallelShortestPaths.h`, `parallel/ParallelSort.h`, `parallel/ParallelText.h`, `parallel/Scratch.h` |
 | [26](26-distributed.md#ch-26) | `distributed/DistributedSort.h` |
 
 <span id="tab-1-7"></span>**Table 1.7.** The names whose status differs from
@@ -2845,6 +2855,7 @@ library behind the same interface, with the macro that chooses it), or frozen
 |-------------------|-------------------|------------------------|-------------------|
 | `PrefixFilter` | `set/PrefixFilter.h` | deprecated since 0.2.0 | `CuckooFilter` ([§10.9](10-set.md#sec-10-9)) |
 | `TinyRankSelect`, `BasicTinyRankSelect` | `succinct/TinyRankSelect.h` | deprecated since 0.2.0 | `CompactRankSelect` ([§22.4](22-succinct.md#sec-22-4)) |
+| `kOptNeighbours()` | `intractable/Heuristics.h` | deprecated since 0.2.0 | `kOptNeighbors()` ([§20.9](20-complexity.md#sec-20-9)) |
 | `RoaringBitmap` | `set/RoaringBitmap.h` | on an engine, with `ADS_ROARING_CROARING` = 1 (that of ADS by default) | CRoaring ([§10.5](10-set.md#sec-10-5)) |
 | `BigInteger`, `Rational` | `numeric/BigInteger.h`, `numeric/Rational.h` | on an engine, with `ADS_WITH_GMP` (by default where GMP is found) | GMP ([§C.5](C-libraries.md#sec-C-5)) |
 | `gemm()` | `numeric/DenseMatrix.h` | on an engine, with `ADS_WITH_BLAS` (by default where a CBLAS is found) | a CBLAS ([§C.6](C-libraries.md#sec-C-6)) |
@@ -2958,10 +2969,13 @@ builds the event, or reads
 the old state that only the event needs, it tests `listened< E >`, a constant
 of the subject, and then `wants< E >()`, i.e., whether someone wants $E$ now
 and no mute is open, and it sends the event by `tell( e )` (since 0.2.0). The
-subject keeps `live< E >()`, the same test with the mutes of the static
-observers disregarded, and `emit( e )` as
-synonyms of these two names, which every subject (that of each policy, that of
-an inner block and the member below) has, so that a structure is written alike
+subject keeps `emit( e )` as a synonym of `tell( e )`, and two weaker tests:
+`live< E >()`, true when a static observer wants $E$ or one attached at run
+time wants it and no mute is open (a mute clears the word of the kinds of the
+latter, as told below, so that a structure may test it on its hot path), and
+`heard< E >()`, true when someone wants $E$ whatever the mutes (the test of
+`now()` below). Every subject (that of each policy, that of an inner block
+and the member below) has these names, so that a structure is written alike
 whatever it holds. With `NoObservers`, and with static observers that do not
 want $E$, the first test is false at compile time; hence, the change is the
 code of the plain structure. With `Dynamic<>` and nobody attached, the change
@@ -3194,18 +3208,18 @@ visit of a variant (since 0.2.0), each event costing one probe of a table of
 open addressing on the handle, by Fibonacci hashing, with at least two places
 per event and each place stamped by the run that wrote it, so that a new run
 empties the table in $O( 1 )$ (as the sparse sets of [Briggs and Torczon
-1993](Z-bibliography.md#ref-briggs1993)); the table is kept across the runs
-and made smaller when 16 runs in a row use less than 1/64 of it. The composed
-changes are told at the end as the list tells them (`Raised` or `Lowered` by
-the net direction, when the list has them), and a handle that meets more than
-64 places of other handles (keys built against the hash) sends the run to the
-engine above, so that the worst case stays that of the engine. With the
-effects of a batch counted in one word of four fields per event
-([§1.13.4](01-introduction.md#sec-1-13-4)), a `set()` of an `ObservableArray`
-with one dynamic observer costs 253 instructions in batches of 256 and 299 in
-batches of 16, on random handles, against 501 and 545 before (205 and 397 on
-64 hot handles, in batches of 256); the rest is the event collected as a
-variant, its copy among the net events, and the delivery.
+1993](Z-bibliography.md#ref-briggs1993)); the table, `RunTable`, is kept by
+the subject across the runs and made smaller when 16 runs in a row use less
+than 1/64 of it. The composed changes are told at the end as the list tells
+them (`Raised` or `Lowered` by the net direction, when the list has them), and
+a handle that meets more than 64 places of other handles (keys built against
+the hash) sends the run to the engine above, so that the worst case stays that
+of the engine. With the effects of a batch counted in one word of four fields
+per event ([§1.13.4](01-introduction.md#sec-1-13-4)), a `set()` of an
+`ObservableArray` with one dynamic observer costs 253 instructions in batches
+of 256 and 299 in batches of 16, on random handles, against 501 and 545 before
+(205 and 397 on 64 hot handles, in batches of 256); the rest is the event
+collected as a variant, its copy among the net events, and the delivery.
 
 The global events stay in place, instead of going last, since an item
 inserted with an absolute key after a shift would otherwise be shifted
@@ -3397,7 +3411,9 @@ the structure has it, and lets the first exception go on; an observer that
 does not hear `Rebuilt`, or that throws at it too, is marked as missed
 (`missed( id )` of the subject for a dynamic observer, `missedStatic( i )`
 for the static one $i$), is not audited, and is up to its client, which can
-compare the versions (cf. (iii) below) and clear the mark by `clearMissed()`.
+compare the versions (cf. (iii) below) and clear the mark by `clearMissed()`;
+`slotCapacity()` gives the slots of the dynamic observers, attached and free
+(all since 0.2.0).
 Hence, the guarantees of a batch do not depend on the order in which the
 observers were attached. The destructors of `Batch`, `Quiet` and `Channel`
 throw nothing (since 0.2.0), so that a batch and a mute that unwind together
@@ -3636,7 +3652,9 @@ happened (here `mod::list< T1 , T2 >`), and `origin( x )`, of type
 `origin_t< ... >`, is the event of that block. An outer structure declares the
 events of a block by `inner_t< Tag , L >`, the list of `Inner< Tag , E >` for
 each `E` of the list $L$ of the block, and joins the lists by
-`concat_t< L1 , L2 , ... >`.
+`concat_t< L1 , L2 , ... >`; `inner_v< E >` tells whether `E` is the event of
+an inner block, and `indexed_v< Tag >` whether `Tag` names an array of blocks
+(both since 0.2.0).
 
 The inner structure knows of its owner its subject policy only,
 `Relay< Out , Tag , P >` (since 0.2.0), where `Out` is the subject of the outer
@@ -3850,7 +3868,10 @@ and it may keep an erasure and an insertion that the rule of the inner
 structure would have merged.
 
 An observer may also be attached to one block, through the root, by
-`attachAt< Tag >( i , o )` (since 0.2.0; left by `detachAt()`). The root
+`attachAt< Tag >( i , o )` (since 0.2.0; left by `detachAt()`, and
+`attachedAt< Tag >( i , id )` tells whether it is still attached), or by
+`attachAtVia< Tag , A >( i , o )`, which calls it through the adapter `A`
+(e.g., `mod::UnwrapAt< Tag >` below). The root
 keeps the slots
 of the blocks of each tag in a table by index, and an event of a block reaches
 the observers of that block alone, by one probe, as the event of its list
@@ -3859,7 +3880,9 @@ probe per emission, while $N$ observers of the root, each receiving the events
 of all the blocks through `mod::UnwrapAt< Tag >` (which gives `o.on( e , at )`
 with the index), cost $N$ calls. The cells `rows` of `modifications relay`
 compare the two on 64 blocks. An observer of a block makes the kinds it wants
-live for every block of the tag, whose events are then built and dropped at the
+live for every block of the tag (in the word of the root of Lemma 1.17 (iii),
+which `rootWord()` of the root gives to the relays of the blocks, since
+0.2.0), whose events are then built and dropped at the
 probe (or at the close of a batch). A tree is changed by one thread at a time,
 as any structure of the layer. Its subjects, the word of the root and the
 buffer of a batch are not synchronized, and a program that changes the blocks
@@ -4177,7 +4200,8 @@ subject then sends
 `Rebuilt` in place of the events) when the batch has an effect that the
 observer does not repair, given by `repairs`, and decides as `P` otherwise.
 Finally, an observer that declares
-`static constexpr bool erasures_first = true` (since 0.2.0) receives, within
+`static constexpr bool erasures_first = true` (since 0.2.0, the concept
+`erasing_first< O >` tells it) receives, within
 each run of
 events of items that commute with each other (by the trait of the list
 above), the erasures first, then the changes and then the insertions,

@@ -1999,7 +1999,9 @@ class PrefixFilter
  double falsePositiveRate( void ) const;
  };
 template< class T , class H = DefaultHash< T > >
-using PrefixFilter = detail::PrefixFilter< T , H >;
+using PrefixFilter [[deprecated( "PrefixFilter will be removed in the next "
+                                 "minor release: use CuckooFilter" )]] =
+  detail::PrefixFilter< T , H >;
 ```
 
 **The counting quotient filter.** `CountingQuotientFilter` (since 0.2.0) is the
@@ -2231,7 +2233,8 @@ number until then.
 
 A query compares $t$ with all the slots of each of its two blocks at once,
 i.e., with the bytes or the words of 16 bits of the line, by the vectors of
-Highway (cf. `firstEqualIn()` of `SimdInline.h`). Only when a slot equals $t$
+Highway (cf. `firstEqualIn()` of `SimdInline.h`, since 0.2.0). Only when a
+slot equals $t$
 (which for an absent key has probability at most $s \alpha 2^{-f}$ per block)
 does it find the slots of the bucket, by one select on the metadata and the 1
 just below the place found; meanwhile, the second block is prefetched. The word

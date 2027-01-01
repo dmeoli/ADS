@@ -5374,6 +5374,9 @@ class EventQueue
  [[nodiscard]] long long count( int outcome ) const;
  [[nodiscard]] long long byCause( int c ) const;
  [[nodiscard]] P & policy( void );
+ [[nodiscard]] const P & policy( void ) const;
+ [[nodiscard]] double work( void ) const;
+ [[nodiscard]] double totalWork( void ) const;
  void setRecomputeRatio( double ratio )
   requires requires( P & p ) { p.rho = 0.0; };
  };
@@ -5388,6 +5391,8 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  [[nodiscard]] const ShortestPathTree< Weight > & tree( void );
  [[nodiscard]] Weight distance( int v );
  [[nodiscard]] ReoptStats reoptStats( std::size_t k ) const;
+ void setPartialRepair( bool on );
+ [[nodiscard]] bool partialRepair( void ) const;
  };
 
 template< Graph G , ReoptPolicy P = RatioPolicy >
@@ -5695,8 +5700,10 @@ total (`work()` and `totalWork()`, since 0.2.0, the work of a repair
 abandoned included): `CERTIFIED` and `WARM` as the outcomes,
 `SCRATCH_BY_SIZE` after a yes of `scratch()`, `SCRATCH_BY_ABORT` after a yes
 of `abandon()`, and `SCRATCH_BY_EVENT` with no solution yet, after a `Rebuilt`
-or on a negative cycle. A last cause, `PARTIAL`, is for a repair stopped by a
-budget, which none of these observers has (at least for now). Summed by
+or on a negative cycle. A last cause, `PARTIAL`, is for a repair stopped
+before its end, the rest queued for the next query, which only the shortest
+paths give, with `setPartialRepair( true )` (read by `partialRepair()`, both
+since 0.2.0), when `distance( v )` stops as told above. Summed by
 `Reopt::outcomeOf()`, the causes give the counts of `count()`. A query that
 throws (e.g., `std::bad_alloc` while the repair grows its arrays) leaves the
 observer as after a `Rebuilt` (since 0.2.0): its events were already taken
@@ -5964,6 +5971,8 @@ struct Reopt
 struct ReoptStats
 {
  std::size_t events = 0;
+ unsigned effects = 15u;
+ std::array< std::size_t , 4 > byEffect{};
  std::size_t size = 0;
  double work = 0;
  double lastScratch = 0;

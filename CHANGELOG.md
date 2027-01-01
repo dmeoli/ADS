@@ -3349,6 +3349,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of it marked `[[deprecated]]`, and the tests (the parallel constructors
   of `engineered_parallel` included) use the class itself; section 22.4
   and Table 22.2 of the manual, the theory page and the README say so
+- `kOptNeighbours()` of `Heuristics.h`, renamed `kOptNeighbors()` with the
+  American spelling (see Changed) and kept as an alias marked
+  `[[deprecated]]`, so that a program written with it compiles with a
+  warning; section 20.9 and Table 1.7 of the manual say so
 
 ### Fixed
 
