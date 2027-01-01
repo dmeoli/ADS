@@ -462,7 +462,16 @@ ADS_TEST( "reopt-custom-policy" )
 	      SpanningForestObserver< LG , Coin > ,
 	      MaxFlowObserver< LG , Coin > >
     og( g , a , b , c , d , e );
-  for( int s = 0 ; s < ADS::test::scaled( 400 , 100 ) ; ++s ) {
+  // past the rounds of the scale, up to 400, until both causes of b are
+  // seen: the policy is asked to abandon a repair only when some distance
+  // is lost or a node is extracted again, a few times in 100 rounds
+  auto seen = [ & ]( void ) {
+   return( ( b.byCause( Reopt::SCRATCH_BY_ABORT ) > 0 ) &&
+	    ( b.byCause( Reopt::SCRATCH_BY_EVENT ) > 1 ) );
+   };
+  for( int s = 0 ;
+       ( s < ADS::test::scaled( 400 , 100 ) ) || ( ( s < 400 ) && ! seen() ) ;
+       ++s ) {
    {
     auto bt = og.batch();
     for( int j = 0 ; j < 1 + int( rng() % 6 ) ; ++j ) {
@@ -485,8 +494,7 @@ ADS_TEST( "reopt-custom-policy" )
   CHECK( a.byCause( Reopt::SCRATCH_BY_SIZE ) +
 	   a.byCause( Reopt::SCRATCH_BY_ABORT ) ==
 	 0 );
-  CHECK( ( b.byCause( Reopt::SCRATCH_BY_ABORT ) > 0 ) &&
-	 ( b.byCause( Reopt::SCRATCH_BY_EVENT ) > 1 ) );
+  CHECK( seen() );
   CHECK( causesAddUp( a ) && causesAddUp( b ) && causesAddUp( c ) &&
 	 causesAddUp( d ) && causesAddUp( e ) );
   }
