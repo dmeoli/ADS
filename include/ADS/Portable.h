@@ -27,10 +27,7 @@
  * inlined but not cold (since 0.2.0): `gnu::cold` compiles a function for
  * size, and the probe of a hash table inlined into it ran at a third of
  * its speed, while a program that attaches an observer takes that path at
- * every change. `ADS_FLATTEN` (`[[gnu::flatten]]`, no attribute elsewhere)
- * inlines into a function every call it makes, so that the code of a hot
- * loop does not change with the other callers of its callees (since
- * 0.2.0).
+ * every change.
  * Under the sanitizer of addresses, `ADS_POISON( p , n )` and
  * `ADS_UNPOISON( p , n )` mark the \f$ n \f$ bytes from \f$ p \f$ as
  * forbidden and allowed again, so that a pool which drops its objects at
@@ -96,14 +93,6 @@
  #define ADS_ALWAYS_INLINE [[msvc::forceinline]] inline
 #else
  #define ADS_ALWAYS_INLINE inline
-#endif
-
-/// a function into which the compiler inlines all the calls it makes, so
-/// that its code does not depend on the other callers of those functions
-#if __has_cpp_attribute( gnu::flatten )
- #define ADS_FLATTEN [[gnu::flatten]]
-#else
- #define ADS_FLATTEN
 #endif
 
 /// a function never inlined

@@ -627,7 +627,8 @@ void ShortestPathsObserver< G , P >::answer( int t )
 
  // the nodes of A* reached, from their best entering arc out of A*, are
  // the seeds, then the tails of the lighter arcs
- std::vector< int > seeds;
+ std::vector< int > & seeds = f_seeds;
+ seeds.clear();
  for( int x : A ) {
   if( ( f_inA[ x ] == 1 ) && ( f_R.d[ x ] != INF ) )
    seeds.push_back( x );

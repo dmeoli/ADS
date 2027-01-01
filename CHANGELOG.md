@@ -45,10 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `engineered_emitters_dict.emit-flathash`, `hashing.dense-hash-map` and
   `ordered.btree-map`.
 
-- `ADS_FLATTEN` of `Portable.h` (since 0.2.0), the attribute that inlines
-  into a function every call it makes, on the whole repair of
-  `ShortestPathsObserver`.
-
 - `ShortestPathsObserver::setPartialRepair( on )` and `partialRepair()`
   (since 0.2.0, `include/ADS/graph/Reoptimization.h`, section 14.13.2 of
   the manual): `distance( v )` stops a repair on weights none negative once

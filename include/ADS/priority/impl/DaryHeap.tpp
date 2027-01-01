@@ -29,7 +29,8 @@ DaryHeap< T , Better , D , BottomUp , A , Sh >::DaryHeap( Better better ,
 
 template< class T , class Better , unsigned D , bool BottomUp , class A ,
 	  class Sh >
-inline void DaryHeap< T , Better , D , BottomUp , A , Sh >::push( const T & x )
+ADS_ALWAYS_INLINE void
+DaryHeap< T , Better , D , BottomUp , A , Sh >::push( const T & x )
 {
  if constexpr( shifts ) {
   push( T( x ) );  // the key lowered there
@@ -51,7 +52,8 @@ inline void DaryHeap< T , Better , D , BottomUp , A , Sh >::push( const T & x )
 
 template< class T , class Better , unsigned D , bool BottomUp , class A ,
 	  class Sh >
-inline void DaryHeap< T , Better , D , BottomUp , A , Sh >::push( T && x )
+ADS_ALWAYS_INLINE void
+DaryHeap< T , Better , D , BottomUp , A , Sh >::push( T && x )
 {
  if constexpr( shifts )
   f_off.lower( x );  // the key stored less the offset

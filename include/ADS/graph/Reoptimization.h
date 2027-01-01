@@ -644,7 +644,7 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  /// the whole prototype from the seeds \f$ S \f$, without
  /// `setPartialRepair( true )`: `REPAIRED`, `CYCLE` or `ABANDONED` as
  /// `repair()`, \f$ S \f$ left as the room of the nodes extracted
- ADS_FLATTEN int repairAll( std::vector< int > & S , ReoptStats & s );
+ int repairAll( std::vector< int > & S , ReoptStats & s );
 
  /// the end of a repair: the counts of the extractions reset
  void endRepair( void );
@@ -678,13 +678,13 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  void grow( void );
 
  /// \f$ x \f$ the first child of \f$ p \f$
- void link( int x , int p );
+ ADS_ALWAYS_INLINE void link( int x , int p );
 
  /// \f$ x \f$ out of the children of its parent
- void unlink( int x );
+ ADS_ALWAYS_INLINE void unlink( int x );
 
  /// \f$ u \f$ the parent of \f$ v \f$, `NIL` for none
- void setParent( int v , int u );
+ ADS_ALWAYS_INLINE void setParent( int v , int u );
 
  /// the arcs that enter each node, from the graph
  void buildIn( void );
@@ -705,6 +705,7 @@ class ShortestPathsObserver : public EventQueue< typename G::Weight , P >
  std::vector< int > f_next;       ///< the next sibling in \f$ T \f$
  std::vector< int > f_prev;       ///< the previous sibling in \f$ T \f$
  std::vector< int > f_pops;       ///< the extractions of a repair
+ std::vector< int > f_seeds;      ///< the seeds of a repair, its room kept
  /// the 4-ary heap of the pairs \f$ ( d , u ) \f$ of a repair, with its
  /// stale pairs, kept from one repair to the next with its room
  DaryHeap< std::pair< Weight , int > > f_heap;
