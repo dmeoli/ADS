@@ -537,13 +537,37 @@ if (NOT DEFINED OpenMP_RUNTIME_MSVC)
 endif ()
 if (ADS_WITH_OPENMP)
     find_package(OpenMP REQUIRED)
+    cmake_push_check_state(RESET)
+    set(CMAKE_REQUIRED_QUIET ON)
     if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" AND
         CMAKE_VERSION VERSION_LESS 3.30)
         target_compile_options(ADS INTERFACE /openmp:llvm)
+        set(CMAKE_REQUIRED_FLAGS /openmp:llvm)
     else ()
         target_link_libraries(ADS INTERFACE OpenMP::OpenMP_CXX)
+        set(CMAKE_REQUIRED_LIBRARIES OpenMP::OpenMP_CXX)
     endif ()
-    message(STATUS "ADS: OpenMP ON, _OPENMP ${OpenMP_CXX_SPEC_DATE}")
+    # the tasks of a runtime whose _OPENMP says an OpenMP older than 3.0,
+    # as the runtime of LLVM of MSVC does (200203): ADS_OPENMP_TASKS lets
+    # the task groups use them [see OpenMPExecutor.h] (since 0.2.0)
+    check_cxx_source_compiles("
+        #if _OPENMP >= 200805
+        #error the tasks are said by _OPENMP
+        #endif
+        int main( void ) {
+         int x = 1;
+         #pragma omp parallel
+         #pragma omp single
+         #pragma omp task shared( x )
+         x = 0;
+         return( x );
+         }" ADS_OPENMP_TASKS)
+    cmake_pop_check_state()
+    if (ADS_OPENMP_TASKS)
+        target_compile_definitions(ADS INTERFACE ADS_OPENMP_TASKS)
+    endif ()
+    message(STATUS "ADS: OpenMP ON, _OPENMP ${OpenMP_CXX_SPEC_DATE}, "
+                   "ADS_OPENMP_TASKS ${ADS_OPENMP_TASKS}")
 endif ()
 option(ADS_WITH_TBB "the executor of oneTBB [see TBBExecutor.h]" OFF)
 if (ADS_WITH_TBB)

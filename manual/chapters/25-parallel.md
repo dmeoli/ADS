@@ -4395,8 +4395,10 @@ thread, and on an OpenMP older than 3.0, the first with tasks (`_OPENMP` below
 all the tasks, `wait_any()` one at a time in the order of `run()`. For this
 reason, with `ADS_WITH_OPENMP` on MSVC the CMake of ADS asks for the runtime
 of LLVM, `/openmp:llvm`, which has the tasks (by `OpenMP_RUNTIME_MSVC` from
-CMake 3.30, which `find_package(ADS)` sets too unless the client has set it;
-since 0.2.0).
+CMake 3.30, which `find_package(ADS)` sets too unless the client has set it),
+and since its `_OPENMP` is still 200203 a program compiled at configure time
+that makes a task defines `ADS_OPENMP_TASKS` on `ADS::ADS`, under which the
+groups make their tasks of OpenMP (since 0.2.0).
 
 <span id="alg-25-42"></span>**Algorithm 25.42.** A group of tasks on
 `ThreadPool`: `run()`, the making of a task, the loop of a worker, `wait()`
