@@ -294,7 +294,9 @@ jobs:
           - { os: windows-11-arm , compiler: msvc , experimental: true }
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.experimental == true }}
-    timeout-minutes: 120
+    # 90 minutes on Windows with g++ and about 2 hours on macOS with g++,
+    # 30% more on a slow runner
+    timeout-minutes: 180
     defaults:
       run:
         shell: ${{ matrix.msystem && 'msys2 {0}' || 'bash' }}
@@ -1773,9 +1775,13 @@ jobs:
       - name: AddressSanitizer and UndefinedBehaviorSanitizer
         env:
           SAN: -fsanitize=address,undefined -fno-omit-frame-pointer
+        # the units of engineered_parallel one at a time, since two of them
+        # take about 9 GB each under the sanitizers and the runner has 16
         run: |
-          make -j4 test ADS_SIMD_DISPATCH=1 \
-               CXXFLAGS="-std=c++20 -O1 -g $SAN -Wall -Wextra -DADS_TEST_SMALL"
+          flags="-std=c++20 -O1 -g $SAN -Wall -Wextra -DADS_TEST_SMALL"
+          make -j1 build-make/engineered_parallel ADS_SIMD_DISPATCH=1 \
+               CXXFLAGS="$flags"
+          make -j4 test ADS_SIMD_DISPATCH=1 CXXFLAGS="$flags"
       - name: the model-based tests of the subject, longer, by their label
         env:
           SAN: -fsanitize=address,undefined -fno-omit-frame-pointer
