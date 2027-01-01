@@ -526,10 +526,24 @@ endif ()
 
 # The executors of the parallel algorithms beyond the pool of ADS [see
 # include/ADS/parallel]: OpenMP, oneTBB and FastFlow, OFF by default.
+# On MSVC, whose /openmp is OpenMP 2.0 without tasks, the runtime of LLVM
+# (/openmp:llvm) gives the tasks of the task groups of the executor of
+# OpenMP: from CMake 3.30 by OpenMP_RUNTIME_MSVC (which ADSConfig.cmake
+# sets too), before 3.30 by the option itself on ADS, in place of
+# OpenMP::OpenMP_CXX, whose /openmp would override it (since 0.2.0).
 option(ADS_WITH_OPENMP "the executor of OpenMP [see OpenMPExecutor.h]" OFF)
+if (NOT DEFINED OpenMP_RUNTIME_MSVC)
+    set(OpenMP_RUNTIME_MSVC llvm)
+endif ()
 if (ADS_WITH_OPENMP)
     find_package(OpenMP REQUIRED)
-    target_link_libraries(ADS INTERFACE OpenMP::OpenMP_CXX)
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" AND
+        CMAKE_VERSION VERSION_LESS 3.30)
+        target_compile_options(ADS INTERFACE /openmp:llvm)
+    else ()
+        target_link_libraries(ADS INTERFACE OpenMP::OpenMP_CXX)
+    endif ()
+    message(STATUS "ADS: OpenMP ON, _OPENMP ${OpenMP_CXX_SPEC_DATE}")
 endif ()
 option(ADS_WITH_TBB "the executor of oneTBB [see TBBExecutor.h]" OFF)
 if (ADS_WITH_TBB)

@@ -24,7 +24,8 @@
  * the team that joins the wait, e.g., from inside `omp single` or `omp
  * masked`, or from each thread on data of its own. The task mode needs
  * `taskloop`, i.e., OpenMP 4.5 (not the OpenMP 2.0 of MSVC, which keeps the
- * nested regions). `run( p , f )` is a region
+ * nested regions), and the tasks of `task_group` need OpenMP 3.0, without
+ * which the thread that waits makes them all. `run( p , f )` is a region
  * `omp parallel` of \f$ p \f$ threads, the thread \f$ i \f$ of the team
  * making the call \f$ f( i ) \f$ of a long-lived worker (the caller is the
  * thread 0, so that `isRunCaller()` holds in \f$ f( 0 ) \f$, and not in a
@@ -314,8 +315,10 @@ class OpenMPExecutor
 /// running by a pause, never at a point of scheduling, so that it takes no
 /// task of another job. The tasks of OpenMP share the state of the group,
 /// which the last of them frees, so that a group may end before them.
-/// Outside a region, and on an executor of one thread, no task of OpenMP
-/// is made, and the thread that waits makes all the tasks
+/// Outside a region, on an executor of one thread, and on an OpenMP older
+/// than 3.0 (`_OPENMP` below 200805, e.g., the `/openmp` of MSVC, whose
+/// `/openmp:llvm` has the tasks; since 0.2.0), no task of OpenMP is made,
+/// and the thread that waits makes all the tasks
 class OpenMPExecutor::task_group
     : public detail::TaskGroupFace< OpenMPExecutor::task_group >
 {
@@ -338,11 +341,13 @@ class OpenMPExecutor::task_group
  /// inside a region, a task of OpenMP that makes the first task of the
  /// group left to make, if any
  void ticket( void ) {
+#if _OPENMP >= 200805
   if( f_par && omp_in_parallel() ) {
    std::shared_ptr< detail::TaskGroupCore > c = f_core;
    #pragma omp task firstprivate( c )
    c->runOne();
    }
+#endif
   }
 
  std::shared_ptr< detail::TaskGroupCore > f_core;  ///< the state, shared

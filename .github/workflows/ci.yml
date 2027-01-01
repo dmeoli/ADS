@@ -44,7 +44,8 @@
 # test on a target of 32 bits, i386 by -m32. With ADS_SHARED_RUNTIME, the     #
 # state of the threads in the shared library ADS::runtime, it runs every test #
 # on Linux and the pool of a program used by two shared libraries with hidden #
-# symbols, on Linux and by DLLs of MSVC on Windows (the job runtime).         #
+# symbols, on Linux and by DLLs of MSVC on Windows (the job runtime), where   #
+# the tests of the executor of OpenMP also run with MSVC on /openmp:llvm.     #
 # The adapters of the other libraries of include/ADS/interop (cereal, Eigen,  #
 # METIS, KaHIP, SuiteSparse:GraphBLAS, NetworKit, CRoaring, sdsl-lite 3 and   #
 # nanoarrow) are tested on Linux, macOS and MSYS2 with the libraries that the #
@@ -722,6 +723,17 @@ jobs:
                 --target runtime_modules config_units
           ctest --test-dir build -C Release --output-on-failure \
                 -R '^(runtime-|config-units)'
+      - name: CMake with the executor of OpenMP on MSVC, its tests
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -o pipefail
+          cmake -S . -B build-omp -DADS_WITH_OPENMP=ON | tee cmake-omp.log
+          grep 'ADS: OpenMP ON' cmake-omp.log
+          cmake --build build-omp --config Release --parallel 4 \
+                --target engineered_parallel engineered_runtime
+          ctest --test-dir build-omp -C Release --output-on-failure \
+                --parallel 4 -R '^engineered_(parallel|runtime)\.'
 
   # the sort and the runtime over the processes of MPI on 1 to 4 processes,
   # by the makefile and by CMake, on Open MPI (with a program of Boost.MPI

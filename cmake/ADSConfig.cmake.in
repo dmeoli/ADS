@@ -86,6 +86,10 @@ endif ()
 # the pool of threads, and the executors ADS was built with
 find_dependency(Threads)
 if (@ADS_WITH_OPENMP@ AND NOT _ads_core_only)
+    # the runtime of LLVM on MSVC, whose tasks the executor of OpenMP uses
+    if (NOT DEFINED OpenMP_RUNTIME_MSVC)
+        set(OpenMP_RUNTIME_MSVC llvm)
+    endif ()
     find_dependency(OpenMP)
 endif ()
 if (@ADS_WITH_TBB@ AND NOT _ads_core_only)
