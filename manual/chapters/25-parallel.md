@@ -959,7 +959,9 @@ those processors in order. The placement is that of hwloc ([Broquedis et
 al. 2010](Z-bibliography.md#ref-broquedis2010)), with `ADS_WITH_HWLOC`,
 which reads and sets the binding of a thread on each system in its own way;
 without hwloc `affinityCpus()` is empty, `availableCpus()` falls back on
-`std::thread::hardware_concurrency()`, and `pinThread()` returns false.
+`std::thread::hardware_concurrency()`, which counts the processors of the
+machine and not those of the mask of the process, and `pinThread()` returns
+false.
 Also, `currentCpu()` gives the processor on which the calling thread runs
 now (the last one that hwloc saw, and $-1$ without hwloc). No
 executor pins its threads, since two programs pinned to the same processors
@@ -3610,7 +3612,11 @@ without leaving the processor, so that with fewer processors than the $w + 1$
 threads of the farm a node that waits holds, until the end of its slice of
 time, the processor of the node that it waits for; the farm then runs in the
 blocking mode of FastFlow, whose nodes wait on a condition variable (since
-0.2.0). On the other executors it runs on their
+0.2.0). The processors are those of `availableCpus()`
+([§25.5](25-parallel.md#sec-25-5)): without hwloc they are all those of the
+machine, and a process confined to fewer of them (by `taskset` or by the
+`cpuset` of a container) keeps the polling mode; with `ADS_WITH_HWLOC` they
+are those of its mask. On the other executors it runs on their
 `run( w + 1 , f )`, the master being the call 0 and the worker $i$ the call
 $i + 1$. There the tasks wait in a queue of many producers and many consumers
 (`MPMCQueue`, [§24.4](24-concurrent.md#sec-24-4)) until a worker is free,

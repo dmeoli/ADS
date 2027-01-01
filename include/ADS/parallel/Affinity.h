@@ -157,7 +157,8 @@ inline const std::vector< int > & affinityCpus( void )
 
 /// the number of processors on which the process may run, that of
 /// `affinityCpus()` where it is not empty and
-/// `std::thread::hardware_concurrency()` otherwise (0 if not known)
+/// `std::thread::hardware_concurrency()` otherwise (0 if not known), which
+/// counts those of the machine and not those of the mask of the process
 inline unsigned availableCpus( void )
 {
  const std::vector< int > & c = affinityCpus();
