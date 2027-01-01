@@ -3511,6 +3511,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that wait for each other on 2, took a minute or more where it now takes
   less than a second, and once more than the 900 s of a test of a client
   under ThreadSanitizer
+- `feedbackFarm()` on `FastFlowExecutor` under ThreadSanitizer
+  (`ADS_SANITIZE_THREAD`) tells the sanitizer the hand-off of each task and
+  of each result by `__tsan_release()` and `__tsan_acquire()` on the object
+  passed (`include/ADS/parallel/impl/Farm.tpp`): the sanitizer does not
+  model the fences that order it, and the queues of FastFlow pass the
+  pointers without atomic operations, so that every task and every result
+  read as a race, whose report, even when suppressed, costs the replay of a
+  trace; a test of a client that took more than 1000 s now takes about 45
 - the bounds of the manual and of the Doxygen that the code does not meet
   are stated as the code meets them, with the condition or the qualifier
   that was missing (amortized, expected, in the largest size held, for
