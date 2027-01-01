@@ -444,7 +444,9 @@ using ADS::splitmix64;
 using ADS::RecSplit;
 
 // dictionary/RowFingerprint.h
+using ADS::Quantization;
 using ADS::canonicalWord;
+using ADS::quantize;
 using ADS::rowFingerprint;
 using ADS::sameRow;
 

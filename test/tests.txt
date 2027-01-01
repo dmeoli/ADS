@@ -2067,6 +2067,7 @@ engineered_sparse  sparse-assembly            CSC e CSR da triplette, somme
 engineered_sparse  dynamic-csr                righe aggiunte e tolte a blocchi
 engineered_sparse  dynamic-csr-types          indici di 8, 16 e 64 bit
 engineered_sparse  row-fingerprint            impronte delle righe, zeri e NaN
+engineered_sparse  row-fingerprint-quantized  impronte delle righe a meno di una tolleranza
 engineered_parallel  parallel-executors  esecutori: vuoti, annidati, eccezioni
 engineered_parallel  parallel-patterns   cicli, riduzioni, scansioni
 engineered_parallel  parallel-blocks-runs blocchi fini, prese a sequenze

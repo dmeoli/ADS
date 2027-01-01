@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The quantized fingerprints of the rows (since 0.2.0,
+  `include/ADS/dictionary/RowFingerprint.h`, section 7.3.6 of the
+  manual): `quantize( x , keep = 27 , minExp = -27 )` rounds a double to
+  the nearest point of a grid that is relative, of `keep` explicit bits of
+  the significand, down to 2^( minExp + keep ) and absolute, of step
+  2^minExp, below it, the ties away from 0, by integer operations whose
+  carry takes 1 - 2^-53, 1 and 1 + 10^-9 to 1, every value below
+  2^( minExp - 1 ) in absolute value to +0, the finite values that would
+  round to 2^1024 to the largest finite value of the grid, and the
+  infinities and the NaNs to themselves; `rowFingerprint( x , q , seed = 0
+  )` and `rowFingerprint( n , ind , val , q , seed = 0 )`, with a
+  `Quantization q` (`keep` and `minExp`, by default 27 and -27), hash the
+  canonical words of the quantized values, little-endian on every machine,
+  so that the rows whose values differ by less than the rounding of the
+  grid get the same fingerprint, the same on every run and, for a dense
+  row, on every platform, and `sameRow( a , b , q )` and its sparse
+  version compare the quantized values. The loop of the quantization has
+  no branch, and GCC and Clang turn it into vector operations where the
+  shifts of 64 bits by a count per lane exist (AVX2 and AVX-512), scalar
+  ones on SSE2. The overloads without a quantization are unchanged. Test
+  `engineered_sparse.row-fingerprint-quantized`, rows `ADS::rowFingerprint
+  quantized` in `bench/fingerprints.cpp`.
 - the case `heavy` of the sorts of `bench/parallel.cpp`, half the items
   one key at random places, whose bucket of equality holds more than n / t
   items, so that a campaign measures the sort of the larger buckets on all
