@@ -276,7 +276,7 @@ void feedbackFarm( FastFlowExecutor & ex , std::size_t w , S && start ,
  // the nodes of FastFlow poll their queues without ever leaving the
  // processor: with fewer processors than nodes, one that waits holds the
  // processor of the node it waits for until the end of its slice of time
- if( const unsigned c = availableCpus() ; ( c > 0 ) && ( c < w + 1 ) )
+ if( const unsigned c = availableCpus(); ( c > 0 ) && ( c < w + 1 ) )
   farm.blocking_mode( true );
  if( farm.run_and_wait_end() < 0 )
   throw( std::runtime_error( "feedbackFarm: the farm of FastFlow failed" ) );
