@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the installation of CMake (`cmake --install`) and that of the makefile
+  (`make install`) put the licence in `share/doc/ADS/LICENSE` under the
+  prefix, since it has to accompany the headers wherever they are shipped
+  (section D.15 of the manual)
 - the case `heavy` of the sorts of `bench/parallel.cpp`, half the items
   one key at random places, whose bucket of equality holds more than n / t
   items, so that a campaign measures the sort of the larger buckets on all

@@ -38,7 +38,8 @@
 #     make bench       builds the benchmarks in $(BUILD)                      #
 #     bench/run.sh     runs them and writes the tables of the README          #
 #     make install     copies include/ADS into $(PREFIX)/include, with        #
-#                      ADS/ADSConfig.h, the version                           #
+#                      ADS/ADSConfig.h, the version, and the LICENSE into     #
+#                      $(PREFIX)/share/doc/ADS                                #
 #                                                                             #
 #   Input:  optional: $(CXX)      = the compiler command (g++ if not given)   #
 #           optional: $(CXXFLAGS) = the compiler options (-std=c++20 -O2      #
@@ -1007,8 +1008,9 @@ $(BUILD)/bench-%: bench/%.cpp bench/Bench.h $(HEADERS) | $(BUILD)
 # archive in VERSION.txt, else the one of MODULE.bazel
 
 install:
-	mkdir -p $(DESTDIR)$(PREFIX)/include
+	mkdir -p $(DESTDIR)$(PREFIX)/include $(DESTDIR)$(PREFIX)/share/doc/ADS
 	cp -R $(ADSSDR)/include/ADS $(DESTDIR)$(PREFIX)/include/
+	cp $(ADSSDR)/LICENSE $(DESTDIR)$(PREFIX)/share/doc/ADS/
 	@cd $(ADSSDR); v=; \
 	if c=$$(git rev-parse --show-cdup 2>/dev/null) && [ -z "$$c" ]; then \
 	  v=$$(git describe --tags --abbrev=0 2>/dev/null); fi; \

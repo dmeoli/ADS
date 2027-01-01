@@ -1302,6 +1302,10 @@ install(DIRECTORY include/ADS DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/include/ADS/ADSConfig.h
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/ADS)
 
+# Install the licence, which has to accompany the headers wherever they are
+# shipped, in the documentation of the package (share/doc/ADS).
+install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR})
+
 # (Generate and) install the target import file, that allows other
 # CMake projects to import the target.
 install(EXPORT ADSTargets

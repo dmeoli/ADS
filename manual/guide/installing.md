@@ -429,14 +429,18 @@ which also writes `ADS/ADSConfig.h` with the version of the clone
 that the configuration fetches when none is installed, which is installed
 beside ADS ([§1.10.4](01-introduction.md#sec-1-10-4)), and, without
 `-DADS_BUILD_TESTS=OFF`, the tests, which `ctest --test-dir ADS/build` runs
-([§1.10.2](01-introduction.md#sec-1-10-2)). Here the options of the
+([§1.10.2](01-introduction.md#sec-1-10-2)); the licence, which has to
+accompany the headers wherever they are shipped, goes to
+`share/doc/ADS/LICENSE` under the prefix (since 0.2.0). Here the options of
+the
 optional backends keep their defaults of [§E.1](E-building.md#sec-E-1),
 mostly `AUTO`, and hence the package turns on those that it finds on the
 machine; a package that depends on none takes `-DADS_WITH_<X>=OFF`
 for each of them, as the recipes of `packaging/` do (but Highway, which
 they build on). Without CMake, `make install PREFIX=<dir>` installs only the
-headers, with `ADS/ADSConfig.h` written in the same way, and no package of
-CMake, no `ads.pc` or `ads-core.pc`, and no Highway.
+headers, with `ADS/ADSConfig.h` written in the same way, and the licence in
+the same place, but no package of CMake, no `ads.pc` or `ads-core.pc`, and
+no Highway.
 
 ## D.16 The compilers {#sec-D-16}
 
