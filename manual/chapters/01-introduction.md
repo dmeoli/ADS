@@ -2572,6 +2572,7 @@ header (relative to `include/ADS`), and the chapter that describes it.
 | `dictionary/PtrHash.h` (since 0.2.0) | advanced | `PtrHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/RandomHashing.h` | core | `SplitMix64`, `ZobristTable`, `TabulationHash` | [7](07-dictionary.md#ch-7) |
 | `dictionary/RecSplit.h` | advanced | `RecSplit` | [7](07-dictionary.md#ch-7) |
+| `dictionary/RowFingerprint.h` | advanced | `Quantization` (since 0.2.0) | [7](07-dictionary.md#ch-7) |
 | `dictionary/SkipList.h` | base | `SkipList` | [7](07-dictionary.md#ch-7) |
 | `dictionary/SortedArrayDictionary.h` | base | `SortedArrayDictionary` | [7](07-dictionary.md#ch-7) |
 | `dictionary/SuccinctPatriciaTrie.h` | advanced | `SuccinctPatriciaTrie` | [7](07-dictionary.md#ch-7) |
@@ -2825,7 +2826,7 @@ only, by chapter.
 | [4](04-queue.md#ch-4) | `queue/QueueAlgorithms.h` |
 | [5](05-memory.md#ch-5) | `memory/AllocatorAware.h`, `memory/PageHeap.h` |
 | [6](06-search.md#ch-6) | `search/BinarySearch.h`, `search/CountLess.h`, `search/InterpolationSearch.h`, `search/KnuthSearches.h`, `search/LocalOptima.h`, `search/Minimum.h`, `search/MonotoneSearch.h`, `search/NthElement.h`, `search/Selection.h`, `search/SortedSearches.h` |
-| [7](07-dictionary.md#ch-7) | `dictionary/HashFunctions.h`, `dictionary/RowFingerprint.h`, `dictionary/TableSize.h` |
+| [7](07-dictionary.md#ch-7) | `dictionary/HashFunctions.h`, `dictionary/TableSize.h` |
 | [8](08-tree.md#ch-8) | `tree/BinaryTreeAlgorithms.h`, `tree/ExpressionTree.h`, `tree/HeapByInsertion.h` |
 | [9](09-priority.md#ch-9) | `priority/OrderKey.h`, `priority/PriorityQueue.h`, `priority/QueueCustomization.h` |
 | [10](10-set.md#ch-10) | `interop/croaring/CRoaring.h`, `parallel/ParallelSketch.h` (since 0.2.0), `set/SetOperations.h`, `set/VectorIntersection.h` |
