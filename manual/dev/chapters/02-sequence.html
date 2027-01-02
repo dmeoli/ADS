@@ -5800,7 +5800,8 @@ and <span class="arithmatex">\(O( \log n )\)</span> expected time for every oper
 and the three splices included. <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SegmentedVector.html"><code>SegmentedVector</code></a> keeps the items in
 segments that never move and reaches them by handles of 32 bits, with
 tombstones and a compaction, and <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1KeptTree.html"><code>KeptTree</code></a> keeps on it the tree of a
-search, whose subtrees are pruned and whose leaves are ordered by a bound.</p>
+search, whose subtrees are pruned and whose leaves are ordered by a bound
+(both since 0.2.0).</p>
 <p><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RankedList.html"><code>RankedList</code></a> is the implicit treap of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1TreapList.html"><code>TreapList</code></a>
 (<a href="02-sequence.html#sec-2-15">§2.15</a>) with a link to the parent in each node.
 A node is one block holding the links to its two children and to its

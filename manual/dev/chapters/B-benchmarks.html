@@ -2363,11 +2363,18 @@ of a compressed set; with keys of 63 bits, both compressed sets would be
 measured on gaps about <span class="arithmatex">\(2^{23}\)</span> times larger than those of the paper (its
 skewed keys, of 34 bits from a Zipf law, are not drawn here).</p>
 <p>The bit vectors of pasta (<a href="Z-bibliography.html#ref-kurpicz2022">Kurpicz 2022</a>)
-enter <a href="https://github.com/dmeoli/ADS/blob/main/bench/succinct.cpp"><code>succinct</code></a> from their sources with <code>PASTA=&lt;dir&gt;</code>, where its
-<code>bit_vector</code>, its <code>utils</code> and tlx are cloned, before any copy that <code>OPT</code>
-installs. The job <code>bench-succinct</code> of the continuous integration builds
-<a href="https://github.com/dmeoli/ADS/blob/main/bench/succinct.cpp"><code>succinct</code></a> so, on sdsl-lite, sux and pasta at fixed commits, runs it once on a
-small size, and checks that the rows that <a href="https://github.com/dmeoli/ADS/blob/main/bench/summary.py"><code>bench/summary.py</code></a> pairs are there.</p>
+enter <a href="https://github.com/dmeoli/ADS/blob/main/bench/succinct.cpp"><code>succinct</code></a> from their sources with <code>PASTA=&lt;dir&gt;</code> (<code>ADS_PASTA</code> of
+CMake), where its <code>bit_vector</code>, its <code>utils</code> and tlx are cloned, before any
+copy that <code>OPT=&lt;prefix&gt;</code> (<code>ADS_BENCH_OPT</code> of CMake), the prefix where the
+competitors of <a href="https://github.com/dmeoli/ADS/blob/main/bench/succinct.cpp"><code>succinct</code></a> and <a href="https://github.com/dmeoli/ADS/blob/main/bench/compression.cpp"><code>compression</code></a> are installed, holds. In the
+same way, the Blossom V of Kolmogorov enters the perfect matchings of
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/graphs.cpp"><code>graphs</code></a> with <code>BLOSSOM5=&lt;dir&gt;</code> (<code>BLOSSOM5_DIR</code> of CMake), the folder of its
+sources, which are compiled for the comparison only, under their licence
+for research, and libsais built with OpenMP enters the case <code>sa</code> of
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>parallel</code></a> with <code>LIBSAIS_OMP=&lt;prefix&gt;</code> (<code>ADS_LIBSAIS_OMP</code> of CMake). The job
+<code>bench-succinct</code> of the continuous integration builds <a href="https://github.com/dmeoli/ADS/blob/main/bench/succinct.cpp"><code>succinct</code></a> so, on
+sdsl-lite, sux and pasta at fixed commits, runs it once on a small size, and
+checks that the rows that <a href="https://github.com/dmeoli/ADS/blob/main/bench/summary.py"><code>bench/summary.py</code></a> pairs are there.</p>
 <h2 id="sec-B-2">B.2 The measure of a cell<a class="headerlink" href="#sec-B-2" title="Permanent link">¶</a></h2>
 <p>A <em>cell</em> is one structure on one case at one size. It is measured by the
 function <code>median( prepare , work , r , ops )</code> of <a href="https://github.com/dmeoli/ADS/blob/main/bench/Bench.h"><code>bench/Bench.h</code></a>, which
@@ -3054,12 +3061,14 @@ states), followed by its ratio to the first structure, and the caption gives
 the A/A noise of the table and the file of results it comes from.</p>
 <p>In both, the measured values are filled in from the files of the campaign,
 <code>results/&lt;host&gt;-&lt;date&gt;.tsv</code>, as <a href="https://github.com/dmeoli/ADS/blob/main/results/README.md"><code>results/README.md</code></a> does for its summary,
-whose values come from <a href="https://github.com/dmeoli/ADS/blob/main/results/fenchel-20261122-0228.tsv"><code>results/fenchel-20261122-0228.tsv</code></a>, a run of
-<a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a> on an AMD EPYC 9654, which <a href="https://github.com/dmeoli/ADS/blob/main/results/README.md"><code>results/README.md</code></a>
-tabulates together with the libraries compared and the conditions of the
-machine (the files <code>frangioni-20261019-*.tsv</code> hold an earlier campaign on
-the sorts, the dictionaries, the priority queues, the sequences and the
-long integers). No number of this manual is taken from elsewhere.</p>
+whose values come from <a href="https://github.com/dmeoli/ADS/blob/main/results/dantzig-20261226-1819.tsv"><code>results/dantzig-20261226-1819.tsv</code></a>, a run of
+<a href="https://github.com/dmeoli/ADS/blob/main/bench/run.sh"><code>bench/run.sh</code></a> on an AMD EPYC 9654 whose A/A noise is 1.9% at the 90th
+percentile of the cells, which <a href="https://github.com/dmeoli/ADS/blob/main/results/README.md"><code>results/README.md</code></a> tabulates together with
+the libraries compared and the conditions of the machine (the file
+<a href="https://github.com/dmeoli/ADS/blob/main/results/fenchel-20261122-0228.tsv"><code>fenchel-20261122-0228.tsv</code></a> holds the run of November on another EPYC
+9654, and the files <code>frangioni-20261019-*.tsv</code> an earlier campaign on the
+sorts, the dictionaries, the priority queues, the sequences and the long
+integers). No number of this manual is taken from elsewhere.</p>
 <p><span id="tab-B-3"></span><strong>Table B.3.</strong> The structure of the summary of
 a campaign, as <a href="https://github.com/dmeoli/ADS/blob/main/bench/summary.py"><code>bench/summary.py</code></a> writes it: for each benchmark and each
 structure of ADS, the library it is compared with, the number of cells

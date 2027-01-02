@@ -2371,11 +2371,18 @@ installed in a prefix of one's choice by</p>
 that the configuration fetches when none is installed, which is installed
 beside ADS (<a href="01-introduction.html#sec-1-10-4">§1.10.4</a>), and, without
 <code>-DADS_BUILD_TESTS=OFF</code>, the tests, which <code>ctest --test-dir ADS/build</code> runs
-(<a href="01-introduction.html#sec-1-10-2">§1.10.2</a>). Here the options of the
-optional backends are <code>AUTO</code>, and hence the package turns on those that it
-finds on the machine; a package that depends on none takes <code>-DADS_WITH_&lt;X&gt;=OFF</code>
-for each of them, as the recipes of <code>packaging/</code> do. Without CMake, <code>make
-install PREFIX=&lt;dir&gt;</code> installs the same files.</p>
+(<a href="01-introduction.html#sec-1-10-2">§1.10.2</a>); the licence, which has to
+accompany the headers wherever they are shipped, goes to
+<code>share/doc/ADS/LICENSE</code> under the prefix (since 0.2.0). Here the options of
+the
+optional backends keep their defaults of <a href="E-building.html#sec-E-1">§E.1</a>,
+mostly <code>AUTO</code>, and hence the package turns on those that it finds on the
+machine; a package that depends on none takes <code>-DADS_WITH_&lt;X&gt;=OFF</code>
+for each of them, as the recipes of <code>packaging/</code> do (but Highway, which
+they build on). Without CMake, <code>make install PREFIX=&lt;dir&gt;</code> installs only the
+headers, with <code>ADS/ADSConfig.h</code> written in the same way, and the licence in
+the same place, but no package of CMake, no <code>ads.pc</code> or <code>ads-core.pc</code>, and
+no Highway.</p>
 <h2 id="sec-D-16">D.16 The compilers<a class="headerlink" href="#sec-D-16" title="Permanent link">¶</a></h2>
 <p>ADS needs a compiler of C++20 with its standard library, and CMake 3.21 or
 later. The continuous integration builds and tests it with the following

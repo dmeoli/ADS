@@ -1802,13 +1802,14 @@ the warnings let it go on.</p>
 <li><code>ADS_WITH_GMP is ON, but GMP was not found: install it (libgmp-dev,
   gmp-devel, gmp) or set GMP_INCLUDE_DIR and GMP_LIBRARY</code>, and the messages
   of the same form for <code>ADS_WITH_BLAS</code>, <code>ADS_WITH_BOOST</code>, <code>ADS_WITH_HWLOC</code>,
-  <code>ADS_WITH_HIGHWAY</code>, <code>ADS_WITH_LIBSAIS</code>, <code>ADS_WITH_HURCHALLA</code>, <code>ADS_WITH_MPI</code>
-  and <code>ADS_WITH_PYTHON</code>. A backend required by <code>ON</code> is not where CMake
-  looks. The cure is to install it by the package named in the message (the
-  commands of each system are in <a href="D-installing.html#sec-D-17">§D.17</a>), or to
-  point CMake to it by the variables named in the message
-  (<a href="E-building.html#sec-E-6">§E.6</a>), or else to give <code>AUTO</code> (on only where it
-  is found) or <code>OFF</code>.</li>
+  <code>ADS_WITH_LIBSAIS</code>, <code>ADS_WITH_HURCHALLA</code>, <code>ADS_WITH_MPI</code> and
+  <code>ADS_WITH_PYTHON</code> (not for <code>ADS_WITH_HIGHWAY</code>, since a Highway that is
+  not found is fetched and built with ADS). A backend required by <code>ON</code> is
+  not where CMake looks. The cure is to install it by the package named in
+  the message (the commands of each system are in
+  <a href="D-installing.html#sec-D-17">§D.17</a>), or to point CMake to it by the
+  variables named in the message (<a href="E-building.html#sec-E-6">§E.6</a>), or else to
+  give <code>AUTO</code> (on only where it is found) or <code>OFF</code>.</li>
 <li><code>ADS_WITH_&lt;R&gt; is ON, but &lt;r&gt; was not found [see cmake/ADSInterop.cmake for
   the hints]</code>. The same for a runtime or a library of appendix C (e.g.,
   <code>ADS_WITH_KOKKOS is ON, but Kokkos was not found</code>); its hints are listed at
@@ -1849,8 +1850,9 @@ the warnings let it go on.</p>
   the project of a program: the ADS installed was built with that backend
   on, and the program must find it too. The cure is to install the backend
   on the machine of the program, or to point to it as in
-  <a href="E-building.html#sec-E-6">§E.6</a>, or to install an ADS built with the
-  backend off, as the packages of all the channels are.</li>
+  <a href="E-building.html#sec-E-6">§E.6</a>, or, for a backend other than Highway, to
+  install an ADS built with the backend off, as the packages of all the
+  channels are (they are built with Highway on, and depend on it).</li>
 </ul>
 <h2 id="sec-F-2">F.2 Compilation and link<a class="headerlink" href="#sec-F-2" title="Permanent link">¶</a></h2>
 <ul>
@@ -1925,7 +1927,8 @@ the warnings let it go on.</p>
 <li>The executors of OpenMP, oneTBB and FastFlow and the sort on MPI are off by
   default, also where their libraries are installed, and are turned on by
   <code>ADS_WITH_OPENMP=ON</code>, <code>ADS_WITH_TBB=ON</code>, <code>ADS_WITH_FASTFLOW=ON</code> (with
-  <code>FASTFLOW_DIR</code>) and <code>ADS_WITH_MPI=AUTO</code> or <code>ON</code>
+  <code>FASTFLOW_DIR</code> the sources of FastFlow, fetched from its repository when
+  it is not given) and <code>ADS_WITH_MPI=AUTO</code> or <code>ON</code>
   (<a href="25-parallel.html#sec-25-2">§25.2</a>); with the Clang of Xcode, OpenMP needs
   <code>libomp</code> of Homebrew and <code>-DOpenMP_ROOT=$(brew --prefix libomp)</code>
   (<a href="D-installing.html#sec-D-17">§D.17</a>).</li>

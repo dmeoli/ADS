@@ -3951,7 +3951,9 @@ way at all the levels. A violated contract throws <a href="https://dmeoli.github
 a <code>std::logic_error</code> whose message names the kind of contract, the condition,
 the function and the place in the source; a test can thus check that a
 precondition is enforced. Before it throws, ADS calls the handler that the
-program may set by <code>set_contract_violation_handler( h )</code> (since 0.2.0),
+program may set by <code>set_contract_violation_handler( h )</code> (since 0.2.0,
+which returns the previous handler, while <code>get_contract_violation_handler()</code>
+reads the current one, <code>nullptr</code> for none),
 which gets the kind, the condition, the function, the file and the line
 (<a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1contract__violation__info.html"><code>contract_violation_info</code></a>) and may log them and return, throw an exception
 of its own, or end the program; these are the semantics <em>enforce</em> of the
@@ -4329,7 +4331,7 @@ and <a href="01-introduction.html#fig-1-8">Figure 1.8</a>).</p>
 \]</div>
 <p>In the code, we write the two steps once, with the side as a parameter,
 since <code>prev()</code> is <code>next()</code> with the two children exchanged.</p>
-<p><span id="fig-1-8"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/intro-path.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 1.8. A klzzwxh:1559 on a binary search tree of seven nodes: on the node 3, with the path \(\pi\) from the root in violet; after one step, which pops 3 and 2 and stops on 4, the node from whose left subtree it came; after another, which pushes the right child 6 of 4 and the leftmost node 5 below it." src="../figures/intro-path.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/intro-path-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 1.8. A klzzwxh:1560 on a binary search tree of seven nodes: on the node 3, with the path \(\pi\) from the root in violet; after one step, which pops 3 and 2 and stops on 4, the node from whose left subtree it came; after another, which pushes the right child 6 of 4 and the leftmost node 5 below it." src="../figures/intro-path-dark.svg#only-dark"></a></p>
+<p><span id="fig-1-8"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/intro-path.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 1.8. A klzzwxh:1561 on a binary search tree of seven nodes: on the node 3, with the path \(\pi\) from the root in violet; after one step, which pops 3 and 2 and stops on 4, the node from whose left subtree it came; after another, which pushes the right child 6 of 4 and the leftmost node 5 below it." src="../figures/intro-path.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/intro-path-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 1.8. A klzzwxh:1562 on a binary search tree of seven nodes: on the node 3, with the path \(\pi\) from the root in violet; after one step, which pops 3 and 2 and stops on 4, the node from whose left subtree it came; after another, which pushes the right child 6 of 4 and the leftmost node 5 below it." src="../figures/intro-path-dark.svg#only-dark"></a></p>
 <p><span id="lem-1-13"></span><strong>Lemma 1.13.</strong> <em>The next node in symmetric order
 is the leftmost node of the right subtree of the current node <span class="arithmatex">\(x\)</span> if <span class="arithmatex">\(x\)</span>
 has a right child, and otherwise the lowest ancestor of <span class="arithmatex">\(x\)</span> whose left
@@ -4816,10 +4818,14 @@ weekly job of the continuous integration.</p>
 <code>ADS_WITH_&lt;X&gt;</code>, of the same name for CMake and for the makefile, which is
 <code>AUTO</code> (<code>auto</code> for the makefile) to turn the library on where it is found, <code>ON</code>
 (<code>1</code>) to require it, with an error at configure time if it is missing, and
-<code>OFF</code> (<code>0</code>) to leave it out. All of these options are <code>AUTO</code> by default, except
-those of OpenMP, oneTBB, FastFlow and MPI, which are off
-(<a href="25-parallel.html#sec-25-2">§25.2</a>), and the packages are built with all of them
-off (<a href="D-installing.html#app-D">appendix D</a>).</p>
+<code>OFF</code> (<code>0</code>) to leave it out. Most of these options are <code>AUTO</code> by default.
+The exceptions are those of Hurchalla, libsais, OpenMP, oneTBB, FastFlow and
+MPI, which are off (<a href="25-parallel.html#sec-25-2">§25.2</a>), those of libsais,
+OpenMP, oneTBB and FastFlow being plain switches of CMake (<code>ON</code> or <code>OFF</code>,
+with no <code>AUTO</code>), and that of Highway, which is <code>ON</code> for CMake (<code>AUTO</code> meaning
+the same), since a Highway that is not found is fetched and built with ADS
+rather than reported as an error. The packages are built with Highway on and
+all the other options off (<a href="D-installing.html#app-D">appendix D</a>).</p>
 <p>The makefile takes ADS from <a href="https://github.com/dmeoli/ADS/blob/main/lib/makefile-c"><code>lib/makefile-c</code></a>, which defines <code>ADSH</code> (the
 headers), <code>ADSINC</code> (the <code>-I</code>, the <code>-D</code> and the options of the backends turned
 on), <code>ADSLIB</code> (their libraries, <code>-pthread</code>, and <code>-latomic</code> where the compiler
@@ -4867,7 +4873,8 @@ cures, in <a href="F-troubleshooting.html#app-F">appendix F</a>.</p>
 threads, libatomic (where the compiler needs it for the wide atomics) and
 Highway, linked as by <code>ADS::ADS</code> whenever it is on, but none of the optional
 backends of <a href="01-introduction.html#sec-1-10-4">§1.10.4</a> that <code>ADS::ADS</code> links
-whenever they are found (GMP, the CBLAS, Boost, Hurchalla, hwloc and libsais),
+when they are on (GMP, the CBLAS, Boost and hwloc whenever they are found,
+Hurchalla and libsais only when asked for),
 so that a program that needs only the executors
 and the containers does not take their libraries, e.g., the threads of the
 server of OpenBLAS. Such a program writes</p>
@@ -4898,7 +4905,9 @@ functions of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parall
 (<a href="01-introduction.html#lem-1-14">Lemma 1.14</a>); a class whose code alone changes
 keeps its layout and the same results, and where that code holds a function of
 its own, as the mapping of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MappedFile.html"><code>MappedFile</code></a> on Boost, only that code is in such a
-namespace (<code>cfg_mappedfile_boost1</code>). These are then distinct classes in the two
+namespace (<code>cfg_mappedfile_boost1</code>, with <code>ADS_MAPPEDFILE_BOOST</code>, which a
+unit on <code>ADS::ADS</code> may define to 0 to read its files whole, as without
+Boost, since 0.2.0). These are then distinct classes in the two
 units, and a function of one unit that takes one from the other fails to link
 instead of running on the wrong layout. The structures of ADS hold
 <code>detail::InlineVector</code> and <code>detail::NativeFlatHashTable</code>, the vector and the
@@ -4922,7 +4931,8 @@ DLL of Windows), so that a pool of threads used by the code of several such
 modules keeps the protocol of its nested calls
 (<a href="25-parallel.html#sec-25-3">§25.3</a>). <code>ADS::ADS</code> and <code>ADS::core</code> link it and
 define <code>ADS_SHARED_RUNTIME=1</code> in every unit; the macro of its exported
-functions is in <code>ADS/RuntimeExport.h</code>, which GenerateExportHeader of CMake
+functions, <code>ADS_RUNTIME_API</code> (empty with the headers alone), is in
+<code>ADS/RuntimeExport.h</code>, which GenerateExportHeader of CMake
 (or the makefile) writes; the package exposes it as the component <code>runtime</code>,
 and <code>ads-runtime.pc</code>, which <code>ads.pc</code> and <code>ads-core.pc</code> then require, gives its
 flags to pkg-config. The headers alone stay the default, and with it nothing
@@ -5339,7 +5349,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="01-introduction.html#ch-1">1</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Count.h"><code>Count.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Count.h"><code>Count.h</code></a> (since 0.2.0)</td>
 <td>core</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1NoCount.html"><code>NoCount</code></a></td>
 <td><a href="07-dictionary.html#ch-7">7</a>, <a href="14-graph.html#ch-14">14</a></td>
@@ -5357,7 +5367,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="01-introduction.html#ch-1">1</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Stopwatch.h"><code>Stopwatch.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Stopwatch.h"><code>Stopwatch.h</code></a> (since 0.2.0)</td>
 <td>core</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Stopwatch.html"><code>Stopwatch</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
@@ -5405,13 +5415,13 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="01-introduction.html#ch-1">1</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/CountMinSketch.h"><code>set/CountMinSketch.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/CountMinSketch.h"><code>set/CountMinSketch.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1CountMinSketch.html"><code>CountMinSketch</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1CountSketch.html"><code>CountSketch</code></a></td>
 <td><a href="10-set.html#ch-10">10</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/MinHashSketch.h"><code>set/MinHashSketch.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/MinHashSketch.h"><code>set/MinHashSketch.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinHashSketch.html"><code>MinHashSketch</code></a></td>
 <td><a href="10-set.html#ch-10">10</a></td>
@@ -5477,13 +5487,13 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="02-sequence.html#ch-2">2</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/sequence/PersistentChain.h"><code>sequence/PersistentChain.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/sequence/PersistentChain.h"><code>sequence/PersistentChain.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1PersistentChain.html"><code>PersistentChain</code></a></td>
 <td><a href="02-sequence.html#ch-2">2</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/sequence/RankedList.h"><code>sequence/RankedList.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/sequence/RankedList.h"><code>sequence/RankedList.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RankedList.html"><code>RankedList</code></a></td>
 <td><a href="02-sequence.html#ch-2">2</a></td>
@@ -5501,7 +5511,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="02-sequence.html#ch-2">2</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/sequence/SegmentedVector.h"><code>sequence/SegmentedVector.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/sequence/SegmentedVector.h"><code>sequence/SegmentedVector.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SegmentedVector.html"><code>SegmentedVector</code></a></td>
 <td><a href="02-sequence.html#ch-2">2</a></td>
@@ -5717,7 +5727,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="06-search.html#ch-6">6</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/search/PackedMemoryArray.h"><code>search/PackedMemoryArray.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/search/PackedMemoryArray.h"><code>search/PackedMemoryArray.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1PackedMemoryArray.html"><code>PackedMemoryArray</code></a>, <code>CompressedPackedMemoryArray</code></td>
 <td><a href="06-search.html#ch-6">6</a></td>
@@ -5771,13 +5781,13 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="07-dictionary.html#ch-7">7</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/CompactKeyTable.h"><code>dictionary/CompactKeyTable.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/CompactKeyTable.h"><code>dictionary/CompactKeyTable.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1CompactKeyTable.html"><code>CompactKeyTable</code></a></td>
 <td><a href="07-dictionary.html#ch-7">7</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/ConsensusRecSplit.h"><code>dictionary/ConsensusRecSplit.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/ConsensusRecSplit.h"><code>dictionary/ConsensusRecSplit.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ConsensusRecSplit.html"><code>ConsensusRecSplit</code></a></td>
 <td><a href="07-dictionary.html#ch-7">7</a></td>
@@ -5801,7 +5811,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="07-dictionary.html#ch-7">7</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/EpochTable.h"><code>dictionary/EpochTable.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/EpochTable.h"><code>dictionary/EpochTable.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1EpochTable.html"><code>EpochTable</code></a></td>
 <td><a href="07-dictionary.html#ch-7">7</a></td>
@@ -5873,7 +5883,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="07-dictionary.html#ch-7">7</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/PtrHash.h"><code>dictionary/PtrHash.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/PtrHash.h"><code>dictionary/PtrHash.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1PtrHash.html"><code>PtrHash</code></a></td>
 <td><a href="07-dictionary.html#ch-7">7</a></td>
@@ -5888,6 +5898,12 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/RecSplit.h"><code>dictionary/RecSplit.h</code></a></td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1RecSplit.html"><code>RecSplit</code></a></td>
+<td><a href="07-dictionary.html#ch-7">7</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/RowFingerprint.h"><code>dictionary/RowFingerprint.h</code></a></td>
+<td>advanced</td>
+<td><a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1Quantization.html"><code>Quantization</code></a> (since 0.2.0)</td>
 <td><a href="07-dictionary.html#ch-7">7</a></td>
 </tr>
 <tr>
@@ -6017,7 +6033,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="08-tree.html#ch-8">8</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/tree/KeptTree.h"><code>tree/KeptTree.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/tree/KeptTree.h"><code>tree/KeptTree.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1KeptTree.html"><code>KeptTree</code></a></td>
 <td><a href="08-tree.html#ch-8">8</a></td>
@@ -6149,7 +6165,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="09-priority.html#ch-9">9</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/priority/KeyShift.h"><code>priority/KeyShift.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/priority/KeyShift.h"><code>priority/KeyShift.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1NoShift.html"><code>NoShift</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1ShiftKeys.html"><code>ShiftKeys</code></a></td>
 <td><a href="09-priority.html#ch-9">9</a></td>
@@ -6215,7 +6231,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="09-priority.html#ch-9">9</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/priority/WorkingSetHeap.h"><code>priority/WorkingSetHeap.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/priority/WorkingSetHeap.h"><code>priority/WorkingSetHeap.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1WorkingSetHeap.html"><code>WorkingSetHeap</code></a></td>
 <td><a href="09-priority.html#ch-9">9</a></td>
@@ -6251,7 +6267,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="10-set.html#ch-10">10</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/CountingQuotientFilter.h"><code>set/CountingQuotientFilter.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/CountingQuotientFilter.h"><code>set/CountingQuotientFilter.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1CountingQuotientFilter.html"><code>CountingQuotientFilter</code></a></td>
 <td><a href="10-set.html#ch-10">10</a></td>
@@ -6293,7 +6309,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="10-set.html#ch-10">10</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/MementoFilter.h"><code>set/MementoFilter.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/MementoFilter.h"><code>set/MementoFilter.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MementoFilter.html"><code>MementoFilter</code></a></td>
 <td><a href="10-set.html#ch-10">10</a></td>
@@ -6335,13 +6351,13 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="10-set.html#ch-10">10</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/UltraLogLog.h"><code>set/UltraLogLog.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/UltraLogLog.h"><code>set/UltraLogLog.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1UltraLogLog.html"><code>UltraLogLog</code></a></td>
 <td><a href="10-set.html#ch-10">10</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/VectorQuotientFilter.h"><code>set/VectorQuotientFilter.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/VectorQuotientFilter.h"><code>set/VectorQuotientFilter.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1VectorQuotientFilter.html"><code>VectorQuotientFilter</code></a></td>
 <td><a href="10-set.html#ch-10">10</a></td>
@@ -6431,7 +6447,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="14-graph.html#ch-14">14</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/graph/Biconnectivity.h"><code>graph/Biconnectivity.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/graph/Biconnectivity.h"><code>graph/Biconnectivity.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1BiconnectedComponents.html"><code>BiconnectedComponents</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1BlockCutTree.html"><code>BlockCutTree</code></a></td>
 <td><a href="14-graph.html#ch-14">14</a></td>
@@ -6491,13 +6507,13 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="14-graph.html#ch-14">14</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/graph/PackedGraph.h"><code>graph/PackedGraph.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/graph/PackedGraph.h"><code>graph/PackedGraph.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1PackedGraph.html"><code>PackedGraph</code></a></td>
 <td><a href="14-graph.html#ch-14">14</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/graph/PerfectMatching.h"><code>graph/PerfectMatching.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/graph/PerfectMatching.h"><code>graph/PerfectMatching.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1BlossomVOptions.html"><code>BlossomVOptions</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1PerfectMatchingResult.html"><code>PerfectMatchingResult</code></a></td>
 <td><a href="14-graph.html#ch-14">14</a></td>
@@ -6833,7 +6849,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="21-compression.html#ch-21">21</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/FSST.h"><code>compression/FSST.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/FSST.h"><code>compression/FSST.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1FSSTTable.html"><code>FSSTTable</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1FSSTColumn.html"><code>FSSTColumn</code></a></td>
 <td><a href="21-compression.html#ch-21">21</a></td>
@@ -6851,7 +6867,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="21-compression.html#ch-21">21</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/LZBicriteria.h"><code>compression/LZBicriteria.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/LZBicriteria.h"><code>compression/LZBicriteria.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1LZBicriteriaModel.html"><code>LZBicriteriaModel</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1LZBicriteriaPhrase.html"><code>LZBicriteriaPhrase</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1LZBicriteriaParse.html"><code>LZBicriteriaParse</code></a></td>
 <td><a href="21-compression.html#ch-21">21</a></td>
@@ -7007,13 +7023,13 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="22-succinct.html#ch-22">22</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/succinct/SelectDirectory.h"><code>succinct/SelectDirectory.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/succinct/SelectDirectory.h"><code>succinct/SelectDirectory.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SelectDirectory.html"><code>SelectDirectory</code></a></td>
 <td><a href="22-succinct.html#ch-22">22</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/succinct/TinyRankSelect.h"><code>succinct/TinyRankSelect.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/succinct/TinyRankSelect.h"><code>succinct/TinyRankSelect.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><code>BasicTinyRankSelect</code> (deprecated since 0.2.0), <code>TinyRankSelect</code> (deprecated since 0.2.0)</td>
 <td><a href="22-succinct.html#ch-22">22</a></td>
@@ -7067,7 +7083,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/ConcurrentBTreeMap.h"><code>concurrent/ConcurrentBTreeMap.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/ConcurrentBTreeMap.h"><code>concurrent/ConcurrentBTreeMap.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ConcurrentBTreeMap.html"><code>ConcurrentBTreeMap</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
@@ -7085,7 +7101,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/ConcurrentParetoMap.h"><code>concurrent/ConcurrentParetoMap.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/ConcurrentParetoMap.h"><code>concurrent/ConcurrentParetoMap.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ConcurrentParetoMap.html"><code>ConcurrentParetoMap</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
@@ -7097,13 +7113,13 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/DepthPool.h"><code>concurrent/DepthPool.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/DepthPool.h"><code>concurrent/DepthPool.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1DepthPool.html"><code>DepthPool</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/EpochReclaim.h"><code>concurrent/EpochReclaim.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/EpochReclaim.h"><code>concurrent/EpochReclaim.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1EpochDomain.html"><code>EpochDomain</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1FraserEpochs.html"><code>FraserEpochs</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
@@ -7115,13 +7131,13 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/HazardPointer.h"><code>concurrent/HazardPointer.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/HazardPointer.h"><code>concurrent/HazardPointer.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1HazardDomain.html"><code>HazardDomain</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1hazard__pointer.html"><code>hazard_pointer</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1hazard__pointer__obj__base.html"><code>hazard_pointer_obj_base</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1HazardPointers.html"><code>HazardPointers</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/Incumbent.h"><code>concurrent/Incumbent.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/Incumbent.h"><code>concurrent/Incumbent.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Incumbent.html"><code>Incumbent</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
@@ -7133,13 +7149,13 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/LockFreeQueue.h"><code>concurrent/LockFreeQueue.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/LockFreeQueue.h"><code>concurrent/LockFreeQueue.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1LockFreeQueue.html"><code>LockFreeQueue</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/LockFreeStack.h"><code>concurrent/LockFreeStack.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/LockFreeStack.h"><code>concurrent/LockFreeStack.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1LockFreeStack.html"><code>LockFreeStack</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
@@ -7175,13 +7191,13 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/PendingCounter.h"><code>concurrent/PendingCounter.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/PendingCounter.h"><code>concurrent/PendingCounter.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1PendingCounter.html"><code>PendingCounter</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/Reclaim.h"><code>concurrent/Reclaim.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/Reclaim.h"><code>concurrent/Reclaim.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1Retirable.html"><code>Retirable</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
@@ -7199,13 +7215,13 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/SpinBarrier.h"><code>concurrent/SpinBarrier.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/SpinBarrier.h"><code>concurrent/SpinBarrier.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1NoCompletion.html"><code>NoCompletion</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SpinBarrier.html"><code>SpinBarrier</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/StealRequests.h"><code>concurrent/StealRequests.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/StealRequests.h"><code>concurrent/StealRequests.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1StealRequests.html"><code>StealRequests</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
@@ -7217,13 +7233,13 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/StealableRanges.h"><code>concurrent/StealableRanges.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/StealableRanges.h"><code>concurrent/StealableRanges.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1StealableRanges.html"><code>StealableRanges</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/WorkPool.h"><code>concurrent/WorkPool.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/WorkPool.h"><code>concurrent/WorkPool.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SharedWorkPool.html"><code>SharedWorkPool</code></a></td>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
@@ -7265,7 +7281,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="25-parallel.html#ch-25">25</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ContextExecutor.h"><code>parallel/ContextExecutor.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ContextExecutor.h"><code>parallel/ContextExecutor.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1ContextHooks.html"><code>ContextHooks</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ContextExecutor.html"><code>ContextExecutor</code></a></td>
 <td><a href="25-parallel.html#ch-25">25</a></td>
@@ -7307,7 +7323,7 @@ header (relative to <a href="https://github.com/dmeoli/ADS/tree/main/include/ADS
 <td><a href="25-parallel.html#ch-25">25</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/Termination.h"><code>parallel/Termination.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/Termination.h"><code>parallel/Termination.h</code></a> (since 0.2.0)</td>
 <td>advanced</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1SharedDeficit.html"><code>SharedDeficit</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Waves.html"><code>Waves</code></a></td>
 <td><a href="25-parallel.html#ch-25">25</a></td>
@@ -7350,7 +7366,7 @@ only, by chapter.</p>
 <tbody>
 <tr>
 <td><a href="01-introduction.html#ch-1">1</a></td>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/ADT.h"><code>ADT.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Abi.h"><code>Abi.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Portable.h"><code>Portable.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Runtime.h"><code>Runtime.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Simd.h"><code>Simd.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/SimdInline.h"><code>SimdInline.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/interop/boost/Heap.h"><code>interop/boost/Heap.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/interop/boost/Iterator.h"><code>interop/boost/Iterator.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/ADT.h"><code>ADT.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Abi.h"><code>Abi.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Portable.h"><code>Portable.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Runtime.h"><code>Runtime.h</code></a> (since 0.2.0), <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/Simd.h"><code>Simd.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/SimdInline.h"><code>SimdInline.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/interop/boost/Heap.h"><code>interop/boost/Heap.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/interop/boost/Iterator.h"><code>interop/boost/Iterator.h</code></a></td>
 </tr>
 <tr>
 <td><a href="02-sequence.html#ch-2">2</a></td>
@@ -7374,7 +7390,7 @@ only, by chapter.</p>
 </tr>
 <tr>
 <td><a href="07-dictionary.html#ch-7">7</a></td>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/HashFunctions.h"><code>dictionary/HashFunctions.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/RowFingerprint.h"><code>dictionary/RowFingerprint.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/TableSize.h"><code>dictionary/TableSize.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/HashFunctions.h"><code>dictionary/HashFunctions.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/dictionary/TableSize.h"><code>dictionary/TableSize.h</code></a></td>
 </tr>
 <tr>
 <td><a href="08-tree.html#ch-8">8</a></td>
@@ -7386,7 +7402,7 @@ only, by chapter.</p>
 </tr>
 <tr>
 <td><a href="10-set.html#ch-10">10</a></td>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/interop/croaring/CRoaring.h"><code>interop/croaring/CRoaring.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelSketch.h"><code>parallel/ParallelSketch.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/SetOperations.h"><code>set/SetOperations.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/VectorIntersection.h"><code>set/VectorIntersection.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/interop/croaring/CRoaring.h"><code>interop/croaring/CRoaring.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelSketch.h"><code>parallel/ParallelSketch.h</code></a> (since 0.2.0), <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/SetOperations.h"><code>set/SetOperations.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/set/VectorIntersection.h"><code>set/VectorIntersection.h</code></a></td>
 </tr>
 <tr>
 <td><a href="12-sort.html#ch-12">12</a></td>
@@ -7426,7 +7442,7 @@ only, by chapter.</p>
 </tr>
 <tr>
 <td><a href="21-compression.html#ch-21">21</a></td>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/ALP.h"><code>compression/ALP.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/BinaryPacking.h"><code>compression/BinaryPacking.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/Entropy.h"><code>compression/Entropy.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/FastLanes.h"><code>compression/FastLanes.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/HuffmanCoder.h"><code>compression/HuffmanCoder.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/LZ77Linear.h"><code>compression/LZ77Linear.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/Rans.h"><code>compression/Rans.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/StreamVByte.h"><code>compression/StreamVByte.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/Tans.h"><code>compression/Tans.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/ALP.h"><code>compression/ALP.h</code></a> (since 0.2.0), <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/BinaryPacking.h"><code>compression/BinaryPacking.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/Entropy.h"><code>compression/Entropy.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/FastLanes.h"><code>compression/FastLanes.h</code></a> (since 0.2.0), <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/HuffmanCoder.h"><code>compression/HuffmanCoder.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/LZ77Linear.h"><code>compression/LZ77Linear.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/Rans.h"><code>compression/Rans.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/StreamVByte.h"><code>compression/StreamVByte.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/compression/Tans.h"><code>compression/Tans.h</code></a></td>
 </tr>
 <tr>
 <td><a href="22-succinct.html#ch-22">22</a></td>
@@ -7438,11 +7454,11 @@ only, by chapter.</p>
 </tr>
 <tr>
 <td><a href="24-concurrent.html#ch-24">24</a></td>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/AtomicMinMax.h"><code>concurrent/AtomicMinMax.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/AtomicMinMax.h"><code>concurrent/AtomicMinMax.h</code></a> (since 0.2.0)</td>
 </tr>
 <tr>
 <td><a href="25-parallel.html#ch-25">25</a></td>
-<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/Affinity.h"><code>parallel/Affinity.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/Farm.h"><code>parallel/Farm.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelBiconnectivity.h"><code>parallel/ParallelBiconnectivity.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelGraph.h"><code>parallel/ParallelGraph.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelGreedy.h"><code>parallel/ParallelGreedy.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelMerge.h"><code>parallel/ParallelMerge.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelNumeric.h"><code>parallel/ParallelNumeric.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelPrimitives.h"><code>parallel/ParallelPrimitives.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelShortestPaths.h"><code>parallel/ParallelShortestPaths.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelSort.h"><code>parallel/ParallelSort.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelText.h"><code>parallel/ParallelText.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/Scratch.h"><code>parallel/Scratch.h</code></a></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/Affinity.h"><code>parallel/Affinity.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/Farm.h"><code>parallel/Farm.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelBiconnectivity.h"><code>parallel/ParallelBiconnectivity.h</code></a> (since 0.2.0), <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelGraph.h"><code>parallel/ParallelGraph.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelGreedy.h"><code>parallel/ParallelGreedy.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelMerge.h"><code>parallel/ParallelMerge.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelNumeric.h"><code>parallel/ParallelNumeric.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelPrimitives.h"><code>parallel/ParallelPrimitives.h</code></a> (since 0.2.0), <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelShortestPaths.h"><code>parallel/ParallelShortestPaths.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelSort.h"><code>parallel/ParallelSort.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelText.h"><code>parallel/ParallelText.h</code></a>, <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/Scratch.h"><code>parallel/Scratch.h</code></a></td>
 </tr>
 <tr>
 <td><a href="26-distributed.html#ch-26">26</a></td>
@@ -7476,6 +7492,12 @@ library behind the same interface, with the macro that chooses it), or frozen
 <td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/succinct/TinyRankSelect.h"><code>succinct/TinyRankSelect.h</code></a></td>
 <td>deprecated since 0.2.0</td>
 <td><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1CompactRankSelect.html"><code>CompactRankSelect</code></a> (<a href="22-succinct.html#sec-22-4">§22.4</a>)</td>
+</tr>
+<tr>
+<td><code>kOptNeighbours()</code></td>
+<td><a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/intractable/Heuristics.h"><code>intractable/Heuristics.h</code></a></td>
+<td>deprecated since 0.2.0</td>
+<td><code>kOptNeighbors()</code> (<a href="20-complexity.html#sec-20-9">§20.9</a>)</td>
 </tr>
 <tr>
 <td><code>RoaringBitmap</code></td>
@@ -7618,10 +7640,13 @@ builds the event, or reads
 the old state that only the event needs, it tests <code>listened&lt; E &gt;</code>, a constant
 of the subject, and then <code>wants&lt; E &gt;()</code>, i.e., whether someone wants <span class="arithmatex">\(E\)</span> now
 and no mute is open, and it sends the event by <code>tell( e )</code> (since 0.2.0). The
-subject keeps <code>live&lt; E &gt;()</code>, the same test with the mutes disregarded, and
-<code>emit( e )</code> as
-synonyms of these two names, which every subject (that of each policy, that of
-an inner block and the member below) has, so that a structure is written alike
+subject keeps <code>emit( e )</code> as a synonym of <code>tell( e )</code>, and two weaker tests:
+<code>live&lt; E &gt;()</code>, true when a static observer wants <span class="arithmatex">\(E\)</span> or one attached at run
+time wants it and no mute is open (a mute clears the word of the kinds of the
+latter, as told below, so that a structure may test it on its hot path), and
+<code>heard&lt; E &gt;()</code>, true when someone wants <span class="arithmatex">\(E\)</span> whatever the mutes (the test of
+<code>now()</code> below). Every subject (that of each policy, that of an inner block
+and the member below) has these names, so that a structure is written alike
 whatever it holds. With <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1NoObservers.html"><code>NoObservers</code></a>, and with static observers that do not
 want <span class="arithmatex">\(E\)</span>, the first test is false at compile time; hence, the change is the
 code of the plain structure. With <code>Dynamic&lt;&gt;</code> and nobody attached, the change
@@ -7679,7 +7704,7 @@ all, since the compiler had better refuse them than drop the static observers
 in silence; the subject of an inner block (cf. [</code>Relay`](https://dmeoli.github.io/ADS/doxygen/structADS_1_1Relay.html) below) is copied and
 moved as it is.</p>
 </blockquote>
-<p><span id="fig-1-9"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/intro-member.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 1.9. A structure \(m\) of three values that holds a SubjectMember of Dynamic&lt;&gt; with one observer \(o\) attached (violet), its copy, whose member has no observer (orange), and the same structure with klzzwxh:2651, whose member, held with ADS_NO_UNIQUE_ADDRESS, takes no byte." src="../figures/intro-member.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/intro-member-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 1.9. A structure \(m\) of three values that holds a SubjectMember of Dynamic&lt;&gt; with one observer \(o\) attached (violet), its copy, whose member has no observer (orange), and the same structure with klzzwxh:2655, whose member, held with ADS_NO_UNIQUE_ADDRESS, takes no byte." src="../figures/intro-member-dark.svg#only-dark"></a></p>
+<p><span id="fig-1-9"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/intro-member.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 1.9. A structure \(m\) of three values that holds a SubjectMember of Dynamic&lt;&gt; with one observer \(o\) attached (violet), its copy, whose member has no observer (orange), and the same structure with klzzwxh:2666, whose member, held with ADS_NO_UNIQUE_ADDRESS, takes no byte." src="../figures/intro-member.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/intro-member-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 1.9. A structure \(m\) of three values that holds a SubjectMember of Dynamic&lt;&gt; with one observer \(o\) attached (violet), its copy, whose member has no observer (orange), and the same structure with klzzwxh:2670, whose member, held with ADS_NO_UNIQUE_ADDRESS, takes no byte." src="../figures/intro-member-dark.svg#only-dark"></a></p>
 <p><span id="prop-1-1"></span><strong>Proposition 1.1.</strong> <em>Let <span class="arithmatex">\(m\)</span> hold a <code>SubjectMember&lt;
 Policy , L &gt;</code> as its last data member, with a policy that is not bound to
 other objects (<a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1NoObservers.html"><code>NoObservers</code></a>, <code>Static&lt;&gt;</code>, <code>Dynamic&lt;&gt;</code>, or <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1Both.html"><code>Both</code></a> with no
@@ -7830,6 +7855,29 @@ control bytes otherwise, so that a batch of one event after a large one costs
 <span class="arithmatex">\(O( 1 )\)</span> expected and not the places of the large one (since 0.2.0). The cells
 of <a href="B-benchmarks.html#sec-B-1">§B.1</a> in batches of 16 and of 256, on random
 handles and on 64 hot ones, measure this path.</p>
+<p>A run made only of changes of one kind (e.g., the writes of a batch on an
+array), whose handles are integers and whose kind commutes with itself on
+distinct handles, needs neither the chains nor the barriers: by the proof
+above, its net events are, per handle and in the order of its first change,
+the value before the first change and the value after the last one (by the
+reduction of the attribute), none if the two are the same, and the first
+event itself if the handle had no other. Such a run is coalesced with no
+visit of a variant (since 0.2.0), each event costing one probe of a table of
+open addressing on the handle, by Fibonacci hashing, with at least two places
+per event and each place stamped by the run that wrote it, so that a new run
+empties the table in <span class="arithmatex">\(O( 1 )\)</span> (as the sparse sets of <a href="Z-bibliography.html#ref-briggs1993">Briggs and Torczon
+1993</a>); the table is kept by
+the subject across the runs and made smaller when 16 runs in a row use less
+than 1/64 of it. The composed changes are told at the end as the list tells
+them (<code>Raised</code> or <code>Lowered</code> by the net direction, when the list has them), and
+a handle that meets more than 64 places of other handles (keys built against
+the hash) sends the run to the engine above, so that the worst case stays that
+of the engine. With the effects of a batch counted in one word of four fields
+per event (<a href="01-introduction.html#sec-1-13-4">§1.13.4</a>), a <code>set()</code> of an
+<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ObservableArray.html"><code>ObservableArray</code></a> with one dynamic observer costs 253 instructions in batches
+of 256 and 299 in batches of 16, on random handles, against 501 and 545 before
+(205 and 397 on 64 hot handles, in batches of 256); the rest is the event
+collected as a variant, its copy among the net events, and the delivery.</p>
 <p>The global events stay in place, instead of going last, since an item
 inserted with an absolute key after a shift would otherwise be shifted
 twice; for the same reason, a relocation and a permutation, which change the
@@ -8031,7 +8079,9 @@ the structure has it, and lets the first exception go on; an observer that
 does not hear <code>Rebuilt</code>, or that throws at it too, is marked as missed
 (<code>missed( id )</code> of the subject for a dynamic observer, <code>missedStatic( i )</code>
 for the static one <span class="arithmatex">\(i\)</span>), is not audited, and is up to its client, which can
-compare the versions (cf. (iii) below) and clear the mark by <code>clearMissed()</code>.
+compare the versions (cf. (iii) below) and clear the mark by <code>clearMissed()</code>;
+<code>slotCapacity()</code> gives the slots of the dynamic observers, attached and free
+(all since 0.2.0).
 Hence, the guarantees of a batch do not depend on the order in which the
 observers were attached. The destructors of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Batch.html"><code>Batch</code></a>, <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Quiet.html"><code>Quiet</code></a> and <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Channel.html"><code>Channel</code></a>
 throw nothing (since 0.2.0), so that a batch and a mute that unwind together
@@ -8072,7 +8122,17 @@ the rollback goes back to its open and the log keeps every event, otherwise
 only the events whose inverses were applied leave it. As for
 (ii), <code>quiet( s )</code> suspends the events while it lives and sends <code>Rebuilt</code> at
 its end, while <code>quiet( s , no_rebuild )</code> is the promise that nobody needs to
-know, checked by the audits of the observers at its end. Inside a batch, the
+know, checked by the audits of the observers at its end. A mute clears the
+word of the kinds wanted by the observers attached at run time, which
+<code>live&lt; E &gt;()</code> reads, and the end of the outermost mute gives it back (since
+0.2.0); hence, with no static observer that wants <span class="arithmatex">\(E\)</span>, a change under a mute
+takes the inline store of the plain structure and builds no event (10
+instructions per <code>set()</code> of an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ObservableArray.html"><code>ObservableArray</code></a> with one dynamic observer,
+as with none attached, against 73 before, when the event was built and
+dropped by the subject), while <code>heard&lt; E &gt;()</code> keeps the test with the mutes
+disregarded, which <code>now()</code> uses, since the events of the progress of an
+algorithm are told also under a mute. A static observer that wants <span class="arithmatex">\(E\)</span> keeps
+the told path, and the subject drops its events as before. Inside a batch, the
 events collected before a mute are replaced by <code>Rebuilt</code>, also when the mute
 ends inside a batch opened after it began (since 0.2.0; before, that
 <code>Rebuilt</code> was lost, and nobody heard of the changes made under the mute). As
@@ -8252,7 +8312,9 @@ happened (here <code>mod::list&lt; T1 , T2 &gt;</code>), and <code>origin( x )</
 <code>origin_t&lt; ... &gt;</code>, is the event of that block. An outer structure declares the
 events of a block by <code>inner_t&lt; Tag , L &gt;</code>, the list of <code>Inner&lt; Tag , E &gt;</code> for
 each <code>E</code> of the list <span class="arithmatex">\(L\)</span> of the block, and joins the lists by
-<code>concat_t&lt; L1 , L2 , ... &gt;</code>.</p>
+<code>concat_t&lt; L1 , L2 , ... &gt;</code>; <code>inner_v&lt; E &gt;</code> tells whether <code>E</code> is the event of
+an inner block, and <code>indexed_v&lt; Tag &gt;</code> whether <code>Tag</code> names an array of blocks
+(both since 0.2.0).</p>
 <p>The inner structure knows of its owner its subject policy only,
 <code>Relay&lt; Out , Tag , P &gt;</code> (since 0.2.0), where <code>Out</code> is the subject of the outer
 structure and
@@ -8477,7 +8539,10 @@ events. With a part of them, the default rule of (1.15) applies to that part,
 and it may keep an erasure and an insertion that the rule of the inner
 structure would have merged.</p>
 <p>An observer may also be attached to one block, through the root, by
-<code>attachAt&lt; Tag &gt;( i , o )</code> (since 0.2.0; left by <code>detachAt()</code>). The root
+<code>attachAt&lt; Tag &gt;( i , o )</code> (since 0.2.0; left by <code>detachAt()</code>, and
+<code>attachedAt&lt; Tag &gt;( i , id )</code> tells whether it is still attached), or by
+<code>attachAtVia&lt; Tag , A &gt;( i , o )</code>, which calls it through the adapter <code>A</code>
+(e.g., <code>mod::UnwrapAt&lt; Tag &gt;</code> below). The root
 keeps the slots
 of the blocks of each tag in a table by index, and an event of a block reaches
 the observers of that block alone, by one probe, as the event of its list
@@ -8486,7 +8551,9 @@ probe per emission, while <span class="arithmatex">\(N\)</span> observers of the
 of all the blocks through <code>mod::UnwrapAt&lt; Tag &gt;</code> (which gives <code>o.on( e , at )</code>
 with the index), cost <span class="arithmatex">\(N\)</span> calls. The cells <code>rows</code> of <code>modifications relay</code>
 compare the two on 64 blocks. An observer of a block makes the kinds it wants
-live for every block of the tag, whose events are then built and dropped at the
+live for every block of the tag (in the word of the root of Lemma 1.17 (iii),
+which <code>rootWord()</code> of the root gives to the relays of the blocks, since
+0.2.0), whose events are then built and dropped at the
 probe (or at the close of a batch). A tree is changed by one thread at a time,
 as any structure of the layer. Its subjects, the word of the root and the
 buffer of a batch are not synchronized, and a program that changes the blocks
@@ -8807,7 +8874,8 @@ subject then sends
 <code>Rebuilt</code> in place of the events) when the batch has an effect that the
 observer does not repair, given by <code>repairs</code>, and decides as <code>P</code> otherwise.
 Finally, an observer that declares
-<code>static constexpr bool erasures_first = true</code> (since 0.2.0) receives, within
+<code>static constexpr bool erasures_first = true</code> (since 0.2.0, the concept
+<code>erasing_first&lt; O &gt;</code> tells it) receives, within
 each run of
 events of items that commute with each other (by the trait of the list
 above), the erasures first, then the changes and then the insertions,
@@ -9546,7 +9614,11 @@ check of zero cost counts 10 instructions per write with GCC and 6 with
 Clang, as for a plain <code>std::vector</code>, the code of <code>set()</code> is the same byte
 for byte, and the same holds with a static observer that does not want
 <code>Assigned</code>; with <code>Dynamic&lt;&gt;</code> and nobody attached, a write costs 14 and 15
-instructions, the load and the test of the union of the masks included.</p>
+instructions, the load and the test of the union of the masks included.
+The same holds under a mute with observers attached at run time, since the
+mute clears that union (since 0.2.0, <a href="01-introduction.html#sec-1-13">§1.13</a>),
+and a batch of writes alone is coalesced by one probe per write, with no
+chain per index.</p>
 <h3 id="sec-1-15-2">1.15.2 The algebra of the aggregates<a class="headerlink" href="#sec-1-15-2" title="Permanent link">¶</a></h3>
 <p>An aggregate is the combination <span class="arithmatex">\(a_1 \oplus \cdots \oplus a_n\)</span> of some values
 by an associative operation with an identity <span class="arithmatex">\(e\)</span>, and its update after a

@@ -2685,12 +2685,14 @@ rather little to the cost of <code>tbb::parallel_for</code>, on which it runs. A
 caller, whichever it is.</p>
 <h2 id="sec-C-8">C.8 OpenMP<a class="headerlink" href="#sec-C-8" title="Permanent link">¶</a></h2>
 <p><a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1OpenMPExecutor.html"><code>OpenMPExecutor</code></a> is compiled where the compiler runs OpenMP, i.e., with
-<code>-fopenmp</code> (<code>-DADS_WITH_OPENMP=ON</code> with CMake, off by default, and
-<code>ADS_WITH_OPENMP=1</code> with the makefile). Called inside a region <code>omp
-parallel</code> of the program, it makes its calls the tasks of a <code>taskloop</code> of
-the team that is there, where a nested region would usually get one
-thread (this needs OpenMP 4.5). The line that changes is again the
-declaration of the executor, inside the region.</p>
+<code>-fopenmp</code> (<code>-DADS_WITH_OPENMP=ON</code> with CMake, off by default, which on
+MSVC asks for <code>/openmp:llvm</code>, since 0.2.0
+(<a href="25-parallel.html#sec-25-16">§25.16</a>), and <code>ADS_WITH_OPENMP=1</code> with the
+makefile). Called inside a region <code>omp parallel</code> of the program, it makes
+its calls the tasks of a <code>taskloop</code> of the team that is there, where a
+nested region would usually get one thread (this needs OpenMP 4.5). The
+line that changes is again the declaration of the executor, inside the
+region.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1">// with OpenMP</span>
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">"ADS/parallel/OpenMPExecutor.h"</span>
 <a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">"ADS/parallel/ParallelSort.h"</span>
@@ -3303,26 +3305,28 @@ is the one function of ADS that a program may hand over to libsais of Grebnov,
 a library of C under the Apache license that builds the suffix array, the LCP
 array and the transform by an engineered SA-IS. Since <code>bwt()</code> keeps no state
 and sends no modification, the delegation changes no line of the program: with
-the option <code>ADS_WITH_LIBSAIS</code>, off by default in CMake (with
+the option <code>ADS_WITH_LIBSAIS</code> (since 0.2.0), off by default in CMake (with
 <code>LIBSAIS_INCLUDE_DIR</code> and <code>LIBSAIS_LIBRARY</code> where libsais is not found by
-itself) and <code>ADS_WITH_LIBSAIS=1</code> with <code>LIBSAIS=&lt;prefix&gt;</code> in the makefile, the
-same call <code>ADS::bwt( s )</code> runs <code>libsais_bwt()</code>, or <code>libsais64_bwt()</code> from
-<code>wideFrom</code> bytes on, and returns the same column and the same row of the
-<span class="arithmatex">\(\$\)</span>, which the audit of the contracts checks by the inverse transform. The
-macro <code>ADS_BWT_LIBSAIS</code> defined to 0 keeps the code of ADS under the option,
-as the benchmarks do in order to compare the two. libsais writes the column
-during the last scan of its induction, which saves the pass of ADS that reads
-the text at the places of the suffix array; the suffix array and the LCP array
-of ADS are not delegated, since they need no such pass, and the indexes of
+itself, and the target <code>ADS::Libsais</code> linked to <code>ADS::ADS</code>, which
+<code>find_package(ADS)</code> makes again in the project of a program) and
+<code>ADS_WITH_LIBSAIS=1</code> with <code>LIBSAIS=&lt;prefix&gt;</code> in the makefile, the same call
+<code>ADS::bwt( s )</code> runs <code>libsais_bwt()</code>, or <code>libsais64_bwt()</code> from <code>wideFrom</code>
+bytes on, and returns the same column and the same row of the <span class="arithmatex">\(\$\)</span>, which the
+audit of the contracts checks by the inverse transform. The macro
+<code>ADS_BWT_LIBSAIS</code> defined to 0 keeps the code of ADS under the option, as the
+benchmarks do in order to compare the two. libsais writes the column during the
+last scan of its induction, which saves the pass of ADS that reads the text at
+the places of the suffix array; the suffix array and the LCP array of ADS are
+not delegated, since they need no such pass, and the indexes of
 <a href="21-compression.html#sec-21-11">§21.11</a>, which have their own representations,
-are not delegated either. This is the rule that the whole library follows:
-ADS keeps its own code where it is at least as fast as the best library at
-hand, or where the modifications and the observers need it, and it hands the
-rest over to that library behind its own interface. The transform falls in
-the second case, since libsais spares a pass on the text that ADS has to make,
-and it needs no modification nor observer; the suffix array and the LCP array
-fall in the first. The option stays off by default, so that a build needs no
-library beyond the standard one, and without it <code>bwt()</code> runs the code that
+are not delegated either. This is the rule that the whole library follows: ADS
+keeps its own code where it is at least as fast as the best library at hand, or
+where the modifications and the observers need it, and it hands the rest over
+to that library behind its own interface. The transform falls in the second
+case, since libsais spares a pass on the text that ADS has to make, and it
+needs no modification nor observer; the suffix array and the LCP array fall in
+the first. The option stays off by default, so that a build needs no library
+beyond the standard one, and without it <code>bwt()</code> runs the code that
 <a href="21-compression.html#sec-21-10">§21.10</a> describes.</p>
 <h2 id="sec-C-22">C.22 Python<a class="headerlink" href="#sec-C-22" title="Permanent link">¶</a></h2>
 <p>We now turn to Python, where the package <code>ads-python</code>, in the directory
@@ -3469,11 +3473,12 @@ the environment, <code>DECLCHECK_LEMON</code>, <code>DECLCHECK_STDEXEC</code>,
 <p><strong>Table C.1.</strong> The libraries of the examples: the option of CMake and its
 default, the component of <code>find_package(ADS)</code> (none where <code>ADS::ADS</code>
 carries the library), and the tests. The makefile takes the same variable
-(<code>auto</code>, <code>0</code> or <code>1</code>) for all the libraries but Kokkos, Boost.MPI and
-Python, which only CMake builds, and <code>ADS_WITH_NANOARROW</code> for nanoarrow,
-which CMake uses where it finds it; the adapters of Eigen, METIS, KaHIP,
-GraphBLAS and NetworKit are also tested by <code>interop_graphs.*</code>, and those of
-Arrow, CRoaring and sdsl-lite by <code>interop_columnar.*</code>.</p>
+(<code>auto</code>, <code>0</code> or <code>1</code>, but only <code>0</code> or <code>1</code> for oneTBB and OpenMP) for all the
+libraries but Kokkos, Boost.MPI and Python, which only CMake builds, and
+<code>ADS_WITH_NANOARROW</code> for nanoarrow, which CMake uses where it finds it; the
+adapters of Eigen, METIS, KaHIP, GraphBLAS and NetworKit are also tested by
+<code>interop_graphs.*</code>, and those of Arrow, CRoaring and sdsl-lite by
+<code>interop_columnar.*</code>.</p>
 <table>
 <thead>
 <tr>

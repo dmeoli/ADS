@@ -4038,24 +4038,13 @@ the value in the forms (i) and (ii) and a reference to the node (of the type
 takes no lock, and calls the allocator once per 64 nodes at most.</p>
 <p>Here the place of a key of hash <span class="arithmatex">\(h\)</span> is <span class="arithmatex">\(\lfloor h / 2^{64 - l} \rfloor\)</span>, and
 the key is looked for from there on, cyclically, up to its word or to a word 0.
-A lookup reads the places of a line of 64 bytes at once (8 words, or 4 places
-of two words in the form (ii)), from that of the key on. It loads their words,
-marks those that are 0 and those that may hold the key, and compares only the
-marked ones before the first 0. In the forms (i) and (ii), when the bytes of a
-key say all of it and <code>Eq</code> is the equality of <code>std::equal_to</code>, a word holds the
-key exactly when its bits of the key are those of the key. In the form (iii),
-instead, a word is marked when its 24 bits of the hash match. The words are
-thus their own metadata, compared a line at a time as the groups of tags of the
-tables of Swiss and F14 kind, and a key there or a free place, which ends most
-lookups within the first line, costs one miss and one branch. This is the line
-that the phase-concurrent table of <a href="Z-bibliography.html#ref-shun2014">Shun and Blelloch
-2014</a> reads, with no second line of metadata
-and no division by the size of the vector.</p>
-<p>The pairs may lie in the words while a word cannot tell its key by its bits (an
-<code>Eq</code> that compares the objects pointed to by the keys, or keys of floating
-point, whose bytes differ for <span class="arithmatex">\(0\)</span> and <span class="arithmatex">\(-0\)</span>). Each place then has besides a
-<em>tag</em> of a byte, 0 or 7 bits of the hash of its key with the high bit set, as
-the metadata of the tables of Swiss and F14 kind; hence <code>Eq</code> reads only the
+In the form (iii) a lookup reads the words from the place on, one at a time, up
+to the key or a word 0, and follows the index of a word only when its 24 bits
+of the hash match; the node costs a second miss anyway, and a line of metadata
+would add a third to the lookups that find their key.</p>
+<p>In the forms (i) and (ii), instead, each place has besides a <em>tag</em> of a byte, 0
+or 7 bits of the hash of its key with the high bit set, as the metadata of the
+tables of Swiss and F14 kind; hence <code>Eq</code> reads only the
 keys of the tag of the key. Since two distinct keys whose hashes are
 independent and uniform have the same 7 bits with probability <span class="arithmatex">\(2^{-7}\)</span>, a
 lookup of <span class="arithmatex">\(k\)</span> that reads the tags of <span class="arithmatex">\(j\)</span> places calls <code>Eq</code>, in expectation,</p>
@@ -4072,8 +4061,12 @@ is written, with release, after the word it tags, and always with the same
 value, by the insertion that wrote the word or by any insertion that passes the
 place while it looks for a place. The insertion takes effect when the tag of
 its word is written (<a href="24-concurrent.html#fig-24-9">Figure 24.9</a>), and at its
-compare-and-swap when the places have no tags.</p>
-<p><span id="fig-24-9"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-flat.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 24.9. The tags (upper row, 0 for a place free or not yet tagged) and the words (lower row) of a klzzwxh:1070 of 12 places whose places have tags, before and after the insertion of a key \(k\) whose place is 5: the insertion passes the places 5 to 7, which hold other keys, writes \(k\) into the free place 8 by a compare-and-swap, and then its tag." src="../figures/concurrent-flat.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-flat-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 24.9. The tags (upper row, 0 for a place free or not yet tagged) and the words (lower row) of a klzzwxh:1071 of 12 places whose places have tags, before and after the insertion of a key \(k\) whose place is 5: the insertion passes the places 5 to 7, which hold other keys, writes \(k\) into the free place 8 by a compare-and-swap, and then its tag." src="../figures/concurrent-flat-dark.svg#only-dark"></a></p>
+compare-and-swap when the places have no tags (the form (iii)). The tags take 1
+byte a place against the 8 or 16 bytes of the words, so that on a vector larger
+than the cache the tags of a probe stay there while its words do not: a lookup
+of a present key costs about the miss on its word, fetched while the tags are
+read, and one of an absent key reads the words only of the places of its tag.</p>
+<p><span id="fig-24-9"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-flat.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 24.9. The tags (upper row, 0 for a place free or not yet tagged) and the words (lower row) of a klzzwxh:1064 of 12 places whose places have tags, before and after the insertion of a key \(k\) whose place is 5: the insertion passes the places 5 to 7, which hold other keys, writes \(k\) into the free place 8 by a compare-and-swap, and then its tag." src="../figures/concurrent-flat.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-flat-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 24.9. The tags (upper row, 0 for a place free or not yet tagged) and the words (lower row) of a klzzwxh:1065 of 12 places whose places have tags, before and after the insertion of a key \(k\) whose place is 5: the insertion passes the places 5 to 7, which hold other keys, writes \(k\) into the free place 8 by a compare-and-swap, and then its tag." src="../figures/concurrent-flat-dark.svg#only-dark"></a></p>
 <p>Its public members, but for the variants that take the hash already
 computed (each operation on a key <span class="arithmatex">\(k\)</span> has one, with the hash <span class="arithmatex">\(h\)</span> as a
 second argument), are</p>
@@ -4235,7 +4228,7 @@ release that published its index; <span class="arithmatex">\(p\)</span> threads 
 24.1</a>). Note that an insertion that finds <span class="arithmatex">\(k\)</span> in a
 word whose tag is still 0 writes the tag before it answers, and its answer thus
 comes after the insertion of <span class="arithmatex">\(k\)</span> has taken effect. For the places without tags,
-those of the pairs in nodes among them, the lemma holds with the words in place
+those of the pairs in nodes, the lemma holds with the words in place
 of the tags, and an insertion takes effect at its compare-and-swap. Indeed, a
 key inserted before the read of the free place <span class="arithmatex">\(j\)</span> lies at a place from that of
 <span class="arithmatex">\(k\)</span> to <span class="arithmatex">\(j\)</span>, all read as other keys or as free, in whatever order the loads of a
@@ -4379,8 +4372,8 @@ pairs pay</p>
 \]</div>
 <p>where <span class="arithmatex">\(P \le 1024\)</span> is the period of the counters of the table, after which a
 session adds its pairs to its counter. These counts are those of a table
-without tags; in a table with tags (above, the pairs in the words while a word
-cannot tell its key) the tag of a place is written by a <code>fetch_or</code> on the word
+without tags (the pairs in nodes); in a table with tags (the pairs in the
+words) the tag of a place is written by a <code>fetch_or</code> on the word
 of 8 tags, and an insertion pays one read-modify-write more, plus one for each
 place without its tag that its probe passes, i.e., at least <span class="arithmatex">\(4 s\)</span> and <span class="arithmatex">\(2 s +
 2 + \lfloor s / P \rfloor\)</span>. <a href="24-concurrent.html#lem-24-16">Lemma
@@ -4579,7 +4572,7 @@ for: the thread draws again instead. <span class="arithmatex">\(\square\)</span>
 each handle, which no other thread reads; a pop draws two queues per
 round and takes a lock with at least the same probability, since it fails
 only if the better queue is held.</p>
-<p><span id="fig-24-10"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-multiqueue.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 24.10. A klzzwxh:1316 of four queues, each with its minimum \(\mathit{top}\), read without locks, and its deletion buffer \(D\) (the least pair on the right); a pop that draws the queues 1 and 3 takes the key 4 from the better one, while the keys 2 and 3 are in the other queues: its rank error is 2." src="../figures/concurrent-multiqueue.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-multiqueue-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 24.10. A klzzwxh:1317 of four queues, each with its minimum \(\mathit{top}\), read without locks, and its deletion buffer \(D\) (the least pair on the right); a pop that draws the queues 1 and 3 takes the key 4 from the better one, while the keys 2 and 3 are in the other queues: its rank error is 2." src="../figures/concurrent-multiqueue-dark.svg#only-dark"></a></p>
+<p><span id="fig-24-10"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-multiqueue.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 24.10. A klzzwxh:1310 of four queues, each with its minimum \(\mathit{top}\), read without locks, and its deletion buffer \(D\) (the least pair on the right); a pop that draws the queues 1 and 3 takes the key 4 from the better one, while the keys 2 and 3 are in the other queues: its rank error is 2." src="../figures/concurrent-multiqueue.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-multiqueue-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 24.10. A klzzwxh:1311 of four queues, each with its minimum \(\mathit{top}\), read without locks, and its deletion buffer \(D\) (the least pair on the right); a pop that draws the queues 1 and 3 takes the key 4 from the better one, while the keys 2 and 3 are in the other queues: its rank error is 2." src="../figures/concurrent-multiqueue-dark.svg#only-dark"></a></p>
 <p>Its public members, and those of the handle of a thread, are</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1">// declarations of &lt;ADS/concurrent/MultiQueue.h&gt;</span>
 <a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">K</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Less</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">less</span><span class="o">&lt;</span><span class="w"> </span><span class="n">K</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="p">,</span>
@@ -5260,7 +5253,7 @@ reads the word after a fence. Only if there are waiters does it advance the
 epoch and set <span class="arithmatex">\(w\)</span> to 0, in one compare-and-swap, and wake them (<a href="24-concurrent.html#fig-24-11">Figure
 24.11</a>). Later notifications, while the woken
 threads are still on their way, find no thread to wake and cost no system call.</p>
-<p><span id="fig-24-11"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-eventcount.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 24.11. The word of the epoch \(e\) and of the waiters \(w\) of an klzzwxh:1545, and the copy \(E\) of the epoch, after prepareWait() of a waiter, which then sleeps while \(E = 5\), and after notify(), which advances the epoch, withdraws the waiter and wakes it." src="../figures/concurrent-eventcount.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-eventcount-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 24.11. The word of the epoch \(e\) and of the waiters \(w\) of an klzzwxh:1548, and the copy \(E\) of the epoch, after prepareWait() of a waiter, which then sleeps while \(E = 5\), and after notify(), which advances the epoch, withdraws the waiter and wakes it." src="../figures/concurrent-eventcount-dark.svg#only-dark"></a></p>
+<p><span id="fig-24-11"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-eventcount.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 24.11. The word of the epoch \(e\) and of the waiters \(w\) of an klzzwxh:1539, and the copy \(E\) of the epoch, after prepareWait() of a waiter, which then sleeps while \(E = 5\), and after notify(), which advances the epoch, withdraws the waiter and wakes it." src="../figures/concurrent-eventcount.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-eventcount-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 24.11. The word of the epoch \(e\) and of the waiters \(w\) of an klzzwxh:1542, and the copy \(E\) of the epoch, after prepareWait() of a waiter, which then sleeps while \(E = 5\), and after notify(), which advances the epoch, withdraws the waiter and wakes it." src="../figures/concurrent-eventcount-dark.svg#only-dark"></a></p>
 <p>Its public members are</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1">// declarations of &lt;ADS/concurrent/EventCount.h&gt;</span>
 <a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">EventCount</span>
@@ -5553,7 +5546,7 @@ heap holds, for each range of keys, about half of the pairs in it. A pop
 takes the better of the two least pairs. A thief takes the heap whose least
 pair is not the least of the queue, and the owner thus keeps its best pair
 and its next pop (<a href="24-concurrent.html#fig-24-12">Figure 24.12</a>).</p>
-<p><span id="fig-24-12"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-spq.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 24.12. A klzzwxh:1716 whose owner pushed the keys 1 to 8, dealt to its two heaps (in the order of a 4-ary heap); serve() moves into the offer the heap whose least key 2 is not the least of the queue, and a thief claims it by an exchange and deals its pairs to two heaps of the thief." src="../figures/concurrent-spq.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-spq-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 24.12. A klzzwxh:1718 whose owner pushed the keys 1 to 8, dealt to its two heaps (in the order of a 4-ary heap); serve() moves into the offer the heap whose least key 2 is not the least of the queue, and a thief claims it by an exchange and deals its pairs to two heaps of the thief." src="../figures/concurrent-spq-dark.svg#only-dark"></a></p>
+<p><span id="fig-24-12"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-spq.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 24.12. A klzzwxh:1710 whose owner pushed the keys 1 to 8, dealt to its two heaps (in the order of a 4-ary heap); serve() moves into the offer the heap whose least key 2 is not the least of the queue, and a thief claims it by an exchange and deals its pairs to two heaps of the thief." src="../figures/concurrent-spq.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-spq-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 24.12. A klzzwxh:1712 whose owner pushed the keys 1 to 8, dealt to its two heaps (in the order of a 4-ary heap); serve() moves into the offer the heap whose least key 2 is not the least of the queue, and a thief claims it by an exchange and deals its pairs to two heaps of the thief." src="../figures/concurrent-spq-dark.svg#only-dark"></a></p>
 <p>As to the price, a queue whose pairs a thief may take at any time makes its
 owner race the thieves at each pop. By the laws of order of <a href="Z-bibliography.html#ref-attiya2011">Attiya et al.
 2011</a>, a linearizable pop of such an object
@@ -5905,8 +5898,9 @@ then on yields the processor at each round of its loop. This is rather
 wasteful when one worker holds the only pairs for a long time (e.g., while it
 evaluates the root of a branch-and-bound), since the other <span class="arithmatex">\(p - 1\)</span> workers
 then compete for the processors with it, and with any parallel work that it
-starts. Under <code>IdlePolicy::PARK</code>, the default (since 0.2.0; before, the idle
-workers always yielded), a worker whose backoff yields therefore announces
+starts. Under <code>IdlePolicy::PARK</code>, the default (since 0.2.0, as the policy
+itself, given to the constructor and read by <code>idlePolicy()</code>; before, the
+idle workers always yielded), a worker whose backoff yields therefore announces
 itself to an <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1EventCount.html"><code>EventCount</code></a> <span class="arithmatex">\(\mathcal{E}\)</span> of the frontier
 (lines 11 to 15 of <a href="24-concurrent.html#alg-24-12">Algorithm 24.12</a>). It then
 looks once more at the stop, at <span class="arithmatex">\(C\)</span> and at the queues of the other workers,
@@ -7049,7 +7043,8 @@ of the program (<code>HazardDomain::global()</code>), serves the interface of
 <code>std::hazard_pointer</code> of C++26: there <code>retire()</code> puts the object into the
 bin of its thread, which the thread keeps in its thread-local storage and
 gives back, after a scan, when it ends.</p>
-<p>That interface mirrors the one that C++26 adopted from the proposal P2530 of
+<p>That interface (since 0.2.0, as the rest of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/concurrent/HazardPointer.h"><code>HazardPointer.h</code></a>) mirrors the
+one that C++26 adopted from the proposal P2530 of
 WG21 (<a href="Z-bibliography.html#ref-michael2023">Michael et al. 2023</a>)
 (<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1hazard__pointer__obj__base.html"><code>hazard_pointer_obj_base</code></a>, <code>make_hazard_pointer()</code>, <code>protect()</code>,
 <code>try_protect()</code>, <code>reset_protection()</code> and <code>retire()</code>, with the same semantics),
@@ -7428,7 +7423,7 @@ lock and raises the count at once. This is the seqlock of <a href="Z-bibliograph
 the loads with acquire take the place of the fences, which the sanitizer of
 threads does not model. <a href="24-concurrent.html#fig-24-13">Figure 24.13</a> shows the
 versions of the nodes and the links of the leaves of a small tree.</p>
-<p><span id="fig-24-13"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-btree.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 24.13. A klzzwxh:2923 with \(L = I = 4\): the version of a node (above, left), whose bit 1 is the lock and whose bit 0 marks the node obsolete; an internal node of two keys and its three leaves, each node with its version, the leaves linked in the order of their ranges. A scan from 25 copies the run of the second leaf, checks the version 8 of the leaf, follows its link to the third leaf (in violet) and copies its first run there." src="../figures/concurrent-btree.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-btree-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 24.13. A klzzwxh:2924 with \(L = I = 4\): the version of a node (above, left), whose bit 1 is the lock and whose bit 0 marks the node obsolete; an internal node of two keys and its three leaves, each node with its version, the leaves linked in the order of their ranges. A scan from 25 copies the run of the second leaf, checks the version 8 of the leaf, follows its link to the third leaf (in violet) and copies its first run there." src="../figures/concurrent-btree-dark.svg#only-dark"></a></p>
+<p><span id="fig-24-13"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-btree.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 24.13. A klzzwxh:2920 with \(L = I = 4\): the version of a node (above, left), whose bit 1 is the lock and whose bit 0 marks the node obsolete; an internal node of two keys and its three leaves, each node with its version, the leaves linked in the order of their ranges. A scan from 25 copies the run of the second leaf, checks the version 8 of the leaf, follows its link to the third leaf (in violet) and copies its first run there." src="../figures/concurrent-btree.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/concurrent-btree-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 24.13. A klzzwxh:2921 with \(L = I = 4\): the version of a node (above, left), whose bit 1 is the lock and whose bit 0 marks the node obsolete; an internal node of two keys and its three leaves, each node with its version, the leaves linked in the order of their ranges. A scan from 25 copies the run of the second leaf, checks the version 8 of the leaf, follows its link to the third leaf (in violet) and copies its first run there." src="../figures/concurrent-btree-dark.svg#only-dark"></a></p>
 <p><span id="lem-24-43"></span><strong>Lemma 24.43.</strong> <em>Let a thread read the
 version <span class="arithmatex">\(v\)</span> of a node <span class="arithmatex">\(n\)</span> with the lock clear, then some fields of <span class="arithmatex">\(n\)</span>, and
 then the version of <span class="arithmatex">\(n\)</span> again, and let the second read give <span class="arithmatex">\(v\)</span>. Then each
@@ -8709,12 +8704,12 @@ by separating the phases of insertion and of lookup, and in exchange their
 lookups read one line of keys with no metadata, and their insertions take
 one compare-and-swap with no counter; the table of
 <a href="24-concurrent.html#sec-24-8">§24.8</a> does not need the phases, since its
-insertions of one key agree on the pair kept, and it reaches the same
-costs by reading the words as their own metadata and by the sessions of
-its <code>Inserter</code>, which keep the lookups and the growth of the table running
-with them. DRAMHiT (<a href="Z-bibliography.html#ref-narayanan2023">Narayanan et al.
-2023</a>) also probes a line of keys at
-a time, and it issues the lookups and the insertions of a thread in
+insertions of one key agree on the pair kept, its lookups read the tags
+of their places, which the cache keeps when it cannot keep the keys, and
+the sessions of its <code>Inserter</code> come close to the cost of those insertions
+while the lookups and the growth of the table run with them. DRAMHiT
+(<a href="Z-bibliography.html#ref-narayanan2023">Narayanan et al. 2023</a>) probes a line
+of keys at a time, and it issues the lookups and the insertions of a thread in
 batches, whose lines it fetches ahead before it reads them, while IcebergHT
 (<a href="Z-bibliography.html#ref-pandey2023">Pandey et al. 2023</a>) keeps the keys of
 most buckets in their first block of few places, so that a lookup reads

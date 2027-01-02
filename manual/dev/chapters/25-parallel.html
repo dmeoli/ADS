@@ -3283,7 +3283,11 @@ those processors in order. The placement is that of hwloc (<a href="Z-bibliograp
 al. 2010</a>), with <code>ADS_WITH_HWLOC</code>,
 which reads and sets the binding of a thread on each system in its own way;
 without hwloc <code>affinityCpus()</code> is empty, <code>availableCpus()</code> falls back on
-<code>std::thread::hardware_concurrency()</code>, and <code>pinThread()</code> returns false.
+<code>std::thread::hardware_concurrency()</code>, which counts the processors of the
+machine and not those of the mask of the process, and <code>pinThread()</code> returns
+false (the macro <code>ADS_AFFINITY_HWLOC</code> is 1 with hwloc and 0 without, and
+names the inline namespace of these functions, cf.
+<a href="01-introduction.html#sec-1-10-3">§1.10.3</a>).
 Also, <code>currentCpu()</code> gives the processor on which the calling thread runs
 now (the last one that hwloc saw, and <span class="arithmatex">\(-1\)</span> without hwloc). No
 executor pins its threads, since two programs pinned to the same processors
@@ -4353,11 +4357,14 @@ keys only when the keys are spread, which is not the case of the floating point
 numbers of a few exponents, or of the integers of a law with a heavy tail. If a
 bucket gets more than 4 times its share of the sample (and 32 more), the
 numbers go to the other classifier. When the sample shows at most 32 distinct
-values that the bits do not separate, the numbers are counted instead (but by
-the stable sort of floating point numbers, whose <span class="arithmatex">\(-0\)</span> and <span class="arithmatex">\(+0\)</span> are equal and
-yet differ). Each is found among those values by counting the keys less than
-its key (32 comparisons in vectors), and <span class="arithmatex">\(A\)</span> is filled with them in order, in 2
-passes over <span class="arithmatex">\(A\)</span>; an item of another value sends <span class="arithmatex">\(A\)</span> to the other classifier.
+values that the bits do not separate, the numbers are counted instead (by the
+stable sort of floating point numbers only if not both <span class="arithmatex">\(-0\)</span> and <span class="arithmatex">\(+0\)</span> are there,
+which are equal and yet differ, while the items of one value are equal in all
+their bits and any order of them is stable; since 0.2.0, before which the
+stable sort of floating point numbers never counted). Each is found among
+those values by counting the keys less than its key (32 comparisons in
+vectors), and <span class="arithmatex">\(A\)</span> is filled with them in order, in 2 passes over <span class="arithmatex">\(A\)</span>; an item
+of another value sends <span class="arithmatex">\(A\)</span> to the other classifier.
 Any other item is classified by <span class="arithmatex">\(k - 1\)</span> splitters taken from a sorted random
 sample of <span class="arithmatex">\(16 k\)</span> items, an oversampling that keeps the buckets within a small
 factor of <span class="arithmatex">\(n / k\)</span> with high probability. These splitters lie in an implicit
@@ -4440,7 +4447,9 @@ first by the same parallel sort on all the threads, down to a depth of 3
 recursions; a bucket of equal items larger than <span class="arithmatex">\(n / p\)</span> is moved back on all
 the threads, and the larger buckets after it are still sorted on all of them
 (since 0.2.0; before, the first such bucket sent all the smaller ones to the
-schedule LPT, which sorted on one thread those larger than <span class="arithmatex">\(n / p\)</span>). With <span class="arithmatex">\(n\)</span>
+schedule LPT, which sorted on one thread those larger than <span class="arithmatex">\(n / p\)</span>), which the
+pattern <code>heavy</code> of <a href="https://github.com/dmeoli/ADS/blob/main/bench/parallel.cpp"><code>bench/parallel.cpp</code></a>, half the items one key, measures. With
+<span class="arithmatex">\(n\)</span>
 items and <span class="arithmatex">\(p\)</span> threads the sort moves each item about 4 times and makes
 <span class="arithmatex">\(O( n \log k )\)</span> comparisons to classify. We bound the time by
 <span class="arithmatex">\(O( n / p + k p )\)</span> for the classification (the counts are <span class="arithmatex">\(k B\)</span> words) and
@@ -5324,7 +5333,7 @@ scan by blocks while the order of the scan is kept). Instead, the Skew
 algorithm (DC3) is parallel by its sorts and merges (<a href="Z-bibliography.html#ref-karkkainen2006">Kärkkäinen, Sanders and
 Burkhardt 2006</a>), but it sorts all the
 suffixes of the sample at each level of a recursion. In <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ParallelText.h"><code>ParallelText.h</code></a> we
-build the array by the <em>prefix doubling</em> of <a href="Z-bibliography.html#ref-manber1993">Manber and Myers
+build the array (since 0.2.0) by the <em>prefix doubling</em> of <a href="Z-bibliography.html#ref-manber1993">Manber and Myers
 1993</a> with the discarding of the suffixes
 already sorted (<a href="Z-bibliography.html#ref-dementiev2008sa">Dementiev et al.
 2008</a>), as engineered in the suffix
@@ -5362,7 +5371,8 @@ of the round have read them.</p>
 <a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">           </span><span class="n">std</span><span class="o">::</span><span class="n">same_as</span><span class="o">&lt;</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="p">)</span>
 <a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">suffixArray</span><span class="p">(</span><span class="w"> </span><span class="n">E</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">ex</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="p">);</span>
 </code></pre></div>
-<p>Below <code>suffixDoublingThreads</code> threads (16), or below <span class="arithmatex">\(2^{15}\)</span> symbols, the
+<p>Below <code>suffixDoublingThreads</code> threads (a constant, 16, since 0.2.0), or
+below <span class="arithmatex">\(2^{15}\)</span> symbols, the
 function is the sequential <code>suffixArray&lt; I &gt;( T )</code> of
 <a href="15-string.html#sec-15-5-2">§15.5.2</a>, for the reasons given at the end of this
 section. Also, it takes indices of 32 bits up to <span class="arithmatex">\(2^{32} - 2\)</span> symbols, where
@@ -6813,7 +6823,16 @@ the <code>run()</code> of an executor, and its emitter on a farm of FastFlow.</p
 <p>On <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1FastFlowExecutor.html"><code>FastFlowExecutor</code></a> the farm is a farm of FastFlow (<code>ff_Farm</code>) with an
 emitter, <span class="arithmatex">\(w\)</span> workers, no collector, the scheduling on demand and the channel
 of feedback (<code>wrap_around()</code>); the tasks and the results are passed as
-pointers, as FastFlow passes them. On the other executors it runs on their
+pointers, as FastFlow passes them. The nodes of FastFlow poll their queues
+without leaving the processor, so that with fewer processors than the <span class="arithmatex">\(w + 1\)</span>
+threads of the farm a node that waits holds, until the end of its slice of
+time, the processor of the node that it waits for; the farm then runs in the
+blocking mode of FastFlow, whose nodes wait on a condition variable (since
+0.2.0). The processors are those of <code>availableCpus()</code>
+(<a href="25-parallel.html#sec-25-5">§25.5</a>): without hwloc they are all those of the
+machine, and a process confined to fewer of them (by <code>taskset</code> or by the
+<code>cpuset</code> of a container) keeps the polling mode; with <code>ADS_WITH_HWLOC</code> they
+are those of its mask. On the other executors it runs on their
 <code>run( w + 1 , f )</code>, the master being the call 0 and the worker <span class="arithmatex">\(i\)</span> the call
 <span class="arithmatex">\(i + 1\)</span>. There the tasks wait in a queue of many producers and many consumers
 (<a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MPMCQueue.html"><code>MPMCQueue</code></a>, <a href="24-concurrent.html#sec-24-4">§24.4</a>) until a worker is free,
@@ -6901,7 +6920,9 @@ computation has ended. <code>ownerOf( k , p )</code>, i.e., <span class="arithma
 worker that owns the key <span class="arithmatex">\(k\)</span> when the keys (the nodes of a search, the
 vertices of a graph) are spread by hashing.</p>
 <p>The public members of the mailbox, with the policies of the coalescing of
-<a href="25-parallel.html#sec-25-15">§25.15</a>, are</p>
+<a href="25-parallel.html#sec-25-15">§25.15</a> and the fourth and fifth parameters, the
+policies of the termination and of the order (<a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1MailboxTermination.html"><code>MailboxTermination</code></a> and
+<a href="https://dmeoli.github.io/ADS/doxygen/conceptADS_1_1MailboxOrder.html"><code>MailboxOrder</code></a>, both since 0.2.0, described in the same section), are</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="c1">// declarations of &lt;ADS/parallel/Mailbox.h&gt;</span>
 <a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">K</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">H</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">hash</span><span class="o">&lt;</span><span class="w"> </span><span class="n">K</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&gt;</span>
 <a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">ownerOf</span><span class="p">(</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">K</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">H</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">H</span><span class="p">()</span><span class="w"> </span><span class="p">);</span>
@@ -7079,15 +7100,15 @@ them. A worker that has no work and has pushed all its outboxes becomes
 passive, and subtracts 1. Note that the messages still in an outbox are not
 counted; their sender, however, is active, and it becomes passive only after it
 has pushed them.</p>
-<p><span id="fig-25-7"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/parallel-mailbox.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 25.7. klzzwxh:2887 for \(p = 3\)
+<p><span id="fig-25-7"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/parallel-mailbox.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 25.7. klzzwxh:2902 for \(p = 3\)
 workers, the queue \(Q_{f t}\) of the sender \(f\) to the receiver \(t\) in the
-row \(t\), and a klzzwxh:2888 on it: the outbox of the worker 0 for the worker 1
+row \(t\), and a klzzwxh:2903 on it: the outbox of the worker 0 for the worker 1
 and the queue \(Q_{01}\) (violet on the left) before and after the push of a
 batch of three messages, which adds 3 to the counter \(C\) (3 at the start,
 all the workers active) before the messages enter the
-queue." src="../figures/parallel-mailbox.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/parallel-mailbox-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 25.7. klzzwxh:2889 for \(p = 3\)
+queue." src="../figures/parallel-mailbox.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/parallel-mailbox-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 25.7. klzzwxh:2904 for \(p = 3\)
 workers, the queue \(Q_{f t}\) of the sender \(f\) to the receiver \(t\) in the
-row \(t\), and a klzzwxh:2890 on it: the outbox of the worker 0 for the worker 1
+row \(t\), and a klzzwxh:2905 on it: the outbox of the worker 0 for the worker 1
 and the queue \(Q_{01}\) (violet on the left) before and after the push of a
 batch of three messages, which adds 3 to the counter \(C\) (3 at the start,
 all the workers active) before the messages enter the
@@ -7661,9 +7682,16 @@ same, which a thread of the team takes at a point of scheduling (e.g., the
 barrier at the end of an <code>omp single</code>). These tasks share the state of the
 group, which the last of them frees (a group may end before them), and the
 thread that waits never enters a wait of the runtime, which would take any
-task. On <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Sequential.html"><code>Sequential</code></a>, outside a region of OpenMP, and on an executor of one
-thread, the thread that waits makes all the tasks, <code>wait_any()</code> one at a time
-in the order of <code>run()</code>.</p>
+task. On <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1Sequential.html"><code>Sequential</code></a>, outside a region of OpenMP, on an executor of one
+thread, and on an OpenMP older than 3.0, the first with tasks (<code>_OPENMP</code> below
+200805, e.g., the <code>/openmp</code> of MSVC; since 0.2.0), the thread that waits makes
+all the tasks, <code>wait_any()</code> one at a time in the order of <code>run()</code>. For this
+reason, with <code>ADS_WITH_OPENMP</code> on MSVC the CMake of ADS asks for the runtime
+of LLVM, <code>/openmp:llvm</code>, which has the tasks (by <code>OpenMP_RUNTIME_MSVC</code> from
+CMake 3.30, which <code>find_package(ADS)</code> sets too unless the client has set it),
+and since its <code>_OPENMP</code> is still 200203 a program compiled at configure time
+that makes a task defines <code>ADS_OPENMP_TASKS</code> on <code>ADS::ADS</code>, under which the
+groups make their tasks of OpenMP (since 0.2.0).</p>
 <p><span id="alg-25-42"></span><strong>Algorithm 25.42.</strong> A group of tasks on
 <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1ThreadPool.html"><code>ThreadPool</code></a>: <code>run()</code>, the making of a task, the loop of a worker, <code>wait()</code>
 and <code>wait_any()</code>; <span class="arithmatex">\(L_g\)</span> the tasks of the group <span class="arithmatex">\(g\)</span> to make, <span class="arithmatex">\(G\)</span> the groups of
@@ -7943,11 +7971,11 @@ itself, is refused. <span class="arithmatex">\(\square\)</span></p>
 together ask for more workers than the pool has are admitted one after the
 other (by <code>run()</code>) or one at width 1 (by <code>run_upto()</code>). The width is fixed
 when the run is admitted: a run of width 1 does not grow when workers return.</p>
-<p><code>ContextExecutor&lt;E&gt;</code> of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ContextExecutor.h"><code>ContextExecutor.h</code></a> is a decorator, an executor
-around any executor <code>E</code>, which carries a context from the frame that hands a
-task to the task. The context is the stack of the scopes, whole for <code>bulk()</code>,
-<code>invoke()</code> and <code>run()</code>, whose frame outlives their calls, and its top only
-for a task of a group, which may outlive its frame; and an opaque handle,
+<p><code>ContextExecutor&lt;E&gt;</code> of <a href="https://github.com/dmeoli/ADS/blob/main/include/ADS/parallel/ContextExecutor.h"><code>ContextExecutor.h</code></a> (since 0.2.0) is a decorator, an
+executor around any executor <code>E</code>, which carries a context from the frame that
+hands a task to the task. The context is the stack of the scopes, whole for
+<code>bulk()</code>, <code>invoke()</code> and <code>run()</code>, whose frame outlives their calls, and its top
+only for a task of a group, which may outlive its frame; and an opaque handle,
 which the hooks of the client capture when the task is handed and restore
 around its body, putting back the handle that the thread had before. ADS never
 reads the handle; a task stolen by a thread that waits inside a call of

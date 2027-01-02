@@ -2796,12 +2796,16 @@ is not shrunk when it is a third full, as in the book, so that a heap keeps the
 memory of its largest size and never copies its items to shrink. The walk down
 (the core of <code>pop()</code> and of the construction) compares the children with each
 other and the best of them with the item, <span class="arithmatex">\(D\)</span> comparisons per level (lines 4 to
-7 of the pseudocode of <code>pop()</code> above). A node has its <span class="arithmatex">\(D\)</span> children at every
-level but the last parent. For such a node we write the <span class="arithmatex">\(D - 1\)</span> comparisons
-among them as a fixed sequence of selects of the index of the best one, with no
-loop and no test of the end of the vector. The compiler does not unroll that
-loop at <code>-O2</code>, and only the last parent, with fewer children, takes it. We
-expect it to take somewhat fewer instructions per level than the walk of
+7 of the pseudocode of <code>pop()</code> above). The <span class="arithmatex">\(D - 1\)</span> comparisons among the
+children are a loop that keeps the index of the best one so far, the first on
+a tie, and the compiler keeps them out of the branches at <code>-O2</code> and <code>-O3</code>. A
+fixed sequence of <span class="arithmatex">\(D - 1\)</span> selects of the index, with no loop and no test of the
+end of the vector, takes about a third fewer instructions with <span class="arithmatex">\(D = 4\)</span> and
+pairs of integers, but its code ends in branches on the order of the items,
+which the data make unpredictable: in the drain of <a href="https://github.com/dmeoli/ADS/blob/main/bench/priority.cpp"><code>bench/priority.cpp</code></a> it
+mispredicts 3.7 times as many branches under the simulation of cachegrind, and
+on Zen 4 its drain and its hold took 1.5 to 1.85 times as long. We expect the
+loop to take somewhat fewer instructions per level than the walk of
 <code>boost::heap::d_ary_heap</code>, which in addition swaps the item at each level. The
 cell <code>open</code> of <a href="https://github.com/dmeoli/ADS/blob/main/bench/bestfirst.cpp"><code>bench/bestfirst.cpp</code></a> (the OPEN list of an A* with lazy
 deletion) compares the two, and <code>std::priority_queue</code>, and we leave the counts
@@ -3119,7 +3123,7 @@ growth has freed it (since 0.2.0, <a href="01-introduction.html#sec-1-7-1">§1.7
 5 &amp; \quad \textbf{else}\ \mathrm{down}( i , x )
 \end{array}
 \]</div>
-<p><span id="fig-9-9"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/prio-indexed.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 9.9. An klzzwxh:0887 drawn with \(D = 2\) for brevity: the vector \(A\) of the pairs key:id and the vector \(\mathit{pos}\) of the places of the ids 0 to 7, \(-1\) for the ids not in the heap; decrease(2,1) reads the place 5 of the id 2 and moves it up past 3:7 and 2:5 (violet), updating the places of the three ids it moves (orange the new place of the id 2)." src="../figures/prio-indexed.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/prio-indexed-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 9.9. An klzzwxh:0889 drawn with \(D = 2\) for brevity: the vector \(A\) of the pairs key:id and the vector \(\mathit{pos}\) of the places of the ids 0 to 7, \(-1\) for the ids not in the heap; decrease(2,1) reads the place 5 of the id 2 and moves it up past 3:7 and 2:5 (violet), updating the places of the three ids it moves (orange the new place of the id 2)." src="../figures/prio-indexed-dark.svg#only-dark"></a></p>
+<p><span id="fig-9-9"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/prio-indexed.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 9.9. An klzzwxh:0891 drawn with \(D = 2\) for brevity: the vector \(A\) of the pairs key:id and the vector \(\mathit{pos}\) of the places of the ids 0 to 7, \(-1\) for the ids not in the heap; decrease(2,1) reads the place 5 of the id 2 and moves it up past 3:7 and 2:5 (violet), updating the places of the three ids it moves (orange the new place of the id 2)." src="../figures/prio-indexed.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/prio-indexed-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 9.9. An klzzwxh:0893 drawn with \(D = 2\) for brevity: the vector \(A\) of the pairs key:id and the vector \(\mathit{pos}\) of the places of the ids 0 to 7, \(-1\) for the ids not in the heap; decrease(2,1) reads the place 5 of the id 2 and moves it up past 3:7 and 2:5 (violet), updating the places of the three ids it moves (orange the new place of the id 2)." src="../figures/prio-indexed-dark.svg#only-dark"></a></p>
 <p>Its space is that of the <span class="arithmatex">\(s\)</span> entries and of the <span class="arithmatex">\(n\)</span> places, i.e., <span class="arithmatex">\(e s + 4 n\)</span>
 bytes for entries of <span class="arithmatex">\(e\)</span> bytes and ids of 4 bytes: <span class="arithmatex">\(e = 8\)</span> for keys of 4 bytes
 and <span class="arithmatex">\(e = 16\)</span> for keys of 8, the entry being padded to the alignment of its key.
@@ -3139,7 +3143,7 @@ algorithms of <a href="14-graph.html#ch-14">chapter 14</a> run on it unchanged (
 <code>engineered_graph.indexed-dary-heap</code>). A search may also need to take a node
 out of its frontier, or to make it worse when a bound prunes it, which
 <code>erase()</code> and <code>increase()</code> do (test <code>engineered_search.indexed-heap-erase</code>).
-The last parameter, <code>Policy</code>, is the subject policy of
+The third parameter, <code>Policy</code>, is the subject policy of
 <a href="01-introduction.html#sec-1-13">§1.13</a>, by which the heap notifies its observers
 of its insertions, erasures and changes of key, and on demand of the moves of
 its items (<a href="01-introduction.html#sec-1-15-1">§1.15.1</a>); with <a href="https://dmeoli.github.io/ADS/doxygen/structADS_1_1NoObservers.html"><code>NoObservers</code></a>, the
@@ -4459,7 +4463,7 @@ search that only rise after a shift.</p>
 9 &amp; \quad \textbf{return}\ x
 \end{array}
 \]</div>
-<p><span id="fig-9-17"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/prio-bucket.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 9.17. A klzzwxh:1800: the layers by \(f\), the least in use \(f = 5\) (violet), with its dense heads by \(g\), and the layer \(f = 7\) with two runs of \(g \ge 256\); top() is the head of the list of the largest \(g\) of the least layer, the last item pushed with that pair of keys." src="../figures/prio-bucket.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/prio-bucket-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 9.17. A klzzwxh:1802: the layers by \(f\), the least in use \(f = 5\) (violet), with its dense heads by \(g\), and the layer \(f = 7\) with two runs of \(g \ge 256\); top() is the head of the list of the largest \(g\) of the least layer, the last item pushed with that pair of keys." src="../figures/prio-bucket-dark.svg#only-dark"></a></p>
+<p><span id="fig-9-17"></span><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/prio-bucket.svg#only-light" data-desc-position="bottom" data-gallery="light"><img alt="Figure 9.17. A klzzwxh:1804: the layers by \(f\), the least in use \(f = 5\) (violet), with its dense heads by \(g\), and the layer \(f = 7\) with two runs of \(g \ge 256\); top() is the head of the list of the largest \(g\) of the least layer, the last item pushed with that pair of keys." src="../figures/prio-bucket.svg#only-light"></a><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../figures/prio-bucket-dark.svg#only-dark" data-desc-position="bottom" data-gallery="dark"><img alt="Figure 9.17. A klzzwxh:1806: the layers by \(f\), the least in use \(f = 5\) (violet), with its dense heads by \(g\), and the layer \(f = 7\) with two runs of \(g \ge 256\); top() is the head of the list of the largest \(g\) of the least layer, the last item pushed with that pair of keys." src="../figures/prio-bucket-dark.svg#only-dark"></a></p>
 <p><span id="lem-9-17"></span><strong>Lemma 9.17.</strong> <em>Between two times at which a
 layer is empty, let it receive <span class="arithmatex">\(m\)</span> pushes and as many pops, and let <span class="arithmatex">\(u\)</span>
 be the sum, over the pushes into its dense lists, of the amount by which
@@ -4589,10 +4593,18 @@ worse than any item of its subtree and a node of an odd level not better
 (<a href="09-priority.html#fig-9-18">Figure 9.18</a>). Hence the best item is the root, and
 the worst is the worse of its children, or the root if it is alone. An item
 pushed is swapped at most once with its parent, to reach a level of the right
-kind, and then moved up by its grandparents. An item moved down from the root
-(or from the child that held the worst) is compared with its up to 2 children
-and 4 grandchildren. When it lands on a grandchild, it is swapped with its
-parent there if this parent, of the other kind, is now out of order.</p>
+kind, and then moved up by its grandparents. A removal leaves a hole at the
+root (or at the child that held the worst), which is filled from the bottom
+up, as in the heapsort of Floyd and Wegener (since 0.2.0): while the hole has
+4 grandchildren it takes the best of them, 3 comparisons per two levels, since
+each child of the hole, on the other kind of level, is not better than its own
+children; at the last level it takes the best grandchild, or a child better
+than all of them, and is then a leaf, where the last item goes and moves up
+as a push. The walk from the top of the paper compares the item with its up
+to 2 children and 4 grandchildren, and with the parent of the grandchild it
+lands on; as counted by cachegrind, the hold model on <span class="arithmatex">\(2^{16}\)</span> items at both
+ends takes half the instructions and a third of the mispredicted branches of
+it.</p>
 <p>The public members of <a href="https://dmeoli.github.io/ADS/doxygen/classADS_1_1MinMaxHeap.html"><code>MinMaxHeap</code></a> are the following:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1">// declarations of &lt;ADS/priority/MinMaxHeap.h&gt;</span>
 <a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="k">template</span><span class="o">&lt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Better</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">less</span><span class="o">&lt;</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="o">&gt;</span>
@@ -4639,21 +4651,19 @@ parent there if this parent, of the other kind, is now out of order.</p>
     \ \text{sort the items} \cr
 3 &amp; \quad \textbf{if}\  \text{the items are sorted }\ \textbf{then}
     \ \textbf{return}\ \text{the first of them, removed} \cr
-4 &amp; \quad x \gets A[ 0 ];\ n \gets n - 1;\ A[ 0 ] \gets A[ n ];
-    \ \mathrm{down}_{\min}( 0 );\ \textbf{return}\ x \cr
-5 &amp; \textbf{procedure}\ \mathrm{down}_{\min}( i ) \cr
-6 &amp; \quad \textbf{while}\ 2 i + 1 &lt; n\ \textbf{do} \cr
-7 &amp; \qquad m \gets \text{the best of the children and the}
-    \text{ grandchildren of } i \cr
-8 &amp; \qquad \textbf{if not}\ \mathrm{better}( A[ m ] , A[ i ] )
-    \ \textbf{then return} \cr
-9 &amp; \qquad \text{swap } A[ m ] \text{ and } A[ i ] \cr
-10 &amp; \qquad \textbf{if}\ m \text{ is a child of } i\ \textbf{then}
-    \ \textbf{return} \cr
-11 &amp; \qquad p \gets \lfloor ( m - 1 ) / 2 \rfloor \cr
-12 &amp; \qquad \textbf{if}\ \mathrm{better}( A[ p ] , A[ m ] )
-    \ \textbf{then}\ \text{swap } A[ p ] \text{ and } A[ m ] \cr
-13 &amp; \qquad i \gets m
+4 &amp; \quad x \gets A[ 0 ];\ n \gets n - 1;
+    \ \mathrm{pull}_{\min}( 0 , A[ n ] );\ \textbf{return}\ x \cr
+5 &amp; \textbf{procedure}\ \mathrm{pull}_{\min}( i , y )\quad
+    \triangleright\ \text{the place } i \text{ is a hole} \cr
+6 &amp; \quad \textbf{while}\ i \text{ has four grandchildren}
+    \ \textbf{do} \cr
+7 &amp; \qquad m \gets \text{the best of them};\ A[ i ] \gets A[ m ];
+    \ i \gets m \cr
+8 &amp; \quad \textbf{if}\ 2 i + 1 &lt; n\ \textbf{then}\ m \gets
+    \text{the best grandchild of } i \text{, or a child better than}
+    \text{ all of them};\ A[ i ] \gets A[ m ];\ i \gets m \cr
+9 &amp; \quad A[ i ] \gets y\quad \triangleright\ i \text{ is a leaf:}
+    \ y \text{ up by its parent and grandparents, as by a push}
 \end{array}
 \]</div>
 <div class="arithmatex">\[
@@ -4667,8 +4677,8 @@ parent there if this parent, of the other kind, is now out of order.</p>
 4 &amp; \quad k \gets \text{the place of the worst item, } 0 , 1
     \text{ or } 2 \cr
 5 &amp; \quad x \gets A[ k ];\ n \gets n - 1 \cr
-6 &amp; \quad \textbf{if}\ k &lt; n\ \textbf{then}\ A[ k ] \gets A[ n ];
-    \ \mathrm{down}_{\max}( k ) \cr
+6 &amp; \quad \textbf{if}\ k &lt; n\ \textbf{then}
+    \ \mathrm{pull}_{\max}( k , A[ n ] ) \cr
 7 &amp; \quad \textbf{return}\ x
 \end{array}
 \]</div>
