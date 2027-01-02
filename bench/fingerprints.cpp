@@ -12,6 +12,9 @@
  * - dense8, dense64, dense512: dense rows of 8, 64 and 512 values;
  * - sparse8, sparse64: sparse rows of 8 and 64 entries, an index of 32
  *   bits and a value each, the indices hashed with the values;
+ * - in each of these, rowFingerprint() also with the quantization of its
+ *   default grid (the row "ADS::rowFingerprint quantized"), the same values
+ *   rounded to 27 bits before they are hashed;
  * - equal64: the comparison of each dense row of 64 values with an equal
  *   copy of it, by sameRow() against std::equal (which tells -0 from +0
  *   equal but no NaN from itself).
@@ -98,6 +101,13 @@ int main( int argc , char ** argv )
    for( const char * who :
 	{ "ADS::rowFingerprint" , "ADS::rowFingerprint A/A" } )
     rows( what.c_str() , who , n , r , ads );
+   rows( what.c_str() , "ADS::rowFingerprint quantized" , n , r , [ & ]() {
+    std::uint64_t t = 0;
+    for( std::size_t i = 0 ; i < R ; ++i )
+     t += ADS::rowFingerprint( std::span< const double >( &x[ i * L ] , L ) ,
+			       ADS::Quantization{} );
+    return( t );
+    } );
    rows( what.c_str() , "std::hash" , n , r , [ & ]() {
     std::uint64_t t = 0;
     for( std::size_t i = 0 ; i < R ; ++i ) {
@@ -130,6 +140,14 @@ int main( int argc , char ** argv )
    for( const char * who :
 	{ "ADS::rowFingerprint" , "ADS::rowFingerprint A/A" } )
     rows( what.c_str() , who , n , r , ads );
+   rows( what.c_str() , "ADS::rowFingerprint quantized" , n , r , [ & ]() {
+    std::uint64_t t = 0;
+    for( std::size_t i = 0 ; i < R ; ++i )
+     t +=
+       ADS::rowFingerprint( L , &J[ i * L ] , &x[ i * L ] ,
+			    ADS::Quantization{} );
+    return( t );
+    } );
    rows( what.c_str() , "std::hash" , n , r , [ & ]() {
     std::uint64_t t = 0;
     for( std::size_t i = 0 ; i < R ; ++i ) {

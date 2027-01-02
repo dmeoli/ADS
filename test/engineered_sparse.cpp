@@ -30,6 +30,7 @@
 #include "ADS/sequence/ObservableArray.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -702,6 +703,157 @@ ADS_TEST( "row-fingerprint" )
 	! sameRow( 2 , i1 , v1 , 1 , i1 , v1 ) &&
 	sameRow< int >( 0 , nullptr , nullptr , 0 , nullptr , nullptr ) );
  CHECK_THROWS( ( void )rowFingerprint< int >( 1 , nullptr , v1 ) ,
+	       contract_violation );
+ }
+
+// the quantized fingerprints: the values of quantize() on the relative
+// grid, with its ties and its carry into the exponent, on the absolute one
+// below 1, at the switch between the two, on the signed zeros, the NaNs,
+// the infinities and the largest finite values; the rows, dense and sparse,
+// that differ by less than half a step, and not by more; a pinned value;
+// the contracts on keep and minExp
+ADS_TEST( "row-fingerprint-quantized" )
+{
+ const auto bits = []( double x ) {
+  return( std::bit_cast< std::uint64_t >( x ) );
+  };
+ const double e27 = std::ldexp( 1.0 , -27 ) , e28 = std::ldexp( 1.0 , -28 );
+ // the relative grid, of step 2^-27 in [ 1 , 2 ), the ties away from 0
+ CHECK( quantize( 1.0 ) == 1.0 && quantize( 1 + 1e-9 ) == 1.0 &&
+	quantize( 1 - std::ldexp( 1.0 , -53 ) ) == 1.0 &&
+	quantize( 1 + e28 ) == 1 + e27 &&
+	quantize( -( 1 + e28 ) ) == -( 1 + e27 ) &&
+	quantize( 1 + e28 - std::ldexp( 1.0 , -52 ) ) == 1.0 &&
+	quantize( 1 + 3 * e28 ) == 1 + 2 * e27 && quantize( 3.0 ) == 3.0 &&
+	quantize( 2 - std::ldexp( 1.0 , -29 ) ) == 2.0 &&  // the carry
+	quantize( 1e6 * ( 1 + 1e-10 ) ) == 1e6 );
+ // the absolute grid of step 2^-27 below 1, +0 below 2^-28
+ CHECK( quantize( e28 ) == e27 && quantize( 3 * e28 ) == 2 * e27 &&
+	quantize( -e28 ) == -e27 && quantize( e27 + 1e-12 ) == e27 &&
+	bits( quantize( e28 - std::ldexp( 1.0 , -80 ) ) ) == 0 &&
+	bits( quantize( -1e-17 ) ) == 0 && bits( quantize( 1e-17 ) ) == 0 &&
+	bits( quantize( 0.0 ) ) == 0 && bits( quantize( -0.0 ) ) == 0 &&
+	bits( quantize( std::numeric_limits< double >::denorm_min() ) ) == 0 &&
+	quantize( 0.1 ) == std::round( 0.1 / e27 ) * e27 );
+ // the switch at 2^( minExp + keep ) = 1: 2^-27 below, 2^-27 above
+ CHECK( quantize( 1 - e28 ) == 1.0 &&
+	quantize( 1 - 3 * std::ldexp( 1.0 , -29 ) ) == 1 - e27 &&
+	quantize( 1 - e27 ) == 1 - e27 && quantize( 0.5 + e28 ) == 0.5 + e27 &&
+	quantize( 0.5 + e28 - std::ldexp( 1.0 , -50 ) ) == 0.5 );
+ // another grid: 10 bits, minimum step 2^-4 below 2^6
+ CHECK( quantize( 1000.2 , 10 , -4 ) == 1000.0 &&
+	quantize( 1000.3 , 10 , -4 ) == 1000.5 &&
+	quantize( 1000.6 , 10 , -4 ) == 1000.5 &&
+	quantize( 63.97 , 10 , -4 ) == 64.0 && quantize( 0.03 , 10 ,
+							 -4 ) == 0.0 &&
+	quantize( 0.04 , 10 , -4 ) == 0.0625 && quantize( 5.5 , 1 ,
+							  0 ) == 6.0 );
+ // the NaNs and the infinities as they are; the largest finite values
+ // saturate to the largest finite value of the grid
+ const double inf = std::numeric_limits< double >::infinity();
+ const double big = std::numeric_limits< double >::max();
+ // a quiet NaN, which a return in the registers of the x87 keeps as it is
+ const double nan2 = std::bit_cast< double >( 0xFFF8000000000123ULL );
+ CHECK( quantize( inf ) == inf && quantize( -inf ) == -inf &&
+	std::isnan( quantize( nan2 ) ) &&
+	bits( quantize( nan2 ) ) == bits( nan2 ) &&
+	quantize( big ) == ( 2 - e27 ) * std::ldexp( 1.0 , 1023 ) &&
+	quantize( -big ) == -( 2 - e27 ) * std::ldexp( 1.0 , 1023 ) &&
+	quantize( big , 51 , -27 ) ==
+	  ( 2 - std::ldexp( 1.0 , -51 ) ) * std::ldexp( 1.0 , 1023 ) &&
+	std::isfinite( quantize( big , 1 , -27 ) ) &&
+	quantize( std::ldexp( 1.0 , 1023 ) ) == std::ldexp( 1.0 , 1023 ) );
+ // against the formula by std::ldexp() and std::round(), on random bits
+ // and random grids, and around the switch of each grid
+ std::mt19937_64 r( 13 );
+ const auto formula = []( double x , int k , int m ) {
+  const double a = std::fabs( x );
+  const int e = std::ilogb( a );
+  const double s = a >= std::ldexp( 1.0 , m + k ) ? std::ldexp( 1.0 , e - k )
+						 : std::ldexp( 1.0 , m );
+  double v = std::round( a / s ) * s;
+  if( std::isinf( v ) )
+   v = ( 2 - std::ldexp( 1.0 , -k ) ) * std::ldexp( 1.0 , 1023 );
+  return( v == 0 ? 0.0 : std::copysign( v , x ) );
+  };
+ bool same = true;
+ for( int t = 0 ; t < 200000 ; ++t ) {
+  const int k = 1 + int( r() % 51 );
+  const int m = t % 2 ? -1022 + int( r() % std::uint64_t( 2046 - k ) )
+		      : -40 + int( r() % 40 );
+  double x = std::bit_cast< double >( r() );
+  const double c = double( std::int64_t( r() % 64 ) - 32 );
+  const double o = double( 2 * ( r() % ( std::uint64_t( 1 ) << k ) ) + 1 );
+  if( t % 4 == 1 )  // quarters of a step around the switch
+   x = std::ldexp( 1 + c * std::ldexp( 1.0 , -k - 2 ) , m + k );
+  else if( t % 4 == 3 )  // a midpoint of the relative grid above it
+   x = std::ldexp( 1 + o * std::ldexp( 1.0 , -k - 1 ) , m + k );
+  if( ! std::isfinite( x ) )
+   continue;
+  same &= bits( quantize( x , k , m ) ) == bits( formula( x , k , m ) );
+  }
+ CHECK( same );
+ // the rows: equal within half a step, dense and sparse, the zeros and the
+ // NaNs as for the exact fingerprints
+ const Quantization q;
+ std::mt19937_64 g( 11 );
+ for( std::size_t n : { 1 , 7 , 64 , 65 , 200 } ) {
+  std::vector< double > x( n ) , y( n );
+  for( auto & v : x )
+   v = quantize( double( std::int64_t( g() % 20001 ) - 10000 ) / 97 );
+  for( std::size_t i = 0 ; i < n ; ++i )  // a relative noise of 10^-12
+   y[ i ] = x[ i ] * ( 1 + ( i % 2 ? 1e-12 : -1e-12 ) );
+  x[ 0 ] = 1e-17;
+  y[ 0 ] = -0.0;
+  if( n > 1 ) {
+   x[ n - 1 ] = std::numeric_limits< double >::quiet_NaN();
+   y[ n - 1 ] = nan2;
+   }
+  CHECK( rowFingerprint( x , q ) == rowFingerprint( y , q ) &&
+	 sameRow( x , y , q ) );
+  CHECK( n == 1 ||
+	 ( rowFingerprint( x ) != rowFingerprint( y ) && ! sameRow( x ,
+								    y ) ) );
+  CHECK( rowFingerprint( x , q , 1 ) != rowFingerprint( x , q , 2 ) );
+  std::vector< int > j( n );
+  for( std::size_t k = 0 ; k < n ; ++k )
+   j[ k ] = int( 5 * k + 1 );
+  const auto f = rowFingerprint( n , j.data() , x.data() , q );
+  CHECK( f == rowFingerprint( n , j.data() , y.data() , q ) &&
+	 sameRow( n , j.data() , x.data() , n , j.data() , y.data() , q ) );
+  CHECK( f != rowFingerprint( x , q ) );  // dense and sparse apart
+  y[ n / 2 ] += 1e-6;                    // more than a step
+  CHECK( rowFingerprint( x , q ) != rowFingerprint( y , q ) &&
+	 ! sameRow( x , y , q ) &&
+	 f != rowFingerprint( n , j.data() , y.data() , q ) &&
+	 ! sameRow( n , j.data() , x.data() , n , j.data() , y.data() , q ) );
+  }
+ CHECK( rowFingerprint( std::vector< double >{} , q ) ==
+	  rowFingerprint( std::vector< double >{} ) &&
+	rowFingerprint< int >( 0 , nullptr , nullptr , q ) ==
+	  rowFingerprint< int >( 0 , nullptr , nullptr ) );
+ // a pinned value, the same on every run and every platform
+ const std::vector< double > p{ 1.0 , -0.5 , 1e-17 , 3.25 , 1e300 ,
+				-2.0 / 3.0 };
+ CHECK( rowFingerprint( p , q ) == 0x5DD15662FC193C3AULL );
+ // the contracts
+ const double v1[ 1 ] = { 1 };
+ const int i1[ 1 ] = { 0 };
+ CHECK_THROWS( ( void )quantize( 1.0 , 0 , -27 ) , contract_violation );
+ CHECK_THROWS( ( void )quantize( 1.0 , 52 , -27 ) , contract_violation );
+ CHECK_THROWS( ( void )quantize( 1.0 , 27 , -1023 ) , contract_violation );
+ CHECK_THROWS( ( void )quantize( 1.0 , 27 , 997 ) , contract_violation );
+ CHECK( quantize( 1.0 , 27 , 996 ) == 0.0 && quantize( 1.0 , 51 ,
+						       -1022 ) == 1.0 );
+ CHECK_THROWS( ( void )rowFingerprint( std::span< const double >( v1 ) ,
+				       Quantization{ 0 , -27 } ) ,
+	       contract_violation );
+ CHECK_THROWS( ( void )rowFingerprint( 1 , i1 , v1 ,
+				       Quantization{ 52 , -27 } ) ,
+	       contract_violation );
+ CHECK_THROWS( ( void )sameRow( std::span< const double >( v1 ) ,
+				std::span< const double >( v1 ) ,
+				Quantization{ 52 , -27 } ) ,
 	       contract_violation );
  }
 

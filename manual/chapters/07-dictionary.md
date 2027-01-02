@@ -1131,6 +1131,24 @@ template< class I >
 bool sameRow( std::size_t na , const I * ia , const double * va ,
               std::size_t nb ,
               const I * ib , const double * vb );
+struct Quantization
+{
+ int keep = 27;
+ int minExp = -27;
+ };
+double quantize( double x , int keep = 27 , int minExp = -27 );
+std::uint64_t rowFingerprint( std::span< const double > x , Quantization q ,
+                              std::uint64_t seed = 0 );
+template< class I >
+std::uint64_t rowFingerprint( std::size_t n , const I * ind ,
+                              const double * val , Quantization q ,
+                              std::uint64_t seed = 0 );
+bool sameRow( std::span< const double > a , std::span< const double > b ,
+              Quantization q );
+template< class I >
+bool sameRow( std::size_t na , const I * ia , const double * va ,
+              std::size_t nb , const I * ib , const double * vb ,
+              Quantization q );
 ```
 
 <span id="lem-7-8"></span>**Lemma 7.8.** *`sameRow( a , b )` holds if
@@ -1150,6 +1168,58 @@ two rows give the same words, cut into the same blocks of 64, and the same
 indices, and by [Lemma 7.7](07-dictionary.md#lem-7-7) (ii) each call of
 `hashBytes()` along the chain of the blocks returns the same value from
 the same seed. $\square$
+
+The rows that the same computation yields along two paths (e.g., a cut
+computed again after a change of the order of the sums) differ in the last
+bits of their values, and then in their fingerprints; the quantized
+fingerprints (since 0.2.0) make most of them equal by rounding each value
+before it is hashed. `quantize( x , keep , minExp )` rounds $x$ to the
+nearest point of a grid, the ties away from 0, whose step is relative, of
+$k = \mathit{keep}$ explicit bits of the significand (between $2^{-k-1}$ and
+$2^{-k}$ of $| x |$), down to $2^{\mathit{minExp} + k}$, and absolute,
+$h = 2^{\mathit{minExp}}$, below it:
+
+$$
+q( x ) = \begin{cases}
+  \mathrm{sign}( x ) \, 2^{e - k} \, \lfloor | x | \, 2^{k - e} + 1 / 2
+  \rfloor & \text{if } | x | \ge 2^{\mathit{minExp} + k} , \\
+  \mathrm{sign}( x ) \, h \, \lfloor | x | / h + 1 / 2 \rfloor &
+  \text{otherwise,}
+\end{cases}
+$$
+
+for $e = \lfloor \log_2 | x | \rfloor$. Both steps are powers of 2 and
+meet at $2^{\mathit{minExp} + k}$, where the relative step equals $h$, so
+that the two grids are aligned; by default ($k = 27$, $\mathit{minExp} =
+-27$) the step is at most $2^{-27} | x |$ from 1 up and $2^{-27}$ below 1.
+The relative part adds $2^{d - 1}$ to the bits of $| x |$ read as an integer
+and clears their $d = 52 - k$ low bits, whose carry into the exponent takes
+$1 - 2^{-53}$, 1 and $1 + 10^{-9}$ to 1; the absolute part shifts the
+significand of $| x |$ by the distance of its exponent from that of $h$,
+with the same rounding, so that every value below $h / 2$ in absolute value,
+$-0$ included, becomes $+0$. A finite value that would round to $2^{1024}$
+becomes the largest finite value of the grid, $( 2 - 2^{-k} ) \, 2^{1023}$,
+and the infinities and the NaNs are left as they are, so that the canonical
+word then maps every NaN to one. The contracts ask for $1 \le k \le 51$ and
+$-1022 \le \mathit{minExp} \le 1023 - k$, i.e., a threshold and a step that
+are normal doubles.
+
+`rowFingerprint( x , q , seed )` and its sparse version, with a
+`Quantization q` of the two parameters, hash as above the canonical words of
+the quantized values, written as little-endian words on every machine, so
+that the quantized fingerprint of a dense row is the same on every run and
+on every platform (the seed is 0 unless given, never that of the process);
+that of a sparse row hashes the bytes of its indices as they are, as the
+fingerprint without quantization does. `sameRow( a , b , q )` confirms a
+match by comparing the quantized values. The quantization has no branch, so
+that GCC and Clang turn the loop of a block into vector operations wherever
+the shifts of 64 bits by a count per lane exist (AVX2 and AVX-512), and into
+scalar operations elsewhere. Of course, no rounding makes equal all the rows
+that are close: two values that differ by little but lie on the two sides of
+a midpoint of the grid get different quantized values, so that the
+quantization turns a difference of the last bits into equality for most of
+the values, not for all of them, and a caller that needs all of them compares
+the rows with a tolerance.
 
 ## 7.4 Hash tables with lists of overflow {#sec-7-4}
 

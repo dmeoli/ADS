@@ -1995,6 +1995,12 @@ flow, which keeps a preflow and labels on the nodes and pushes excesses
 toward the sink along admissible edges
 ([§14.10.2](14-graph.md#sec-14-10-2)).
 
+**Quantization.** The rounding of each value of a row to the nearest point
+of a grid, relative above a threshold and absolute below it, before the
+row is hashed, so that the rows whose values differ by the rounding errors
+of the computation get the same fingerprint (since 0.2.0,
+[§7.3.6](07-dictionary.md#sec-7-3-6)).
+
 **Queue.** A sequence to which items are added at one end, its back, and
 from which they are removed at the other, its front, in the order of their
 arrival (FIFO) ([Chapter 4](04-queue.md#ch-4)).
