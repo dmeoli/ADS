@@ -280,6 +280,13 @@ namespace detail
 /// table tells which places it has
 using DefaultPlaces =
   std::conditional_t< ADS_FLATHASH_BOOST , BoostPlaces , NoObservers >;
+
+/// true if the hash `H` and the equality `Eq` both declare `is_transparent`
+template< class H , class Eq >
+concept TransparentHashEq = requires {
+ typename H::is_transparent;
+ typename Eq::is_transparent;
+ };
 }  // end( namespace detail )
 
 
@@ -548,10 +555,7 @@ class FlatHashTable< K , V , H , Eq , A , NoObservers >
  /// true if the hash and the equality both declare `is_transparent`, so
  /// that the searches take a key of any type that both take, as those of
  /// the unordered containers of C++20 (since 0.2.0)
- static constexpr bool TRANSPARENT = requires {
-  typename H::is_transparent;
-  typename Eq::is_transparent;
-  };
+ static constexpr bool TRANSPARENT = detail::TransparentHashEq< H , Eq >;
 
  /// `find( k )` for a key \f$ q \f$ of another type, with no `K` built
  /// from it: the hash of \f$ q \f$ is that of the key equal to it (since
@@ -1072,10 +1076,7 @@ class FlatHashTable< K , V , H , Eq , A , BoostPlaces >
  [[nodiscard]] size_type count( const K & k ) const {
   return( f_map.count( k ) );
   }
- static constexpr bool TRANSPARENT = requires {
-  typename H::is_transparent;
-  typename Eq::is_transparent;
-  };
+ static constexpr bool TRANSPARENT = detail::TransparentHashEq< H , Eq >;
  template< class Q >
   requires( TRANSPARENT )
  [[nodiscard]] const V * find( const Q & q ) const {

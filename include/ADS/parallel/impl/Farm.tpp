@@ -168,6 +168,20 @@ void feedbackFarm( E & ex , std::size_t w , S && start , O && onResult ,
 
 #if defined( ADS_WITH_FASTFLOW )
 
+// the sanitizer of threads does not model the fences, and the queues of
+// FastFlow pass the pointers without atomic operations: the hand-off of a
+// task and of its result is told to it by an acquire and a release on the
+// object passed, without which every task and every result reads as a race
+// (one suppressed report, and the replay of a trace, each)
+#if defined( ADS_SANITIZE_THREAD )
+ #include <sanitizer/tsan_interface.h>
+ #define ADS_FARM_RELEASE( p ) __tsan_release( p )
+ #define ADS_FARM_ACQUIRE( p ) __tsan_acquire( p )
+#else
+ #define ADS_FARM_RELEASE( p ) ( ( void )0 )
+ #define ADS_FARM_ACQUIRE( p ) ( ( void )0 )
+#endif
+
 namespace detail
 {
 
@@ -183,12 +197,16 @@ struct FarmEmitter : ff::ff_node_t< std::optional< R > , T >
   // the queues of FastFlow order the stores of the producer only (a store
   // barrier on arm64), so the fences give the master and the workers the
   // happens-before also through a pointer not read from the queue
-  if( r != nullptr )
+  if( r != nullptr ) {
    std::atomic_thread_fence( std::memory_order_acquire );
+   ADS_FARM_ACQUIRE( r );
+   }
   auto emit = [ this ]( T t ) {
    ++m;
+   auto * p = new T( std::move( t ) );
    std::atomic_thread_fence( std::memory_order_release );
-   this->ff_send_out( new T( std::move( t ) ) );
+   ADS_FARM_RELEASE( p );
+   this->ff_send_out( p );
    };
   try {
    if( r == nullptr )
@@ -230,6 +248,7 @@ struct FarmWorker : ff::ff_node_t< T , std::optional< R > >
 
  std::optional< R > * svc( T * t ) override {
   std::atomic_thread_fence( std::memory_order_acquire );
+  ADS_FARM_ACQUIRE( t );
   std::unique_ptr< T > own( t );
   auto * r = new std::optional< R >();
   if( ! stop.load( std::memory_order_relaxed ) )
@@ -240,6 +259,7 @@ struct FarmWorker : ff::ff_node_t< T , std::optional< R > >
     error.keep();
     }
   std::atomic_thread_fence( std::memory_order_release );
+  ADS_FARM_RELEASE( r );
   return( r );
   }
 
@@ -282,6 +302,9 @@ void feedbackFarm( FastFlowExecutor & ex , std::size_t w , S && start ,
   throw( std::runtime_error( "feedbackFarm: the farm of FastFlow failed" ) );
  error.rethrow();
  }
+
+#undef ADS_FARM_RELEASE
+#undef ADS_FARM_ACQUIRE
 
 #endif /* ADS_WITH_FASTFLOW */
 

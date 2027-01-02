@@ -335,10 +335,7 @@ class DenseHashMap
  /// true if the hash and the equality both declare `is_transparent`, so
  /// that the searches take a key of any type that both take, as those of
  /// the unordered containers of C++20 (since 0.2.0)
- static constexpr bool TRANSPARENT = requires {
-  typename H::is_transparent;
-  typename Eq::is_transparent;
-  };
+ static constexpr bool TRANSPARENT = detail::TransparentHashEq< H , Eq >;
 
  /// `find( k )` for a key \f$ q \f$ of another type, with no `K` built
  /// from it (since 0.2.0)

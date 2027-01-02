@@ -3209,7 +3209,7 @@ visit of a variant (since 0.2.0), each event costing one probe of a table of
 open addressing on the handle, by Fibonacci hashing, with at least two places
 per event and each place stamped by the run that wrote it, so that a new run
 empties the table in $O( 1 )$ (as the sparse sets of [Briggs and Torczon
-1993](Z-bibliography.md#ref-briggs1993)); the table, `RunTable`, is kept by
+1993](Z-bibliography.md#ref-briggs1993)); the table is kept by
 the subject across the runs and made smaller when 16 runs in a row use less
 than 1/64 of it. The composed changes are told at the end as the list tells
 them (`Raised` or `Lowered` by the net direction, when the list has them), and
