@@ -3356,6 +3356,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- a client built with `ADS_WITH_OPENMP` on MSVC compiled no unit that
+  includes `OpenMPExecutor.h`, since the task groups made an `omp task`,
+  which the OpenMP 2.0 of `/openmp` lacks (error C7660): with
+  `ADS_WITH_OPENMP` the CMake of ADS and `find_package(ADS)` ask on MSVC
+  for the runtime of LLVM (`OpenMP_RUNTIME_MSVC` set to `llvm` unless the
+  client has set it, from CMake 3.30, and the option `/openmp:llvm` on
+  `ADS::ADS` before), which has the tasks while its `_OPENMP` stays
+  200203, so that a test at configure time defines `ADS_OPENMP_TASKS`
+  where a task compiles on such an `_OPENMP`; on an OpenMP older than 3.0
+  (`_OPENMP` below 200805) without `ADS_OPENMP_TASKS` the task group makes
+  no task of OpenMP and the thread that waits makes them all (since 0.2.0,
+  `include/ADS/parallel/OpenMPExecutor.h`, section 25.16 and appendix C.8
+  of the manual); job `runtime` builds and runs the tests of the executor
+  of OpenMP with MSVC
 - the lookups of `ConcurrentFlatTable` whose pairs lie in the words read
   the tags of their places again, also when the bytes of a key say all of
   it: without tags a lookup read a line of words at once, three times the

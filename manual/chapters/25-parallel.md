@@ -4394,9 +4394,16 @@ same, which a thread of the team takes at a point of scheduling (e.g., the
 barrier at the end of an `omp single`). These tasks share the state of the
 group, which the last of them frees (a group may end before them), and the
 thread that waits never enters a wait of the runtime, which would take any
-task. On `Sequential`, outside a region of OpenMP, and on an executor of one
-thread, the thread that waits makes all the tasks, `wait_any()` one at a time
-in the order of `run()`.
+task. On `Sequential`, outside a region of OpenMP, on an executor of one
+thread, and on an OpenMP older than 3.0, the first with tasks (`_OPENMP` below
+200805, e.g., the `/openmp` of MSVC; since 0.2.0), the thread that waits makes
+all the tasks, `wait_any()` one at a time in the order of `run()`. For this
+reason, with `ADS_WITH_OPENMP` on MSVC the CMake of ADS asks for the runtime
+of LLVM, `/openmp:llvm`, which has the tasks (by `OpenMP_RUNTIME_MSVC` from
+CMake 3.30, which `find_package(ADS)` sets too unless the client has set it),
+and since its `_OPENMP` is still 200203 a program compiled at configure time
+that makes a task defines `ADS_OPENMP_TASKS` on `ADS::ADS`, under which the
+groups make their tasks of OpenMP (since 0.2.0).
 
 <span id="alg-25-42"></span>**Algorithm 25.42.** A group of tasks on
 `ThreadPool`: `run()`, the making of a task, the loop of a worker, `wait()`

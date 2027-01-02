@@ -568,12 +568,14 @@ caller, whichever it is.
 ## C.8 OpenMP {#sec-C-8}
 
 `OpenMPExecutor` is compiled where the compiler runs OpenMP, i.e., with
-`-fopenmp` (`-DADS_WITH_OPENMP=ON` with CMake, off by default, and
-`ADS_WITH_OPENMP=1` with the makefile). Called inside a region `omp
-parallel` of the program, it makes its calls the tasks of a `taskloop` of
-the team that is there, where a nested region would usually get one
-thread (this needs OpenMP 4.5). The line that changes is again the
-declaration of the executor, inside the region.
+`-fopenmp` (`-DADS_WITH_OPENMP=ON` with CMake, off by default, which on
+MSVC asks for `/openmp:llvm`, since 0.2.0
+([§25.16](25-parallel.md#sec-25-16)), and `ADS_WITH_OPENMP=1` with the
+makefile). Called inside a region `omp parallel` of the program, it makes
+its calls the tasks of a `taskloop` of the team that is there, where a
+nested region would usually get one thread (this needs OpenMP 4.5). The
+line that changes is again the declaration of the executor, inside the
+region.
 
 ```cpp
 // with OpenMP
